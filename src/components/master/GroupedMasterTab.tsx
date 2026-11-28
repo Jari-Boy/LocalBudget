@@ -225,6 +225,9 @@ export function GroupedMasterTab({
             cascadeNodes={tree.nodes}
             columns={columns}
             draggable={!searching}
+            // グループは閉じて始める。検索で絞り込んでいる間は、一致した行が隠れないようすべて開く(計画Issue #322)
+            defaultOpen={false}
+            expandAll={searching}
             checkedIds={liveCheckedIds}
             selectedId={selectedId}
             onSelect={(id) => guarded(() => select(id))}

@@ -9,6 +9,7 @@
  * 破棄して移動・キャンセル・保存失敗・追加ボタン・設定オフ、計画Issue #190)もここで検証する。外部依存: sql.js(ネットワークアクセスなし)。
  */
 import '@testing-library/jest-dom/vitest'
+import { expandAllGroups } from '../common/tree-table/treeTestHelpers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { saveUnsavedWarningEnabled } from '../common/unsaved-changes/unsavedWarningSetting'
@@ -83,6 +84,8 @@ describe('ProjectMasterTab', () => {
 
     renderTab()
 
+    await expandAllGroups()
+
     expect(await screen.findByText('すべてのプロジェクト')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '旅行' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '沖縄旅行' })).toBeInTheDocument()
@@ -92,6 +95,7 @@ describe('ProjectMasterTab', () => {
     const group = groups.create({ name: '旅行' })
     const project = projects.create({ name: '沖縄旅行', projectGroupId: group.id })
     renderTab()
+    await expandAllGroups()
     await open('沖縄旅行')
 
     const editor = panel('プロジェクトの編集')
@@ -107,6 +111,7 @@ describe('ProjectMasterTab', () => {
     const home = groups.create({ name: '住まい' })
     const project = projects.create({ name: '引っ越し', projectGroupId: travel.id })
     renderTab()
+    await expandAllGroups()
     await open('引っ越し')
 
     chooseGroup('所属グループ', '住まい', panel('プロジェクトの編集'))

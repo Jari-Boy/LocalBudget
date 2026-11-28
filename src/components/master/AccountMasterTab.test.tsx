@@ -12,6 +12,7 @@
  * テストで扱う。外部依存: sql.js(ネットワークアクセスなし)。
  */
 import '@testing-library/jest-dom/vitest'
+import { expandAllGroups } from '../common/tree-table/treeTestHelpers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { saveUnsavedWarningEnabled } from '../common/unsaved-changes/unsavedWarningSetting'
@@ -118,6 +119,8 @@ describe('AccountMasterTab', () => {
 
     renderTab()
 
+    await expandAllGroups()
+
     expect(await screen.findByText('資産')).toBeInTheDocument()
     expect(screen.getByText('費用')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '普通預金' })).toBeInTheDocument()
@@ -129,6 +132,7 @@ describe('AccountMasterTab', () => {
     const group = groups.create({ name: '普通預金', category: 'asset' })
     accounts.create({ category: 'asset', name: '楽天銀行', isReconcilable: true, accountGroupId: group.id })
     renderTab()
+    await expandAllGroups()
 
     await open('楽天銀行')
 
@@ -251,6 +255,7 @@ describe('AccountMasterTab', () => {
       accountGroupId: bank.id,
     })
     renderTab()
+    await expandAllGroups()
     await open('楽天銀行')
 
     chooseGroup('所属グループ', '現金・電子マネー', panel('科目の編集'))
@@ -725,6 +730,7 @@ describe('AccountMasterTab', () => {
       accounts.create({ category: 'expense', name: 'バス代', isReconcilable: null, accountGroupId: group.id })
       accounts.create({ category: 'expense', name: '電車賃', isReconcilable: null, accountGroupId: group.id })
       renderTab()
+      await expandAllGroups()
       await open('交通')
       expect(screen.getByRole('region', { name: 'グループの編集' })).toBeInTheDocument()
 
