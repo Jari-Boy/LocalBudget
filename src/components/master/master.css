@@ -630,8 +630,16 @@ label.master-btn {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  /* 上の領域タブとの間は、画面全体の余白(18px)を、ここだけ詰める。下の検索欄との間は、一覧の縦の間隔(8px)だけにする */
-  margin-top: -6px;
+  /*
+   * 縦の間隔は、領域タブ・サブタブ・検索の行・表の間で、すべて8pxにそろえる。領域タブとの間は画面全体の余白(18px)を
+   * ここだけ詰める。検索の行との間は、一覧の間隔(8px)のままで足りる
+   */
+  margin-top: -10px;
+}
+
+/* 検索の行と表の間も8px(固定する行の下の余白8px+一覧の間隔8pxを、8px詰める)。固定したときの見た目は変わらない */
+.master-split__main > .sticky-toolbar {
+  margin-bottom: -8px;
 }
 
 .master-subtabs__tab {
