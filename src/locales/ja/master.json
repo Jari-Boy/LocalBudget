@@ -432,6 +432,7 @@
   "treeSearch": {
     "label": "{{leaf}}を検索",
     "placeholder": "名称・列の値で検索",
+    "clear": "検索を解除",
     "none": "一致する項目がありません"
   }
 }

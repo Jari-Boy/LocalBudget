@@ -1,0 +1,36 @@
+/* ツリー表の検索欄。入力欄の右端に、文字があるときだけ出す「検索を解除」の×ボタンを重ねる(計画Issue #322) */
+.tree-search {
+  position: relative;
+  flex: 1 1 220px;
+  display: flex;
+}
+
+.tree-search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* ×ボタンと文字が重ならないよう、右に余白を空ける */
+  padding-right: 32px;
+}
+
+.tree-search__clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tree-search__clear:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
