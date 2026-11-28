@@ -9,6 +9,7 @@
  * 評価されて失敗することがあるため、サイドナビが表示されるのを待ってからevaluateを呼ぶ。
  */
 import { test, expect, type Page } from '@playwright/test'
+import { expandAllGroups, showAccountCategory } from './masterHelpers'
 
 async function openMasterTab(page: Page, tab: string) {
   await page.goto('/')
@@ -25,10 +26,17 @@ test.describe('マスタ画面', () => {
     await page.getByRole('link', { name: 'マスタ', exact: true }).click()
 
     await expect(page).toHaveURL(/#\/master\/accounts$/)
+    // 区分は、サブタブで1つずつ表示する(計画Issue #322)。標準の収益・費用科目は、収益・費用のタブにある
+    await showAccountCategory(page, '費用')
+    await expandAllGroups(page)
     await expect(page.getByRole('button', { name: '食費', exact: true })).toBeVisible()
+    await showAccountCategory(page, '収益')
+    await expandAllGroups(page)
     await expect(page.getByRole('button', { name: '給与収入', exact: true })).toBeVisible()
-    // 新規DBには標準グループ(計画Issue #154)が通常のグループとして投入される
+    // 新規DBには標準グループ(計画Issue #154)が通常のグループとして投入される。グループは閉じて始まる
+    await showAccountCategory(page, '資産')
     await expect(page.getByRole('button', { name: '普通預金', exact: true })).toBeVisible()
+    await showAccountCategory(page, '負債')
     await expect(page.getByRole('button', { name: 'クレジットカード', exact: true })).toBeVisible()
   })
 

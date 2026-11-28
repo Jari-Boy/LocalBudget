@@ -1,6 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useEscapeToClear } from '../range-selection/useEscapeToClear'
 import { useRangeSelection } from '../range-selection/useRangeSelection'
+import { ActiveStateButton } from '../active-state/ActiveStateButton'
+import { TreeContextMenu, type TreeContextMenuSection } from './TreeContextMenu'
+import { ancestorIdsOf, groupIdsOf, resolveCollapsedIds, setGroupsOpen, subtreeGroupIds } from './treeOpenModel'
 import {
   buildTreeTableRows,
   CATEGORY_ID_PREFIX,
@@ -53,6 +56,21 @@ export interface TreeTableProps {
    * 差し込む側が、押しても行の選択を起こさないボタンにする。表示用の汎用ノード型だけを渡す
    */
   renderLeafLeading?: (node: TreeTableNode) => ReactNode
+  /**
+   * グループの初期の開閉(計画Issue #322)。既定はtrue(すべて開いて始まる)。マスタ画面はfalseにして、閉じて始める。
+   * 開閉の操作(▸▾ボタン・右クリックのメニュー)は、この初期からの差分として持つ
+   */
+  defaultOpen?: boolean
+  /** trueの間は、すべてのグループを開く(検索で絞り込んでいる間など)。操作した開閉は、falseに戻したあとも残る */
+  expandAll?: boolean
+  /**
+   * 状態の列(columnsの番号)。渡すと、node.activeがある項目の行は、この列に文字でなく目のボタン(有効=目、無効=斜線の目)を出し、
+   * 押すとonToggleActiveを呼ぶ。activeが無い行(システム管理の科目など)は文字のまま。無効の行は薄く表示する(計画Issue #322)
+   */
+  stateColumn?: number
+  onToggleActive?: (node: TreeTableNode) => void
+  /** trueの間は、目のボタンを押せない(保存中の二重操作を防ぐ) */
+  stateBusy?: boolean
 }
 
 /**
@@ -81,24 +99,75 @@ export function TreeTable({
   draggable = true,
   showCategoryRows = true,
   renderLeafLeading,
+  defaultOpen = true,
+  expandAll = false,
+  stateColumn,
+  onToggleActive,
+  stateBusy = false,
 }: TreeTableProps) {
-  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set())
+  /** 初期の開閉(defaultOpen)と違うグループのid。初期が閉じなら「開いているグループ」、開きなら「閉じているグループ」 */
+  const [toggledIds, setToggledIds] = useState<ReadonlySet<string>>(new Set())
+  /** 右クリック(またはShift+F10・メニューキー)で開いているメニュー。nodeIdがnullなら区分の見出し行(すべてのグループだけ) */
+  const [menu, setMenu] = useState<{ x: number; y: number; nodeId: string | null } | null>(null)
+
+  // 選んだ行(追加した行を含む)が閉じたグループの中に隠れないよう、選びなおした時点で一度だけ祖先を開く。
+  // 開き続けさせると、選んだ行を含むグループを閉じられなくなるため、選びなおすまでは閉じたままにできる
+  const revealKey = selectedId !== null && nodes.some((n) => n.id === selectedId) ? selectedId : null
+  const [revealedKey, setRevealedKey] = useState<string | null>(null)
+  if (revealKey !== revealedKey) {
+    setRevealedKey(revealKey)
+    if (revealKey !== null) setToggledIds((prev) => setGroupsOpen(defaultOpen, prev, ancestorIdsOf(nodes, revealKey), true))
+  }
+
+  const collapsedIds = resolveCollapsedIds({ nodes, defaultOpen, toggledIds, expandAll })
+  const setOpen = (ids: readonly string[], open: boolean) => setToggledIds((prev) => setGroupsOpen(defaultOpen, prev, ids, open))
+
+  // グループの中へ移したときは、そのグループを開いて、移した行が見えるようにする
+  const handleMove: typeof onMove = (next, info) => {
+    if (info.expandId !== undefined) setOpen([info.expandId], true)
+    onMove(next, info)
+  }
   const { dragOver, dimmedIds, endDrag, handleDragStart, handleNodeDragOver, handleCategoryDragOver, handleDrop } = useTreeDrag({
     nodes,
     checkedIds,
-    onMove,
+    onMove: handleMove,
     onMoveRejected,
   })
 
   const rows = buildTreeTableRows({ categories, nodes, collapsedIds })
 
-  const toggleCollapsed = (id: string) =>
-    setCollapsedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  const toggleCollapsed = (id: string) => setOpen([id], collapsedIds.has(id))
+
+  /** 右クリック・キーボードで、展開・折りたたみのメニューを開く。葉の行は対象外(ブラウザの標準メニューを邪魔しない) */
+  const openMenu = (event: MouseEvent | KeyboardEvent, nodeId: string | null, at: { x: number; y: number }) => {
+    event.preventDefault()
+    setMenu({ ...at, nodeId })
+  }
+  const openMenuFromKeyboard = (event: KeyboardEvent<HTMLElement>, nodeId: string) => {
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return
+    const rect = (event.target as HTMLElement).getBoundingClientRect()
+    openMenu(event, nodeId, { x: rect.left, y: rect.bottom })
+  }
+  const menuNode = menu?.nodeId === null || menu === null ? undefined : nodes.find((n) => n.id === menu.nodeId)
+  const menuSections: TreeContextMenuSection[] = [
+    ...(menuNode === undefined
+      ? []
+      : [
+          {
+            heading: menuNode.name,
+            items: [
+              { label: 'すべて展開', onSelect: () => setOpen(subtreeGroupIds(nodes, menuNode.id), true) },
+              { label: 'すべて折りたたむ', onSelect: () => setOpen(subtreeGroupIds(nodes, menuNode.id), false) },
+            ],
+          },
+        ]),
+    {
+      items: [
+        { label: 'すべてのグループを展開', onSelect: () => setOpen(groupIdsOf(nodes), true) },
+        { label: 'すべてのグループを折りたたむ', onSelect: () => setOpen(groupIdsOf(nodes), false) },
+      ],
+    },
+  ]
 
   const colSpan = columns.length + 2
 
@@ -155,91 +224,120 @@ export function TreeTable({
   )
 
   return (
-    <StickyHeaderTable frameClassName="tree-table" tableClassName="tree-table__table" head={head}>
-      <tbody>
-        {rows.map((row) => {
-          if (row.type === 'category') {
-            if (!showCategoryRows) return null
-            const id = `${CATEGORY_ID_PREFIX}${row.key}`
+    <>
+      <StickyHeaderTable frameClassName="tree-table" tableClassName="tree-table__table" head={head}>
+        <tbody>
+          {rows.map((row) => {
+            if (row.type === 'category') {
+              if (!showCategoryRows) return null
+              const id = `${CATEGORY_ID_PREFIX}${row.key}`
+              return (
+                <tr
+                  key={id}
+                  className="tree-table__category"
+                  data-drop-zone={dragOver?.id === id ? dragOver.zone : undefined}
+                  onDragOver={(event) => handleCategoryDragOver(event, row.key)}
+                  onDrop={(event) => handleDrop(event, id)}
+                  onContextMenu={(event) => openMenu(event, null, { x: event.clientX, y: event.clientY })}
+                >
+                  <td colSpan={colSpan}>
+                    <div className="tree-table__category-line">
+                      <span className="tree-table__category-name">{row.name}</span>
+                      <span className="tree-table__count">{row.count}件</span>
+                      <span className="tree-table__spacer" />
+                      {renderCategoryActions?.(row.key)}
+                    </div>
+                  </td>
+                </tr>
+              )
+            }
+            const { node, depth, isGroup, isOpen, leafCount } = row
+            const isSelected = node.id === selectedId
             return (
               <tr
-                key={id}
-                className="tree-table__category"
-                data-drop-zone={dragOver?.id === id ? dragOver.zone : undefined}
-                onDragOver={(event) => handleCategoryDragOver(event, row.key)}
-                onDrop={(event) => handleDrop(event, id)}
+                key={node.id}
+                draggable={draggable}
+                className={`tree-table__row${isSelected ? ' tree-table__row--selected' : ''}${dimmedIds?.includes(node.id) ? ' tree-table__row--dragging' : ''}${node.active === false ? ' tree-table__row--inactive' : ''}`}
+                aria-current={isSelected ? 'true' : undefined}
+                // チェックが1件でもあるとき(と Ctrl/Cmd を押したとき)は、行のどこを押しても、右パネルを開かずチェックの操作にする。
+                // 行の操作である開閉ボタンと、名称の左に差し込まれた操作(お気に入りの★など)は除く(計画Issue #235 D)
+                {...range.selectingRowProps(node.id, { ignore: '.tree-table__toggle, .tree-table__leading, .active-state' })}
+                data-drop-zone={dragOver?.id === node.id ? dragOver.zone : undefined}
+                onDragStart={(event) => handleDragStart(event, node.id)}
+                onDragOver={(event) => handleNodeDragOver(event, node)}
+                onDrop={(event) => handleDrop(event, node.id)}
+                onDragEnd={endDrag}
+                {...(isGroup
+                  ? {
+                      onContextMenu: (event: MouseEvent) => openMenu(event, node.id, { x: event.clientX, y: event.clientY }),
+                      onKeyDown: (event: KeyboardEvent<HTMLElement>) => openMenuFromKeyboard(event, node.id),
+                    }
+                  : {})}
               >
-                <td colSpan={colSpan}>
-                  <div className="tree-table__category-line">
-                    <span className="tree-table__category-name">{row.name}</span>
-                    <span className="tree-table__count">{row.count}件</span>
-                    <span className="tree-table__spacer" />
-                    {renderCategoryActions?.(row.key)}
-                  </div>
+                <td className="tree-table__check">
+                  <input
+                    type="checkbox"
+                    aria-label={`${node.name}を選択`}
+                    checked={checkedIds.includes(node.id)}
+                    {...range.checkboxProps(node.id)}
+                  />
                 </td>
-              </tr>
-            )
-          }
-          const { node, depth, isGroup, isOpen, leafCount } = row
-          const isSelected = node.id === selectedId
-          return (
-            <tr
-              key={node.id}
-              draggable={draggable}
-              className={`tree-table__row${isSelected ? ' tree-table__row--selected' : ''}${dimmedIds?.includes(node.id) ? ' tree-table__row--dragging' : ''}`}
-              aria-current={isSelected ? 'true' : undefined}
-              // チェックが1件でもあるとき(と Ctrl/Cmd を押したとき)は、行のどこを押しても、右パネルを開かずチェックの操作にする。
-              // 行の操作である開閉ボタンと、名称の左に差し込まれた操作(お気に入りの★など)は除く(計画Issue #235 D)
-              {...range.selectingRowProps(node.id, { ignore: '.tree-table__toggle, .tree-table__leading' })}
-              data-drop-zone={dragOver?.id === node.id ? dragOver.zone : undefined}
-              onDragStart={(event) => handleDragStart(event, node.id)}
-              onDragOver={(event) => handleNodeDragOver(event, node)}
-              onDrop={(event) => handleDrop(event, node.id)}
-              onDragEnd={endDrag}
-            >
-              <td className="tree-table__check">
-                <input
-                  type="checkbox"
-                  aria-label={`${node.name}を選択`}
-                  checked={checkedIds.includes(node.id)}
-                  {...range.checkboxProps(node.id)}
-                />
-              </td>
-              <td>
-                <div className="tree-table__name" style={{ paddingLeft: depth * 18 + (isGroup ? 0 : 26) }}>
-                  {isGroup && (
+                <td>
+                  <div className="tree-table__name" style={{ paddingLeft: depth * 18 + (isGroup ? 0 : 26) }}>
+                    {isGroup && (
+                      <button
+                        type="button"
+                        className="tree-table__toggle"
+                        aria-expanded={isOpen}
+                        aria-label={`${node.name}を開閉`}
+                        onClick={() => toggleCollapsed(node.id)}
+                      >
+                        {isOpen ? '▾' : '▸'}
+                      </button>
+                    )}
+                    {!isGroup && renderLeafLeading !== undefined && (
+                      <span className="tree-table__leading">{renderLeafLeading(node)}</span>
+                    )}
                     <button
                       type="button"
-                      className="tree-table__toggle"
-                      aria-expanded={isOpen}
-                      aria-label={`${node.name}を開閉`}
-                      onClick={() => toggleCollapsed(node.id)}
+                      className={`tree-table__link${isGroup ? ' tree-table__link--group' : ''}`}
+                      onClick={() => onSelect(node.id)}
                     >
-                      {isOpen ? '▾' : '▸'}
+                      {node.name}
                     </button>
-                  )}
-                  {!isGroup && renderLeafLeading !== undefined && (
-                    <span className="tree-table__leading">{renderLeafLeading(node)}</span>
-                  )}
-                  <button
-                    type="button"
-                    className={`tree-table__link${isGroup ? ' tree-table__link--group' : ''}`}
-                    onClick={() => onSelect(node.id)}
-                  >
-                    {node.name}
-                  </button>
-                  <span className="tree-table__count">
-                    {isGroup ? `${leafCount}件` : (node.note ?? '')}
-                  </span>
-                </div>
-              </td>
-              {columns.map((column, index) => (
-                <td key={column}>{node.cells[index] ?? ''}</td>
-              ))}
-            </tr>
-          )
-        })}
-      </tbody>
-    </StickyHeaderTable>
+                    <span className="tree-table__count">
+                      {isGroup ? `${leafCount}件` : (node.note ?? '')}
+                    </span>
+                  </div>
+                </td>
+                {columns.map((column, index) => (
+                  <td key={column}>
+                    {index === stateColumn && node.active !== undefined && onToggleActive !== undefined ? (
+                      <ActiveStateButton
+                        name={node.name}
+                        active={node.active}
+                        disabled={stateBusy}
+                        onClick={() => onToggleActive(node)}
+                      />
+                    ) : (
+                      (node.cells[index] ?? '')
+                    )}
+                  </td>
+                ))}
+              </tr>
+            )
+          })}
+        </tbody>
+      </StickyHeaderTable>
+      {menu !== null && (
+        <TreeContextMenu
+          x={menu.x}
+          y={menu.y}
+          ariaLabel={menuNode === undefined ? '展開・折りたたみ' : `${menuNode.name}の展開・折りたたみ`}
+          sections={menuSections}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
   )
 }

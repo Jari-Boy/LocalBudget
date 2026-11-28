@@ -7,6 +7,7 @@
  * sql.jsのNode実装(createTestDatabase)で確認する。外部依存: sql.js(ネットワークアクセスなし)。
  */
 import '@testing-library/jest-dom/vitest'
+import { expandAllGroups } from '../common/tree-table/treeTestHelpers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Database } from 'sql.js'
@@ -95,6 +96,7 @@ describe('左上の追加ボタンでの親グループの自動入力', () => {
     const travel = groups.create({ name: '旅行' })
     projects.create({ name: '沖縄旅行', projectGroupId: travel.id })
     renderTab()
+    await expandAllGroups()
     await open('沖縄旅行')
 
     fireEvent.click(screen.getByRole('button', { name: 'プロジェクトを追加' }))
@@ -119,6 +121,7 @@ describe('左上の追加ボタンでの親グループの自動入力', () => {
     const home = groups.create({ name: '住まい' })
     projects.create({ name: '沖縄旅行', projectGroupId: travel.id })
     renderTab()
+    await expandAllGroups()
     await open('旅行')
     fireEvent.click(screen.getByRole('checkbox', { name: /^住まい/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /^沖縄旅行/ }))

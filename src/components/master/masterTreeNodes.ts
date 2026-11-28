@@ -79,6 +79,11 @@ function stateText(item: { isActive: boolean; isSystemManaged?: boolean }): stri
   return item.isActive ? '有効' : '無効'
 }
 
+/** 一覧の目のボタンに使う有効/無効。システム管理の項目は切り替えられないので入れない(undefined) */
+function activeOf(item: { isActive: boolean; isSystemManaged?: boolean }): boolean | undefined {
+  return item.isSystemManaged ? undefined : item.isActive
+}
+
 export function buildAccountTree({
   groups,
   accounts,
@@ -112,6 +117,7 @@ export function buildAccountTree({
           a.householdMemberId === null ? '全員' : (memberNameById.get(a.householdMemberId) ?? '全員'),
           stateText(a),
         ],
+        active: activeOf(a),
       },
     })),
   ]
@@ -151,6 +157,7 @@ export function buildCounterpartyTree({
           parentId: c.counterpartyGroupId === null ? null : groupNodeId(c.counterpartyGroupId),
           name: c.name,
           cells: [patternCount > 0 ? `${patternCount}件` : '', stateText(c)],
+          active: activeOf(c),
         },
       }
     }),
@@ -198,6 +205,7 @@ export function buildJournalTemplateTree({
         parentId: t.groupId === null ? null : groupNodeId(t.groupId),
         name: t.name,
         cells: [describeTemplateContent(t, accountNameById), amountText(t), stateText(t)],
+        active: activeOf(t),
       },
     })),
   ]
@@ -233,6 +241,7 @@ export function buildProjectTree({
         parentId: p.projectGroupId === null ? null : groupNodeId(p.projectGroupId),
         name: p.name,
         cells: [stateText(p)],
+        active: activeOf(p),
       },
     })),
   ]

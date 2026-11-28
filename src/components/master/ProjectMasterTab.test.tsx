@@ -9,6 +9,7 @@
  * 破棄して移動・キャンセル・保存失敗・追加ボタン・設定オフ、計画Issue #190)もここで検証する。外部依存: sql.js(ネットワークアクセスなし)。
  */
 import '@testing-library/jest-dom/vitest'
+import { expandAllGroups } from '../common/tree-table/treeTestHelpers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { saveUnsavedWarningEnabled } from '../common/unsaved-changes/unsavedWarningSetting'
@@ -77,11 +78,20 @@ function chooseGroup(label: string, name: string, scope: { getByRole: typeof scr
 }
 
 describe('ProjectMasterTab', () => {
+  it('追加ボタンは「+ グループ」「+ プロジェクト」と表示し、ボタンの名前は「〜を追加」のまま(科目タブと表記をそろえる。計画Issue #322)', async () => {
+    renderTab()
+
+    expect(await screen.findByRole('button', { name: 'グループを追加' })).toHaveTextContent('+ グループ')
+    expect(screen.getByRole('button', { name: 'プロジェクトを追加' })).toHaveTextContent('+ プロジェクト')
+  })
+
   it('「すべてのプロジェクト」の見出しの下に、グループとプロジェクトがツリーで表示される', async () => {
     const group = groups.create({ name: '旅行' })
     projects.create({ name: '沖縄旅行', projectGroupId: group.id })
 
     renderTab()
+
+    await expandAllGroups()
 
     expect(await screen.findByText('すべてのプロジェクト')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '旅行' })).toBeInTheDocument()
@@ -92,6 +102,7 @@ describe('ProjectMasterTab', () => {
     const group = groups.create({ name: '旅行' })
     const project = projects.create({ name: '沖縄旅行', projectGroupId: group.id })
     renderTab()
+    await expandAllGroups()
     await open('沖縄旅行')
 
     const editor = panel('プロジェクトの編集')
@@ -107,6 +118,7 @@ describe('ProjectMasterTab', () => {
     const home = groups.create({ name: '住まい' })
     const project = projects.create({ name: '引っ越し', projectGroupId: travel.id })
     renderTab()
+    await expandAllGroups()
     await open('引っ越し')
 
     chooseGroup('所属グループ', '住まい', panel('プロジェクトの編集'))
@@ -302,6 +314,18 @@ describe('ProjectMasterTab', () => {
     await waitFor(() => expect(projects.findById(project.id)!.isActive).toBe(false))
 
     fireEvent.click(await panel('プロジェクトの編集').findByRole('button', { name: '有効にする' }))
+    await waitFor(() => expect(projects.findById(project.id)!.isActive).toBe(true))
+  })
+
+  it('一覧の状態の目のボタンで、右パネルを開かずにプロジェクトを無効にでき、押し直すと有効に戻る(計画Issue #322)', async () => {
+    const project = projects.create({ name: '沖縄旅行' })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('button', { name: '沖縄旅行を無効にする' }))
+    await waitFor(() => expect(projects.findById(project.id)!.isActive).toBe(false))
+    expect(screen.queryByRole('region', { name: 'プロジェクトの編集' })).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: '沖縄旅行を有効にする' }))
     await waitFor(() => expect(projects.findById(project.id)!.isActive).toBe(true))
   })
 

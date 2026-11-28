@@ -16,6 +16,11 @@ export interface TreeTableNode {
   cells: string[]
   /** 名称の横に出す補足(例: 「パターン2件」)。グループは配下の件数を自動で出すため不要 */
   note?: string
+  /**
+   * 項目(葉)の有効/無効(計画Issue #322)。値があるときだけ、TreeTableの状態の列に目のボタンを出す。
+   * 切り替えられない項目(システム管理の科目)とグループは入れない
+   */
+  active?: boolean
 }
 
 export interface TreeTableCategory {

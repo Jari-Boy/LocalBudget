@@ -103,6 +103,12 @@ function pick(scope: ReturnType<typeof within>, label: string, item: string) {
 }
 
 describe('RuleMasterTab', () => {
+  it('追加ボタンは「+ 定期仕訳」と表示し、ボタンの名前は「定期仕訳を追加」のまま(科目タブと表記をそろえる。計画Issue #322)', async () => {
+    renderTab()
+
+    expect(await screen.findByRole('button', { name: '定期仕訳を追加' })).toHaveTextContent('+ 定期仕訳')
+  })
+
   it('一覧に、名称・繰り返し・金額・次回・状態が表示され、科目(借方・貸方)は表示されない', async () => {
     makeRule()
 

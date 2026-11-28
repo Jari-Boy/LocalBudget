@@ -210,3 +210,8 @@
   font-size: 8px;
   margin-left: 3px;
 }
+
+/* 無効の項目の行は、全体を薄くする(状態の列の目のボタンは ActiveStateButton。計画Issue #322) */
+.tree-table__row--inactive td {
+  opacity: 0.5;
+}

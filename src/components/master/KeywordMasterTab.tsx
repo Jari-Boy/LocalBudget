@@ -235,8 +235,9 @@ export function KeywordMasterTab({
               setDraft(NEW_DRAFT)
               setError('')
             }}
+            aria-label={t('keywordTab.add')}
           >
-            {t('keywordTab.add')}
+            {t('keywordTab.addShort')}
           </button>
           <input
             className="master-field__control"

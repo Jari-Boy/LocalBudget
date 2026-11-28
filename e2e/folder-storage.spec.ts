@@ -16,6 +16,7 @@
  * 外部依存: Playwright(実ブラウザ、ネットワークアクセスなし)。
  */
 import { test, expect, type Page } from '@playwright/test'
+import { expandAllGroups } from './masterHelpers'
 
 const FOLDER_NAME = 'e2e-sync-folder'
 const PERMISSION_KEY = 'e2e-folder-permission'
@@ -57,6 +58,7 @@ async function addAssetAccount(page: Page, name: string) {
 
 async function expectAccount(page: Page, name: string, visible = true) {
   await openFromNav(page, 'マスタ')
+  await expandAllGroups(page)
   await expect(page.getByRole('button', { name, exact: true })).toHaveCount(visible ? 1 : 0)
 }
 

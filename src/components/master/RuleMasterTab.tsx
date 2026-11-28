@@ -256,8 +256,9 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
               setArmed(false)
               setError(null)
             }}
+            aria-label={t('ruleTab.add')}
           >
-            {t('ruleTab.add')}
+            {t('ruleTab.addShort')}
           </button>
         </StickyToolbar>
         {/* 見出しは、本物の表と、ページのスクロールで固定する複製(StickyHeaderTable)で同じものを使う(計画Issue #266) */}

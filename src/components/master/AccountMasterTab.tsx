@@ -33,6 +33,7 @@ import {
 } from '../common/tree-table/treeTableModel'
 import { AccountCreateForm } from './AccountCreateForm'
 import { AccountMergePanel } from './AccountMergePanel'
+import { ActiveToggleButton } from './ActiveToggleButton'
 import { BulkSelectionPanel } from './BulkSelectionPanel'
 import { AccountReconciliationSection, type ReconciliationRepository } from './AccountReconciliationSection'
 import { AccountMappingSection, AccountRegistrationInfo } from './AccountRegistrationSections'
@@ -85,9 +86,12 @@ function withDescendants(nodes: readonly TreeTableNode[], id: string): string[] 
   return [id, ...nodes.filter((n) => n.parentId === id).flatMap((n) => withDescendants(nodes, n.id))]
 }
 
+/** 区分のサブタブの並び(左から 費用・収益・資産・負債・資本。ツリーの区分の並びとは別。計画Issue #322) */
+const CATEGORY_TAB_ORDER: readonly AccountCategory[] = ['expense', 'revenue', 'asset', 'liability', 'equity']
+
 /**
- * マスタ画面の「勘定科目」タブ(計画Issue #154)。区分(資産・負債・費用・収益・資本)の見出しの下に
- * グループと科目をツリー表で表示し、選んだ行を右パネルで編集する。画面遷移なしで、名称・所属
+ * マスタ画面の「勘定科目」タブ(計画Issue #154)。区分(費用・収益・資産・負債・資本)をサブタブで1区分ずつ切り替え、
+ * 選んだ区分のグループと科目をツリー表で表示し、選んだ行を右パネルで編集する(計画Issue #322)。画面遷移なしで、名称・所属
  * グループ・名義・並び順の変更、グループの新設、科目の新規登録(AccountCreateForm)、有効/無効の
  * 切り替え、2回押しの削除ができる。ドラッグ・複数選択・右パネルのどの方法でも、区分をまたぐ移動と
  * 循環参照は拒否される(resolveTreeMove)。システム管理の科目も名称・グループ・並び順を変更できるが、
@@ -119,6 +123,8 @@ export function AccountMasterTab({
   const [query, setQuery] = useState('')
   /** 開いている科目の登録フォーム。groupIdは、グループの右パネルの「+ 科目」で入れる所属グループ(計画Issue #257) */
   const [creating, setCreating] = useState<{ category: AccountCategory; groupId: number | null } | null>(null)
+  /** 利用者が選んだ区分のサブタブ。未選択なら、開いている科目の区分、それも無ければ資産(計画Issue #322) */
+  const [pickedCategory, setPickedCategory] = useState<AccountCategory | null>(null)
   const [armedId, setArmedId] = useState<string | null>(null)
   const [flash, setFlash] = useState('')
   const [mergeResult, setMergeResult] = useState('')
@@ -201,6 +207,14 @@ export function AccountMasterTab({
     }
   }
 
+  /** 科目の有効/無効を切り替える。右パネルのボタンと、一覧の状態の目のボタンで共通(計画Issue #322) */
+  const toggleActive = (accountId: number) =>
+    run(async () => {
+      const account = data.accounts.find((a) => a.id === accountId)!
+      if (account.isActive) await accountRepository.deactivate(account.id)
+      else await accountRepository.activate(account.id)
+    }, t('accountTab.toggleError'))
+
   const select = (id: string | null) => {
     setSelectedId(id)
     setCreating(null)
@@ -262,12 +276,63 @@ export function AccountMasterTab({
   const selectedAccount =
     selected?.kind === 'leaf' ? data.accounts.find((a) => a.id === parseNodeId(selected.id).id) : undefined
   const categoryName = (key: string) => tree.categories.find((c) => c.key === key)?.name ?? key
+  /** いま表示している区分。ここだけの行・追加ボタンを出す */
+  const activeCategory = pickedCategory ?? (selected?.category as AccountCategory | undefined) ?? 'asset'
+  const activeNodes = shownNodes.filter((n) => n.category === activeCategory)
+  /** タブに出す件数。検索中は一致した科目の数(グループは数えない) */
+  const leafCountOf = (category: string) => shownNodes.filter((n) => n.category === category && n.kind === 'leaf').length
+
+  /** 区分のタブを切り替える。編集パネル・チェック・登録フォームは、切り替える前の区分のものなので閉じる(未保存の編集は確認を通す) */
+  const pickCategory = (category: AccountCategory) =>
+    guarded(() => {
+      setPickedCategory(category)
+      setCheckedIds([])
+      select(null)
+    })
 
   return (
     <div className="master-split">
       <div className="master-split__main">
+        <div role="tablist" aria-label={t('accountTab.categoryTabs')} className="master-subtabs">
+          {CATEGORY_TAB_ORDER.map((category) => (
+            <button
+              key={category}
+              type="button"
+              role="tab"
+              aria-selected={category === activeCategory}
+              className={`master-subtabs__tab${category === activeCategory ? ' master-subtabs__tab--active' : ''}`}
+              onClick={() => pickCategory(category)}
+            >
+              {categoryName(category)}
+              <small className="master-subtabs__count">{leafCountOf(category)}</small>
+            </button>
+          ))}
+        </div>
         {/* 検索・追加ボタンの行は、スクロールしても画面の上部に固定する(計画Issue #266) */}
         <StickyToolbar className="master-actions">
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('accountTab.addGroupLabel', { category: categoryName(activeCategory) })}
+            onClick={() => guarded(() => void addGroup(activeCategory, null))}
+          >
+            {t('accountTab.addGroup')}
+          </button>
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('accountTab.addAccountLabel', { category: categoryName(activeCategory) })}
+            onClick={() =>
+              guarded(() => {
+                setSelectedId(null)
+                setCreating({ category: activeCategory, groupId: null })
+              })
+            }
+          >
+            {t('accountTab.addAccount')}
+          </button>
           <TreeSearchInput
             value={query}
             onChange={(next) => {
@@ -279,12 +344,21 @@ export function AccountMasterTab({
           />
         </StickyToolbar>
         <TreeTable
-          categories={tree.categories}
-          nodes={shownNodes}
+          // 区分は、サブタブで選んだ1つだけを出す。区分の見出し行は、タブがあるので出さない(計画Issue #322)
+          categories={tree.categories.filter((c) => c.key === activeCategory)}
+          showCategoryRows={false}
+          nodes={activeNodes}
           // 検索で絞り込んでいても、グループのチェックは絞り込み前の全ノードで配下に連動させる(計画Issue #235 E)
           cascadeNodes={tree.nodes}
           draggable={!searching}
+          // グループは閉じて始める。検索で絞り込んでいる間は、一致した行が隠れないようすべて開く(計画Issue #322)
+          defaultOpen={false}
+          expandAll={searching}
           columns={['名義', '状態']}
+          // 状態の列は、文字でなく目のボタンにして、右パネルを開かずに有効/無効を切り替えられるようにする(計画Issue #322)
+          stateColumn={1}
+          stateBusy={busy}
+          onToggleActive={(node) => void toggleActive(parseNodeId(node.id).id)}
           checkedIds={liveCheckedIds}
           selectedId={selectedId}
           onSelect={(id) => guarded(() => select(id))}
@@ -292,7 +366,8 @@ export function AccountMasterTab({
           onCheckedChange={(ids) => (topLevelIds(tree.nodes, ids).length >= 2 ? guarded(() => setCheckedIds(ids)) : setCheckedIds(ids))}
           onMove={(next) => {
             setCheckedIds([])
-            void applyMove(next)
+            // 表に渡したのは選んでいる区分の行だけなので、ほかの区分の行はそのまま足して、全体の並びに直す
+            void applyMove([...tree.nodes.filter((n) => n.category !== activeCategory), ...next])
           }}
           onMoveRejected={setError}
           // お気に入りの★(計画Issue #231 フェーズ4)。システム管理の科目は手入力の選択欄に出ないので、★は出さず、場所だけ空ける
@@ -304,33 +379,8 @@ export function AccountMasterTab({
               <FavoriteStarButton kind="account" id={id} name={node.name} />
             )
           }}
-          renderCategoryActions={(key) => (
-            <>
-              <button
-                type="button"
-                className="master-btn master-btn--small"
-                aria-label={t('accountTab.addGroupLabel', { category: categoryName(key) })}
-                onClick={() => guarded(() => void addGroup(key as AccountCategory, null))}
-              >
-                {t('accountTab.addGroup')}
-              </button>
-              <button
-                type="button"
-                className="master-btn master-btn--small"
-                aria-label={t('accountTab.addAccountLabel', { category: categoryName(key) })}
-                onClick={() =>
-                  guarded(() => {
-                    setSelectedId(null)
-                    setCreating({ category: key as AccountCategory, groupId: null })
-                  })
-                }
-              >
-                {t('accountTab.addAccount')}
-              </button>
-            </>
-          )}
         />
-        <p className="master-note">{t('accountTab.dragHint')}</p>
+        <p className="master-note">{t('accountTab.dragHintTabbed')}</p>
         {mergeResult !== '' && (
           <p role="status" className="master-flash">
             {mergeResult}
@@ -387,7 +437,11 @@ export function AccountMasterTab({
           onCreated={(account, options) => {
             // 未保存の確認の「保存して移動」で登録したときは、移動先を優先して、登録した科目を選び直さない
             if (options?.leaving) void load()
-            else void load().then(() => select(leafNodeId(account.id)))
+            else {
+              // 登録フォームで別の区分を選んだときは、登録した科目が見えるよう、その区分のタブへ移る
+              setPickedCategory(account.category)
+              void load().then(() => select(leafNodeId(account.id)))
+            }
           }}
           onCancel={() => setCreating(null)}
         />
@@ -473,13 +527,7 @@ export function AccountMasterTab({
               t('accountTab.saved'),
             )
           }}
-          onToggleActive={() =>
-            run(async () => {
-              const account = data.accounts.find((a) => a.id === parseNodeId(selected.id).id)!
-              if (account.isActive) await accountRepository.deactivate(account.id)
-              else await accountRepository.activate(account.id)
-            }, t('accountTab.toggleError'))
-          }
+          onToggleActive={() => toggleActive(parseNodeId(selected.id).id)}
           onAddSubgroup={() =>
             guarded(() => void addGroup(selected.category as AccountCategory, parseNodeId(selected.id).id))
           }
@@ -800,11 +848,7 @@ function EditPanel(props: EditPanelProps) {
             {props.armed ? t('accountTab.deleteConfirm') : t(isGroup ? 'accountTab.deleteGroup' : 'accountTab.delete')}
           </button>
         )}
-        {account && !isSystem && (
-          <button type="button" className="master-btn" disabled={busy} onClick={props.onToggleActive}>
-            {t(account.isActive ? 'accountTab.deactivate' : 'accountTab.activate')}
-          </button>
-        )}
+        {account && !isSystem && <ActiveToggleButton active={account.isActive} disabled={busy} onClick={props.onToggleActive} />}
         <span role="status" className="master-flash">
           {props.flash}
         </span>

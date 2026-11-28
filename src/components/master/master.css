@@ -612,3 +612,77 @@ label.master-btn {
 }
 
 
+
+/* 目のアイコンと文言を並べるボタン(有効にする/無効にする。計画Issue #322) */
+.master-btn--with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 無効の世帯メンバーの行は、全体を薄くする(計画Issue #322) */
+.master-table__row--inactive td {
+  opacity: 0.5;
+}
+
+/*
+ * 科目マスタの区分のサブタブ(計画Issue #322)。色は付けない。追加ボタン(枠つきの白いボタン)と見分けがつくよう、
+ * 薄い灰色の帯の中に、枠なしの低いタブを並べる切り替えの見た目にする。選んでいるタブは白地に既存のアクセントの文字で示す
+ */
+.master-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--color-border-soft);
+  /*
+   * 縦の間隔は、領域タブ・サブタブ・検索の行・表の間で、すべて8pxにそろえる。領域タブとの間は画面全体の余白(18px)を
+   * ここだけ詰める。検索の行との間は、一覧の間隔(8px)のままで足りる
+   */
+  margin-top: -10px;
+}
+
+/* 検索の行と表の間も8px(固定する行の下の余白8px+一覧の間隔8pxを、8px詰める)。固定したときの見た目は変わらない */
+.master-split__main > .sticky-toolbar {
+  margin-bottom: -8px;
+}
+
+.master-subtabs__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.master-subtabs__tab:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.master-subtabs__tab--active,
+.master-subtabs__tab--active:hover {
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgba(23, 35, 31, 0.18);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.master-subtabs__count {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.master-subtabs__tab--active .master-subtabs__count {
+  color: var(--color-accent);
+}

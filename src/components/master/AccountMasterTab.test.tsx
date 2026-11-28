@@ -12,6 +12,7 @@
  * テストで扱う。外部依存: sql.js(ネットワークアクセスなし)。
  */
 import '@testing-library/jest-dom/vitest'
+import { expandAllGroups } from '../common/tree-table/treeTestHelpers'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { saveUnsavedWarningEnabled } from '../common/unsaved-changes/unsavedWarningSetting'
@@ -100,7 +101,21 @@ function postEntry(debitId: number, creditId: number, sourceType: 'manual' | 'in
 }
 
 const panel = (name: string) => within(screen.getByRole('region', { name }))
-const open = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }))
+/**
+ * 区分のタブを選ぶ(計画Issue #322。科目は選んでいる区分の1つ分だけが表示される)。
+ * 画面が読み込まれて、タブが描画されるまで待つ
+ */
+const selectCategory = async (category: string) => fireEvent.click(await screen.findByRole('tab', { name: new RegExp(`^${category}`) }))
+
+/** 名称のボタンを押して開く。区分のタブは、見つかるまで順に切り替えて探す(科目は選んでいる区分の分だけが表示されるため) */
+const open = async (name: string) => {
+  await screen.findByRole('tablist')
+  for (const tab of screen.getAllByRole('tab')) {
+    if (screen.queryByRole('button', { name }) !== null) break
+    fireEvent.click(tab)
+  }
+  fireEvent.click(await screen.findByRole('button', { name }))
+}
 
 /** グループの選択欄(共通の選択欄)を開き、検索で絞ってから選ぶ。labelは欄の名称、scopeは操作する範囲 */
 function chooseGroup(label: string, name: string, scope: { getByRole: typeof screen.getByRole } = screen) {
@@ -111,17 +126,22 @@ function chooseGroup(label: string, name: string, scope: { getByRole: typeof scr
 }
 
 describe('AccountMasterTab', () => {
-  it('区分の見出しの下に、グループと科目がツリーで表示される', async () => {
+  it('区分のタブの下に、グループと科目がツリーで表示される', async () => {
     const group = groups.create({ name: '普通預金', category: 'asset' })
     accounts.create({ category: 'asset', name: '楽天銀行', isReconcilable: true, accountGroupId: group.id })
     accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
 
     renderTab()
 
-    expect(await screen.findByText('資産')).toBeInTheDocument()
-    expect(screen.getByText('費用')).toBeInTheDocument()
+    await expandAllGroups()
+
+    expect(await screen.findByRole('tab', { name: /^資産/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /^費用/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '普通預金' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '楽天銀行' })).toBeInTheDocument()
+    // 区分はサブタブで1つずつ表示する。食費は費用のタブにある(計画Issue #322)
+    expect(screen.queryByRole('button', { name: '食費' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /^費用/ }))
     expect(screen.getByRole('button', { name: '食費' })).toBeInTheDocument()
   })
 
@@ -129,6 +149,7 @@ describe('AccountMasterTab', () => {
     const group = groups.create({ name: '普通預金', category: 'asset' })
     accounts.create({ category: 'asset', name: '楽天銀行', isReconcilable: true, accountGroupId: group.id })
     renderTab()
+    await expandAllGroups()
 
     await open('楽天銀行')
 
@@ -251,6 +272,7 @@ describe('AccountMasterTab', () => {
       accountGroupId: bank.id,
     })
     renderTab()
+    await expandAllGroups()
     await open('楽天銀行')
 
     chooseGroup('所属グループ', '現金・電子マネー', panel('科目の編集'))
@@ -296,6 +318,7 @@ describe('AccountMasterTab', () => {
 
   it('区分の見出しの「科目を追加」で登録フォームが右パネルに開き、登録すると一覧に出る', async () => {
     renderTab()
+    await selectCategory('費用')
 
     fireEvent.click(await screen.findByRole('button', { name: '費用に科目を追加' }))
     const form = within(await screen.findByRole('form', { name: '科目を登録' }))
@@ -337,6 +360,7 @@ describe('AccountMasterTab', () => {
 
   it('資本の見出しの「科目を追加」で、区分が資本の登録フォームが開き、元入金を登録できる(計画Issue #316)', async () => {
     renderTab()
+    await selectCategory('資本')
 
     fireEvent.click(await screen.findByRole('button', { name: '資本に科目を追加' }))
     const form = within(await screen.findByRole('form', { name: '科目を登録' }))
@@ -457,6 +481,28 @@ describe('AccountMasterTab', () => {
 
     fireEvent.click(await panel('科目の編集').findByRole('button', { name: '有効にする' }))
     await waitFor(() => expect(accounts.findById(account.id)!.isActive).toBe(true))
+  })
+
+  it('一覧の状態の目のボタンで、右パネルを開かずに科目を無効にでき、押し直すと有効に戻る(計画Issue #322)', async () => {
+    const account = accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
+    renderTab()
+    await selectCategory('費用')
+
+    fireEvent.click(await screen.findByRole('button', { name: '食費を無効にする' }))
+    await waitFor(() => expect(accounts.findById(account.id)!.isActive).toBe(false))
+    expect(screen.queryByRole('region', { name: '科目の編集' })).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: '食費を有効にする' }))
+    await waitFor(() => expect(accounts.findById(account.id)!.isActive).toBe(true))
+  })
+
+  it('システム管理の科目には、一覧に目のボタンが出ない(切り替えられないため)(計画Issue #322)', async () => {
+    renderTab()
+    await selectCategory('資本')
+
+    await screen.findByRole('button', { name: '初期残高' })
+
+    expect(screen.queryByRole('button', { name: /初期残高を(無効|有効)にする/ })).not.toBeInTheDocument()
   })
 
   it('中に項目があるグループは、削除ボタンが押せず、理由が表示される', async () => {
@@ -682,6 +728,7 @@ describe('AccountMasterTab', () => {
       const cash = accounts.create({ category: 'asset', name: '現金', isReconcilable: false })
       const entry = postEntry(bus.id, cash.id)
       renderTab()
+      await selectCategory('費用')
       await screen.findByRole('button', { name: '交通費' })
       expect(screen.queryByRole('region', { name: '科目の統合' })).not.toBeInTheDocument()
 
@@ -725,6 +772,8 @@ describe('AccountMasterTab', () => {
       accounts.create({ category: 'expense', name: 'バス代', isReconcilable: null, accountGroupId: group.id })
       accounts.create({ category: 'expense', name: '電車賃', isReconcilable: null, accountGroupId: group.id })
       renderTab()
+      await selectCategory('費用')
+      await expandAllGroups()
       await open('交通')
       expect(screen.getByRole('region', { name: 'グループの編集' })).toBeInTheDocument()
 
@@ -743,6 +792,7 @@ describe('AccountMasterTab', () => {
       const train = accounts.create({ category: 'expense', name: '電車賃', isReconcilable: null, accountGroupId: traffic.id })
       const food = accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
       renderTab()
+      await selectCategory('費用')
       await screen.findByRole('button', { name: '食費' })
 
       check('交通')
@@ -763,6 +813,7 @@ describe('AccountMasterTab', () => {
       const bus = accounts.create({ category: 'expense', name: 'バス代', isReconcilable: null })
       const train = accounts.create({ category: 'expense', name: '電車賃', isReconcilable: null })
       renderTab()
+      await selectCategory('費用')
       await screen.findByRole('button', { name: 'バス代' })
       check('バス代')
       check('電車賃')
@@ -773,24 +824,12 @@ describe('AccountMasterTab', () => {
       expect(accounts.findById(train.id)!.accountGroupId).toBe(group.id)
     })
 
-    it('区分が異なる科目をチェックすると、統合できない理由が表示され、統合ボタンは出ない', async () => {
-      accounts.create({ category: 'expense', name: '交通費', isReconcilable: null })
-      accounts.create({ category: 'revenue', name: '雑収入', isReconcilable: null })
-      renderTab()
-      await screen.findByRole('button', { name: '交通費' })
-
-      check('交通費')
-      check('雑収入')
-
-      expect(mergePanel().getByText(/区分が異なる科目は統合できません/)).toBeInTheDocument()
-      expect(mergePanel().queryByRole('button', { name: '統合する' })).not.toBeInTheDocument()
-    })
-
     it('統合先の選択肢には有効な科目だけが並ぶ', async () => {
       const off = accounts.create({ category: 'expense', name: '旧交通費', isReconcilable: null })
       accounts.create({ category: 'expense', name: 'バス代', isReconcilable: null })
       accounts.deactivate(off.id)
       renderTab()
+      await selectCategory('費用')
       await screen.findByRole('button', { name: 'バス代' })
 
       check('旧交通費')
@@ -810,6 +849,7 @@ describe('AccountMasterTab', () => {
       const cash = accounts.create({ category: 'asset', name: '現金', isReconcilable: false })
       postEntry(bus.id, cash.id)
       renderTab()
+      await selectCategory('費用')
       await screen.findByRole('button', { name: '交通費' })
       check('交通費')
       check('バス代')
@@ -888,11 +928,11 @@ describe('AccountMasterTab 未保存の編集の警告(計画Issue #190)', () =>
 
   it('名義だけを変えて未保存のときも、別の行を選ぶと確認が出る', async () => {
     accounts.create({ category: 'asset', name: '楽天銀行', isReconcilable: true })
-    accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
+    accounts.create({ category: 'asset', name: '現金', isReconcilable: false })
     renderTab()
     await open('楽天銀行')
     chooseMember('名義', '夫', panel('科目の編集'))
-    await open('食費')
+    await open('現金')
     expect(dialog()).toBeInTheDocument()
   })
 
@@ -920,6 +960,7 @@ describe('AccountMasterTab 未保存の編集の警告(計画Issue #190)', () =>
   it('新規登録フォームに名称を入力したまま別の行を選ぶと確認が出て、「保存して移動」で登録してから移る', async () => {
     accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
     renderTab()
+    await selectCategory('費用')
     fireEvent.click(await screen.findByRole('button', { name: '費用に科目を追加' }))
     fireEvent.change(screen.getByLabelText('名称'), { target: { value: '光熱費' } })
     await open('食費')
@@ -932,6 +973,7 @@ describe('AccountMasterTab 未保存の編集の警告(計画Issue #190)', () =>
   it('新規登録フォームを開いただけ(何も入力していない)ときは、別の行を選んでも確認は出ない', async () => {
     accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
     renderTab()
+    await selectCategory('費用')
     fireEvent.click(await screen.findByRole('button', { name: '費用に科目を追加' }))
     await open('食費')
     expect(dialog()).not.toBeInTheDocument()
@@ -1218,11 +1260,14 @@ describe('AccountMasterTab: 残高の照合欄(計画Issue #205)', () => {
     accounts.create({ category: 'asset', name: '楽天銀行', isReconcilable: true, accountGroupId: group.id })
     accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
     renderTab()
-    await screen.findByRole('button', { name: '食費' })
+    // グループは閉じて始まるので、楽天銀行は検索で一致したときに開いて見える(計画Issue #322)
+    await screen.findByRole('button', { name: '普通預金' })
+    expect(screen.queryByRole('button', { name: '楽天銀行' })).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('科目を検索'), { target: { value: '楽天' } })
 
-    expect(screen.queryByRole('button', { name: '食費' })).not.toBeInTheDocument()
+    // 一致しない区分のタブは0件になる(食費は費用のタブにあり、一致しない)
+    expect(screen.getByRole('tab', { name: '費用0' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '楽天銀行' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '普通預金' })).toBeInTheDocument()
   })

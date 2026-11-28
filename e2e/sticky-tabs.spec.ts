@@ -6,6 +6,7 @@
  * 外部依存: Playwright(実ブラウザ、ネットワークアクセスなし)。
  */
 import { test, expect, type Page } from '@playwright/test'
+import { showExpenseAccounts } from './masterHelpers'
 
 async function open(page: Page) {
   await page.setViewportSize({ width: 1400, height: 720 })
@@ -67,6 +68,7 @@ test.describe('各画面のタブ・絞り込み欄の上部固定', () => {
   test('マスタ: 右の編集パネルは、固定したタブの行に覆われず、その下に追従する', async ({ page }) => {
     await open(page)
     await page.getByRole('link', { name: 'マスタ', exact: true }).click()
+    await showExpenseAccounts(page)
     await page.getByRole('button', { name: '食費', exact: true }).click()
     const panel = page.locator('.master-split > .master-panel')
     await expect(panel).toBeVisible()
@@ -131,6 +133,7 @@ test.describe('各画面のタブ・絞り込み欄の上部固定', () => {
   test('マスタ(科目): 検索・追加の行と表の見出しが、スクロールしても、固定したタブの行の下に順に固定される。列は行とずれない', async ({ page }) => {
     await open(page)
     await page.getByRole('link', { name: 'マスタ', exact: true }).click()
+    await showExpenseAccounts(page)
     await expect(page.getByRole('button', { name: '食費', exact: true })).toBeVisible()
     const floating = page.locator('.floating-table-header')
     await expect(floating).toHaveAttribute('data-stuck', 'false')

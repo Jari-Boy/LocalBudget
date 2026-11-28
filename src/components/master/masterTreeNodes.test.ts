@@ -125,6 +125,24 @@ describe('buildAccountTree', () => {
     expect(cells(4)).toEqual(['全員', '無効'])
   })
 
+  it('科目の有効/無効は、システム管理でない科目のactiveに入れる(システム管理は切り替えられないので入れない)。グループには入れない', () => {
+    const { nodes } = buildAccountTree({
+      groups: [accountGroup({ id: 1, name: 'G', category: 'asset' })],
+      accounts: [
+        account({ id: 1, name: '現金', category: 'asset' }),
+        account({ id: 2, name: '旧口座', category: 'asset', isActive: false }),
+        account({ id: 3, name: '初期残高', category: 'equity', isSystemManaged: true }),
+      ],
+      memberNameById: new Map(),
+    })
+    const active = (nodeId: string) => nodes.find((n) => n.id === nodeId)!.active
+
+    expect(active(leafNodeId(1))).toBe(true)
+    expect(active(leafNodeId(2))).toBe(false)
+    expect(active(leafNodeId(3))).toBeUndefined()
+    expect(active(groupNodeId(1))).toBeUndefined()
+  })
+
   it('グループの列は空で、DBの現在の並び順をノードidごとに返す', () => {
     const { nodes, sortOrders } = buildAccountTree({
       groups: [accountGroup({ id: 1, name: 'G', category: 'asset', sortOrder: 4 })],

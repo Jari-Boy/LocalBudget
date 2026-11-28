@@ -9,6 +9,7 @@ import { TreeCardList, type TreeCardContent } from '../common/tree-table/TreeCar
 import { TreeTable } from '../common/tree-table/TreeTable'
 import { TreeSearchInput } from '../common/tree-table/TreeSearchInput'
 import { filterTreeNodes } from '../common/tree-table/filterTreeNodes'
+import { ActiveToggleButton } from './ActiveToggleButton'
 import { BulkSelectionPanel } from './BulkSelectionPanel'
 import { CATEGORY_ID_PREFIX, resolveTreeMove, topLevelIds, type TreeTableNode } from '../common/tree-table/treeTableModel'
 import { GroupNodeSelect } from './GroupNodeSelect'
@@ -189,11 +190,24 @@ export function GroupedMasterTab({
       <div className="master-split__main">
         {/* 検索・追加ボタンの行は、スクロールしても画面の上部に固定する(計画Issue #266) */}
         <StickyToolbar className="master-actions">
-          <button type="button" className="master-btn" disabled={busy} onClick={() => createFromSelection('group')}>
-            {t('groupedTab.addGroup')}
+          {/* 表示は「+ 〇〇」で科目タブとそろえ、ボタンの名前は「〇〇を追加」のままにする(計画Issue #322) */}
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('groupedTab.addGroup')}
+            onClick={() => createFromSelection('group')}
+          >
+            {t('groupedTab.addGroupShort')}
           </button>
-          <button type="button" className="master-btn" disabled={busy} onClick={() => createFromSelection('leaf')}>
-            {t('groupedTab.addLeaf', { leaf: leafLabel })}
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('groupedTab.addLeaf', { leaf: leafLabel })}
+            onClick={() => createFromSelection('leaf')}
+          >
+            {t('groupedTab.addLeafShort', { leaf: leafLabel })}
           </button>
           {renderCard === undefined && (
             <TreeSearchInput
@@ -225,6 +239,16 @@ export function GroupedMasterTab({
             cascadeNodes={tree.nodes}
             columns={columns}
             draggable={!searching}
+            // グループは閉じて始める。検索で絞り込んでいる間は、一致した行が隠れないようすべて開く(計画Issue #322)
+            defaultOpen={false}
+            expandAll={searching}
+            // 状態の列は、文字でなく目のボタンにして、右パネルを開かずに有効/無効を切り替えられるようにする(計画Issue #322)
+            stateColumn={columns.indexOf('状態') >= 0 ? columns.indexOf('状態') : undefined}
+            stateBusy={busy}
+            onToggleActive={(node) => {
+              const leafId = parseNodeId(node.id).id
+              void run(() => actions.setLeafActive(leafId, !isLeafActive(leafId)), t('accountTab.toggleError'))
+            }}
             checkedIds={liveCheckedIds}
             selectedId={selectedId}
             onSelect={(id) => guarded(() => select(id))}
@@ -480,9 +504,7 @@ function NodePanel(props: NodePanelProps) {
           {props.armed ? t('accountTab.deleteConfirm') : t(isGroup ? 'accountTab.deleteGroup' : 'accountTab.delete')}
         </button>
         {!isGroup && (
-          <button type="button" className="master-btn" disabled={busy} onClick={props.onToggleActive}>
-            {t(props.isActive ? 'accountTab.deactivate' : 'accountTab.activate')}
-          </button>
+          <ActiveToggleButton active={props.isActive} disabled={busy} onClick={props.onToggleActive} />
         )}
         <span role="status" className="master-flash">
           {props.flash}

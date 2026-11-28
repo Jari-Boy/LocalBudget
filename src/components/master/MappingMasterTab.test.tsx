@@ -93,6 +93,12 @@ function loadCsv(content: string) {
 }
 
 describe('MappingMasterTab', () => {
+  it('新規作成のボタンは「+ CSVから新規作成」と表示する(科目タブと表記をそろえる。計画Issue #322)', async () => {
+    renderTab()
+
+    expect(await screen.findByText('+ CSVから新規作成')).toBeInTheDocument()
+  })
+
   it('一覧に、表示名・対応する科目・明細の種類が表示される', async () => {
     makeMapping()
     makeMapping({ label: '楽天銀行', formatGroupId: '楽天銀行', isSettled: null, accountIds: [] })

@@ -66,6 +66,12 @@ const dataRows = () => screen.getAllByRole('row').filter((row) => within(row).qu
 const patternsInOrder = () => dataRows().map((row) => within(row).getAllByRole('button')[0].textContent)
 
 describe('KeywordMasterTab', () => {
+  it('追加ボタンは「+ キーワード」と表示し、ボタンの名前は「キーワードを追加」のまま(科目タブと表記をそろえる。計画Issue #322)', async () => {
+    renderTab()
+
+    expect(await screen.findByRole('button', { name: 'キーワードを追加' })).toHaveTextContent('+ キーワード')
+  })
+
   it('登録済みのルールを、キーワード・取引先・相手科目の列で一覧し、既定はキーワードの昇順', async () => {
     rules.create({ pattern: 'VISA', accountId: cashId })
     rules.create({ pattern: 'AEON', counterpartyId: aeonId })

@@ -17,6 +17,8 @@ import { TreeSearchInput } from '../common/tree-table/TreeSearchInput'
 import { matchesSearch } from '../common/tree-table/filterTreeNodes'
 import { uniqueName } from './uniqueName'
 import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
+import { ActiveStateButton } from '../common/active-state/ActiveStateButton'
+import { ActiveToggleButton } from './ActiveToggleButton'
 import { StickyToolbar } from '../common/sticky/StickyToolbar'
 import './master.css'
 
@@ -144,6 +146,13 @@ export function MemberMasterTab({
       select(created.id)
     }, t('accountTab.createError'))
 
+  /** 世帯メンバーの有効/無効を切り替える。右パネルのボタンと、一覧の状態の目のボタンで共通(計画Issue #322) */
+  const toggleActive = (member: HouseholdMember) =>
+    run(
+      () => (member.isActive ? householdMemberRepository.deactivate(member.id) : householdMemberRepository.activate(member.id)),
+      t('accountTab.toggleError'),
+    )
+
   const selected = data.members.find((m) => m.id === selectedId)
   const typeText = (m: HouseholdMember) =>
     m.isGroup
@@ -155,11 +164,24 @@ export function MemberMasterTab({
       <div className="master-split__main">
         {/* 検索・追加ボタンの行は、スクロールしても画面の上部に固定する(計画Issue #266) */}
         <StickyToolbar className="master-actions">
-          <button type="button" className="master-btn" disabled={busy} onClick={() => guarded(() => void add(false))}>
-            {t('memberTab.addMember')}
+          {/* 表示は「+ 〇〇」で科目タブとそろえ、ボタンの名前は「〇〇を追加」のままにする(計画Issue #322) */}
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('memberTab.addMember')}
+            onClick={() => guarded(() => void add(false))}
+          >
+            {t('memberTab.addMemberShort')}
           </button>
-          <button type="button" className="master-btn" disabled={busy} onClick={() => guarded(() => void add(true))}>
-            {t('memberTab.addGroup')}
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('memberTab.addGroup')}
+            onClick={() => guarded(() => void add(true))}
+          >
+            {t('memberTab.addGroupShort')}
           </button>
           <TreeSearchInput value={query} onChange={setQuery} leafLabel={t('memberTab.searchLeaf')} />
         </StickyToolbar>
@@ -179,7 +201,12 @@ export function MemberMasterTab({
         >
           <tbody>
             {data.members.filter((m) => matchesSearch(query, m.name, typeText(m))).map((m) => (
-              <tr key={m.id} className={m.id === selectedId ? 'master-table__row--selected' : undefined}>
+              <tr
+                key={m.id}
+                className={[m.id === selectedId ? 'master-table__row--selected' : '', m.isActive ? '' : 'master-table__row--inactive']
+                  .filter(Boolean)
+                  .join(' ') || undefined}
+              >
                 <td>
                   <button
                     type="button"
@@ -191,7 +218,9 @@ export function MemberMasterTab({
                   </button>
                 </td>
                 <td>{typeText(m)}</td>
-                <td>{m.isActive ? t('memberTab.active') : t('memberTab.inactive')}</td>
+                <td>
+                  <ActiveStateButton name={m.name} active={m.isActive} disabled={busy} onClick={() => void toggleActive(m)} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -226,12 +255,7 @@ export function MemberMasterTab({
               t('accountTab.saveError'),
             )
           }
-          onToggleActive={() =>
-            run(
-              () => (selected.isActive ? householdMemberRepository.deactivate(selected.id) : householdMemberRepository.activate(selected.id)),
-              t('accountTab.toggleError'),
-            )
-          }
+          onToggleActive={() => toggleActive(selected)}
           onDelete={() => {
             if (!armed) {
               setArmed(true)
@@ -339,9 +363,7 @@ function MemberPanel(props: MemberPanelProps) {
         >
           {props.armed ? t('accountTab.deleteConfirm') : t('accountTab.delete')}
         </button>
-        <button type="button" className="master-btn" disabled={busy} onClick={props.onToggleActive}>
-          {t(member.isActive ? 'accountTab.deactivate' : 'accountTab.activate')}
-        </button>
+        <ActiveToggleButton active={member.isActive} disabled={busy} onClick={props.onToggleActive} />
         <span role="status" className="master-flash">
           {props.flash}
         </span>
