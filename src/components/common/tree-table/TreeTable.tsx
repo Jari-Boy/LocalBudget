@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useEscapeToClear } from '../range-selection/useEscapeToClear'
 import { useRangeSelection } from '../range-selection/useRangeSelection'
+import { ActiveStateButton } from '../active-state/ActiveStateButton'
 import { TreeContextMenu, type TreeContextMenuSection } from './TreeContextMenu'
 import { ancestorIdsOf, groupIdsOf, resolveCollapsedIds, setGroupsOpen, subtreeGroupIds } from './treeOpenModel'
 import {
@@ -62,6 +63,14 @@ export interface TreeTableProps {
   defaultOpen?: boolean
   /** trueの間は、すべてのグループを開く(検索で絞り込んでいる間など)。操作した開閉は、falseに戻したあとも残る */
   expandAll?: boolean
+  /**
+   * 状態の列(columnsの番号)。渡すと、node.activeがある項目の行は、この列に文字でなく目のボタン(有効=目、無効=斜線の目)を出し、
+   * 押すとonToggleActiveを呼ぶ。activeが無い行(システム管理の科目など)は文字のまま。無効の行は薄く表示する(計画Issue #322)
+   */
+  stateColumn?: number
+  onToggleActive?: (node: TreeTableNode) => void
+  /** trueの間は、目のボタンを押せない(保存中の二重操作を防ぐ) */
+  stateBusy?: boolean
 }
 
 /**
@@ -92,6 +101,9 @@ export function TreeTable({
   renderLeafLeading,
   defaultOpen = true,
   expandAll = false,
+  stateColumn,
+  onToggleActive,
+  stateBusy = false,
 }: TreeTableProps) {
   /** 初期の開閉(defaultOpen)と違うグループのid。初期が閉じなら「開いているグループ」、開きなら「閉じているグループ」 */
   const [toggledIds, setToggledIds] = useState<ReadonlySet<string>>(new Set())
@@ -245,11 +257,11 @@ export function TreeTable({
               <tr
                 key={node.id}
                 draggable={draggable}
-                className={`tree-table__row${isSelected ? ' tree-table__row--selected' : ''}${dimmedIds?.includes(node.id) ? ' tree-table__row--dragging' : ''}`}
+                className={`tree-table__row${isSelected ? ' tree-table__row--selected' : ''}${dimmedIds?.includes(node.id) ? ' tree-table__row--dragging' : ''}${node.active === false ? ' tree-table__row--inactive' : ''}`}
                 aria-current={isSelected ? 'true' : undefined}
                 // チェックが1件でもあるとき(と Ctrl/Cmd を押したとき)は、行のどこを押しても、右パネルを開かずチェックの操作にする。
                 // 行の操作である開閉ボタンと、名称の左に差し込まれた操作(お気に入りの★など)は除く(計画Issue #235 D)
-                {...range.selectingRowProps(node.id, { ignore: '.tree-table__toggle, .tree-table__leading' })}
+                {...range.selectingRowProps(node.id, { ignore: '.tree-table__toggle, .tree-table__leading, .active-state' })}
                 data-drop-zone={dragOver?.id === node.id ? dragOver.zone : undefined}
                 onDragStart={(event) => handleDragStart(event, node.id)}
                 onDragOver={(event) => handleNodeDragOver(event, node)}
@@ -299,7 +311,18 @@ export function TreeTable({
                   </div>
                 </td>
                 {columns.map((column, index) => (
-                  <td key={column}>{node.cells[index] ?? ''}</td>
+                  <td key={column}>
+                    {index === stateColumn && node.active !== undefined && onToggleActive !== undefined ? (
+                      <ActiveStateButton
+                        name={node.name}
+                        active={node.active}
+                        disabled={stateBusy}
+                        onClick={() => onToggleActive(node)}
+                      />
+                    ) : (
+                      (node.cells[index] ?? '')
+                    )}
+                  </td>
                 ))}
               </tr>
             )

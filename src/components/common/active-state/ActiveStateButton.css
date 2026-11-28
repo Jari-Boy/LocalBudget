@@ -1,0 +1,31 @@
+/* 状態の列の有効/無効の目のボタン(計画Issue #322)。有効は目、無効は斜線の目 */
+.active-state {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.active-state svg {
+  width: 18px;
+  height: 18px;
+}
+
+.active-state:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.active-state:disabled {
+  cursor: default;
+}
+
+.active-state--off {
+  color: var(--color-text-muted);
+}

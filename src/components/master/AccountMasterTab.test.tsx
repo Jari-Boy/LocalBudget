@@ -464,6 +464,26 @@ describe('AccountMasterTab', () => {
     await waitFor(() => expect(accounts.findById(account.id)!.isActive).toBe(true))
   })
 
+  it('一覧の状態の目のボタンで、右パネルを開かずに科目を無効にでき、押し直すと有効に戻る(計画Issue #322)', async () => {
+    const account = accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('button', { name: '食費を無効にする' }))
+    await waitFor(() => expect(accounts.findById(account.id)!.isActive).toBe(false))
+    expect(screen.queryByRole('region', { name: '科目の編集' })).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: '食費を有効にする' }))
+    await waitFor(() => expect(accounts.findById(account.id)!.isActive).toBe(true))
+  })
+
+  it('システム管理の科目には、一覧に目のボタンが出ない(切り替えられないため)(計画Issue #322)', async () => {
+    renderTab()
+
+    await screen.findByRole('button', { name: '初期残高' })
+
+    expect(screen.queryByRole('button', { name: /初期残高を(無効|有効)にする/ })).not.toBeInTheDocument()
+  })
+
   it('中に項目があるグループは、削除ボタンが押せず、理由が表示される', async () => {
     const group = groups.create({ name: '普通預金', category: 'asset' })
     accounts.create({ category: 'asset', name: '楽天銀行', isReconcilable: true, accountGroupId: group.id })

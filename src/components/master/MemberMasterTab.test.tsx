@@ -90,7 +90,20 @@ describe('MemberMasterTab', () => {
     expect(within(row).getByText('グループ(夫・妻)')).toBeInTheDocument()
     const personRow = screen.getByRole('button', { name: '夫' }).closest('tr')!
     expect(within(personRow).getByText('個人')).toBeInTheDocument()
-    expect(within(personRow).getByText('有効')).toBeInTheDocument()
+    // 状態の列は、文字でなく目のボタン(有効なら「無効にする」)で表す(計画Issue #322)
+    expect(within(personRow).getByRole('button', { name: '夫を無効にする' })).toBeInTheDocument()
+  })
+
+  it('一覧の状態の目のボタンで、右パネルを開かずに無効にでき、押し直すと有効に戻る(計画Issue #322)', async () => {
+    const husband = members.create({ name: '夫' })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('button', { name: '夫を無効にする' }))
+    await waitFor(() => expect(members.findById(husband.id)!.isActive).toBe(false))
+    expect(screen.queryByRole('region', { name: '世帯メンバーの編集' })).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: '夫を有効にする' }))
+    await waitFor(() => expect(members.findById(husband.id)!.isActive).toBe(true))
   })
 
   it('「世帯メンバーを追加」で個人が、「グループを追加」でグループが作られ、編集パネルが開く', async () => {

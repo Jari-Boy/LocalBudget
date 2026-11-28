@@ -33,6 +33,7 @@ import {
 } from '../common/tree-table/treeTableModel'
 import { AccountCreateForm } from './AccountCreateForm'
 import { AccountMergePanel } from './AccountMergePanel'
+import { ActiveToggleButton } from './ActiveToggleButton'
 import { BulkSelectionPanel } from './BulkSelectionPanel'
 import { AccountReconciliationSection, type ReconciliationRepository } from './AccountReconciliationSection'
 import { AccountMappingSection, AccountRegistrationInfo } from './AccountRegistrationSections'
@@ -201,6 +202,14 @@ export function AccountMasterTab({
     }
   }
 
+  /** 科目の有効/無効を切り替える。右パネルのボタンと、一覧の状態の目のボタンで共通(計画Issue #322) */
+  const toggleActive = (accountId: number) =>
+    run(async () => {
+      const account = data.accounts.find((a) => a.id === accountId)!
+      if (account.isActive) await accountRepository.deactivate(account.id)
+      else await accountRepository.activate(account.id)
+    }, t('accountTab.toggleError'))
+
   const select = (id: string | null) => {
     setSelectedId(id)
     setCreating(null)
@@ -288,6 +297,10 @@ export function AccountMasterTab({
           defaultOpen={false}
           expandAll={searching}
           columns={['名義', '状態']}
+          // 状態の列は、文字でなく目のボタンにして、右パネルを開かずに有効/無効を切り替えられるようにする(計画Issue #322)
+          stateColumn={1}
+          stateBusy={busy}
+          onToggleActive={(node) => void toggleActive(parseNodeId(node.id).id)}
           checkedIds={liveCheckedIds}
           selectedId={selectedId}
           onSelect={(id) => guarded(() => select(id))}
@@ -476,13 +489,7 @@ export function AccountMasterTab({
               t('accountTab.saved'),
             )
           }}
-          onToggleActive={() =>
-            run(async () => {
-              const account = data.accounts.find((a) => a.id === parseNodeId(selected.id).id)!
-              if (account.isActive) await accountRepository.deactivate(account.id)
-              else await accountRepository.activate(account.id)
-            }, t('accountTab.toggleError'))
-          }
+          onToggleActive={() => toggleActive(parseNodeId(selected.id).id)}
           onAddSubgroup={() =>
             guarded(() => void addGroup(selected.category as AccountCategory, parseNodeId(selected.id).id))
           }
@@ -803,11 +810,7 @@ function EditPanel(props: EditPanelProps) {
             {props.armed ? t('accountTab.deleteConfirm') : t(isGroup ? 'accountTab.deleteGroup' : 'accountTab.delete')}
           </button>
         )}
-        {account && !isSystem && (
-          <button type="button" className="master-btn" disabled={busy} onClick={props.onToggleActive}>
-            {t(account.isActive ? 'accountTab.deactivate' : 'accountTab.activate')}
-          </button>
-        )}
+        {account && !isSystem && <ActiveToggleButton active={account.isActive} disabled={busy} onClick={props.onToggleActive} />}
         <span role="status" className="master-flash">
           {props.flash}
         </span>

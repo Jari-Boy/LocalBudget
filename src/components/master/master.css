@@ -612,3 +612,15 @@ label.master-btn {
 }
 
 
+
+/* 目のアイコンと文言を並べるボタン(有効にする/無効にする。計画Issue #322) */
+.master-btn--with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 無効の世帯メンバーの行は、全体を薄くする(計画Issue #322) */
+.master-table__row--inactive td {
+  opacity: 0.5;
+}

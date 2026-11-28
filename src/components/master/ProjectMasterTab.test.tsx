@@ -310,6 +310,18 @@ describe('ProjectMasterTab', () => {
     await waitFor(() => expect(projects.findById(project.id)!.isActive).toBe(true))
   })
 
+  it('一覧の状態の目のボタンで、右パネルを開かずにプロジェクトを無効にでき、押し直すと有効に戻る(計画Issue #322)', async () => {
+    const project = projects.create({ name: '沖縄旅行' })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('button', { name: '沖縄旅行を無効にする' }))
+    await waitFor(() => expect(projects.findById(project.id)!.isActive).toBe(false))
+    expect(screen.queryByRole('region', { name: 'プロジェクトの編集' })).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: '沖縄旅行を有効にする' }))
+    await waitFor(() => expect(projects.findById(project.id)!.isActive).toBe(true))
+  })
+
   it('中にプロジェクトがあるグループは削除できず、空のグループは2回押しで削除される', async () => {
     const full = groups.create({ name: '旅行' })
     projects.create({ name: '沖縄旅行', projectGroupId: full.id })
