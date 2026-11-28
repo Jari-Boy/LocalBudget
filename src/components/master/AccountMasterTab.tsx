@@ -314,21 +314,19 @@ export function AccountMasterTab({
               >
                 {t('accountTab.addGroup')}
               </button>
-              {key !== 'equity' && (
-                <button
-                  type="button"
-                  className="master-btn master-btn--small"
-                  aria-label={t('accountTab.addAccountLabel', { category: categoryName(key) })}
-                  onClick={() =>
-                    guarded(() => {
-                      setSelectedId(null)
-                      setCreating({ category: key as AccountCategory, groupId: null })
-                    })
-                  }
-                >
-                  {t('accountTab.addAccount')}
-                </button>
-              )}
+              <button
+                type="button"
+                className="master-btn master-btn--small"
+                aria-label={t('accountTab.addAccountLabel', { category: categoryName(key) })}
+                onClick={() =>
+                  guarded(() => {
+                    setSelectedId(null)
+                    setCreating({ category: key as AccountCategory, groupId: null })
+                  })
+                }
+              >
+                {t('accountTab.addAccount')}
+              </button>
             </>
           )}
         />
@@ -744,11 +742,9 @@ function EditPanel(props: EditPanelProps) {
           <button type="button" className="master-btn" disabled={busy} onClick={props.onAddSubgroup}>
             {t('accountTab.addSubgroup')}
           </button>
-          {node.category !== 'equity' && (
-            <button type="button" className="master-btn" disabled={busy} onClick={props.onAddAccount}>
-              {t('accountTab.addAccount')}
-            </button>
-          )}
+          <button type="button" className="master-btn" disabled={busy} onClick={props.onAddAccount}>
+            {t('accountTab.addAccount')}
+          </button>
         </div>
       )}
 

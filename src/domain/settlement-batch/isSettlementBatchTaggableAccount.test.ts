@@ -25,6 +25,10 @@ describe('isSettlementBatchTaggableAccount', () => {
     expect(isSettlementBatchTaggableAccount({ category: 'equity', isSystemManaged: true })).toBe(false)
   })
 
+  it('利用者が作った資本(equity)科目(元入金等)はfalseを返す(計画Issue #316)', () => {
+    expect(isSettlementBatchTaggableAccount({ category: 'equity', isSystemManaged: false })).toBe(false)
+  })
+
   it('収益・費用科目はfalseを返す', () => {
     expect(isSettlementBatchTaggableAccount({ category: 'expense', isSystemManaged: false })).toBe(false)
     expect(isSettlementBatchTaggableAccount({ category: 'revenue', isSystemManaged: false })).toBe(false)

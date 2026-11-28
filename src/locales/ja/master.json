@@ -127,6 +127,7 @@
     "categoryLiability": "負債",
     "categoryRevenue": "収益",
     "categoryExpense": "費用",
+    "categoryEquity": "資本",
     "name": "名称",
     "group": "所属グループ",
     "groupNone": "グループなし",

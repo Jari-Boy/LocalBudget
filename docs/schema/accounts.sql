@@ -63,13 +63,11 @@ BEGIN
   SELECT RAISE(ABORT, 'category cannot be changed');
 END;
 
--- equity区分の新規作成はシステム管理科目のみ許可(ユーザーによる新規作成を禁止)
-CREATE TRIGGER prevent_user_created_equity_account
-BEFORE INSERT ON accounts
-WHEN NEW.category = 'equity' AND NEW.is_system_managed = FALSE
-BEGIN
-  SELECT RAISE(ABORT, 'equity accounts can only be system-managed');
-END;
+-- equity区分も、ユーザーが新規作成できる(is_system_managed = FALSEで作れる)。
+-- 以前は、決算振替をしない設計のため資本科目の新設を禁止するトリガー
+-- (prevent_user_created_equity_account)を置いていたが、元入金・出資金などの元手を「初期残高」とは別に
+-- 管理したいという要望で、スキーマv13(計画Issue #316)で取り除いた。システム管理のequity科目(初期残高)の
+-- 保護は、is_system_managedの更新・削除を拒否する下のトリガー群が引き続き担う。
 
 -- 仕訳・予算・定期取引ルールが紐づく科目の物理削除を禁止
 -- (budgets.account_id・recurring_transaction_rule_lines.account_id は

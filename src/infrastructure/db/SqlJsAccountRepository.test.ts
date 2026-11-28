@@ -409,16 +409,26 @@ describe('システム管理科目のグループ・並び順の変更(計画Iss
   })
 })
 
-describe('equity区分のライフサイクルルール(prevent_user_created_equity_account)', () => {
-  it('ユーザーが作成したequity科目(is_system_managed = false)は拒否される', () => {
-    expect(() =>
-      repository.create({
-        category: 'equity',
-        name: 'ユーザーが作った純資産科目',
-        isReconcilable: null,
-        isSystemManaged: false,
-      }),
-    ).toThrow()
+describe('equity区分のライフサイクルルール(計画Issue #316でユーザーの新設を許可)', () => {
+  it('ユーザーが作成したequity科目(is_system_managed = false)を作成できる', () => {
+    const created = repository.create({
+      category: 'equity',
+      name: '元入金',
+      isReconcilable: null,
+      isSystemManaged: false,
+    })
+
+    expect(created.category).toBe('equity')
+    expect(created.isSystemManaged).toBe(false)
+  })
+
+  it('ユーザーが作成したequity科目は、システム管理科目と違い、非アクティブ化と削除ができる', () => {
+    const created = repository.create({ category: 'equity', name: '出資金', isReconcilable: null })
+
+    repository.deactivate(created.id)
+    repository.delete(created.id)
+
+    expect(repository.findById(created.id)).toBeNull()
   })
 
   it('システム管理のequity科目は作成できる', () => {

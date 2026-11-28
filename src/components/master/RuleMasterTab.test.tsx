@@ -542,6 +542,18 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     expect(await column(form, '借方').findByLabelText('光熱費の金額')).toBeInTheDocument()
   })
 
+  it('定期仕訳の行から開く科目の登録フォームでは、区分に「資本」を出さない(計画Issue #316。この画面の科目の選択欄は資本を出さない)', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
+    const form = panel('定期仕訳の追加')
+
+    fireEvent.click(column(form, '借方').getByRole('button', { name: /^科目/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ }))
+
+    const options = within(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['資産', '負債', '収益', '費用'])
+  })
+
   it('金額の初期値を「回ごとの金額表」にすると、金額表の編集欄と生成補助が出る', async () => {
     makeRule()
     renderTab()

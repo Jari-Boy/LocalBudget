@@ -39,6 +39,7 @@ import {
 } from './recurringRuleForm'
 import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
 import { AccountCreateForm } from './AccountCreateForm'
+import { NO_EQUITY_CATEGORIES } from './accountCreateCategories'
 import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
 import { RuleEditForm, type RuleStatus } from './RuleEditForm'
 import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
@@ -424,6 +425,7 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
               groups={data.accountGroups}
               householdMembers={data.members}
               initialCategory="expense"
+              categories={NO_EQUITY_CATEGORIES}
               today={today}
               onCreateGroup={async (input) => {
                 const created = await Promise.resolve(accountGroupRepository.create(input))

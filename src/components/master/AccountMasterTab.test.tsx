@@ -335,12 +335,33 @@ describe('AccountMasterTab', () => {
     expect(form.queryByRole('button', { name: '所属グループ: 現金・電子マネー' })).not.toBeInTheDocument()
   })
 
-  it('資本の見出しには「科目を追加」が無い', async () => {
+  it('資本の見出しの「科目を追加」で、区分が資本の登録フォームが開き、元入金を登録できる(計画Issue #316)', async () => {
     renderTab()
 
-    await screen.findByText('資本')
+    fireEvent.click(await screen.findByRole('button', { name: '資本に科目を追加' }))
+    const form = within(await screen.findByRole('form', { name: '科目を登録' }))
+    expect(form.getByLabelText('区分')).toHaveDisplayValue('資本')
+    expect(form.queryByLabelText('外部明細(CSV)はありますか?')).not.toBeInTheDocument()
+    fireEvent.change(form.getByLabelText('名称'), { target: { value: '元入金' } })
+    fireEvent.click(form.getByRole('button', { name: '登録' }))
 
-    expect(screen.queryByRole('button', { name: '資本に科目を追加' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '元入金' })).toBeInTheDocument()
+    expect(accounts.findAll().find((a) => a.name === '元入金')).toMatchObject({ category: 'equity', isSystemManaged: false })
+  })
+
+  it('資本のグループの右パネルにも「+ 科目」があり、押すとそのグループが所属グループに入る(計画Issue #316)', async () => {
+    const capital = groups.create({ name: '元手', category: 'equity' })
+    renderTab()
+    await open('元手')
+
+    fireEvent.click(panel('グループの編集').getByRole('button', { name: '+ 科目' }))
+    const form = within(await screen.findByRole('form', { name: '科目を登録' }))
+    expect(form.getByRole('button', { name: '所属グループ: 元手' })).toBeInTheDocument()
+    fireEvent.change(form.getByLabelText('名称'), { target: { value: '出資金' } })
+    fireEvent.click(form.getByRole('button', { name: '登録' }))
+
+    await waitFor(() => expect(accounts.findAll().some((a) => a.name === '出資金')).toBe(true))
+    expect(accounts.findAll().find((a) => a.name === '出資金')!.accountGroupId).toBe(capital.id)
   })
 
   it('使われていない科目は、「削除」を2回押すと削除される', async () => {

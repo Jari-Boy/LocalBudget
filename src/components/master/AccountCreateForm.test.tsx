@@ -11,6 +11,7 @@
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Database } from 'sql.js'
 import { I18nextProvider } from 'react-i18next'
@@ -50,7 +51,11 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-function renderForm(initialCategory: AccountCategory = 'asset', callbacks: { onCreated?: () => void } = {}) {
+function renderForm(
+  initialCategory: AccountCategory = 'asset',
+  callbacks: { onCreated?: () => void } = {},
+  categories?: ComponentProps<typeof AccountCreateForm>['categories'],
+) {
   const onCreated = callbacks.onCreated ?? vi.fn()
   render(
     <I18nextProvider i18n={i18n}>
@@ -60,6 +65,7 @@ function renderForm(initialCategory: AccountCategory = 'asset', callbacks: { onC
         groups={new SqlJsAccountGroupRepository(db).findAll()}
         householdMembers={new SqlJsHouseholdMemberRepository(db).findAll()}
         initialCategory={initialCategory}
+        categories={categories}
         today="2026-11-07"
         onCreated={onCreated}
         onCancel={vi.fn()}
@@ -84,6 +90,49 @@ describe('AccountCreateForm', () => {
 
     await waitFor(() => expect(registered()).toHaveLength(1))
     expect(registered()[0]).toMatchObject({ category: 'expense', name: '食費', isReconcilable: null })
+  })
+
+  it('資本を選ぶと、外部明細・名義・初期残高の設問は出ず、名称と所属グループだけで、システム管理でない資本科目として登録できる(計画Issue #316)', async () => {
+    renderForm('equity')
+
+    expect(screen.getByLabelText('区分')).toHaveDisplayValue('資本')
+    expect(screen.queryByLabelText('外部明細(CSV)はありますか?')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^名義/ })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('最初の残高の金額')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('名称'), { target: { value: '元入金' } })
+    fireEvent.click(screen.getByRole('button', { name: '登録' }))
+
+    await waitFor(() => expect(registered()).toHaveLength(1))
+    expect(registered()[0]).toMatchObject({ category: 'equity', name: '元入金', isReconcilable: null, isSystemManaged: false })
+  })
+
+  it('区分の選択肢は、既定では資産・負債・収益・費用・資本の5つである(計画Issue #316)', () => {
+    renderForm('asset')
+
+    const options = within(screen.getByLabelText('区分')).getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['資産', '負債', '収益', '費用', '資本'])
+  })
+
+  it('categoriesで選べる区分を絞ると、選択肢からほかの区分が消える。資本を渡さなければ資本は選べない(計画Issue #316)', () => {
+    renderForm('expense', {}, ['asset', 'liability', 'revenue', 'expense'])
+
+    const options = within(screen.getByLabelText('区分')).getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['資産', '負債', '収益', '費用'])
+  })
+
+  it('categoriesに無い区分が初期の区分として渡されたときは、選べる最初の区分になる(計画Issue #316)', () => {
+    renderForm('equity', {}, ['asset', 'liability', 'revenue', 'expense'])
+
+    expect(screen.getByLabelText('区分')).toHaveDisplayValue('資産')
+  })
+
+  it('区分の選択欄から資産に切り替えた資本の登録フォームでは、資産の設問が出る(計画Issue #316)', () => {
+    renderForm('equity')
+
+    fireEvent.change(screen.getByLabelText('区分'), { target: { value: 'asset' } })
+
+    expect(screen.getByLabelText('外部明細(CSV)はありますか?')).toBeInTheDocument()
   })
 
   it('資産で外部明細があり残高情報も明細にあるときは、照合する科目として登録され、普通預金グループが初期選択される', async () => {

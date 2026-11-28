@@ -2352,6 +2352,41 @@ describe('StatementImportScreen', () => {
       expect(backdrop).not.toHaveClass('import-dialog__backdrop--nested')
     })
 
+    it('取込の画面の科目の登録フォームでは、区分に「資本」を出さない(計画Issue #316。取込の相手科目・取込先に資本は使わない)', async () => {
+      makeMapping({ accountIds: [] })
+      renderScreen()
+      await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
+`, false)
+      await findTargetAccountButton()
+
+      fireEvent.click(screen.getByRole('button', { name: '+ 科目を新規追加' }))
+
+      const options = within(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).getAllByRole('option')
+      expect(options.map((o) => o.textContent)).not.toContain('資本')
+    })
+
+    it('取引先の追加ダイアログから開く科目の登録フォームでも、区分に「資本」を出さない(計画Issue #316)', async () => {
+      await fillCounterpartyDialog()
+
+      openCreateAccount(/^キーワード1の科目/, 'キーワード1の科目')
+
+      const options = within(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).getAllByRole('option')
+      expect(options.map((o) => o.textContent)).not.toContain('資本')
+    })
+
+    it('表の相手科目の「+ 科目を新規追加」から開く科目の登録フォームでも、区分に「資本」を出さない(計画Issue #316)', async () => {
+      makeMapping()
+      renderScreen()
+      await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
+`)
+
+      fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: /^相手科目/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '+ 科目を新規追加' }))
+
+      const options = within(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).getAllByRole('option')
+      expect(options.map((o) => o.textContent)).toEqual(['資産', '負債', '収益', '費用'])
+    })
+
     it('取込先の「+ 科目を新規追加」では、区分の既定は従来どおり「資産」のままである', async () => {
       makeMapping({ accountIds: [] })
       renderScreen()

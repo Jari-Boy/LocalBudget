@@ -47,6 +47,7 @@ import { createRangeSelection, useRangeAnchor } from '../common/range-selection/
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
 import { AccountCreateForm } from '../master/AccountCreateForm'
+import { NO_EQUITY_CATEGORIES } from '../master/accountCreateCategories'
 import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
 import { AccountSelect } from '../master/AccountSelect'
 import { BulkBarField, BulkBarFrame } from '../common/bulk-bar/BulkBarFrame'
@@ -3143,6 +3144,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
               groups={data.accountGroups}
               householdMembers={data.members}
               initialCategory="expense"
+              categories={NO_EQUITY_CATEGORIES}
               onCreateGroup={createAccountGroup}
               onCreated={(created) => {
                 setData((prev) => (prev ? { ...prev, accounts: [...prev.accounts, created] } : prev))
@@ -3167,6 +3169,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
               householdMembers={data.members}
               // 取込先は資産、相手科目は費用が既定(計画Issue #218)
               initialCategory={createTarget.kind === 'targetAccount' ? 'asset' : 'expense'}
+              categories={NO_EQUITY_CATEGORIES}
               onCreateGroup={createAccountGroup}
               mappingLinking={{
                 definitions: allDefinitions,

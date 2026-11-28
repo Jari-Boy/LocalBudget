@@ -12,7 +12,7 @@ import { AUTO_BALANCE_ADJUSTMENT_SOURCE_TYPE, reconcileAutoBalanceAdjustments } 
 
 /**
  * AccountRepository(ドメイン層のポート)のsql.js実装。
- * 区分の変更・equity区分の作成制限・ユニーク制約等のドメインルールはDDL側の
+ * 区分の変更・ユニーク制約等のドメインルールはDDL側の
  * CHECK制約/トリガー(docs/schema/accounts.sql)で強制されるため、ここでは
  * 制約違反時にsql.jsの例外がそのまま呼び出し元に伝播する(docs/domain/accounts.md参照)。
  */
