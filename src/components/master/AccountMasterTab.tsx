@@ -86,9 +86,12 @@ function withDescendants(nodes: readonly TreeTableNode[], id: string): string[] 
   return [id, ...nodes.filter((n) => n.parentId === id).flatMap((n) => withDescendants(nodes, n.id))]
 }
 
+/** 区分のサブタブの並び(左から 費用・収益・資産・負債・資本。ツリーの区分の並びとは別。計画Issue #322) */
+const CATEGORY_TAB_ORDER: readonly AccountCategory[] = ['expense', 'revenue', 'asset', 'liability', 'equity']
+
 /**
- * マスタ画面の「勘定科目」タブ(計画Issue #154)。区分(資産・負債・費用・収益・資本)の見出しの下に
- * グループと科目をツリー表で表示し、選んだ行を右パネルで編集する。画面遷移なしで、名称・所属
+ * マスタ画面の「勘定科目」タブ(計画Issue #154)。区分(費用・収益・資産・負債・資本)をサブタブで1区分ずつ切り替え、
+ * 選んだ区分のグループと科目をツリー表で表示し、選んだ行を右パネルで編集する(計画Issue #322)。画面遷移なしで、名称・所属
  * グループ・名義・並び順の変更、グループの新設、科目の新規登録(AccountCreateForm)、有効/無効の
  * 切り替え、2回押しの削除ができる。ドラッグ・複数選択・右パネルのどの方法でも、区分をまたぐ移動と
  * 循環参照は拒否される(resolveTreeMove)。システム管理の科目も名称・グループ・並び順を変更できるが、
@@ -96,9 +99,6 @@ function withDescendants(nodes: readonly TreeTableNode[], id: string): string[] 
  * (summarizeMasterUsage / listDeletionBlocks)。初期残高の仕訳だけが紐づく口座は、その仕訳と
  * 一緒に削除する。
  */
-/** 区分のサブタブの並び(左から 費用・収益・資産・負債・資本。ツリーの区分の並びとは別。計画Issue #322) */
-const CATEGORY_TAB_ORDER: readonly AccountCategory[] = ['expense', 'revenue', 'asset', 'liability', 'equity']
-
 export function AccountMasterTab({
   accountRepository,
   accountGroupRepository,
