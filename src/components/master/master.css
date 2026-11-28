@@ -654,7 +654,7 @@ label.master-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 12px;
+  padding: 6px 14px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
