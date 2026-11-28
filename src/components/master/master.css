@@ -630,14 +630,15 @@ label.master-btn {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
+  /* 上の領域タブとの間は、画面全体の余白(18px)を、ここだけ詰める。下の検索欄との間は、一覧の縦の間隔(8px)だけにする */
+  margin-top: -6px;
 }
 
 .master-subtabs__tab {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 16px;
+  padding: 5px 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
