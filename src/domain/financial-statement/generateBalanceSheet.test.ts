@@ -114,6 +114,31 @@ describe('generateBalanceSheet', () => {
     expect(bs.totalAssets).toBe(bs.totalLiabilities + bs.totalEquity)
   })
 
+  it('借方残高(マイナス)になった資本科目(事業主貸等)があっても、恒等式を満たし、科目の内訳はマイナスで出る(計画Issue #316)', () => {
+    const withDraw = [
+      buildAccount({ id: 1, category: 'asset', name: '現金' }),
+      buildAccount({ id: 6, category: 'equity', name: '事業主貸', isSystemManaged: false }),
+    ]
+    const drawEntries = [
+      buildEntry({
+        id: 1,
+        entryDate: '2026-01-01',
+        lines: [line(1, 1, 1, 'debit', 100000), line(2, 1, 6, 'credit', 100000)],
+      }),
+      buildEntry({
+        id: 2,
+        entryDate: '2026-02-01',
+        lines: [line(3, 2, 6, 'debit', 130000), line(4, 2, 1, 'credit', 130000)],
+      }),
+    ]
+
+    const bs = generateBalanceSheet(drawEntries, withDraw, '2026-12-31')
+
+    expect(bs.equity).toEqual([expect.objectContaining({ accountId: 6, amount: -30000 })])
+    expect(bs.totalEquity).toBe(-30000)
+    expect(bs.totalAssets).toBe(bs.totalLiabilities + bs.totalEquity)
+  })
+
   it('資産科目の残高を基準日までの明細から計算する', () => {
     const bs = generateBalanceSheet(entries, accounts, '2026-07-31')
 
