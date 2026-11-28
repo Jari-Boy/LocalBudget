@@ -2,6 +2,10 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-11-29
+
+* **Creation**: [decisions/2026-11-29-01.md](./decisions/2026-11-29-01.md) を追加した(計画Issue #322、マスタ画面の見やすさの改善)。
+
 ## 2026-11-28
 
 * **Update**: [domain/journal.md](./domain/journal.md) の絞り込みの節に、借方・貸方に分けた条件(`debit`・`credit`)と複合仕訳での判定、期間の日付/月の切替、金額の範囲スライダーを追記し、判断を [decisions/2026-11-28-08.md](./decisions/2026-11-28-08.md) に記録した(計画Issue #314)。
