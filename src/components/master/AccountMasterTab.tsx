@@ -96,6 +96,9 @@ function withDescendants(nodes: readonly TreeTableNode[], id: string): string[] 
  * (summarizeMasterUsage / listDeletionBlocks)。初期残高の仕訳だけが紐づく口座は、その仕訳と
  * 一緒に削除する。
  */
+/** 区分のサブタブの並び(左から 費用・収益・資産・負債・資本。ツリーの区分の並びとは別。計画Issue #322) */
+const CATEGORY_TAB_ORDER: readonly AccountCategory[] = ['expense', 'revenue', 'asset', 'liability', 'equity']
+
 export function AccountMasterTab({
   accountRepository,
   accountGroupRepository,
@@ -120,6 +123,8 @@ export function AccountMasterTab({
   const [query, setQuery] = useState('')
   /** 開いている科目の登録フォーム。groupIdは、グループの右パネルの「+ 科目」で入れる所属グループ(計画Issue #257) */
   const [creating, setCreating] = useState<{ category: AccountCategory; groupId: number | null } | null>(null)
+  /** 利用者が選んだ区分のサブタブ。未選択なら、開いている科目の区分、それも無ければ資産(計画Issue #322) */
+  const [pickedCategory, setPickedCategory] = useState<AccountCategory | null>(null)
   const [armedId, setArmedId] = useState<string | null>(null)
   const [flash, setFlash] = useState('')
   const [mergeResult, setMergeResult] = useState('')
@@ -271,12 +276,63 @@ export function AccountMasterTab({
   const selectedAccount =
     selected?.kind === 'leaf' ? data.accounts.find((a) => a.id === parseNodeId(selected.id).id) : undefined
   const categoryName = (key: string) => tree.categories.find((c) => c.key === key)?.name ?? key
+  /** いま表示している区分。ここだけの行・追加ボタンを出す */
+  const activeCategory = pickedCategory ?? (selected?.category as AccountCategory | undefined) ?? 'asset'
+  const activeNodes = shownNodes.filter((n) => n.category === activeCategory)
+  /** タブに出す件数。検索中は一致した科目の数(グループは数えない) */
+  const leafCountOf = (category: string) => shownNodes.filter((n) => n.category === category && n.kind === 'leaf').length
+
+  /** 区分のタブを切り替える。編集パネル・チェック・登録フォームは、切り替える前の区分のものなので閉じる(未保存の編集は確認を通す) */
+  const pickCategory = (category: AccountCategory) =>
+    guarded(() => {
+      setPickedCategory(category)
+      setCheckedIds([])
+      select(null)
+    })
 
   return (
     <div className="master-split">
       <div className="master-split__main">
+        <div role="tablist" aria-label={t('accountTab.categoryTabs')} className="master-subtabs">
+          {CATEGORY_TAB_ORDER.map((category) => (
+            <button
+              key={category}
+              type="button"
+              role="tab"
+              aria-selected={category === activeCategory}
+              className={`master-subtabs__tab${category === activeCategory ? ' master-subtabs__tab--active' : ''}`}
+              onClick={() => pickCategory(category)}
+            >
+              {categoryName(category)}
+              <small className="master-subtabs__count">{leafCountOf(category)}</small>
+            </button>
+          ))}
+        </div>
         {/* 検索・追加ボタンの行は、スクロールしても画面の上部に固定する(計画Issue #266) */}
         <StickyToolbar className="master-actions">
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('accountTab.addGroupLabel', { category: categoryName(activeCategory) })}
+            onClick={() => guarded(() => void addGroup(activeCategory, null))}
+          >
+            {t('accountTab.addGroup')}
+          </button>
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('accountTab.addAccountLabel', { category: categoryName(activeCategory) })}
+            onClick={() =>
+              guarded(() => {
+                setSelectedId(null)
+                setCreating({ category: activeCategory, groupId: null })
+              })
+            }
+          >
+            {t('accountTab.addAccount')}
+          </button>
           <TreeSearchInput
             value={query}
             onChange={(next) => {
@@ -288,8 +344,10 @@ export function AccountMasterTab({
           />
         </StickyToolbar>
         <TreeTable
-          categories={tree.categories}
-          nodes={shownNodes}
+          // 区分は、サブタブで選んだ1つだけを出す。区分の見出し行は、タブがあるので出さない(計画Issue #322)
+          categories={tree.categories.filter((c) => c.key === activeCategory)}
+          showCategoryRows={false}
+          nodes={activeNodes}
           // 検索で絞り込んでいても、グループのチェックは絞り込み前の全ノードで配下に連動させる(計画Issue #235 E)
           cascadeNodes={tree.nodes}
           draggable={!searching}
@@ -308,7 +366,8 @@ export function AccountMasterTab({
           onCheckedChange={(ids) => (topLevelIds(tree.nodes, ids).length >= 2 ? guarded(() => setCheckedIds(ids)) : setCheckedIds(ids))}
           onMove={(next) => {
             setCheckedIds([])
-            void applyMove(next)
+            // 表に渡したのは選んでいる区分の行だけなので、ほかの区分の行はそのまま足して、全体の並びに直す
+            void applyMove([...tree.nodes.filter((n) => n.category !== activeCategory), ...next])
           }}
           onMoveRejected={setError}
           // お気に入りの★(計画Issue #231 フェーズ4)。システム管理の科目は手入力の選択欄に出ないので、★は出さず、場所だけ空ける
@@ -320,33 +379,8 @@ export function AccountMasterTab({
               <FavoriteStarButton kind="account" id={id} name={node.name} />
             )
           }}
-          renderCategoryActions={(key) => (
-            <>
-              <button
-                type="button"
-                className="master-btn master-btn--small"
-                aria-label={t('accountTab.addGroupLabel', { category: categoryName(key) })}
-                onClick={() => guarded(() => void addGroup(key as AccountCategory, null))}
-              >
-                {t('accountTab.addGroup')}
-              </button>
-              <button
-                type="button"
-                className="master-btn master-btn--small"
-                aria-label={t('accountTab.addAccountLabel', { category: categoryName(key) })}
-                onClick={() =>
-                  guarded(() => {
-                    setSelectedId(null)
-                    setCreating({ category: key as AccountCategory, groupId: null })
-                  })
-                }
-              >
-                {t('accountTab.addAccount')}
-              </button>
-            </>
-          )}
         />
-        <p className="master-note">{t('accountTab.dragHint')}</p>
+        <p className="master-note">{t('accountTab.dragHintTabbed')}</p>
         {mergeResult !== '' && (
           <p role="status" className="master-flash">
             {mergeResult}
@@ -403,7 +437,11 @@ export function AccountMasterTab({
           onCreated={(account, options) => {
             // 未保存の確認の「保存して移動」で登録したときは、移動先を優先して、登録した科目を選び直さない
             if (options?.leaving) void load()
-            else void load().then(() => select(leafNodeId(account.id)))
+            else {
+              // 登録フォームで別の区分を選んだときは、登録した科目が見えるよう、その区分のタブへ移る
+              setPickedCategory(account.category)
+              void load().then(() => select(leafNodeId(account.id)))
+            }
           }}
           onCancel={() => setCreating(null)}
         />

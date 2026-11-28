@@ -14,6 +14,7 @@
  * (テスト費目・エンタメ費)を使う。
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { showAccountCategory } from './masterHelpers'
 
 interface AccountInput {
   category: string
@@ -589,11 +590,14 @@ test.describe('明細取込画面', () => {
 
     // マスタ画面(科目)の★でお気に入りに付ける
     await page.goto('/#/master/accounts')
+    // 科目は区分のサブタブで1つずつ表示する。テスト費目は費用のタブにある(計画Issue #322)
+    await showAccountCategory(page, '費用')
     await page.getByRole('button', { name: 'テスト費目をお気に入りに追加' }).click()
     await expect(page.getByRole('button', { name: 'テスト費目をお気に入りから外す' })).toHaveAttribute('aria-pressed', 'true')
     // DBの永続化は遅延つき(withAutoSaveのデバウンス)なので、既存のE2Eと同じく既知の待機時間を置いてから読み込み直す
     await page.waitForTimeout(2500)
     await page.reload()
+    await showAccountCategory(page, '費用')
     await expect(page.getByRole('button', { name: 'テスト費目をお気に入りから外す' })).toHaveAttribute('aria-pressed', 'true')
 
     // 明細取込画面の相手科目の選択欄の先頭に、「★ お気に入り」として出る

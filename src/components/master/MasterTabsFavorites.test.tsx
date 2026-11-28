@@ -111,10 +111,14 @@ const projectTab = () => (
   />
 )
 
+/** 科目マスタは区分のサブタブで1区分ずつ表示するため、費用のタブを開く(計画Issue #322) */
+const showExpenseTab = async () => fireEvent.click(await screen.findByRole('tab', { name: /^費用/ }))
+
 describe('マスタ画面: 科目のお気に入り', () => {
   it('科目の行の名称の左に★が出て、押すとお気に入りに追加でき、保存されて、開き直しても残る。もう一度押すと外れる', async () => {
     const food = accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
     render(withProvider(accountTab()))
+    await showExpenseTab()
 
     fireEvent.click(await screen.findByRole('button', { name: '食費をお気に入りに追加' }))
 
@@ -123,6 +127,7 @@ describe('マスタ画面: 科目のお気に入り', () => {
 
     cleanup()
     render(withProvider(accountTab()))
+    await showExpenseTab()
     fireEvent.click(await screen.findByRole('button', { name: '食費をお気に入りから外す' }))
     await waitFor(() => expect(accounts.findFavoriteIds()).toEqual([]))
   })
@@ -131,6 +136,7 @@ describe('マスタ画面: 科目のお気に入り', () => {
     new SqlJsAccountGroupRepository(db).create({ name: '日常', category: 'expense' })
     accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
     render(withProvider(accountTab()))
+    await showExpenseTab()
 
     await screen.findByRole('button', { name: '食費をお気に入りに追加' })
 
@@ -141,9 +147,12 @@ describe('マスタ画面: 科目のお気に入り', () => {
     accounts.create({ category: 'asset', name: '立替金', isReconcilable: false, isSystemManaged: true })
     accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
     render(withProvider(accountTab()))
+    await showExpenseTab()
 
     await screen.findByRole('button', { name: '食費をお気に入りに追加' })
 
+    // 立替金は資産のタブにある
+    fireEvent.click(screen.getByRole('tab', { name: /^資産/ }))
     expect(screen.getByRole('button', { name: '立替金' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '立替金をお気に入りに追加' })).not.toBeInTheDocument()
   })
@@ -151,6 +160,7 @@ describe('マスタ画面: 科目のお気に入り', () => {
   it('プロバイダーが無いときは、★を出さない(従来の画面のまま)', async () => {
     accounts.create({ category: 'expense', name: '食費', isReconcilable: null })
     render(withProvider(accountTab(), false))
+    await showExpenseTab()
 
     await screen.findByRole('button', { name: '食費' })
 

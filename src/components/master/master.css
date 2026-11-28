@@ -624,3 +624,45 @@ label.master-btn {
 .master-table__row--inactive td {
   opacity: 0.5;
 }
+
+/* 科目マスタの区分のサブタブ(計画Issue #322)。色は付けず、角丸四角。選んでいるタブは既存のアクセントの薄い緑で示す */
+.master-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.master-subtabs__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.master-subtabs__tab:hover {
+  background: var(--color-hover);
+}
+
+.master-subtabs__tab--active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.master-subtabs__count {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.master-subtabs__tab--active .master-subtabs__count {
+  color: var(--color-accent);
+}

@@ -15,7 +15,7 @@ test.describe('仕訳テンプレート', () => {
     // 仕訳画面は開いた時点で科目を読み込むため、仕訳画面を開く前に登録しておく
     await page.goto('/#/master/accounts')
     await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '食費', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: '普通預金', exact: true })).toBeVisible()
     await page.getByRole('button', { name: '資産に科目を追加' }).click()
     const accountForm = page.getByRole('form', { name: '科目を登録' })
     await accountForm.getByLabel('名称').fill('E2E財布')

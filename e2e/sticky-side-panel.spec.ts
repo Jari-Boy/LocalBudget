@@ -7,12 +7,14 @@
  * 外部依存: Playwright(実ブラウザ、ネットワークアクセスなし)。
  */
 import { test, expect, type Page } from '@playwright/test'
+import { showExpenseAccounts } from './masterHelpers'
 
 async function openAccountsTab(page: Page) {
   await page.setViewportSize({ width: 1400, height: 720 })
   await page.goto('/')
   await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
   await page.getByRole('link', { name: 'マスタ', exact: true }).click()
+  await showExpenseAccounts(page)
   await expect(page.getByRole('button', { name: '食費', exact: true })).toBeVisible()
 }
 

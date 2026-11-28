@@ -15,6 +15,7 @@
  * 外部依存: Playwright(実ブラウザ、ネットワークアクセスなし)。
  */
 import { test, expect, type Page } from '@playwright/test'
+import { expandAllGroups } from './masterHelpers'
 
 async function openFromNav(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name, exact: true }).click()
@@ -65,11 +66,13 @@ test.describe('設定画面のバックアップ', () => {
     await expect(page).toHaveURL(/#\/settings$/)
 
     await openFromNav(page, 'マスタ')
+    await expandAllGroups(page)
     await expect(page.getByRole('button', { name: '設定バックアップ口座A', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: '設定バックアップ口座B', exact: true })).toHaveCount(0)
 
     // 再読み込みの後に、古いDBが遅れて書き戻されていないことを、もう一度読み込み直して確かめる
     await page.reload()
+    await expandAllGroups(page)
     await expect(page.getByRole('button', { name: '設定バックアップ口座A', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: '設定バックアップ口座B', exact: true })).toHaveCount(0)
   })
@@ -97,6 +100,7 @@ test.describe('設定画面のバックアップ', () => {
     await expect(error).toHaveCount(0)
 
     await openFromNav(page, 'マスタ')
+    await expandAllGroups(page)
     await expect(page.getByRole('button', { name: '設定バックアップ口座C', exact: true })).toBeVisible()
   })
 })
