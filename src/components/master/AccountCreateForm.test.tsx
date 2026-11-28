@@ -86,6 +86,29 @@ describe('AccountCreateForm', () => {
     expect(registered()[0]).toMatchObject({ category: 'expense', name: '食費', isReconcilable: null })
   })
 
+  it('資本を選ぶと、外部明細・名義・初期残高の設問は出ず、名称と所属グループだけで、システム管理でない資本科目として登録できる(計画Issue #316)', async () => {
+    renderForm('equity')
+
+    expect(screen.getByLabelText('区分')).toHaveDisplayValue('資本')
+    expect(screen.queryByLabelText('外部明細(CSV)はありますか?')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^名義/ })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('最初の残高の金額')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('名称'), { target: { value: '元入金' } })
+    fireEvent.click(screen.getByRole('button', { name: '登録' }))
+
+    await waitFor(() => expect(registered()).toHaveLength(1))
+    expect(registered()[0]).toMatchObject({ category: 'equity', name: '元入金', isReconcilable: null, isSystemManaged: false })
+  })
+
+  it('区分の選択欄から資産に切り替えた資本の登録フォームでは、資産の設問が出る(計画Issue #316)', () => {
+    renderForm('equity')
+
+    fireEvent.change(screen.getByLabelText('区分'), { target: { value: 'asset' } })
+
+    expect(screen.getByLabelText('外部明細(CSV)はありますか?')).toBeInTheDocument()
+  })
+
   it('資産で外部明細があり残高情報も明細にあるときは、照合する科目として登録され、普通預金グループが初期選択される', async () => {
     renderForm('asset')
 

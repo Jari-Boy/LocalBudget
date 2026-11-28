@@ -49,6 +49,21 @@ describe('registerRevenueOrExpenseAccount', () => {
     expect(account.accountGroupId).toBe(group.id)
   })
 
+  it('資本科目(元入金等)を作成すると、システム管理でなく is_reconcilable = null で登録される(計画Issue #316)', async () => {
+    const account = await registerRevenueOrExpenseAccount(accountRepository, {
+      category: 'equity',
+      name: '元入金',
+    })
+
+    expect(account).toMatchObject({
+      category: 'equity',
+      name: '元入金',
+      isReconcilable: null,
+      householdMemberId: null,
+      isSystemManaged: false,
+    })
+  })
+
   it('費用科目を作成すると is_reconcilable = null で登録される', async () => {
     const account = await registerRevenueOrExpenseAccount(accountRepository, {
       category: 'expense',

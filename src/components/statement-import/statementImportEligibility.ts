@@ -27,8 +27,8 @@ export function isStatementImportEligibleAccount(account: {
  * マニュアル入力(isManualEntryEligibleAccount)と異なり、is_reconcilable = trueの科目
  * (銀行口座等)も候補に含める。docs/domain/reconciliation.md 1.2の直接記帳制限ホワイトリストに
  * external_importが含まれているため、CSV取込由来の仕訳では口座間振替のようにis_reconcilable
- * = true科目同士を相手科目として使うことが許可されている。システム管理の科目(初期残高・残高調整等)は
- * 除くが、割勘の一時勘定である立替金(資産)・未払金(負債)だけは、精算バッチを付けて取り込めるように
+ * = true科目同士を相手科目として使うことが許可されている。システム管理の科目(初期残高・残高調整等)と
+ * 資本(equity)の科目は除くが、割勘の一時勘定である立替金(資産)・未払金(負債)だけは、精算バッチを付けて取り込めるように
  * 候補に含める(計画Issue #151)。
  */
 export function isStatementImportCounterAccountEligible(account: {
@@ -36,5 +36,7 @@ export function isStatementImportCounterAccountEligible(account: {
   isReconcilable: boolean | null
   isSystemManaged: boolean
 }): boolean {
+  // 資本(equity)は、利用者が作ったものも候補に含めない(計画Issue #316。取込で資本を相手にする要望が出てから別Issueで決める)
+  if (account.category === 'equity') return false
   return !account.isSystemManaged || isSettlementBatchTaggableAccount(account)
 }

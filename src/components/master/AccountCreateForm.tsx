@@ -16,9 +16,9 @@ import { resolveDefaultAccountGroupId } from '../account-registration/resolveDef
 import { DefinitionLinkPicker } from './DefinitionLinkPicker'
 import './master.css'
 
-export type CreatableAccountCategory = 'asset' | 'liability' | 'revenue' | 'expense'
+export type CreatableAccountCategory = 'asset' | 'liability' | 'revenue' | 'expense' | 'equity'
 
-const CATEGORIES: readonly CreatableAccountCategory[] = ['asset', 'liability', 'revenue', 'expense']
+const CATEGORIES: readonly CreatableAccountCategory[] = ['asset', 'liability', 'revenue', 'expense', 'equity']
 
 /**
  * 資産・負債の登録時に、明細マッピングを任意で紐づける設定(計画Issue #189)。渡さない使い方では
@@ -37,7 +37,7 @@ export interface AccountCreateFormProps {
   balanceRecordRepository?: BalanceRecordCreator
   groups: readonly AccountGroup[]
   householdMembers: readonly HouseholdMember[]
-  /** 右パネルを開いた区分の見出しに合わせた初期の区分(equityは作成できないため資産にする) */
+  /** 右パネルを開いた区分の見出しに合わせた初期の区分 */
   initialCategory: AccountCategory
   /**
    * 所属グループの初期値(計画Issue #257。グループの右パネルの「+ 科目」で、選んでいたグループを入れる)。
@@ -60,7 +60,7 @@ export interface AccountCreateFormProps {
 /**
  * 科目の新規登録フォーム(計画Issue #154)。マスタ画面の右パネルに置き、既存の統合登録フロー
  * (AccountRegistrationFlow、最大7ステップ)と同じ内容を1つのフォームで登録する。
- * 区分(資産・負債・収益・費用)→名称→所属グループ→[資産・負債のみ]外部明細(CSV)の有無→
+ * 区分(資産・負債・収益・費用・資本)→名称→所属グループ→[資産・負債のみ]外部明細(CSV)の有無→
  * [CSVありのみ]残高情報の有無→名義(CSVありは必須、なしは「全員」も可)→初期残高(任意)。
  * 照合可否は外部明細と残高情報の回答から決まり(docs/domain/accounts.md 4.2)、「照合可否」
  * 「純資産」の語は見せず、結果を補足の文言で伝える。所属グループは区分と外部明細の有無から
@@ -150,7 +150,7 @@ export function AccountCreateForm({
             firstBalance: showFirstBalance && openingAmount !== null ? { date: openingDate, balance: openingAmount } : null,
           })
         : await registerRevenueOrExpenseAccount(accountRepository, {
-            category: category as 'revenue' | 'expense',
+            category: category as 'revenue' | 'expense' | 'equity',
             name: name.trim(),
             accountGroupId,
           })
