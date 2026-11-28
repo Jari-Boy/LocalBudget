@@ -40,6 +40,12 @@ export interface AccountCreateFormProps {
   /** 右パネルを開いた区分の見出しに合わせた初期の区分 */
   initialCategory: AccountCategory
   /**
+   * 区分の選択欄に出す区分(計画Issue #316)。省略時は5区分すべて(マスタ画面)。明細取込の相手科目・取込先や定期仕訳のように、
+   * 資本の科目を使わない画面は、資本を除いて渡す(そうしないと、登録した科目がその場で選ばれて資本の科目が入ってしまう)。
+   * 初期の区分がこの中に無いときは、先頭の区分で始める
+   */
+  categories?: readonly CreatableAccountCategory[]
+  /**
    * 所属グループの初期値(計画Issue #257。グループの右パネルの「+ 科目」で、選んでいたグループを入れる)。
    * 初期の区分のアクティブなグループでなければ無視する。区分を変えると外れ、区分の既定に戻る
    */
@@ -72,6 +78,7 @@ export function AccountCreateForm({
   groups,
   householdMembers,
   initialCategory,
+  categories = CATEGORIES,
   initialGroupId = null,
   today,
   mappingLinking,
@@ -80,21 +87,21 @@ export function AccountCreateForm({
   onCancel,
 }: AccountCreateFormProps) {
   const { t } = useTranslation('master')
-  const [category, setCategory] = useState<CreatableAccountCategory>(
-    CATEGORIES.includes(initialCategory as CreatableAccountCategory)
-      ? (initialCategory as CreatableAccountCategory)
-      : 'asset',
-  )
+  // 初期の区分が選べる区分に無いときは、選べる先頭の区分で始める(以降の初期値もこの区分に合わせる)
+  const startCategory: CreatableAccountCategory = categories.includes(initialCategory as CreatableAccountCategory)
+    ? (initialCategory as CreatableAccountCategory)
+    : (categories[0] ?? 'asset')
+  const [category, setCategory] = useState<CreatableAccountCategory>(startCategory)
   const [name, setName] = useState('')
   /** 渡された初期のグループ(初期の区分のアクティブなグループのときだけ有効) */
   const initialGroupValue =
-    initialGroupId !== null && groups.some((g) => g.id === initialGroupId && g.category === initialCategory && g.isActive)
+    initialGroupId !== null && groups.some((g) => g.id === initialGroupId && g.category === startCategory && g.isActive)
       ? String(initialGroupId)
       : null
   const [groupOverride, setGroupOverride] = useState<string | null>(initialGroupValue)
   const [groupDialogOpen, setGroupDialogOpen] = useState(false)
   const [hasCsv, setHasCsv] = useState<'yes' | 'no'>('yes')
-  const [hasBalance, setHasBalance] = useState<'yes' | 'no'>(initialCategory === 'liability' ? 'no' : 'yes')
+  const [hasBalance, setHasBalance] = useState<'yes' | 'no'>(startCategory === 'liability' ? 'no' : 'yes')
   const [memberInput, setMemberInput] = useState('')
   const [opening, setOpening] = useState('')
   const [openingDate, setOpeningDate] = useState(() => today ?? new Date().toISOString().slice(0, 10))
@@ -208,7 +215,7 @@ export function AccountCreateForm({
             value={category}
             onChange={(event) => changeCategory(event.target.value as CreatableAccountCategory)}
           >
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
                 {t(`createForm.category${c[0].toUpperCase()}${c.slice(1)}`)}
               </option>
