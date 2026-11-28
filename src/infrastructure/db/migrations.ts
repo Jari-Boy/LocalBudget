@@ -27,6 +27,7 @@ import { MIGRATION_V9_SETTLEMENT_BATCH_CLOSE } from './migrationV9SettlementBatc
 import { MIGRATION_V10_NORMALIZE_DETACHED_DAKUTEN_KEYWORDS } from './migrationV10NormalizeDetachedDakutenKeywords'
 import { MIGRATION_V11_NORMALIZE_DETACHED_DAKUTEN_DESCRIPTIONS } from './migrationV11NormalizeDetachedDakutenDescriptions'
 import { MIGRATION_V12_FINANCIAL_INSTITUTION_NAME } from './migrationV12FinancialInstitutionName'
+import { MIGRATION_V13_ALLOW_USER_EQUITY_ACCOUNTS } from './migrationV13AllowUserEquityAccounts'
 
 /**
  * 最新スキーマと差分の2本立て(計画Issue #42、docs/decisions/2026-11-15-06.md。
@@ -46,7 +47,7 @@ export interface MigrationPlan {
   diffs: Readonly<Record<number, readonly MigrationStep[]>>
 }
 
-export const LATEST_SCHEMA_VERSION = 12
+export const LATEST_SCHEMA_VERSION = 13
 
 // household_members → accounts(household_membersを参照) → projects/counterparties
 // → settlement_batches(counterpartiesを参照) → journal(accounts/projects/counterparties/
@@ -101,6 +102,8 @@ export const SCHEMA_PLAN: MigrationPlan = {
     11: MIGRATION_V11_NORMALIZE_DETACHED_DAKUTEN_DESCRIPTIONS,
     // v12(計画Issue #289): 取込の記録に、取込時の金融機関名(external_transaction_refs.financial_institution_name)を追加
     12: MIGRATION_V12_FINANCIAL_INSTITUTION_NAME,
+    // v13(計画Issue #316): ユーザーによるequity科目の新設を禁止するトリガー(prevent_user_created_equity_account)の削除
+    13: MIGRATION_V13_ALLOW_USER_EQUITY_ACCOUNTS,
   },
 }
 

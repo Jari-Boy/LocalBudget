@@ -44,7 +44,26 @@ export function toSchemaV8(sql: string): string {
  * 重ならないようにするために使う。該当の記述が無いDDLには何もしない。
  */
 export function toSchemaV11(sql: string): string {
-  const v11 = sql.replace(/ {2}-- 取込時の金融機関名\(計画Issue #289\)[\s\S]*?\n {2}financial_institution_name[^\n]*\n/, '')
+  const v11 = toSchemaV12(sql).replace(/ {2}-- 取込時の金融機関名\(計画Issue #289\)[\s\S]*?\n {2}financial_institution_name[^\n]*\n/, '')
   if (v11.includes('financial_institution_name')) throw new Error('v11のDDLに金融機関名の記述が残っている')
   return v11
+}
+
+/**
+ * テスト専用: 最新のDDLのaccountsの表に、スキーマ v13(計画Issue #316)で取り除いた、ユーザーによるequity科目の
+ * 新設を禁止するトリガー(prevent_user_created_equity_account)を足して、v12 のDDLにする。v12 以前のDBを最新の
+ * DDLから作って差分を流すテストが、v13 の差分(トリガーの削除)と重ならないようにするために使う。
+ * accountsの表を含まないDDLには何もしない。
+ */
+export function toSchemaV12(sql: string): string {
+  if (!sql.includes('CREATE TABLE accounts (')) return sql
+  if (sql.includes('CREATE TRIGGER prevent_user_created_equity_account')) throw new Error('最新のDDLに、equity禁止のトリガーが残っている')
+  return `${sql}
+CREATE TRIGGER prevent_user_created_equity_account
+BEFORE INSERT ON accounts
+WHEN NEW.category = 'equity' AND NEW.is_system_managed = FALSE
+BEGIN
+  SELECT RAISE(ABORT, 'equity accounts can only be system-managed');
+END;
+`
 }

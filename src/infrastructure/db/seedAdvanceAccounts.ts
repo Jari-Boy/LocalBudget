@@ -41,7 +41,7 @@ export function seedAdvanceAccounts(db: Database): void {
 }
 
 /**
- * asset/liabilityはequity(prevent_user_created_equity_accountトリガー参照)と異なり
+ * asset/liabilityは、システム管理の科目とは別に
  * ユーザーが自由に科目を作成できる区分のため、is_system_managedの科目が0件でも「立替金」
  * という名前の通常科目(is_system_managed = false)を既にユーザーが作成済みの状況が
  * ありうる(本Issueの旧UIでの手動作成やバックアップ復元経由、Review Attempt 5で
