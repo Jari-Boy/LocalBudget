@@ -190,11 +190,24 @@ export function GroupedMasterTab({
       <div className="master-split__main">
         {/* 検索・追加ボタンの行は、スクロールしても画面の上部に固定する(計画Issue #266) */}
         <StickyToolbar className="master-actions">
-          <button type="button" className="master-btn" disabled={busy} onClick={() => createFromSelection('group')}>
-            {t('groupedTab.addGroup')}
+          {/* 表示は「+ 〇〇」で科目タブとそろえ、ボタンの名前は「〇〇を追加」のままにする(計画Issue #322) */}
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('groupedTab.addGroup')}
+            onClick={() => createFromSelection('group')}
+          >
+            {t('groupedTab.addGroupShort')}
           </button>
-          <button type="button" className="master-btn" disabled={busy} onClick={() => createFromSelection('leaf')}>
-            {t('groupedTab.addLeaf', { leaf: leafLabel })}
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('groupedTab.addLeaf', { leaf: leafLabel })}
+            onClick={() => createFromSelection('leaf')}
+          >
+            {t('groupedTab.addLeafShort', { leaf: leafLabel })}
           </button>
           {renderCard === undefined && (
             <TreeSearchInput

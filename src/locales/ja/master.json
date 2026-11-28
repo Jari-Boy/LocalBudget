@@ -165,6 +165,8 @@
     "editGroup": "グループの編集",
     "addLeaf": "{{leaf}}を追加",
     "addGroup": "グループを追加",
+    "addLeafShort": "+ {{leaf}}",
+    "addGroupShort": "+ グループ",
     "newLeafName": "新しい{{leaf}}",
     "allLabel": "すべての{{leaf}}"
   },
@@ -200,6 +202,8 @@
     "edit": "世帯メンバーの編集",
     "addMember": "世帯メンバーを追加",
     "addGroup": "グループを追加",
+    "addMemberShort": "+ 世帯メンバー",
+    "addGroupShort": "+ グループ",
     "newMemberName": "新しいメンバー",
     "newGroupName": "新しいグループ",
     "type": "種類",
@@ -215,6 +219,7 @@
   },
   "ruleTab": {
     "add": "定期仕訳を追加",
+    "addShort": "+ 定期仕訳",
     "editTitle": "定期仕訳の編集",
     "createTitle": "定期仕訳の追加",
     "name": "名称",
@@ -313,7 +318,7 @@
     "balanceEmpty": "残高のある科目がありません"
   },
   "mappingTab": {
-    "add": "CSVから新規作成",
+    "add": "+ CSVから新規作成",
     "addCsvLabel": "新規作成に使うCSV",
     "previewCsvLabel": "プレビュー用のCSV",
     "previewCsvNote": "CSVは保存しません。画面を離れると消えます。",
@@ -398,6 +403,7 @@
   },
   "keywordTab": {
     "add": "キーワードを追加",
+    "addShort": "+ キーワード",
     "search": "キーワードを検索",
     "searchPlaceholder": "キーワード・取引先・科目で検索",
     "colPattern": "キーワード",

@@ -78,6 +78,13 @@ function chooseGroup(label: string, name: string, scope: { getByRole: typeof scr
 }
 
 describe('ProjectMasterTab', () => {
+  it('追加ボタンは「+ グループ」「+ プロジェクト」と表示し、ボタンの名前は「〜を追加」のまま(科目タブと表記をそろえる。計画Issue #322)', async () => {
+    renderTab()
+
+    expect(await screen.findByRole('button', { name: 'グループを追加' })).toHaveTextContent('+ グループ')
+    expect(screen.getByRole('button', { name: 'プロジェクトを追加' })).toHaveTextContent('+ プロジェクト')
+  })
+
   it('「すべてのプロジェクト」の見出しの下に、グループとプロジェクトがツリーで表示される', async () => {
     const group = groups.create({ name: '旅行' })
     projects.create({ name: '沖縄旅行', projectGroupId: group.id })

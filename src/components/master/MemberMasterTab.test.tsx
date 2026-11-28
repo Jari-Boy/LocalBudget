@@ -77,6 +77,13 @@ function postEntry(authorId: number, lineMemberId = 1) {
 }
 
 describe('MemberMasterTab', () => {
+  it('追加ボタンは「+ 世帯メンバー」「+ グループ」と表示し、ボタンの名前は「〜を追加」のまま(科目タブと表記をそろえる。計画Issue #322)', async () => {
+    renderTab()
+
+    expect(await screen.findByRole('button', { name: '世帯メンバーを追加' })).toHaveTextContent('+ 世帯メンバー')
+    expect(screen.getByRole('button', { name: 'グループを追加' })).toHaveTextContent('+ グループ')
+  })
+
   it('名称・種類・状態の一覧が表示され、グループの種類には構成メンバーが出る', async () => {
     const husband = members.create({ name: '夫' })
     const wife = members.create({ name: '妻' })

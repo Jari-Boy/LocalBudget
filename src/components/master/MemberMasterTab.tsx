@@ -164,11 +164,24 @@ export function MemberMasterTab({
       <div className="master-split__main">
         {/* 検索・追加ボタンの行は、スクロールしても画面の上部に固定する(計画Issue #266) */}
         <StickyToolbar className="master-actions">
-          <button type="button" className="master-btn" disabled={busy} onClick={() => guarded(() => void add(false))}>
-            {t('memberTab.addMember')}
+          {/* 表示は「+ 〇〇」で科目タブとそろえ、ボタンの名前は「〇〇を追加」のままにする(計画Issue #322) */}
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('memberTab.addMember')}
+            onClick={() => guarded(() => void add(false))}
+          >
+            {t('memberTab.addMemberShort')}
           </button>
-          <button type="button" className="master-btn" disabled={busy} onClick={() => guarded(() => void add(true))}>
-            {t('memberTab.addGroup')}
+          <button
+            type="button"
+            className="master-btn"
+            disabled={busy}
+            aria-label={t('memberTab.addGroup')}
+            onClick={() => guarded(() => void add(true))}
+          >
+            {t('memberTab.addGroupShort')}
           </button>
           <TreeSearchInput value={query} onChange={setQuery} leafLabel={t('memberTab.searchLeaf')} />
         </StickyToolbar>
