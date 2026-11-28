@@ -625,11 +625,19 @@ label.master-btn {
   opacity: 0.5;
 }
 
-/* 科目マスタの区分のサブタブ(計画Issue #322)。色は付けず、角丸四角。選んでいるタブは既存のアクセントの薄い緑で示す */
+/*
+ * 科目マスタの区分のサブタブ(計画Issue #322)。色は付けない。追加ボタン(枠つきの白いボタン)と見分けがつくよう、
+ * 薄い灰色の帯の中に、枠なしの低いタブを並べる切り替えの見た目にする。選んでいるタブは白地に既存のアクセントの文字で示す
+ */
 .master-subtabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--color-border-soft);
   /*
    * 縦の間隔は、領域タブ・サブタブ・検索の行・表の間で、すべて8pxにそろえる。領域タブとの間は画面全体の余白(18px)を
    * ここだけ詰める。検索の行との間は、一覧の間隔(8px)のままで足りる
@@ -645,24 +653,27 @@ label.master-btn {
 .master-subtabs__tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
+  gap: 6px;
+  padding: 2px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
   font: inherit;
   font-size: var(--font-size-sm);
+  line-height: 1.5;
   cursor: pointer;
 }
 
 .master-subtabs__tab:hover {
   background: var(--color-hover);
+  color: var(--color-text);
 }
 
-.master-subtabs__tab--active {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
+.master-subtabs__tab--active,
+.master-subtabs__tab--active:hover {
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgba(23, 35, 31, 0.18);
   color: var(--color-accent);
   font-weight: 700;
 }
