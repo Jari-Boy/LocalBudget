@@ -414,7 +414,7 @@ label.master-btn {
 
 .master-schedule__body {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 10px;
   padding: 10px 12px;
 }
@@ -430,7 +430,18 @@ label.master-btn {
 }
 
 .master-interval > .master-field__control {
+  /* 狭い列でも入力欄は縮めず、幅を固定する */
+  flex: none;
   width: 64px;
+}
+
+/* 「か月ごと」などの単位。折り返さず、入力欄と同じ文字サイズ・行間にそろえる(計画Issue #321 C)。
+ * 幅が足りない分は、列(.master-schedule__body の auto-fit)側が折り返して吸収する */
+.master-interval__unit {
+  flex: none;
+  font-size: var(--font-size-base);
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .master-preview {

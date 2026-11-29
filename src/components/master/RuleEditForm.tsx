@@ -232,7 +232,7 @@ export function RuleEditForm(props: RuleEditFormProps) {
                 value={form.interval}
                 onChange={(e) => set('interval', e.target.value)}
               />
-              <span>{t(INTERVAL_UNIT_KEYS[form.frequency])}</span>
+              <span className="master-interval__unit">{t(INTERVAL_UNIT_KEYS[form.frequency])}</span>
             </div>
           </div>
           {monthly &&

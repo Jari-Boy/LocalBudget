@@ -165,6 +165,17 @@ describe('RuleMasterTab', () => {
     expect(form.queryByLabelText('日')).not.toBeInTheDocument()
   })
 
+  it('間隔の単位(「週ごと」「か月ごと」「年ごと」)は、折り返さない専用の表示になる(計画Issue #321 C)', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
+    const form = panel('定期仕訳の追加')
+
+    for (const [frequency, unit] of [['weekly', '週ごと'], ['monthly', 'か月ごと'], ['yearly', '年ごと']] as const) {
+      fireEvent.change(form.getByLabelText('繰り返し'), { target: { value: frequency } })
+      expect(form.getByText(unit)).toHaveClass('master-interval__unit')
+    }
+  })
+
   it('毎月で指定方法を「第N曜日」にすると、週と曜日の欄が出る', async () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
