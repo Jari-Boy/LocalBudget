@@ -452,6 +452,12 @@ label.master-btn {
   color: var(--color-text);
 }
 
+.master-radio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+
 .master-radio {
   display: flex;
   align-items: center;

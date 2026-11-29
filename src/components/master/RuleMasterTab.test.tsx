@@ -585,6 +585,23 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     expect(mode.compareDocumentPosition(schedule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('「確認時の金額の初期値」のラジオは横に並び、補足は「前回確定した金額」を選んだときだけ出る(計画Issue #321)', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
+    const form = within(screen.getByRole('region', { name: '定期仕訳の追加' }))
+    const hint = /前回確定した仕訳が無いときは/
+
+    const radios = form.getByRole('radio', { name: '上の金額(固定)' }).closest('.master-radio-row')
+    expect(radios).not.toBeNull()
+    expect(within(radios as HTMLElement).getAllByRole('radio')).toHaveLength(3)
+
+    expect(form.queryByText(hint)).not.toBeInTheDocument()
+    fireEvent.click(form.getByRole('radio', { name: '前回確定した金額' }))
+    expect(form.getByText(hint)).toBeInTheDocument()
+    fireEvent.click(form.getByRole('radio', { name: '回ごとの金額表' }))
+    expect(form.queryByText(hint)).not.toBeInTheDocument()
+  })
+
   it('金額の初期値を「回ごとの金額表」にすると、金額表の編集欄と生成補助が出る', async () => {
     makeRule()
     renderTab()

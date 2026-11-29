@@ -371,34 +371,36 @@ export function RuleEditForm(props: RuleEditFormProps) {
 
       <fieldset className="master-fieldset">
         <legend className="master-field__label">{t('ruleTab.amountModeLegend')}</legend>
-        <label className="master-radio">
-          <input
-            type="radio"
-            name="rule-amount-mode"
-            checked={form.amountMode === 'fixed'}
-            onChange={() => set('amountMode', 'fixed')}
-          />
-          {t('ruleTab.amountModeFixed')}
-        </label>
-        <label className="master-radio">
-          <input
-            type="radio"
-            name="rule-amount-mode"
-            checked={form.amountMode === 'last_confirmed'}
-            onChange={() => set('amountMode', 'last_confirmed')}
-          />
-          {t('ruleTab.amountModeLast')}
-        </label>
-        <label className="master-radio">
-          <input
-            type="radio"
-            name="rule-amount-mode"
-            checked={form.amountMode === 'schedule'}
-            onChange={() => set('amountMode', 'schedule')}
-          />
-          {t('ruleTab.amountModeSchedule')}
-        </label>
-        <p className="master-note">{t('ruleTab.amountModeHint')}</p>
+        <div className="master-radio-row">
+          <label className="master-radio">
+            <input
+              type="radio"
+              name="rule-amount-mode"
+              checked={form.amountMode === 'fixed'}
+              onChange={() => set('amountMode', 'fixed')}
+            />
+            {t('ruleTab.amountModeFixed')}
+          </label>
+          <label className="master-radio">
+            <input
+              type="radio"
+              name="rule-amount-mode"
+              checked={form.amountMode === 'last_confirmed'}
+              onChange={() => set('amountMode', 'last_confirmed')}
+            />
+            {t('ruleTab.amountModeLast')}
+          </label>
+          <label className="master-radio">
+            <input
+              type="radio"
+              name="rule-amount-mode"
+              checked={form.amountMode === 'schedule'}
+              onChange={() => set('amountMode', 'schedule')}
+            />
+            {t('ruleTab.amountModeSchedule')}
+          </label>
+        </div>
+        {form.amountMode === 'last_confirmed' && <p className="master-note">{t('ruleTab.amountModeHint')}</p>}
       </fieldset>
 
       {form.amountMode === 'schedule' && (
