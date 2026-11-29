@@ -357,6 +357,18 @@ export function RuleEditForm(props: RuleEditFormProps) {
         </div>
       </section>
 
+      <JournalLinesEditor
+        lines={form.lines}
+        onChange={(lines) => set('lines', lines)}
+        master={master}
+        bookkeeperId={null}
+        memberNoneLabel={t('ruleTab.memberFollows')}
+        onCreateBatch={props.onCreateBatch}
+        onRequestCreateCounterparty={props.onRequestCreateCounterparty}
+        onRequestCreateProject={props.onRequestCreateProject}
+        onRequestCreateAccount={props.onRequestCreateAccount}
+      />
+
       <fieldset className="master-fieldset">
         <legend className="master-field__label">{t('ruleTab.amountModeLegend')}</legend>
         <label className="master-radio">
@@ -388,18 +400,6 @@ export function RuleEditForm(props: RuleEditFormProps) {
         </label>
         <p className="master-note">{t('ruleTab.amountModeHint')}</p>
       </fieldset>
-
-      <JournalLinesEditor
-        lines={form.lines}
-        onChange={(lines) => set('lines', lines)}
-        master={master}
-        bookkeeperId={null}
-        memberNoneLabel={t('ruleTab.memberFollows')}
-        onCreateBatch={props.onCreateBatch}
-        onRequestCreateCounterparty={props.onRequestCreateCounterparty}
-        onRequestCreateProject={props.onRequestCreateProject}
-        onRequestCreateAccount={props.onRequestCreateAccount}
-      />
 
       {form.amountMode === 'schedule' && (
         <RuleAmountSchedulePanel

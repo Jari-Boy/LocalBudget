@@ -349,7 +349,7 @@ describe('スケジュールの入力(計画Issue #164)', () => {
     expect(form.getByLabelText('終了日(任意)')).toHaveValue('')
     expect(form.getByLabelText('間隔')).toHaveValue('1')
     expect(form.getByLabelText('土日の調整')).toHaveValue('none')
-    expect(form.getByRole('radio', { name: '下の金額(固定)' })).toBeChecked()
+    expect(form.getByRole('radio', { name: '上の金額(固定)' })).toBeChecked()
   })
 
   it('開始日・終了日・間隔・土日の調整・金額の初期値を入れて登録すると、そのとおりに保存される', async () => {
@@ -570,6 +570,19 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
 
     const options = within(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).getAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual(['資産', '負債', '収益', '費用'])
+  })
+
+  it('「確認時の金額の初期値」は、借方・貸方の行編集の下、回ごとの金額表の上に置く(計画Issue #321)', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
+    const form = screen.getByRole('region', { name: '定期仕訳の追加' })
+    const lines = within(form).getByRole('group', { name: '借方' })
+    const mode = within(form).getByText('確認時の金額の初期値')
+    fireEvent.click(within(form).getByLabelText('回ごとの金額表'))
+    const schedule = within(form).getByRole('region', { name: '回ごとの金額表の編集' })
+
+    expect(lines.compareDocumentPosition(mode) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(mode.compareDocumentPosition(schedule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('金額の初期値を「回ごとの金額表」にすると、金額表の編集欄と生成補助が出る', async () => {
