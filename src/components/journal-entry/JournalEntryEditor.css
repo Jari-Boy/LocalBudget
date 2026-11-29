@@ -156,12 +156,6 @@
   min-width: 0;
 }
 
-.journal-editor__locked {
-  min-width: 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
 /* 無効の選択欄は消さず、薄い地と破線で「この行では使えない」と分かるようにする(位置は変えない) */
 .journal-editor__line .tree-select__trigger:disabled {
   border-style: dashed;

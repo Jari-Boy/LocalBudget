@@ -164,9 +164,12 @@ describe('JournalEntryEditor', () => {
     expectBatch('精算バッチ', '旅行')
   })
 
-  it('科目に既定の世帯メンバーがあれば「(科目の既定)」と表示して選ばせない', () => {
+  it('科目に既定の世帯メンバーがあれば、他の行と同じ位置の無効表示の欄にメンバー名を出して選ばせない(注記は付けない。計画Issue #321 B)', () => {
     render(<Harness initial={value([debit(1, 4, '1000'), credit(2, 2, '1000')])} />)
-    expect(screen.getByText('夫(科目の既定)')).toBeInTheDocument()
+    const locked = within(screen.getByRole('group', { name: '借方' })).getByRole('button', { name: /^世帯メンバー/ })
+    expect(locked).toBeDisabled()
+    expect(locked).toHaveTextContent('夫')
+    expect(screen.queryByText(/科目の既定/)).not.toBeInTheDocument()
   })
 
   it('起票者をセレクトで選べ、有効なメンバーが並ぶ(計画Issue #169)', () => {

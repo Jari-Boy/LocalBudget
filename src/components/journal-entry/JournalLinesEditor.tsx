@@ -191,7 +191,16 @@ export function JournalLinesEditor({
                           />
                         </div>
                         {defaultMember !== undefined && line.householdMemberId === defaultMember.id ? (
-                          <span className="journal-editor__locked">{defaultMember.name}(科目の既定)</span>
+                          // 科目に名義の既定メンバーがある行は、欄は消さず、取引先の「対象外」と同じ無効表示で名義に固定する(注記は付けない。計画Issue #321 B)
+                          <div className="journal-editor__sub-field">
+                            <JournalMemberSelect
+                              label="世帯メンバー"
+                              members={master.members}
+                              memberId={defaultMember.id}
+                              disabled
+                              onChange={() => {}}
+                            />
+                          </div>
                         ) : (
                           // defaultMemberがあるのは、科目の既定メンバーを後から変えて、旧メンバーのまま残した行。旧メンバーのまま保存するか、既定値にだけ変えられる
                           <JournalMemberSelect
