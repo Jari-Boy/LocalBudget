@@ -2,6 +2,7 @@ import type { JournalLineSide } from '../../domain/journal/JournalEntry'
 import { isSettlementBatchTaggableAccount } from '../../domain/settlement-batch/isSettlementBatchTaggableAccount'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
+import { PlusIcon, TrashIcon } from '../icons/ActionIcons'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import { BatchSelect } from '../master/BatchSelect'
 import { JournalMemberSelect } from './JournalMemberSelect'
@@ -107,116 +108,136 @@ export function JournalLinesEditor({
                 const defaultMember = account?.householdMemberId == null ? undefined : memberById.get(account.householdMemberId)
                 return (
                   <div key={key} className="journal-editor__line">
-                    <div className="journal-editor__line-main">
-                      <div className="journal-editor__grow">
-                        {readOnlyLines ? (
-                          <span className="journal-editor__static">{accountName ?? '未選択'}</span>
-                        ) : (
+                    <div className="journal-editor__line-body">
+                      <div className="journal-editor__line-main">
+                        <div className="journal-editor__grow">
+                          {readOnlyLines ? (
+                            <span className="journal-editor__static">{accountName ?? '未選択'}</span>
+                          ) : (
+                            <TreeSelect
+                              label="科目"
+                              categories={master.accountCategories}
+                              favoriteKind="account"
+                              value={line.accountId === null ? '' : String(line.accountId)}
+                              placeholder="未選択"
+                              onChange={(v) => changeAccount(key, v === '' ? null : Number(v))}
+                              onCreate={
+                                onRequestCreateAccount === undefined
+                                  ? undefined
+                                  : () => onRequestCreateAccount((id) => changeAccount(key, id))
+                              }
+                            />
+                          )}
+                        </div>
+                        <input
+                          className="journal-editor__control journal-editor__amount"
+                          inputMode="numeric"
+                          aria-label={accountName ? `${accountName}の金額` : '金額'}
+                          value={line.amountInput}
+                          onChange={(e) => updateLine(key, (l) => ({ ...l, amountInput: e.target.value }))}
+                        />
+                      </div>
+                      {/* 2段目は、取引先(または精算バッチ)・プロジェクト・世帯メンバーの3欄を常に同じ位置に出す。使えない欄は消さず、無効表示にする(計画Issue #321 B) */}
+                      <div className="journal-editor__line-sub">
+                        <div className="journal-editor__sub-field">
+                          {account !== undefined && isSettlementBatchTaggableAccount(account) ? (
+                            <BatchSelect
+                              label="精算バッチ"
+                              batches={master.batches}
+                              value={line.settlementBatchId == null ? '' : String(line.settlementBatchId)}
+                              emptyLabel="精算バッチなし"
+                              disabled={readOnlyLines}
+                              onCreateBatch={onCreateBatch}
+                              onChange={(value) =>
+                                updateLine(key, (l) => ({ ...l, settlementBatchId: value === '' ? null : Number(value) }))
+                              }
+                            />
+                          ) : (
+                            <TreeSelect
+                              label="取引先"
+                              categories={account !== undefined && isCounterpartyEligibleCategory(account.category) ? master.counterpartyCategories : []}
+                              favoriteKind="counterparty"
+                              value={line.counterpartyId === null ? '' : String(line.counterpartyId)}
+                              emptyLabel={account !== undefined && isCounterpartyEligibleCategory(account.category) ? '取引先なし' : undefined}
+                              placeholder={account !== undefined && isCounterpartyEligibleCategory(account.category) ? '取引先なし' : '対象外の科目'}
+                              disabled={readOnlyLines || account === undefined || !isCounterpartyEligibleCategory(account.category)}
+                              onChange={(v) => updateLine(key, (l) => ({ ...l, counterpartyId: v === '' ? null : Number(v) }))}
+                              onCreate={
+                                onRequestCreateCounterparty === undefined
+                                  ? undefined
+                                  : () =>
+                                      onRequestCreateCounterparty((id) =>
+                                        updateLine(key, (l) => ({ ...l, counterpartyId: id })),
+                                      )
+                              }
+                            />
+                          )}
+                        </div>
+                        <div className="journal-editor__sub-field">
                           <TreeSelect
-                            label="科目"
-                            categories={master.accountCategories}
-                            favoriteKind="account"
-                            value={line.accountId === null ? '' : String(line.accountId)}
-                            placeholder="未選択"
-                            onChange={(v) => changeAccount(key, v === '' ? null : Number(v))}
+                            label="プロジェクト"
+                            categories={master.projectCategories}
+                            favoriteKind="project"
+                            value={line.projectId === null ? '' : String(line.projectId)}
+                            emptyLabel="プロジェクトなし"
+                            placeholder="プロジェクトなし"
+                            disabled={readOnlyLines}
+                            onChange={(v) => updateLine(key, (l) => ({ ...l, projectId: v === '' ? null : Number(v) }))}
                             onCreate={
-                              onRequestCreateAccount === undefined
+                              onRequestCreateProject === undefined
                                 ? undefined
-                                : () => onRequestCreateAccount((id) => changeAccount(key, id))
+                                : () => onRequestCreateProject((id) => updateLine(key, (l) => ({ ...l, projectId: id })))
                             }
+                          />
+                        </div>
+                        {defaultMember !== undefined && line.householdMemberId === defaultMember.id ? (
+                          // 科目に名義の既定メンバーがある行は、欄は消さず、取引先の「対象外」と同じ無効表示で名義に固定する(注記は付けない。計画Issue #321 B)
+                          <div className="journal-editor__sub-field">
+                            <JournalMemberSelect
+                              label="世帯メンバー"
+                              members={master.members}
+                              memberId={defaultMember.id}
+                              disabled
+                              onChange={() => {}}
+                            />
+                          </div>
+                        ) : (
+                          // defaultMemberがあるのは、科目の既定メンバーを後から変えて、旧メンバーのまま残した行。旧メンバーのまま保存するか、既定値にだけ変えられる
+                          <JournalMemberSelect
+                            label="世帯メンバー"
+                            members={master.members}
+                            memberId={line.householdMemberId}
+                            noneLabel={memberNoneLabel}
+                            defaultMember={defaultMember}
+                            disabled={readOnlyLines}
+                            onChange={(householdMemberId) => updateLine(key, (l) => ({ ...l, householdMemberId }))}
                           />
                         )}
                       </div>
-                      <input
-                        className="journal-editor__control journal-editor__amount"
-                        inputMode="numeric"
-                        aria-label={accountName ? `${accountName}の金額` : '金額'}
-                        value={line.amountInput}
-                        onChange={(e) => updateLine(key, (l) => ({ ...l, amountInput: e.target.value }))}
-                      />
+                    </div>
+                    <div className="journal-editor__line-actions">
                       <button
                         type="button"
-                        className="journal-editor__icon-button"
+                        className="journal-editor__icon-button journal-editor__icon-button--danger"
                         aria-label={accountName ? `${accountName}の行を削除` : '行を削除'}
                         disabled={readOnlyLines || rows.length <= 1}
                         onClick={() => onChange(lines.filter((l) => l.key !== key))}
                       >
-                        ×
+                        <TrashIcon />
                       </button>
-                    </div>
-                    <div className="journal-editor__line-sub">
-                      {account !== undefined && isCounterpartyEligibleCategory(account.category) && (
-                        <div className="journal-editor__sub-field">
-                          <TreeSelect
-                            label="取引先"
-                            categories={master.counterpartyCategories}
-                            favoriteKind="counterparty"
-                            value={line.counterpartyId === null ? '' : String(line.counterpartyId)}
-                            emptyLabel="取引先なし"
-                            placeholder="取引先なし"
-                            disabled={readOnlyLines}
-                            onChange={(v) => updateLine(key, (l) => ({ ...l, counterpartyId: v === '' ? null : Number(v) }))}
-                            onCreate={
-                              onRequestCreateCounterparty === undefined
-                                ? undefined
-                                : () =>
-                                    onRequestCreateCounterparty((id) =>
-                                      updateLine(key, (l) => ({ ...l, counterpartyId: id })),
-                                    )
-                            }
-                          />
-                        </div>
-                      )}
-                      {account !== undefined && isSettlementBatchTaggableAccount(account) && (
-                        <BatchSelect
-                          label="精算バッチ"
-                          batches={master.batches}
-                          value={line.settlementBatchId == null ? '' : String(line.settlementBatchId)}
-                          emptyLabel="精算バッチなし"
-                          disabled={readOnlyLines}
-                          onCreateBatch={onCreateBatch}
-                          onChange={(value) =>
-                            updateLine(key, (l) => ({ ...l, settlementBatchId: value === '' ? null : Number(value) }))
-                          }
-                        />
-                      )}
-                      <div className="journal-editor__sub-field">
-                        <TreeSelect
-                          label="プロジェクト"
-                          categories={master.projectCategories}
-                          favoriteKind="project"
-                          value={line.projectId === null ? '' : String(line.projectId)}
-                          emptyLabel="プロジェクトなし"
-                          placeholder="プロジェクトなし"
-                          disabled={readOnlyLines}
-                          onChange={(v) => updateLine(key, (l) => ({ ...l, projectId: v === '' ? null : Number(v) }))}
-                          onCreate={
-                            onRequestCreateProject === undefined
-                              ? undefined
-                              : () => onRequestCreateProject((id) => updateLine(key, (l) => ({ ...l, projectId: id })))
-                          }
-                        />
-                      </div>
-                      {defaultMember !== undefined && line.householdMemberId === defaultMember.id ? (
-                        <span className="journal-editor__locked">{defaultMember.name}(科目の既定)</span>
-                      ) : (
-                        // defaultMemberがあるのは、科目の既定メンバーを後から変えて、旧メンバーのまま残した行。旧メンバーのまま保存するか、既定値にだけ変えられる
-                        <JournalMemberSelect
-                          label="世帯メンバー"
-                          members={master.members}
-                          memberId={line.householdMemberId}
-                          noneLabel={memberNoneLabel}
-                          defaultMember={defaultMember}
-                          disabled={readOnlyLines}
-                          onChange={(householdMemberId) => updateLine(key, (l) => ({ ...l, householdMemberId }))}
-                        />
-                      )}
                     </div>
                   </div>
                 )
               })}
-              <button type="button" className="journal-editor__add" disabled={readOnlyLines} onClick={() => addLine(side)}>
-                {`+ ${label}の行を追加`}
+              <button
+                type="button"
+                className="journal-editor__add"
+                aria-label={`+ ${label}の行を追加`}
+                disabled={readOnlyLines}
+                onClick={() => addLine(side)}
+              >
+                <PlusIcon />
+                <span>{`${label}の行を追加`}</span>
               </button>
             </section>
           )

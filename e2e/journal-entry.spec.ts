@@ -156,7 +156,7 @@ test.describe('仕訳画面での仕訳入力', () => {
     await waitForJournalEntryCount(page, 0)
   })
 
-  test('取引先の欄は、選んだ科目が費用・収益の行にだけ出る', async ({ page }) => {
+  test('取引先の欄は、選んだ科目が費用・収益の行にだけ選べる(それ以外は無効表示。計画Issue #321 B)', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
 
@@ -168,13 +168,13 @@ test.describe('仕訳画面での仕訳入力', () => {
     await openNewEntry(page)
     const debit = detailPanel(page).getByRole('group', { name: '借方' })
     const credit = detailPanel(page).getByRole('group', { name: '貸方' })
-    await expect(debit.getByRole('button', { name: /^取引先:/ })).toHaveCount(0)
+    await expect(debit.getByRole('button', { name: /^取引先:/ })).toBeDisabled()
 
     await pickAccount(page, '借方', 0, 'ランチ代')
-    await expect(debit.getByRole('button', { name: /^取引先:/ })).toHaveCount(1)
+    await expect(debit.getByRole('button', { name: /^取引先:/ })).toBeEnabled()
 
     await pickAccount(page, '貸方', 0, '現金')
-    await expect(credit.getByRole('button', { name: /^取引先:/ })).toHaveCount(0)
+    await expect(credit.getByRole('button', { name: /^取引先:/ })).toBeDisabled()
   })
 
   test('貸借が合わない仕訳も下書きとして保存でき、リロード後に「下書き」タブから再開・削除できる', async ({

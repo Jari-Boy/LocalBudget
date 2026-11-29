@@ -197,7 +197,8 @@
 }
 
 .journal-screen__detail {
-  flex: 3 1 620px;
+  /* 借方・貸方の各列に、科目・金額・取引先・プロジェクト・メンバーの5欄を無理なく並べるため、幅の目安を1000pxにする(計画Issue #321 B) */
+  flex: 3 1 1000px;
   min-width: 0;
   box-sizing: border-box;
   background: var(--color-surface);
@@ -253,6 +254,9 @@
   padding: 0 14px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.3;
   box-sizing: border-box;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -281,6 +285,21 @@
   background: var(--color-accent-hover);
 }
 
+/* ボタンは主(塗り)・副(枠)・危険(赤い枠)の3種類。確定する危険な操作は塗りの danger-solid(計画Issue #321 B) */
+.journal-screen__button--danger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.journal-screen__button--danger:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+}
+
+.journal-screen__button svg {
+  width: 16px;
+  height: 16px;
+}
+
 .journal-screen__button--danger-solid {
   border-color: var(--color-danger);
   background: var(--color-danger);
@@ -292,18 +311,10 @@
   filter: brightness(0.9);
 }
 
-.journal-screen__delete-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border);
-}
-
-.journal-screen__delete-heading {
-  margin: 0;
-  font-size: var(--font-size-base);
-  font-weight: 600;
+.journal-screen__actions-end {
+  /* 保存系のボタンから離して、行の右端に置く(誤って押しにくくする) */
+  margin-left: auto;
+  display: inline-flex;
 }
 
 .journal-screen__flash {

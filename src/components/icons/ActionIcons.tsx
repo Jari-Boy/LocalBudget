@@ -32,6 +32,14 @@ export const TrashIcon = () => (
   </svg>
 )
 
+/** 追加(プラス)。行の追加ボタン用(計画Issue #321) */
+export const PlusIcon = () => (
+  <svg {...baseSvgProps}>
+    <line x1="12" y1="5" x2="12" y2="19"></line>
+    <line x1="5" y1="12" x2="19" y2="12"></line>
+  </svg>
+)
+
 export const EyeIcon = () => (
   <svg {...baseSvgProps}>
     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>

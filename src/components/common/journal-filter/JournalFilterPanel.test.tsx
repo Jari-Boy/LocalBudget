@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 /**
- * 仕訳の絞り込みパネル(JournalFilterPanel)と、ポップアップ版(JournalFilterPopup)の
+ * 仕訳の絞り込みパネル(JournalFilterPanel)の
  * コンポーネントテスト(計画Issue #150)。文字検索・期間・金額・科目・取引先・プロジェクト・
  * 世帯メンバー・精算バッチ・出どころを最初からすべて並べ(「条件を追加」方式にしない)、
- * 入力ごとにJournalEntryFilterで通知することを検証する。ポップアップ版は同じパネルを
- * ボタンの下に開き、有効な条件の数をボタンに出す。
+ * 入力ごとにJournalEntryFilterで通知することを検証する。
  計画Issue #203で、全6軸(科目・取引先・プロジェクト・世帯メンバー・精算バッチ・出どころ)を
  * 複数選択にした。選んでも各欄が閉じないこと、項目とグループ・「未割当」の併用、「指定なし」での
- * 軸ごとの解除、ボタンの「ほか○件」表示、ポップアップ版の中でツリーを操作しても絞り込み全体が
- * 閉じないことも検証する。
+ * 軸ごとの解除、ボタンの「ほか○件」表示も検証する。
  * 外部依存なし(絞り込みの実行自体はドメイン層の責務のため、ここでは条件の生成だけを見る)。
  */
 import '@testing-library/jest-dom/vitest'
@@ -17,7 +15,6 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { JournalEntryFilter } from '../../../domain/journal/JournalEntryFilter'
 import { JournalFilterPanel, type JournalFilterOptions } from './JournalFilterPanel'
-import { JournalFilterPopup } from './JournalFilterPopup'
 
 afterEach(cleanup)
 
@@ -188,46 +185,6 @@ describe('JournalFilterPanel', () => {
   })
 })
 
-describe('JournalFilterPopup', () => {
-  function PopupHarness({ initial = {} }: { initial?: JournalEntryFilter }) {
-    const [filter, setFilter] = useState<JournalEntryFilter>(initial)
-    return <JournalFilterPopup filter={filter} options={options} onChange={setFilter} />
-  }
-
-  it('ボタンには有効な条件の数を出し、押すとパネルがポップアップで開く', () => {
-    render(<PopupHarness initial={{ memo: 'a', accountIds: [1] }} />)
-    const button = screen.getByRole('button', { name: '絞り込み(2)' })
-    expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('search')).toBeNull()
-    fireEvent.click(button)
-    expect(button).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('search', { name: '仕訳の絞り込み' })).toBeInTheDocument()
-  })
-
-  it('条件がないときはボタンに件数を出さない', () => {
-    render(<PopupHarness />)
-    expect(screen.getByRole('button', { name: '絞り込み' })).toBeInTheDocument()
-  })
-
-  it('Escで閉じてボタンへフォーカスが戻り、外側のクリックでも閉じる', () => {
-    render(
-      <div>
-        <button type="button">外側</button>
-        <PopupHarness />
-      </div>,
-    )
-    const button = screen.getByRole('button', { name: '絞り込み' })
-    fireEvent.click(button)
-    fireEvent.keyDown(screen.getByRole('search'), { key: 'Escape' })
-    expect(screen.queryByRole('search')).toBeNull()
-    expect(button).toHaveFocus()
-
-    fireEvent.click(button)
-    fireEvent.pointerDown(screen.getByRole('button', { name: '外側' }))
-    expect(screen.queryByRole('search')).toBeNull()
-  })
-})
-
 describe('JournalFilterPanel: 項目を隠す(計画Issue #153)', () => {
   it('hide に指定した項目は出さず、ほかの項目は出し続ける', () => {
     render(<JournalFilterPanel filter={{}} onChange={() => {}} options={options} hide={['batch']} />)
@@ -293,41 +250,5 @@ describe('JournalFilterPanel: 複数選択(計画Issue #203)', () => {
     pickMany('世帯メンバー', '指定なし')
     expect(onFilter).toHaveBeenLastCalledWith({ sourceTypes: ['manual'] })
   })
-
-  it('選択中の値がグループだけでも、項目だけでも、条件の数は軸ごとに1件', () => {
-    render(<JournalFilterPopup filter={{ accountIds: [1, 9], accountGroupIds: [10], sourceTypes: ['manual'] }} options={options} onChange={() => {}} />)
-    expect(screen.getByRole('button', { name: '絞り込み(2)' })).toBeInTheDocument()
-  })
 })
 
-describe('JournalFilterPopup: 中のツリー選択の操作(計画Issue #203)', () => {
-  function PopupHarness() {
-    const [filter, setFilter] = useState<JournalEntryFilter>({})
-    return <JournalFilterPopup filter={filter} options={options} onChange={setFilter} />
-  }
-
-  it('ポップアップの中でツリー選択の項目を押しても、絞り込み全体のポップアップは閉じない', () => {
-    render(<PopupHarness />)
-    fireEvent.click(screen.getByRole('button', { name: '絞り込み' }))
-    fireEvent.click(screen.getByRole('button', { name: /^出どころ:/ }))
-    const tree = screen.getByRole('dialog', { name: '出どころ' })
-    // ツリーの一覧はdocument.bodyへ描画されるため、DOM上は絞り込みの外にある
-    fireEvent.pointerDown(within(tree).getByRole('button', { name: '手入力' }))
-    fireEvent.click(within(tree).getByRole('button', { name: '手入力' }))
-    expect(screen.getByRole('search', { name: '仕訳の絞り込み' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^出どころ:/ })).toHaveTextContent('手入力')
-  })
-
-  it('ツリー選択の外側(絞り込みの外)を押すと、絞り込み全体が閉じる', () => {
-    render(
-      <div>
-        <button type="button">外側</button>
-        <PopupHarness />
-      </div>,
-    )
-    fireEvent.click(screen.getByRole('button', { name: '絞り込み' }))
-    fireEvent.click(screen.getByRole('button', { name: /^出どころ:/ }))
-    fireEvent.pointerDown(screen.getByRole('button', { name: '外側' }))
-    expect(screen.queryByRole('search')).toBeNull()
-  })
-})

@@ -13,7 +13,8 @@ import { isClosedWithBalance, isWaitingToClose, sortClosedWithBalanceFirst } fro
 import type { SettlementBatchSummary, SettlementDirection } from '../../domain/settlement-batch/summarizeSettlementBatch'
 import { summarizeSettlementBatches } from '../../domain/settlement-batch/summarizeSettlementBatches'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
-import { JournalFilterPopup } from '../common/journal-filter/JournalFilterPopup'
+import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
+import { JournalFilterPanel } from '../common/journal-filter/JournalFilterPanel'
 import { countActiveConditions } from '../common/journal-filter/journalFilterModel'
 import { useEscapeToClear } from '../common/range-selection/useEscapeToClear'
 import { createRangeSelection, useRangeAnchor } from '../common/range-selection/useRangeSelection'
@@ -78,6 +79,8 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [directionOverride, setDirectionOverride] = useState<SettlementDirection | null>(null)
   const [filter, setFilter] = useState<JournalEntryFilter>({})
+  /** 「精算する仕訳を探す」の絞り込み欄の開閉。初期は閉じる(計画Issue #321 D) */
+  const [filterOpen, setFilterOpen] = useState(false)
   const [checkedLineIds, setCheckedLineIds] = useState<ReadonlySet<number>>(new Set())
   const [draftOpen, setDraftOpen] = useState(false)
   const [draftDate, setDraftDate] = useState(today)
@@ -563,22 +566,32 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
         {batch.isActive && !summary.isSettled && (
           <div className="split-settle__section">
             <h3 className="split-settle__h3">精算する仕訳を探す</h3>
-            <div className="split-settle__popup-row">
-              <JournalFilterPopup
-                filter={filter}
-                onChange={(next) => {
-                  setFilter(next)
-                  setCheckedLineIds(new Set())
-                }}
-                options={derived.filterOptions}
-                resultCount={candidates.length}
-                hide={['batch']}
+            <div className="split-settle__filter-row">
+              <FilterToggleButton
+                open={filterOpen}
+                activeCount={countActiveConditions(filter)}
+                onToggle={() => setFilterOpen((v) => !v)}
+                controlsId="settle-candidate-filter"
               />
               <span className="split-settle__note">
                 {countActiveConditions(filter) > 0 ? '条件あり / ' : ''}
                 {candidateSummary}
               </span>
             </div>
+            {filterOpen && (
+              <div className="split-settle__filter-inline" id="settle-candidate-filter">
+                <JournalFilterPanel
+                  filter={filter}
+                  onChange={(next) => {
+                    setFilter(next)
+                    setCheckedLineIds(new Set())
+                  }}
+                  options={derived.filterOptions}
+                  resultCount={candidates.length}
+                  hide={['batch']}
+                />
+              </div>
+            )}
 
             {candidates.length === 0 ? (
               <p className="split-settle__note">

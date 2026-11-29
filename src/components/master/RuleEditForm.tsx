@@ -232,7 +232,7 @@ export function RuleEditForm(props: RuleEditFormProps) {
                 value={form.interval}
                 onChange={(e) => set('interval', e.target.value)}
               />
-              <span>{t(INTERVAL_UNIT_KEYS[form.frequency])}</span>
+              <span className="master-interval__unit">{t(INTERVAL_UNIT_KEYS[form.frequency])}</span>
             </div>
           </div>
           {monthly &&
@@ -357,38 +357,6 @@ export function RuleEditForm(props: RuleEditFormProps) {
         </div>
       </section>
 
-      <fieldset className="master-fieldset">
-        <legend className="master-field__label">{t('ruleTab.amountModeLegend')}</legend>
-        <label className="master-radio">
-          <input
-            type="radio"
-            name="rule-amount-mode"
-            checked={form.amountMode === 'fixed'}
-            onChange={() => set('amountMode', 'fixed')}
-          />
-          {t('ruleTab.amountModeFixed')}
-        </label>
-        <label className="master-radio">
-          <input
-            type="radio"
-            name="rule-amount-mode"
-            checked={form.amountMode === 'last_confirmed'}
-            onChange={() => set('amountMode', 'last_confirmed')}
-          />
-          {t('ruleTab.amountModeLast')}
-        </label>
-        <label className="master-radio">
-          <input
-            type="radio"
-            name="rule-amount-mode"
-            checked={form.amountMode === 'schedule'}
-            onChange={() => set('amountMode', 'schedule')}
-          />
-          {t('ruleTab.amountModeSchedule')}
-        </label>
-        <p className="master-note">{t('ruleTab.amountModeHint')}</p>
-      </fieldset>
-
       <JournalLinesEditor
         lines={form.lines}
         onChange={(lines) => set('lines', lines)}
@@ -400,6 +368,40 @@ export function RuleEditForm(props: RuleEditFormProps) {
         onRequestCreateProject={props.onRequestCreateProject}
         onRequestCreateAccount={props.onRequestCreateAccount}
       />
+
+      <fieldset className="master-fieldset">
+        <legend className="master-field__label">{t('ruleTab.amountModeLegend')}</legend>
+        <div className="master-radio-row">
+          <label className="master-radio">
+            <input
+              type="radio"
+              name="rule-amount-mode"
+              checked={form.amountMode === 'fixed'}
+              onChange={() => set('amountMode', 'fixed')}
+            />
+            {t('ruleTab.amountModeFixed')}
+          </label>
+          <label className="master-radio">
+            <input
+              type="radio"
+              name="rule-amount-mode"
+              checked={form.amountMode === 'last_confirmed'}
+              onChange={() => set('amountMode', 'last_confirmed')}
+            />
+            {t('ruleTab.amountModeLast')}
+          </label>
+          <label className="master-radio">
+            <input
+              type="radio"
+              name="rule-amount-mode"
+              checked={form.amountMode === 'schedule'}
+              onChange={() => set('amountMode', 'schedule')}
+            />
+            {t('ruleTab.amountModeSchedule')}
+          </label>
+        </div>
+        {form.amountMode === 'last_confirmed' && <p className="master-note">{t('ruleTab.amountModeHint')}</p>}
+      </fieldset>
 
       {form.amountMode === 'schedule' && (
         <RuleAmountSchedulePanel

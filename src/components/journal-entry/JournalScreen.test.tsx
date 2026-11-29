@@ -617,13 +617,24 @@ describe('JournalScreen', () => {
     await waitFor(() => expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('旅行の立替'))
   })
 
-  it('仕訳の削除ボタンは詳細の最下部(関連仕訳より後)に、赤い塗りのボタンで置く', async () => {
+  it('仕訳の削除ボタンは、保存ボタンと同じ操作の行の右端に、赤い枠のボタンで置く(計画Issue #321 B)', async () => {
     setup()
     await ready()
     const button = within(detail()).getByRole('button', { name: 'この仕訳を削除' })
-    expect(button).toHaveClass('journal-screen__button--danger-solid')
-    const related = within(detail()).getByRole('region', { name: '関連仕訳' })
-    expect(related.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(button).toHaveClass('journal-screen__button--danger')
+    expect(button.closest('.journal-screen__actions')).not.toBeNull()
+    expect(within(button.closest('.journal-screen__actions') as HTMLElement).getByRole('button', { name: '保存' })).toBeInTheDocument()
+    expect(button.closest('.journal-screen__actions')?.lastElementChild).toBe(button.parentElement)
+  })
+
+  it('削除の確認(「本当に削除する」)は、操作の行の下に赤い確認の枠で出し、確認中は削除のボタンを隠す(計画Issue #321 B)', async () => {
+    setup()
+    await ready()
+    fireEvent.click(within(detail()).getByRole('button', { name: 'この仕訳を削除' }))
+    expect(within(detail()).queryByRole('button', { name: 'この仕訳を削除' })).not.toBeInTheDocument()
+    const alert = within(detail()).getByRole('alert')
+    expect(alert.closest('.journal-screen__actions')).toBeNull()
+    expect(within(alert).getByRole('button', { name: '本当に削除する' })).toHaveClass('journal-screen__button--danger-solid')
   })
 
   it('削除をやめると何も消えない', async () => {

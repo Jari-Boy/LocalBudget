@@ -666,10 +666,34 @@ describe('SettleTab: 候補の仕訳で精算する', () => {
     )
   })
 
+  it('「精算する仕訳を探す」の絞り込みは初期状態で閉じていて、アイコンのボタンで見出しの下にインラインで開閉できる(計画Issue #321 D)', () => {
+    setup()
+    expect(screen.queryByRole('search', { name: '仕訳の絞り込み' })).not.toBeInTheDocument()
+
+    fireEvent.click(within(selected()).getByRole('button', { name: '絞り込みを開く' }))
+    const panel = screen.getByRole('search', { name: '仕訳の絞り込み' })
+    expect(panel).toBeInTheDocument()
+    expect(panel.closest('.split-settle__section')).not.toBeNull()
+    expect(panel.closest('.journal-filter-popup__body')).toBeNull()
+
+    fireEvent.click(within(selected()).getByRole('button', { name: '絞り込みを閉じる' }))
+    expect(screen.queryByRole('search', { name: '仕訳の絞り込み' })).not.toBeInTheDocument()
+  })
+
+  it('適用中の条件の数が、ボタンのバッジで閉じていても分かる(計画Issue #321 D)', () => {
+    setup()
+    fireEvent.click(within(selected()).getByRole('button', { name: '絞り込みを開く' }))
+    fireEvent.change(screen.getByRole('searchbox', { name: '摘要で検索' }), { target: { value: '存在しない摘要' } })
+    fireEvent.click(within(selected()).getByRole('button', { name: /^絞り込みを閉じる/ }))
+
+    expect(within(selected()).getByRole('button', { name: '絞り込みを開く(1件適用中)' })).toBeInTheDocument()
+    expect(within(selected()).getByTestId('filter-toggle-badge')).toHaveTextContent('1')
+  })
+
   it('条件に合う候補が無いときは、その旨を出す', () => {
     setup()
 
-    fireEvent.click(within(selected()).getByRole('button', { name: '絞り込み' }))
+    fireEvent.click(within(selected()).getByRole('button', { name: '絞り込みを開く' }))
     fireEvent.change(screen.getByRole('searchbox', { name: '摘要で検索' }), { target: { value: '存在しない摘要' } })
 
     expect(
