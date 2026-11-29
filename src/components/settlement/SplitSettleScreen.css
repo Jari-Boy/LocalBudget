@@ -82,6 +82,23 @@
   background: var(--color-bg);
 }
 
+/* 精算タブの「精算する仕訳を探す」の絞り込み欄(計画Issue #321 D)。固定はせず、見出しの下に通常の流れで開く。パネル自身の枠線と余白は外側の枠に任せる */
+.split-settle__filter-inline {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-bottom: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+}
+
+.split-settle__filter-inline .journal-filter {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+}
+
 .split-settle__body {
   display: flex;
   flex-wrap: wrap;
@@ -476,8 +493,7 @@
   gap: 8px;
 }
 
-.split-settle__popup-row {
-  position: relative;
+.split-settle__filter-row {
   display: flex;
   align-items: center;
   gap: 10px;
