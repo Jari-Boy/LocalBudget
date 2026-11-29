@@ -1765,7 +1765,43 @@ export function JournalScreen(props: JournalScreenProps) {
                     {flash}
                   </span>
                 )}
+                {/* 確定済みの仕訳の削除は、保存ボタンと同じ行の右端に離して置く。押すと下に確認の枠が出る(2回押し。計画Issue #321 B) */}
+                {selection.kind === 'entry' && selectedEntry && !deleteArmed && (
+                  <span className="journal-screen__actions-end">
+                    <button
+                      type="button"
+                      className="journal-screen__button journal-screen__button--danger"
+                      disabled={busy}
+                      onClick={deleteEntry}
+                    >
+                      <TrashIcon />
+                      この仕訳を削除
+                    </button>
+                  </span>
+                )}
               </div>
+              {selection.kind === 'entry' && selectedEntry && deleteArmed && (
+                <div role="alert" className="journal-screen__delete-box">
+                  <div className="journal-screen__delete-title">この仕訳を削除します。元に戻せません。</div>
+                  {deleteNotes.map((note) => (
+                    <div key={note}>{note}</div>
+                  ))}
+                  <div className="journal-screen__delete-actions">
+                    <button type="button" className="journal-screen__button" onClick={() => setDeleteArmed(false)}>
+                      やめる
+                    </button>
+                    <button
+                      type="button"
+                      className="journal-screen__button journal-screen__button--danger-solid"
+                      disabled={busy}
+                      onClick={deleteEntry}
+                    >
+                      <TrashIcon />
+                      本当に削除する
+                    </button>
+                  </div>
+                </div>
+              )}
               {error !== '' && (
                 <p role="alert" className="journal-screen__error">
                   {error}
@@ -1823,45 +1859,6 @@ export function JournalScreen(props: JournalScreenProps) {
                     })
                   }
                 />
-              )}
-
-              {selection.kind === 'entry' && selectedEntry && (
-                <div className="journal-screen__delete-section">
-                  <h3 className="journal-screen__delete-heading">仕訳の削除</h3>
-                  {deleteArmed ? (
-                    <div role="alert" className="journal-screen__delete-box">
-                      <div className="journal-screen__delete-title">この仕訳を削除します。元に戻せません。</div>
-                      {deleteNotes.map((note) => (
-                        <div key={note}>{note}</div>
-                      ))}
-                      <div className="journal-screen__delete-actions">
-                        <button type="button" className="journal-screen__button" onClick={() => setDeleteArmed(false)}>
-                          やめる
-                        </button>
-                        <button
-                          type="button"
-                          className="journal-screen__button journal-screen__button--danger-solid"
-                          disabled={busy}
-                          onClick={deleteEntry}
-                        >
-                          本当に削除する
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div>
-                      <button
-                        type="button"
-                        className="journal-screen__button journal-screen__button--danger-solid"
-                        disabled={busy}
-                        onClick={deleteEntry}
-                      >
-                        <TrashIcon />
-                        この仕訳を削除
-                      </button>
-                    </div>
-                  )}
-                </div>
               )}
               </>
               )}
