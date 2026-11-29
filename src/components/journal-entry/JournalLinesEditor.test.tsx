@@ -132,6 +132,42 @@ describe('JournalLinesEditor', () => {
     expect(queryBatchButton('精算バッチ', within(screen.getByRole('group', { name: '借方' })))).toBeNull()
   })
 
+  it('取引先の欄は、費用・収益ではない科目の行にも同じ位置に出て、押せない無効表示になる(計画Issue #321 B)', () => {
+    render(<Harness initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')]} />)
+
+    const debitColumn = within(screen.getByRole('group', { name: '借方' }))
+    const creditColumn = within(screen.getByRole('group', { name: '貸方' }))
+    expect(debitColumn.getByRole('button', { name: /^取引先/ })).toBeEnabled()
+    expect(creditColumn.getByRole('button', { name: /^取引先/ })).toBeDisabled()
+    expect(creditColumn.getByRole('button', { name: /^取引先/ })).toHaveTextContent('対象外の科目')
+  })
+
+  it('精算バッチの行は、取引先の欄の位置に精算バッチを置き換えて出す(取引先の欄は重ねて出さない。計画Issue #321 B)', () => {
+    render(<Harness initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 3, '1200')]} />)
+
+    const creditColumn = within(screen.getByRole('group', { name: '貸方' }))
+    expect(creditColumn.queryByRole('button', { name: /^取引先/ })).not.toBeInTheDocument()
+    expect(findBatchButton('精算バッチ', creditColumn)).toBeInTheDocument()
+  })
+
+  it('行の削除は、ゴミ箱のアイコンの危険ボタンで、行の内容の本体とは別の操作の欄に置く(計画Issue #321 B)', () => {
+    render(<Harness initial={[line(1, 'debit', 1, '1200'), line(2, 'debit', 1, '300'), line(3, 'credit', 2, '1500')]} />)
+
+    const remove = screen.getAllByRole('button', { name: '食費の行を削除' })[0]
+    expect(remove.querySelector('svg')).not.toBeNull()
+    expect(remove).toHaveClass('journal-editor__icon-button--danger')
+    expect(remove.closest('.journal-editor__line-actions')).not.toBeNull()
+    expect(remove.closest('.journal-editor__line-body')).toBeNull()
+  })
+
+  it('行の追加ボタンは、プラスのアイコン付きで、名前は「+ 〇方の行を追加」のまま(計画Issue #321 B)', () => {
+    render(<Harness initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')]} />)
+
+    const add = screen.getByRole('button', { name: '+ 借方の行を追加' })
+    expect(add.querySelector('svg')).not.toBeNull()
+    expect(add).toHaveTextContent('借方の行を追加')
+  })
+
   it('onRequestCreateProject を渡すと、プロジェクトの選択ツリーに「+ 新規追加」が出て、押すと呼ばれる(計画Issue #180)', () => {
     const onRequestCreateProject = vi.fn()
     render(<Harness initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')]} onRequestCreateProject={onRequestCreateProject} />)

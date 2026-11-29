@@ -112,6 +112,7 @@ import type { JournalTemplateRepository } from '../../domain/journal-template/Jo
 import type { JournalTemplateGroup } from '../../domain/journal-template-group/JournalTemplateGroup'
 import type { JournalTemplateGroupRepository } from '../../domain/journal-template-group/JournalTemplateGroupRepository'
 import { TemplatePickerDialog } from '../journal-template/TemplatePickerDialog'
+import { TrashIcon } from '../icons/ActionIcons'
 import './JournalScreen.css'
 
 import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
@@ -1855,6 +1856,7 @@ export function JournalScreen(props: JournalScreenProps) {
                         disabled={busy}
                         onClick={deleteEntry}
                       >
+                        <TrashIcon />
                         この仕訳を削除
                       </button>
                     </div>

@@ -94,29 +94,50 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 行は、左に内容(1段目: 科目・金額、2段目: 取引先・プロジェクト・メンバー)、右に操作(削除)を置く。
+ * 2段とも同じ3列の格子にして、左右の端をそろえる(計画Issue #321 B) */
 .journal-editor__line {
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-border-soft);
   display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.journal-editor__line-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .journal-editor__line-main {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   align-items: center;
 }
 
 .journal-editor__line-sub {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
   align-items: center;
 }
 
+/* 行の削除は、2段ぶんの右側に、区切り線で分けて縦中央に置く(この行全体の操作だと分かるように) */
+.journal-editor__line-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  border-left: 1px solid var(--color-border-soft);
+}
+
 .journal-editor__grow {
-  flex: 1 1 auto;
+  grid-column: span 2;
   min-width: 0;
 }
 
@@ -126,37 +147,59 @@
 }
 
 .journal-editor__amount {
-  flex: 0 1 96px;
+  width: 100%;
+  box-sizing: border-box;
   text-align: right;
 }
 
 .journal-editor__sub-field {
-  flex: 1 1 110px;
   min-width: 0;
 }
 
 .journal-editor__locked {
-  flex: 1 1 110px;
+  min-width: 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
+/* 無効の選択欄は消さず、薄い地と破線で「この行では使えない」と分かるようにする(位置は変えない) */
+.journal-editor__line .tree-select__trigger:disabled {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+/* 行の削除。誤爆を防ぐため、通常は灰色の控えめな表示で、ホバー・フォーカス時だけ赤くする */
 .journal-editor__icon-button {
   font: inherit;
   flex: 0 0 auto;
-  width: var(--control-height-sm);
-  height: var(--control-height-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: none;
   color: var(--color-text-muted);
   cursor: pointer;
 }
 
+.journal-editor__icon-button svg {
+  width: 14px;
+  height: 14px;
+}
+
 .journal-editor__icon-button:hover:not(:disabled) {
   background: var(--color-hover);
   color: var(--color-text);
+}
+
+.journal-editor__icon-button--danger:hover:not(:disabled),
+.journal-editor__icon-button--danger:focus-visible {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
 }
 
 .journal-editor__icon-button:disabled {
@@ -176,26 +219,40 @@
   cursor: pointer;
 }
 
+/* 行の追加。列の下に置く、破線の枠付きボタン(「追加の入口」だと分かるように)。列の左右に余白を取る */
 .journal-editor__add {
   font: inherit;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-base);
   font-weight: 500;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: calc(100% - 24px);
   min-height: var(--control-height);
-  padding: 0 12px;
-  border: 0;
+  margin: 8px 12px;
+  padding: 0 14px;
+  border: 1px dashed var(--color-accent);
+  border-radius: var(--radius-md);
   background: none;
   color: var(--color-accent);
-  text-align: left;
   cursor: pointer;
+}
+
+.journal-editor__add svg {
+  width: 14px;
+  height: 14px;
 }
 
 .journal-editor__add:disabled {
   color: var(--color-border-strong);
+  border-color: var(--color-border-strong);
   cursor: default;
 }
 
 .journal-editor__add:hover:not(:disabled) {
-  background: var(--color-hover);
+  background: var(--color-accent-soft);
 }
 
 .journal-editor__balance {

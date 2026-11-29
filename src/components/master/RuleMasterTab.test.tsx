@@ -192,11 +192,12 @@ describe('RuleMasterTab', () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
     const form = panel('定期仕訳の追加')
-    expect(form.queryByRole('button', { name: /^取引先/ })).not.toBeInTheDocument()
+    // 対象外のときも欄は同じ位置に出して、押せない無効表示にする(計画Issue #321 B)
+    expect(form.getAllByRole('button', { name: /^取引先/ })[0]).toBeDisabled()
 
     pick(column(form, '借方'), '科目', '家賃')
 
-    expect(form.getByRole('button', { name: /^取引先/ })).toBeInTheDocument()
+    expect(column(form, '借方').getByRole('button', { name: /^取引先/ })).toBeEnabled()
   })
 
   it('ルールを選ぶと編集パネルに現在の値が入り、金額を変えて保存するとDBに反映される', async () => {

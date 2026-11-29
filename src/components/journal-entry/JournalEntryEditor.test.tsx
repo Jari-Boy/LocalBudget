@@ -126,7 +126,7 @@ describe('JournalEntryEditor', () => {
   it('「借方の行を追加」で借方に空の行が増える', () => {
     render(<Harness initial={value([debit(1, 1, '1000'), credit(2, 2, '1000')])} />)
     fireEvent.click(screen.getByRole('button', { name: '+ 借方の行を追加' }))
-    expect(within(screen.getByRole('group', { name: '借方' })).getAllByLabelText('科目', { exact: false }).length).toBe(2)
+    expect(within(screen.getByRole('group', { name: '借方' })).getAllByRole('button', { name: /^科目/ }).length).toBe(2)
   })
 
   it('その側の最後の1行は削除できない', () => {
@@ -140,9 +140,11 @@ describe('JournalEntryEditor', () => {
     expect(screen.getAllByRole('button', { name: '食費の行を削除' })).toHaveLength(1)
   })
 
-  it('費用・収益の行にだけ取引先欄を出す', () => {
+  it('取引先欄は全行に同じ位置に出し、費用・収益の行だけ選べる(それ以外は無効表示。計画Issue #321 B)', () => {
     render(<Harness initial={value([debit(1, 1, '1000'), credit(2, 2, '1000')])} />)
-    expect(screen.getAllByLabelText('取引先', { exact: false })).toHaveLength(1)
+    const fields = screen.getAllByRole('button', { name: /^取引先/ })
+    expect(fields).toHaveLength(2)
+    expect(fields.filter((f) => !(f as HTMLButtonElement).disabled)).toHaveLength(1)
   })
 
   it('割勘の一時勘定(システム管理の立替金・未払金)の行にだけ精算バッチ欄を出す', () => {
@@ -261,8 +263,8 @@ describe('JournalEntryEditor', () => {
     expect(debitColumn.getByRole('button', { name: /^プロジェクト/ })).toBeDisabled()
     expect(findMemberButton('世帯メンバー', debitColumn)).toBeDisabled()
     expect(creditColumn.getByRole('button', { name: /^プロジェクト/ })).toBeDisabled()
-    // 費用・収益ではない科目の行には、取引先は出ない
-    expect(creditColumn.queryByRole('button', { name: /^取引先/ })).not.toBeInTheDocument()
+    // 費用・収益ではない科目の行の取引先は、同じ位置に出して押せない無効表示にする(計画Issue #321 B)
+    expect(creditColumn.getByRole('button', { name: /^取引先/ })).toBeDisabled()
   })
 
   describe('仕訳テンプレートの編集として使う(hideEntryDate・hideComment・allowBlankAmounts・bookkeeperNoneLabel、計画Issue #201)', () => {
