@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-11-30
 
+* **Creation**: [decisions/2026-11-30-08.md](./decisions/2026-11-30-08.md) を追加した(計画Issue #334、バックアップ取り込みの検証強化)。2026-11-30-07 を一部置き換える(取り込み直後は破棄しない、への例外)。[architecture.md](./architecture.md)・[guides/schema-migration.md](./guides/schema-migration.md) に反映した。
 * **Creation**: [decisions/2026-11-30-07.md](./decisions/2026-11-30-07.md) を追加した(計画Issue #296、操作履歴の永続化。スキーマv15)。2026-11-15-05 を一部置き換える。[domain/journal.md](./domain/journal.md)・[architecture.md](./architecture.md)・[schema/operation_history.sql](./schema/operation_history.sql)・[guides/schema-migration.md](./guides/schema-migration.md) に反映した。
 * **Creation**: [decisions/2026-11-30-06.md](./decisions/2026-11-30-06.md) を追加した(計画Issue #326、並べ替えの保存失敗をErrorDialogで知らせ、保存中のドロップを無視する)。[guides/patterns.md](./guides/patterns.md) にパターンを追記した。
 * **Creation**: [decisions/2026-11-30-05.md](./decisions/2026-11-30-05.md) を追加した(計画Issue #275、精算バッチのグループ化。スキーマv14)。[domain/settlement.md](./domain/settlement.md)・[schema/settlement_batches.sql](./schema/settlement_batches.sql)・[guides/schema-migration.md](./guides/schema-migration.md) に反映した。
