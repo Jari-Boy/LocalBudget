@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorDialog } from '../common/error-dialog/ErrorDialog'
 import { FavoriteStarButton } from '../common/favorites/FavoriteStarButton'
@@ -122,6 +122,8 @@ export function GroupedMasterTab({
   /** 並べ替えの失敗(ダイアログで出す。計画Issue #326)。原因は例外のメッセージ */
   const [failure, setFailure] = useState<{ message: string; detail: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  /** 保存中かどうかの同期的な判定。stateは再描画までクロージャの値が古いままなので、ドロップの二重実行はこちらで防ぐ(計画Issue #326) */
+  const savingRef = useRef(false)
   /** 未保存の編集があれば、行の選択・新規作成の前に確認を通す(計画Issue #190) */
   const guarded = useGuardedAction()
 
@@ -156,6 +158,7 @@ export function GroupedMasterTab({
     /** trueなら、失敗を画面の上のメッセージではなくダイアログで知らせる(下の方で作業していても気づけるように。計画Issue #326) */
     asDialog = false,
   ): Promise<boolean> => {
+    savingRef.current = true
     setBusy(true)
     setError('')
     setFlash('')
@@ -169,6 +172,7 @@ export function GroupedMasterTab({
       else setError(errorMessage)
       return false
     } finally {
+      savingRef.current = false
       setBusy(false)
     }
   }
@@ -183,7 +187,7 @@ export function GroupedMasterTab({
   // 保存中のドロップは無視する。保存と再読み込みの前の古い一覧から並びを計算すると、DBの循環参照の検証などで
   // 「並べ替えに失敗しました」がたまに出るため(計画Issue #326)
   const applyMove = async (next: TreeTableNode[]): Promise<boolean> => {
-    if (busy) return false
+    if (savingRef.current) return false
     return run(async () => {
       for (const update of computeTreeNodeUpdates(tree.nodes, next, tree.sortOrders)) {
         await actions.applyUpdate(update)

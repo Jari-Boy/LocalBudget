@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorDialog } from '../common/error-dialog/ErrorDialog'
 import { useEscapeDiscard } from '../common/unsaved-changes/useEscapeDiscard'
@@ -136,6 +136,8 @@ export function AccountMasterTab({
   /** 並べ替えの失敗(ダイアログで出す。計画Issue #326)。原因は例外のメッセージ */
   const [failure, setFailure] = useState<{ message: string; detail: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  /** 保存中かどうかの同期的な判定。stateは再描画までクロージャの値が古いままなので、ドロップの二重実行はこちらで防ぐ(計画Issue #326) */
+  const savingRef = useRef(false)
   /** 既定の世帯メンバーを変えるときの、過去の明細行の扱いの確認待ち(計画Issue #169) */
   const [memberChange, setMemberChange] = useState<MemberChangePlan | null>(null)
   /** 未保存の編集があれば、行の選択・新規作成の開始の前に確認を通す(計画Issue #190) */
@@ -203,6 +205,7 @@ export function AccountMasterTab({
     /** trueなら、失敗を画面の上のメッセージではなくダイアログで知らせる(下の方で作業していても気づけるように。計画Issue #326) */
     asDialog = false,
   ): Promise<boolean> => {
+    savingRef.current = true
     setBusy(true)
     setError('')
     setFlash('')
@@ -216,6 +219,7 @@ export function AccountMasterTab({
       else setError(errorMessage)
       return false
     } finally {
+      savingRef.current = false
       setBusy(false)
     }
   }
@@ -240,7 +244,7 @@ export function AccountMasterTab({
   /** ツリー表で組み立てた移動後のノード配列を、DBの親グループと並び順に書き戻す */
   // 保存中のドロップは無視する(古い一覧から並びを計算して保存すると、循環参照の検証などで失敗するため。計画Issue #326)
   const applyMove = async (next: TreeTableNode[]): Promise<boolean> => {
-    if (busy) return false
+    if (savingRef.current) return false
     return run(async () => {
       for (const update of computeTreeNodeUpdates(tree.nodes, next, tree.sortOrders)) {
         const { kind, id } = parseNodeId(update.id)
