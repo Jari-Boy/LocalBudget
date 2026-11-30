@@ -1,3 +1,4 @@
+import type { MergeOptions } from '../master/MergeOptions'
 import type { Counterparty, CreateCounterpartyInput, UpdateCounterpartyInput } from './Counterparty'
 
 /**
@@ -31,6 +32,8 @@ export interface CounterpartyRepository {
    * sourceIds(統合元、複数可)に紐づくjournal_lines・keyword_rules(取引先のキーワードルール)をtargetId(統合先)へ
    * 付け替え、統合元→統合先のペアごとにcounterparty_merge_logへ1行記録する
    * (docs/domain/counterparties.md 1.5a参照)。
+   * 仕訳明細のほか、テンプレート行・定期取引ルール行・仕訳下書き行・精算バッチも付け替える。
+   * `options.deleteSources`を指定すると、付け替えのあと統合元を削除する(計画Issue #315)。
    */
-  merge(targetId: number, sourceIds: number[]): void
+  merge(targetId: number, sourceIds: number[], options?: MergeOptions): void
 }
