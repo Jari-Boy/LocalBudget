@@ -1,3 +1,4 @@
+import type { MergeOptions } from '../master/MergeOptions'
 import type { Account, CreateAccountInput, UpdateAccountInput, UpdateAccountOptions } from './Account'
 
 /**
@@ -27,9 +28,11 @@ export interface AccountRepository {
    * 複数の科目(統合元)を1科目(統合先)に統合する(docs/domain/accounts.md 2.2、計画Issue #97)。
    * 統合元の`journal_lines.account_id`を統合先へ一括で付け替え(反対仕訳は作らない)、統合元ごとに
    * `account_merge_log`へ1行(名称のスナップショット・付け替え件数)を記録する。全体で1トランザクション。
-   * 統合元は残る(仕訳は0件になるので、呼び出し側が削除または非アクティブ化できる)。
+   * 統合元は、既定では残る。`options.deleteSources`を指定すると、統合元を参照する全テーブル(テンプレート・定期取引ルール・
+   * 仕訳下書き・予算・キーワードルール・外部明細の記録・残高・取込マッピング・明細取込の一時保存)を統合先へ付け替えたうえで
+   * 統合元を削除する(計画Issue #315)。
    * 統合できるのは、同じ区分・同じ照合可否の、システム管理でない科目同士で、統合先は有効な科目に限る。
    * 条件を満たさないときは例外を投げ、何も変更しない。
    */
-  merge(targetId: number, sourceIds: number[]): void
+  merge(targetId: number, sourceIds: number[], options?: MergeOptions): void
 }

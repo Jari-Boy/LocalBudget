@@ -8,6 +8,8 @@ import type {
   UpdateAccountOptions,
 } from '../../domain/account/Account'
 import type { AccountRepository } from '../../domain/account/AccountRepository'
+import type { MergeOptions } from '../../domain/master/MergeOptions'
+import { reassignAccountReferences } from './reassignMasterReferences'
 import { AUTO_BALANCE_ADJUSTMENT_SOURCE_TYPE, reconcileAutoBalanceAdjustments } from './autoBalanceAdjustment'
 
 /**
@@ -139,7 +141,7 @@ export class SqlJsAccountRepository implements AccountRepository {
     this.db.run('UPDATE accounts SET is_favorite = ? WHERE id = ?', [isFavorite ? 1 : 0, id])
   }
 
-  merge(targetId: number, sourceIds: number[]): void {
+  merge(targetId: number, sourceIds: number[], options?: MergeOptions): void {
     this.db.run('BEGIN')
     try {
       if (sourceIds.length === 0) {
@@ -174,9 +176,12 @@ export class SqlJsAccountRepository implements AccountRepository {
         const [result] = this.db.exec('SELECT COUNT(*) FROM journal_lines WHERE account_id = ?', [sourceId])
         const lineCount = result.values[0][0] as number
 
-        this.db.run('UPDATE journal_lines SET account_id = ? WHERE account_id = ?', [targetId, sourceId])
-        // 統合元のお気に入りは引き継がず、外す(統合先の状態は変えない。意図しない固定を残さない、計画Issue #231 フェーズ4)
-        this.db.run('UPDATE accounts SET is_favorite = 0 WHERE id = ?', [sourceId])
+        reassignAccountReferences(this.db, targetId, sourceId)
+        // 統合元のお気に入りは引き継がず、外す(統合先の状態は変えない。意図しない固定を残さない、計画Issue #231 フェーズ4)。
+        // 削除する場合は行ごと消えるので不要
+        if (!options?.deleteSources) {
+          this.db.run('UPDATE accounts SET is_favorite = 0 WHERE id = ?', [sourceId])
+        }
         // 統合元の科目を指すキーワードルールを統合先へ付け替え、同じキーワード・同じ取引先のルールは1件にまとめる
         this.db.run('UPDATE keyword_rules SET account_id = ? WHERE account_id = ?', [targetId, sourceId])
         this.db.run(
@@ -196,6 +201,11 @@ export class SqlJsAccountRepository implements AccountRepository {
       }
 
       reconcileAutoBalanceAdjustments(this.db, [targetId, ...sourceIds])
+      if (options?.deleteSources) {
+        for (const sourceId of sourceIds) {
+          this.db.run('DELETE FROM accounts WHERE id = ?', [sourceId])
+        }
+      }
       this.db.run('COMMIT')
     } catch (error) {
       this.db.run('ROLLBACK')
