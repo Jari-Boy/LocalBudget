@@ -11,7 +11,14 @@ import { TreeSearchInput } from '../common/tree-table/TreeSearchInput'
 import { filterTreeNodes } from '../common/tree-table/filterTreeNodes'
 import { ActiveToggleButton } from './ActiveToggleButton'
 import { BulkSelectionPanel } from './BulkSelectionPanel'
-import { CATEGORY_ID_PREFIX, resolveTreeMove, topLevelIds, type TreeTableNode } from '../common/tree-table/treeTableModel'
+import {
+  CATEGORY_ID_PREFIX,
+  countCheckedItems,
+  resolveTreeMove,
+  topLevelIds,
+  withDescendants as withDescendantsOf,
+  type TreeTableNode,
+} from '../common/tree-table/treeTableModel'
 import { GroupNodeSelect } from './GroupNodeSelect'
 import { groupNodeId, leafNodeId, parseNodeId, type MasterTreeData } from './masterTreeNodes'
 import { resolveAddParentGroupId } from './resolveAddParentGroupId'
@@ -118,7 +125,13 @@ export function GroupedMasterTab({
   const liveCheckedIds = checkedIds.filter((id) => tree.nodes.some((n) => n.id === id))
   // 右パネルを一括操作パネルに切り替える条件は、チェックした「一番上の行」(グループと配下を同時にチェックしたときはグループ1件)が2件以上
   // (グループのチェックは配下に連動するため、行の数ではなく一番上の行の数で数える。計画Issue #235 E)
-  const bulkCount = topLevelIds(tree.nodes, liveCheckedIds).length
+  // ただし、グループの配下の葉をすべてチェックすると、グループも自動でチェックされて「一番上の行」が1件になる。
+  // 統合などの一括操作の対象になる葉が2件以上あるときは、その場合も一括操作パネルに切り替える(計画Issue #315)
+  const bulkCountOf = (ids: readonly string[]) => {
+    const top = topLevelIds(tree.nodes, ids)
+    return Math.max(top.length, countCheckedItems(tree.nodes, withDescendantsOf(tree.nodes, top)))
+  }
+  const bulkCount = bulkCountOf(liveCheckedIds)
   const searching = query.trim() !== ''
   const shownNodes = filterTreeNodes(tree.nodes, query)
   const categoryKey = tree.categories[0].key
@@ -253,7 +266,7 @@ export function GroupedMasterTab({
             selectedId={selectedId}
             onSelect={(id) => guarded(() => select(id))}
             // 2件以上のチェックは右パネルを一括操作パネルに差し替えるため、未保存の編集があれば確認を通す
-            onCheckedChange={(ids) => (topLevelIds(tree.nodes, ids).length >= 2 ? guarded(() => setCheckedIds(ids)) : setCheckedIds(ids))}
+            onCheckedChange={(ids) => (bulkCountOf(ids) >= 2 ? guarded(() => setCheckedIds(ids)) : setCheckedIds(ids))}
             onMove={(next) => {
               setCheckedIds([])
               void applyMove(next)

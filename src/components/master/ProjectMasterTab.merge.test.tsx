@@ -9,6 +9,7 @@
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { expandAllGroups } from '../common/tree-table/treeTestHelpers'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Database } from 'sql.js'
 import { I18nextProvider } from 'react-i18next'
@@ -128,5 +129,20 @@ describe('プロジェクトの統合', () => {
 
     expect(mergePanel().getByRole('button', { name: '統合する' })).toBeInTheDocument()
     expect(projects.findById(source.id)).not.toBeNull()
+  })
+
+  it('グループを開いたあと、そのグループ配下の葉を2つともチェックしても(グループも自動でチェックされる)、統合の欄が出る', async () => {
+    const group = new SqlJsProjectGroupRepository(db).create({ name: '旅行グループ' })
+    const a = projects.create({ name: '沖縄', projectGroupId: group.id })
+    const b = projects.create({ name: '北海道', projectGroupId: group.id })
+    renderTab()
+    await expandAllGroups()
+
+    fireEvent.click(await screen.findByRole('button', { name: '旅行グループ' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '沖縄を選択' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '北海道を選択' }))
+
+    expect(screen.getByRole('region', { name: 'プロジェクトの統合' })).toBeInTheDocument()
+    expect([a.id, b.id]).toHaveLength(2)
   })
 })
