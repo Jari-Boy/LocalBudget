@@ -9,7 +9,8 @@ export interface ListPagerProps {
   pageSize: number
   onPage: (page: number) => void
   /**
-   * 置く場所。表の枠の中の上辺(top)か下辺(bottom、既定)。罫線の向きが変わる。
+   * 置く場所の種類。上側(top)か下側(bottom、既定)。上と下で罫線の向きが変わる(上は下の罫線、下は上の罫線)。
+   * 割勘・明細取込は表の枠の中の上辺・下辺に、仕訳一覧は枠つきの箱に入れて、タブ直下の行と一覧・表の下に置く。
    * 上と下に同時に置くので、ナビゲーションのラベルも場所ごとに変える。固定はせず、スクロールで流れる(計画Issue #318)
    */
   position?: 'top' | 'bottom'
@@ -18,7 +19,7 @@ export interface ListPagerProps {
 /**
  * 一覧のページ送り(明細取込画面は計画Issue #263、共通部品化と仕訳一覧・割勘画面への展開は計画Issue #318)。
  * 「1–50 / N件」と、前へ・ページ番号・次へを出す(遠いページは「…」で省く)。1ページに収まるときは範囲だけ。
- * 表の枠の中の上と下に置く。上下は同じ状態を渡すので連動する。文言は、翻訳の初期化が要らないよう直接持つ(割勘・仕訳一覧の既存の部品と同じ)。
+ * 画面の上と下に1つずつ置く(置き場所は画面ごと)。上下は同じ状態を渡すので連動する。文言は、翻訳の初期化が要らないよう直接持つ(割勘・仕訳一覧の既存の部品と同じ)。
  */
 export function ListPager({ total, page, pageSize, onPage, position = 'bottom' }: ListPagerProps) {
   if (total === 0) return null

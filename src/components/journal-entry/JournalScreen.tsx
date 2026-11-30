@@ -1036,7 +1036,6 @@ export function JournalScreen(props: JournalScreenProps) {
     note: p.entryDate === p.dueDate ? undefined : `期日 ${slashDate(p.dueDate)}`,
   }))
 
-  /** 一括編集の選択と、変える項目の選択・確認をすべて解く(タブ・表示方式の切替、インライン編集の開始のとき) */
   /**
    * ページ送り(計画Issue #318)。固定せず、一覧と一緒にスクロールで流れる。件数が0のときは出さない。
    * 仕訳単位・明細行単位とも、枠つきの箱で、上はタブの直下の行(全幅)、下は一覧・表の下に置く
@@ -1048,6 +1047,7 @@ export function JournalScreen(props: JournalScreenProps) {
       </div>
     )
 
+  /** 一括編集の選択と、変える項目の選択・確認をすべて解く(タブ・表示方式の切替、インライン編集の開始のとき) */
   const resetBulk = () => {
     setBulkLineIds([])
     setBulkPick(EMPTY_BULK_PICK)

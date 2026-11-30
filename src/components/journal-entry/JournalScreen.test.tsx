@@ -2488,6 +2488,64 @@ describe('JournalScreen: 仕訳一覧のページ送り(計画Issue #253・#318)
     await waitFor(() => expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue(`仕訳${PAGE - 1}`))
   })
 
+  describe('選択中の仕訳が別のページへ動いたとき(計画Issue #318)', () => {
+    /** 保存したとき、直した取引日が再読み込み後の一覧にも反映されるようにする */
+    function reflectDateOnUpdate(props: ReturnType<typeof setup>, list: JournalEntry[]) {
+      props.journalEntryRepository.update.mockImplementation(async (id: number, input?: unknown) => {
+        const target = list.find((e) => e.id === id)!
+        target.entryDate = (input as { entryDate: string }).entryDate
+        return target
+      })
+    }
+
+    it('1ページ目の仕訳の取引日を古くして保存すると、その仕訳がある後ろのページへ移り、詳細の選択も保たれる', async () => {
+      const list = makeManyEntries(PAGE + 50)
+      const props = setup({ entries: list })
+      reflectDateOnUpdate(props, list)
+      await screen.findByText('仕訳1')
+      fireEvent.click(screen.getByRole('button', { name: /仕訳5(?!\d)/ }))
+      fireEvent.change(within(detail()).getByLabelText('取引日'), { target: { value: '2000-01-01' } })
+      fireEvent.click(within(detail()).getByRole('button', { name: '保存' }))
+      await waitFor(() => expect(props.journalEntryRepository.update).toHaveBeenCalledTimes(1))
+
+      // いちばん古い日付になったので、最後のページ(2ページ目)へ移る。1ページ目の仕訳は出なくなる
+      await waitFor(() => expect(listed(1)).not.toBeInTheDocument())
+      expect(listed(5)).toBeInTheDocument()
+      expect(pager('top').getByText(`${PAGE + 1}–${PAGE + 50} / ${PAGE + 50}件`)).toBeInTheDocument()
+      expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('仕訳5')
+    })
+
+    it('ページ送りで別のページへ移っても、選択中の仕訳のページへは引き戻さない', async () => {
+      setup({ entries: makeManyEntries(PAGE + 50) })
+      await screen.findByText('仕訳1')
+      fireEvent.click(screen.getByRole('button', { name: /仕訳5(?!\d)/ }))
+      fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+
+      expect(listed(PAGE + 1)).toBeInTheDocument()
+      expect(listed(5)).not.toBeInTheDocument()
+      // 詳細は、2ページ目へ移っても、選択中の仕訳のまま
+      expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('仕訳5')
+    })
+
+    it('絞り込み条件を変えたときは、選択中の仕訳のページ番号が変わっても、先頭のページに戻る', async () => {
+      // 新しい順に、摘要が AAA の仕訳100件、続けて BBB の仕訳350件。BBB だけに絞ると、BBB101 が先頭になる
+      const list = makeManyEntries(450).map((e) => ({ ...e, memo: `${e.id <= 100 ? 'AAA' : 'BBB'}${e.id}` }))
+      setup({ entries: list })
+      await screen.findByText('AAA1')
+      fireEvent.click(pager('bottom').getByRole('button', { name: '3ページ目' }))
+      // BBB341 は全体で341番目(3ページ目)、BBB だけに絞ると241番目(2ページ目)になる
+      fireEvent.click(screen.getByRole('button', { name: /BBB341(?!\d)/ }))
+      expect(screen.getByText('BBB341')).toBeInTheDocument()
+
+      fireEvent.change(memoSearch(), { target: { value: 'BBB' } })
+
+      // 選択中の仕訳(絞り込み後は2ページ目)を追わず、先頭ページに戻る
+      expect(screen.getByText('BBB101')).toBeInTheDocument()
+      expect(screen.queryByText('BBB341')).not.toBeInTheDocument()
+      expect(pager('bottom').getByRole('button', { name: '1ページ目' })).toHaveAttribute('aria-current', 'page')
+    })
+  })
+
   // 数百行の表を描いて何度も操作する重いテスト群。全体を並列で流して負荷が高いとき、既定の15秒に近づくため、この群だけ制限を延ばす
   describe('明細行単位でページをめくったときの一括編集の選択(計画Issue #318)', { timeout: 30000 }, () => {
     const debitBoxes = () => screen.getAllByRole('checkbox', { name: '借方の行を選択' })
