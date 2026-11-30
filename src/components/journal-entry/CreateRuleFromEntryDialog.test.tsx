@@ -120,6 +120,65 @@ describe('CreateRuleFromEntryDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('boom')
   })
 
+  describe('科目の選択欄(計画Issue #319)', () => {
+    const equityMaster: JournalEditorMaster = {
+      ...master,
+      accounts: [
+        ...master.accounts,
+        { ...account(30, '初期残高', 'equity'), isSystemManaged: true },
+        account(31, '元入金', 'equity'),
+        { ...account(32, '残高調整', 'expense'), isSystemManaged: true, systemRole: 'balance_adjustment' },
+      ],
+      accountCategories: [
+        { key: 'equity', name: '資本', nodes: [
+          { kind: 'item', value: '30', name: '初期残高', isActive: true },
+          { kind: 'item', value: '31', name: '元入金', isActive: true },
+        ] },
+        { key: 'expense', name: '費用', nodes: [
+          { kind: 'item', value: '10', name: '健康・運動', isActive: true },
+          { kind: 'item', value: '32', name: '残高調整', isActive: true },
+        ] },
+        { key: 'liability', name: '負債', nodes: [{ kind: 'item', value: '20', name: 'クレジットカード', isActive: true }] },
+      ],
+    }
+
+    function openDebitPicker(source: JournalEntry = entry) {
+      render(
+        <I18nextProvider i18n={i18n}>
+          <CreateRuleFromEntryDialog entry={source} master={equityMaster} today="2026-11-12" onCreate={vi.fn()} onCancel={vi.fn()} />
+        </I18nextProvider>,
+      )
+      const debit = within(within(screen.getByRole('dialog', { name: '定期仕訳の作成' })).getByRole('group', { name: '借方' }))
+      fireEvent.click(debit.getByRole('button', { name: /^科目/ }))
+      return within(screen.getByRole('dialog', { name: '科目' }))
+    }
+
+    it('システム管理の「初期残高」と「残高調整」は選べない', () => {
+      const picker = openDebitPicker()
+
+      expect(picker.queryByRole('button', { name: '初期残高' })).not.toBeInTheDocument()
+      expect(picker.queryByRole('button', { name: '残高調整' })).not.toBeInTheDocument()
+    })
+
+    it('ユーザー作成の資本科目と通常の科目は選べる', () => {
+      const picker = openDebitPicker()
+
+      expect(picker.getByRole('button', { name: '元入金' })).toBeInTheDocument()
+      expect(picker.getByRole('button', { name: '健康・運動' })).toBeInTheDocument()
+    })
+
+    it('元の仕訳が「初期残高」の行を持つときは、現在値として選択肢に残り、表示が崩れない', () => {
+      const withInitial: JournalEntry = {
+        ...entry,
+        lines: [{ ...entry.lines[0], accountId: 30 }, entry.lines[1]],
+      }
+      const picker = openDebitPicker(withInitial)
+
+      expect(picker.getByRole('button', { name: '初期残高' })).toBeInTheDocument()
+      expect(screen.getByLabelText('初期残高の金額')).toHaveValue('9800')
+    })
+  })
+
   it('「キャンセル」で閉じる(作成は呼ばない)', () => {
     const { onCreate, onCancel } = renderDialog()
 

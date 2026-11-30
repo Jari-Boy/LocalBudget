@@ -9,6 +9,7 @@ import { JournalLinesEditor } from '../journal-entry/JournalLinesEditor'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import { isRuleFormValid, isScheduleFormValid, ruleFromForm, type RuleForm } from './recurringRuleForm'
 import { MemberSelect } from './MemberSelect'
+import { filterRuleAccountCategories } from './ruleAccountCategories'
 import { RuleAmountSchedulePanel } from './RuleAmountSchedulePanel'
 import '../journal-entry/JournalEntryEditor.css'
 import './master.css'
@@ -89,16 +90,26 @@ export function RuleEditForm(props: RuleEditFormProps) {
   const byWeekday = monthly && form.monthlyMode === 'weekday'
   const showDay = form.frequency === 'yearly' || (monthly && !byWeekday)
   const showWeekday = form.frequency === 'weekly' || byWeekday
+  /** 選べない科目(初期残高・残高調整)を除いた科目の選択肢。保存済みの行が選択中の科目は残す(計画Issue #319) */
+  const ruleAccountCategories = useMemo(
+    () =>
+      filterRuleAccountCategories(
+        props.accountCategories,
+        props.accounts,
+        new Set(props.initial.lines.flatMap(({ line }) => (line.accountId === null ? [] : [line.accountId]))),
+      ),
+    [props.accountCategories, props.accounts, props.initial],
+  )
   const master = useMemo(
     () => ({
       accounts: props.accounts,
-      accountCategories: props.accountCategories,
+      accountCategories: ruleAccountCategories,
       counterpartyCategories: props.counterpartyCategories,
       projectCategories: props.projectCategories,
       members: props.members,
       batches: props.batches,
     }),
-    [props.accounts, props.accountCategories, props.counterpartyCategories, props.projectCategories, props.members, props.batches],
+    [props.accounts, ruleAccountCategories, props.counterpartyCategories, props.projectCategories, props.members, props.batches],
   )
   const accountNameById = new Map(props.accounts.map((a) => [a.id, a.name]))
   /** 金額表の各回の期日(土日の調整前)。開始日から数えた回の数だけ求める。入力が揃わないときは空 */
