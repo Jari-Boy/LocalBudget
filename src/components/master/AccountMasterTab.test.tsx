@@ -770,6 +770,22 @@ describe('AccountMasterTab', () => {
       expect(accounts.findById(bus.id)).not.toBeNull()
     })
 
+    it('グループを開いたあと、そのグループ配下の科目を2つともチェックしても(グループも自動でチェックされる)、一括操作パネルと統合の欄が出る(計画Issue #315)', async () => {
+      const group = groups.create({ name: '預金', category: 'asset' })
+      accounts.create({ category: 'asset', name: '普通預金', isReconcilable: false, accountGroupId: group.id })
+      accounts.create({ category: 'asset', name: '定期預金', isReconcilable: false, accountGroupId: group.id })
+      renderTab()
+      await selectCategory('資産')
+      await expandAllGroups()
+
+      fireEvent.click(await screen.findByRole('button', { name: '預金' }))
+      check('普通預金')
+      check('定期預金')
+
+      expect(screen.getByRole('region', { name: '一括操作' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: '科目の統合' })).toBeInTheDocument()
+    })
+
     it('2件以上チェックすると、右パネルが編集パネルから一括操作パネルに切り替わり、1件に戻すと編集パネルに戻る', async () => {
       accounts.create({ category: 'expense', name: '交通費', isReconcilable: null })
       accounts.create({ category: 'expense', name: 'バス代', isReconcilable: null })

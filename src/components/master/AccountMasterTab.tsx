@@ -26,9 +26,10 @@ import { FavoriteStarButton, FavoriteStarPlaceholder } from '../common/favorites
 import { computeTreeNodeUpdates } from '../common/tree-table/computeTreeNodeUpdates'
 import { TreeTable } from '../common/tree-table/TreeTable'
 import {
+  bulkSelectionCount,
   CATEGORY_ID_PREFIX,
+  isExplicitGroupCheck,
   resolveTreeMove,
-  topLevelIds,
   type TreeTableNode,
 } from '../common/tree-table/treeTableModel'
 import { AccountCreateForm } from './AccountCreateForm'
@@ -119,6 +120,8 @@ export function AccountMasterTab({
     initialAccountId === undefined ? null : leafNodeId(initialAccountId),
   )
   const [checkedIds, setCheckedIds] = useState<readonly string[]>([])
+  /** 直近のチェックの変更が、グループのチェックを直接押したものか(一括操作パネルに切り替える件数の数え方が変わる) */
+  const [explicitGroupCheck, setExplicitGroupCheck] = useState(false)
   /** 検索欄の文字列(計画Issue #219)。空でなければ一覧を絞り込み、その間はドラッグを無効にする */
   const [query, setQuery] = useState('')
   /** 開いている科目の登録フォーム。groupIdは、グループの右パネルの「+ 科目」で入れる所属グループ(計画Issue #257) */
@@ -268,8 +271,19 @@ export function AccountMasterTab({
   // 消えた行のチェックは捨てる
   const liveCheckedIds = checkedIds.filter((id) => tree.nodes.some((n) => n.id === id))
   // 右パネルを一括操作パネルに切り替える条件は、チェックした「一番上の行」(グループと配下を同時にチェックしたときはグループ1件)が2件以上
-  // (グループのチェックは配下に連動するため、行の数ではなく一番上の行の数で数える。計画Issue #235 E)
-  const bulkCount = topLevelIds(tree.nodes, liveCheckedIds).length
+  // (グループのチェックは配下に連動するため、行の数ではなく一番上の行の数で数える。計画Issue #235 E)。
+  // 配下の葉をすべてチェックしてグループも自動でチェックされたときも、葉が2件以上なら切り替える(bulkSelectionCount、計画Issue #315)
+  const bulkCount = bulkSelectionCount(tree.nodes, liveCheckedIds, explicitGroupCheck)
+  // チェックの変更。グループのチェックを直接押したかを覚え、一括操作パネルへ切り替える件数の数え方を変える(計画Issue #315)
+  const changeChecked = (ids: readonly string[]) => {
+    const explicit = isExplicitGroupCheck(tree.nodes, liveCheckedIds, ids)
+    const apply = () => {
+      setExplicitGroupCheck(explicit)
+      setCheckedIds(ids)
+    }
+    if (bulkSelectionCount(tree.nodes, ids, explicit) >= 2) guarded(apply)
+    else apply()
+  }
   const searching = query.trim() !== ''
   const shownNodes = filterTreeNodes(tree.nodes, query)
   const selected = selectedId ? tree.nodes.find((n) => n.id === selectedId) : undefined
@@ -363,7 +377,7 @@ export function AccountMasterTab({
           selectedId={selectedId}
           onSelect={(id) => guarded(() => select(id))}
           // 2件以上のチェックは右パネルを一括操作パネルに差し替えるため、未保存の編集があれば確認を通す
-          onCheckedChange={(ids) => (topLevelIds(tree.nodes, ids).length >= 2 ? guarded(() => setCheckedIds(ids)) : setCheckedIds(ids))}
+          onCheckedChange={changeChecked}
           onMove={(next) => {
             setCheckedIds([])
             // 表に渡したのは選んでいる区分の行だけなので、ほかの区分の行はそのまま足して、全体の並びに直す

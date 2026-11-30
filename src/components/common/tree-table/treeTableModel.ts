@@ -282,3 +282,39 @@ export function listMoveDestinations(
 
   return [{ id: `${CATEGORY_ID_PREFIX}${categoryKey}`, label: `${categoryName}の最上位` }, ...walk(null, 0)]
 }
+
+/**
+ * 右パネルを一括操作パネルに切り替えるかを決める件数(計画Issue #315)。通常はチェックした「一番上の行」の数。
+ * グループのチェックを直接押したのではなく、配下の葉を1つずつチェックしてグループが自動でチェックされたとき
+ * (explicitGroupCheck = false)は、一番上の行が1件になってしまうので、葉の数も見て大きいほうにする
+ * (グループ配下の葉を2つ選んでも一括操作の欄が出ない不具合の対策)。グループを直接チェックしたときは、従来どおり
+ * グループ1件として数え、一括操作パネルへは切り替えない(計画Issue #235 E)。
+ */
+export function bulkSelectionCount(
+  nodes: readonly TreeTableNode[],
+  checkedIds: readonly string[],
+  explicitGroupCheck: boolean,
+): number {
+  const top = topLevelIds(nodes, checkedIds)
+  if (explicitGroupCheck) return top.length
+  return Math.max(top.length, countCheckedItems(nodes, withDescendants(nodes, top)))
+}
+
+/**
+ * チェックの変更が「グループのチェックを直接押した」ものかを判定する。グループが新たに加わり、そのとき配下の葉が
+ * 2つ以上いっしょに加わっていればtrue。最後の葉をチェックしてグループが自動で加わっただけなら(葉は1つだけ加わる)false。
+ */
+export function isExplicitGroupCheck(
+  nodes: readonly TreeTableNode[],
+  prevIds: readonly string[],
+  nextIds: readonly string[],
+): boolean {
+  const prev = new Set(prevIds)
+  return nodes.some(
+    (n) =>
+      n.kind === 'group' &&
+      nextIds.includes(n.id) &&
+      !prev.has(n.id) &&
+      descendantIdsOf(nodes, n.id).filter((d) => !prev.has(d)).length !== 1,
+  )
+}
