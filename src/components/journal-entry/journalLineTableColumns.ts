@@ -36,9 +36,9 @@ export const DEFAULT_COLUMN_WIDTHS: ColumnWidths = {
   memo: 220,
   comment: 170,
   account: 120,
-  project: 110,
-  partner: 130,
-  member: 90,
+  partner: 150,
+  project: 120,
+  member: 100,
   amount: 96,
 }
 
