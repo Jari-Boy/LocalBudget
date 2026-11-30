@@ -123,7 +123,7 @@
     "mergeDeleteLabel": "統合元を削除する",
     "mergeDeleteNote": "統合元の「{{sources}}」は、統合後にマスタから削除されます。",
     "mergeRunDelete": "統合して削除を実行",
-    "mergeConfirmDelete": "「{{sources}}」を「{{target}}」に統合し、統合元を削除します。統合元を参照していたデータは統合先へ付け替えます。操作履歴から取り消せます。よろしいですか?",
+    "mergeConfirmDelete": "「{{sources}}」を「{{target}}」に統合し、統合元を削除します。\n統合元を参照していたデータは統合先へ付け替えます。\n操作履歴から取り消せます。よろしいですか?",
     "mergeDoneDelete": "「{{sources}}」を「{{target}}」に統合し、統合元を削除しました。",
     "clear": "選択を解除"
   },

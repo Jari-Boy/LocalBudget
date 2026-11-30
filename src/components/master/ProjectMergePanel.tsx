@@ -82,7 +82,7 @@ export function ProjectMergePanel({ projects, projectGroups, repository, onMerge
       />
       {confirming && target ? (
         <>
-          <p className="master-note">
+          <p className="master-note master-note--lines">
             {t(deleteSources ? 'bulk.mergeConfirmDelete' : 'projectTab.mergeConfirm', {
               sources: sourceNames,
               target: target.name,

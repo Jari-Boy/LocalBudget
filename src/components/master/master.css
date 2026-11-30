@@ -58,6 +58,12 @@
   color: var(--color-text-muted);
 }
 
+.master-note--lines {
+  /* 文言中の改行(
+)をそのまま表示する(確認文を1文ずつ改行して読みやすくする) */
+  white-space: pre-line;
+}
+
 .master-error {
   margin: 0;
   font-size: var(--font-size-base);

@@ -516,7 +516,7 @@ function MergePanel({ counterparties, counterpartyGroups, repository, onMerged }
       />
       {confirming && target ? (
         <>
-          <p className="master-note">
+          <p className="master-note master-note--lines">
             {t(deleteSources ? 'bulk.mergeConfirmDelete' : 'counterpartyTab.mergeConfirm', {
               sources: sourceNames,
               target: target.name,
