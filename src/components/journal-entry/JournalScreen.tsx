@@ -1451,6 +1451,8 @@ export function JournalScreen(props: JournalScreenProps) {
 
       {tab === 'list' && (
         <div className="journal-screen__view-bar">
+          {/* 仕訳単位の上側のページ送り。タブの直下の、表示方式の切替と同じ行の左に置く(計画Issue #318)。固定せず、スクロールで流れる */}
+          {!lineView && pagerBox('top')}
           {lineView && (
             <button type="button" className="journal-screen__reset-columns" disabled={lineColumns.isDefault} onClick={lineColumns.resetAll}>
               列幅を初期値に戻す
@@ -1591,7 +1593,6 @@ export function JournalScreen(props: JournalScreenProps) {
             </>
           ) : (
           <>
-          {tab === 'list' && pagerBox('top')}
           <JournalResultList
             items={tab === 'list' ? listItems : tab === 'drafts' ? draftItems : proposalItems}
             hideAccounts={tab === 'proposals'}

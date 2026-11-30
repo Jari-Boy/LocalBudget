@@ -131,8 +131,18 @@
 .journal-screen__view-bar {
   display: flex;
   align-items: center;
-  align-self: flex-end;
+  align-self: stretch;
+  justify-content: flex-end;
   gap: 8px;
+  /* タブの行(下に8pxの余白がある固定領域)との間を、画面の行間(16px)ではなく8pxにする(計画Issue #318) */
+  margin-top: -16px;
+}
+
+/* 仕訳単位の上側のページ送り(枠つきの箱)。切替の行の左に置き、切替は右に寄せる */
+.journal-screen__view-bar > .journal-screen__pager {
+  margin-right: auto;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .journal-screen__reset-columns {

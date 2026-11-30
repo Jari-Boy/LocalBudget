@@ -2360,15 +2360,16 @@ describe('JournalScreen: 仕訳一覧のページ送り(計画Issue #253・#318)
     expect(pager('bottom').getByText(`1–${PAGE} / ${PAGE + 50}件`)).toBeInTheDocument()
   })
 
-  it('仕訳単位では、ページ送りを一覧の上と下に、枠つきの箱で置く', async () => {
+  it('仕訳単位では、ページ送りを枠つきの箱にして、上は表示方式の切替と同じ行(タブの直下)の左に、下は一覧の下に置く', async () => {
     setup({ entries: makeManyEntries(PAGE + 50) })
     await screen.findByText('仕訳1')
     const top = screen.getByRole('navigation', { name: 'ページ送り(表の上)' })
     const bottom = screen.getByRole('navigation', { name: 'ページ送り(表の下)' })
     expect(top.parentElement).toHaveClass('journal-screen__pager')
     expect(bottom.parentElement).toHaveClass('journal-screen__pager')
-    // 表示方式の切替の行には置かない
-    expect(top.closest('.journal-screen__view-bar')).toBeNull()
+    // 上側は、表示方式の切替と同じ行の左に置く(タブの直下。計画Issue #318)
+    expect(top.closest('.journal-screen__view-bar')).toBe(screen.getByRole('group', { name: '表示方式' }).closest('.journal-screen__view-bar'))
+    expect(bottom.closest('.journal-screen__view-bar')).toBeNull()
   })
 
   it('明細行単位では、ページ送りを表の枠の中の上辺と下辺に置く(割勘・明細取込の画面と同じ)', async () => {
