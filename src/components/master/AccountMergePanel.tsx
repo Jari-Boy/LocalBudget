@@ -7,6 +7,7 @@ import { findAccountMergeBlock } from '../../domain/account/findAccountMergeBloc
 import { AccountSelect } from './AccountSelect'
 import { MergeDeleteCheck } from './MergeDeleteCheck'
 import type { MaybeAsync } from './maybeAsync'
+import { summarizeNames } from './summarizeNames'
 import './master.css'
 
 /** 統合先に選べるのは有効な科目だけ */
@@ -40,7 +41,7 @@ export function AccountMergePanel({ accounts, accountGroups, lineCountOf, reposi
   if (accounts.length < 2) return null
 
   const block = findAccountMergeBlock(accounts)
-  const title = t('bulk.mergeTitle')
+  const title = t('bulk.mergeTitle', { kind: t('bulk.mergeKindAccount') })
   const region = t('accountTab.mergeRegion')
 
   if (block !== null) {
@@ -54,7 +55,7 @@ export function AccountMergePanel({ accounts, accountGroups, lineCountOf, reposi
 
   const target = accounts.find((a) => String(a.id) === targetId)
   const sources = accounts.filter((a) => a.id !== target?.id)
-  const sourceNames = sources.map((s) => s.name).join('、')
+  const sourceNames = summarizeNames(sources.map((s) => s.name))
 
   const execute = async () => {
     if (!target) return

@@ -734,6 +734,7 @@ describe('AccountMasterTab', () => {
 
       check('交通費')
       check('バス代')
+      expect(mergePanel().getByRole('heading', { name: '科目を1つに統合' })).toBeInTheDocument()
       chooseTarget('交通費')
       fireEvent.click(mergePanel().getByRole('button', { name: '統合する' }))
       expect(mergePanel().getByText(/統合元を削除します/)).toBeInTheDocument()

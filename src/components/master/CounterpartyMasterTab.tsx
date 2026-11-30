@@ -19,6 +19,7 @@ import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBa
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
 import { AccountSelect } from './AccountSelect'
 import { MergeDeleteCheck } from './MergeDeleteCheck'
+import { summarizeNames } from './summarizeNames'
 import { CounterpartySelect } from './CounterpartySelect'
 import { describeDeletionBlocks } from './describeDeletionBlocks'
 import { GroupedMasterTab, type GroupedMasterActions } from './GroupedMasterTab'
@@ -467,7 +468,7 @@ function MergePanel({ counterparties, counterpartyGroups, repository, onMerged }
   if (counterparties.length < 2) return null
   const target = counterparties.find((c) => String(c.id) === targetId)
   const sources = counterparties.filter((c) => c.id !== target?.id)
-  const sourceNames = sources.map((s) => s.name).join('、')
+  const sourceNames = summarizeNames(sources.map((s) => s.name))
 
   const execute = async () => {
     if (!target) return
@@ -490,7 +491,7 @@ function MergePanel({ counterparties, counterpartyGroups, repository, onMerged }
 
   return (
     <section className="master-subsection" aria-label={t('counterpartyTab.mergeRegion')}>
-      <h3 className="master-subsection__title">{t('bulk.mergeTitle')}</h3>
+      <h3 className="master-subsection__title">{t('bulk.mergeTitle', { kind: t('bulk.mergeKindCounterparty') })}</h3>
       <div className="master-field">
         <span className="master-field__label">{t('counterpartyTab.mergeTarget')}</span>
         <CounterpartySelect

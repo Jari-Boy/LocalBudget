@@ -6,6 +6,7 @@ import type { ProjectGroup } from '../../domain/project-group/ProjectGroup'
 import { MergeDeleteCheck } from './MergeDeleteCheck'
 import type { MaybeAsync } from './maybeAsync'
 import { ProjectSelect } from './ProjectSelect'
+import { summarizeNames } from './summarizeNames'
 import './master.css'
 
 export interface ProjectMergePanelProps {
@@ -33,7 +34,7 @@ export function ProjectMergePanel({ projects, projectGroups, repository, onMerge
   if (projects.length < 2) return null
   const target = projects.find((p) => String(p.id) === targetId)
   const sources = projects.filter((p) => p.id !== target?.id)
-  const sourceNames = sources.map((s) => s.name).join('、')
+  const sourceNames = summarizeNames(sources.map((s) => s.name))
 
   const execute = async () => {
     if (!target) return
@@ -56,7 +57,7 @@ export function ProjectMergePanel({ projects, projectGroups, repository, onMerge
 
   return (
     <section className="master-subsection" aria-label={t('projectTab.mergeRegion')}>
-      <h3 className="master-subsection__title">{t('bulk.mergeTitle')}</h3>
+      <h3 className="master-subsection__title">{t('bulk.mergeTitle', { kind: t('bulk.mergeKindProject') })}</h3>
       <div className="master-field">
         <span className="master-field__label">{t('projectTab.mergeTarget')}</span>
         <ProjectSelect

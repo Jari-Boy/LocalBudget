@@ -230,6 +230,7 @@ describe('CounterpartyMasterTab', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'イオンを選択' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'イオンモールを選択' }))
     const merge = within(await screen.findByRole('region', { name: '取引先の統合' }))
+    expect(merge.getByRole('heading', { name: '取引先を1つに統合' })).toBeInTheDocument()
     chooseEntity('統合先', 'イオン', merge)
     fireEvent.click(merge.getByRole('button', { name: '統合する' }))
     expect(rules.findByCounterparty(aeonMall.id)).toHaveLength(1)

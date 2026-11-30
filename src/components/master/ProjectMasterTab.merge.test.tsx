@@ -92,6 +92,7 @@ describe('プロジェクトの統合', () => {
     renderTab()
     await selectBoth()
 
+    expect(mergePanel().getByRole('heading', { name: 'プロジェクトを1つに統合' })).toBeInTheDocument()
     expect(mergePanel().getByRole('checkbox', { name: '統合元を削除する' })).toBeChecked()
     chooseTarget('春の旅行')
     fireEvent.click(mergePanel().getByRole('button', { name: '統合する' }))

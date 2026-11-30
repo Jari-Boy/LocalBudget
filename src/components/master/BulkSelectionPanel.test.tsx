@@ -76,18 +76,18 @@ describe('BulkSelectionPanel', () => {
     expect(panel.getByText('misc、other')).toBeInTheDocument()
   })
 
-  it('グループと配下を同時にチェックしているときは、件数は葉の数で数え、名称にはグループだけを出す(配下は並べない)(計画Issue #235 E)', () => {
+  it('グループと配下を同時にチェックしているときは、件数は葉の数で数え、名称はグループ1件にまとめて配下の葉の名前を括弧で添える(計画Issue #235 E・#315)', () => {
     renderPanel(['food', 'eat-out', 'misc'])
     const panel = within(screen.getByRole('region', { name: '一括操作' }))
     expect(panel.getByText('2件を選択中')).toBeInTheDocument()
-    expect(panel.getByText('food、misc')).toBeInTheDocument()
+    expect(panel.getByText('food(eat-out)、misc')).toBeInTheDocument()
   })
 
   it('配下がチェックに含まれていないグループでも、配下の葉を含めて件数を数える', () => {
     renderPanel(['food', 'misc'])
     const panel = within(screen.getByRole('region', { name: '一括操作' }))
     expect(panel.getByText('2件を選択中')).toBeInTheDocument()
-    expect(panel.getByText('food、misc')).toBeInTheDocument()
+    expect(panel.getByText('food(eat-out)、misc')).toBeInTheDocument()
   })
 
   it('グループと配下を同時にチェックして区分の最上位へ移すと、グループは配下ごと移り、通知する行はグループと別の行だけになる(計画Issue #235 E)', () => {
@@ -144,5 +144,25 @@ describe('BulkSelectionPanel', () => {
     const clear = screen.getByRole('button', { name: '選択を解除' })
     expect(clear.parentElement).toHaveClass('master-actions--divided')
     expect(screen.getByRole('button', { name: '統合する' }).parentElement).not.toBe(clear.parentElement)
+  })
+
+  it('選んだ行が多いときは、名称を最初の数件と全体の件数に切り詰める(画面からあふれさせない、計画Issue #315)', () => {
+    const many = Array.from({ length: 8 }, (_, i) => node(`item-${i + 1}`, 'leaf', 'expense', null))
+    render(
+      <I18nextProvider i18n={i18n}>
+        <BulkSelectionPanel
+          nodes={many}
+          categories={categories}
+          checkedIds={many.map((n) => n.id)}
+          busy={false}
+          onMove={vi.fn()}
+          onMoveRejected={vi.fn()}
+          onClear={vi.fn()}
+        />
+      </I18nextProvider>,
+    )
+    const panel = within(screen.getByRole('region', { name: '一括操作' }))
+    expect(panel.getByText('8件を選択中')).toBeInTheDocument()
+    expect(panel.getByText('item-1、item-2、item-3、item-4、item-5ほか(全8件)')).toBeInTheDocument()
   })
 })
