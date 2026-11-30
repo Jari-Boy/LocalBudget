@@ -28,6 +28,7 @@ import { MIGRATION_V10_NORMALIZE_DETACHED_DAKUTEN_KEYWORDS } from './migrationV1
 import { MIGRATION_V11_NORMALIZE_DETACHED_DAKUTEN_DESCRIPTIONS } from './migrationV11NormalizeDetachedDakutenDescriptions'
 import { MIGRATION_V12_FINANCIAL_INSTITUTION_NAME } from './migrationV12FinancialInstitutionName'
 import { MIGRATION_V13_ALLOW_USER_EQUITY_ACCOUNTS } from './migrationV13AllowUserEquityAccounts'
+import { MIGRATION_V14_SETTLEMENT_BATCH_GROUPS } from './migrationV14SettlementBatchGroups'
 
 /**
  * 最新スキーマと差分の2本立て(計画Issue #42、docs/decisions/2026-11-15-06.md。
@@ -47,7 +48,7 @@ export interface MigrationPlan {
   diffs: Readonly<Record<number, readonly MigrationStep[]>>
 }
 
-export const LATEST_SCHEMA_VERSION = 13
+export const LATEST_SCHEMA_VERSION = 14
 
 // household_members → accounts(household_membersを参照) → projects/counterparties
 // → settlement_batches(counterpartiesを参照) → journal(accounts/projects/counterparties/
@@ -104,6 +105,8 @@ export const SCHEMA_PLAN: MigrationPlan = {
     12: MIGRATION_V12_FINANCIAL_INSTITUTION_NAME,
     // v13(計画Issue #316): ユーザーによるequity科目の新設を禁止するトリガー(prevent_user_created_equity_account)の削除
     13: MIGRATION_V13_ALLOW_USER_EQUITY_ACCOUNTS,
+    // v14(計画Issue #275): 精算バッチのグループ(settlement_batch_groups)と、settlement_batchesの所属グループ・表示順の列の追加
+    14: MIGRATION_V14_SETTLEMENT_BATCH_GROUPS,
   },
 }
 

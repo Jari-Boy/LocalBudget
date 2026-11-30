@@ -22,6 +22,8 @@ function buildBatch(overrides: Partial<SettlementBatch> = {}): SettlementBatch {
     type: 'expense_splitting',
     counterpartyId: null,
     isActive: true,
+    settlementBatchGroupId: null,
+    sortOrder: 0,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,

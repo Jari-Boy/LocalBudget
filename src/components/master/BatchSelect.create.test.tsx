@@ -22,6 +22,8 @@ const batch = (id: number, name: string, isActive = true): SettlementBatch => ({
   type: 'expense_splitting',
   counterpartyId: null,
   isActive,
+  settlementBatchGroupId: null,
+  sortOrder: 0,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 })

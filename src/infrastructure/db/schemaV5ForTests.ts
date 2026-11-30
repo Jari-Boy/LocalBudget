@@ -56,9 +56,10 @@ export function toSchemaV11(sql: string): string {
  * accountsの表を含まないDDLには何もしない。
  */
 export function toSchemaV12(sql: string): string {
-  if (!sql.includes('CREATE TABLE accounts (')) return sql
-  if (sql.includes('CREATE TRIGGER prevent_user_created_equity_account')) throw new Error('最新のDDLに、equity禁止のトリガーが残っている')
-  return `${sql}
+  const base = toSchemaV13(sql)
+  if (!base.includes('CREATE TABLE accounts (')) return base
+  if (base.includes('CREATE TRIGGER prevent_user_created_equity_account')) throw new Error('最新のDDLに、equity禁止のトリガーが残っている')
+  return `${base}
 CREATE TRIGGER prevent_user_created_equity_account
 BEFORE INSERT ON accounts
 WHEN NEW.category = 'equity' AND NEW.is_system_managed = FALSE
@@ -66,4 +67,20 @@ BEGIN
   SELECT RAISE(ABORT, 'equity accounts can only be system-managed');
 END;
 `
+}
+
+/**
+ * テスト専用: 最新のDDLから、スキーマ v14(計画Issue #275)で足した精算バッチのグループ(settlement_batch_groups の表・
+ * インデックス・トリガーと、settlement_batches の所属グループ・表示順の列)を取り除いて、v13 のDDLにする。
+ * v13 以前のDBを最新のDDLから作って差分を流すテストが、v14 の差分と重ならないようにするために使う。
+ * 該当の記述が無いDDLには何もしない。
+ */
+export function toSchemaV13(sql: string): string {
+  if (!sql.includes('settlement_batch_group')) return sql
+  const v13 = sql
+    .replace(/-- 精算バッチグループ\(計画Issue #275\)[\s\S]*?-- settlement_batch_group_id = NULL は未分類\n/, '')
+    .replace(/ {2}-- 表示用グループ\(計画Issue #275\)[\s\S]*?\n {2}sort_order {7}INTEGER NOT NULL DEFAULT 0,\n/, '')
+    .replace(/CREATE INDEX idx_settlement_batches_group[^\n]*\n\n-- 精算バッチが所属するグループ[\s\S]*?END;\n/, '')
+  if (v13.includes('settlement_batch_group')) throw new Error('v13のDDLに精算バッチグループの記述が残っている')
+  return v13
 }
