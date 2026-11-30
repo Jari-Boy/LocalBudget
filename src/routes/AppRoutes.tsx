@@ -35,6 +35,8 @@ import { AppShell } from '../components/layout/AppShell'
 import { AccountMasterTab } from '../components/master/AccountMasterTab'
 import { CounterpartyMasterTab } from '../components/master/CounterpartyMasterTab'
 import { MemberMasterTab } from '../components/master/MemberMasterTab'
+import { SettlementBatchMasterTab } from '../components/master/SettlementBatchMasterTab'
+import type { SettlementBatchGroupRepository } from '../domain/settlement-batch-group/SettlementBatchGroupRepository'
 import { ProjectMasterTab } from '../components/master/ProjectMasterTab'
 import { MappingMasterTab } from '../components/master/MappingMasterTab'
 import { KeywordMasterTab } from '../components/master/KeywordMasterTab'
@@ -123,6 +125,7 @@ export function AppRoutes() {
     accountGroupRepository,
     projectRepository,
     settlementBatchRepository,
+    settlementBatchGroupRepository,
     counterpartyRepository,
     counterpartyGroupRepository,
     keywordRuleRepository,
@@ -154,6 +157,8 @@ export function AppRoutes() {
       projectRepository: client.project as unknown as Comlink.Remote<ProjectRepository>,
       settlementBatchRepository:
         client.settlementBatch as unknown as Comlink.Remote<SettlementBatchRepository>,
+      settlementBatchGroupRepository:
+        client.settlementBatchGroup as unknown as Comlink.Remote<SettlementBatchGroupRepository>,
       counterpartyRepository: client.counterparty as unknown as Comlink.Remote<CounterpartyRepository>,
       counterpartyGroupRepository:
         client.counterpartyGroup as unknown as Comlink.Remote<CounterpartyGroupRepository>,
@@ -322,6 +327,18 @@ export function AppRoutes() {
             projectGroupRepository={projectGroupRepository}
             journalEntryRepository={journalEntryRepository}
             recurringTransactionRuleRepository={recurringTransactionRuleRepository}
+          />
+        }
+      />
+      <Route
+        path="/master/settlement-batches"
+        element={
+          <SettlementBatchMasterTab
+            settlementBatchRepository={settlementBatchRepository}
+            settlementBatchGroupRepository={settlementBatchGroupRepository}
+            counterpartyRepository={counterpartyRepository}
+            counterpartyGroupRepository={counterpartyGroupRepository}
+            journalEntryRepository={journalEntryRepository}
           />
         }
       />
