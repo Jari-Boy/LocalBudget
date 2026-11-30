@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ErrorDialog } from '../common/error-dialog/ErrorDialog'
 import { useEscapeDiscard } from '../common/unsaved-changes/useEscapeDiscard'
 import { useGuardedAction, useUnsavedEditGuard } from '../common/unsaved-changes/useUnsavedEditGuard'
 import type { Account, AccountCategory } from '../../domain/account/Account'
@@ -132,6 +133,8 @@ export function AccountMasterTab({
   const [flash, setFlash] = useState('')
   const [mergeResult, setMergeResult] = useState('')
   const [error, setError] = useState('')
+  /** 並べ替えの失敗(ダイアログで出す。計画Issue #326)。原因は例外のメッセージ */
+  const [failure, setFailure] = useState<{ message: string; detail: string } | null>(null)
   const [busy, setBusy] = useState(false)
   /** 既定の世帯メンバーを変えるときの、過去の明細行の扱いの確認待ち(計画Issue #169) */
   const [memberChange, setMemberChange] = useState<MemberChangePlan | null>(null)
@@ -193,7 +196,13 @@ export function AccountMasterTab({
   }
 
   /** 操作を実行する。成功したらtrue、失敗してエラー文言を出したらfalse */
-  const run = async (action: () => Promise<void>, errorMessage: string, successMessage = ''): Promise<boolean> => {
+  const run = async (
+    action: () => Promise<void>,
+    errorMessage: string,
+    successMessage = '',
+    /** trueなら、失敗を画面の上のメッセージではなくダイアログで知らせる(下の方で作業していても気づけるように。計画Issue #326) */
+    asDialog = false,
+  ): Promise<boolean> => {
     setBusy(true)
     setError('')
     setFlash('')
@@ -202,8 +211,9 @@ export function AccountMasterTab({
       await load()
       setFlash(successMessage)
       return true
-    } catch {
-      setError(errorMessage)
+    } catch (e) {
+      if (asDialog) setFailure({ message: errorMessage, detail: e instanceof Error ? e.message : String(e) })
+      else setError(errorMessage)
       return false
     } finally {
       setBusy(false)
@@ -241,7 +251,7 @@ export function AccountMasterTab({
           await accountRepository.update(id, { accountGroupId: parentId, sortOrder: update.sortOrder })
         }
       }
-    }, t('accountTab.moveError'))
+    }, t('accountTab.moveError'), '', true)
   }
 
   const moveInto = (id: string, targetId: string) => {
@@ -404,6 +414,17 @@ export function AccountMasterTab({
           </p>
         )}
       </div>
+
+      {failure !== null && (
+        <ErrorDialog
+          title={t('accountTab.moveErrorTitle')}
+          message={failure.message}
+          detail={failure.detail}
+          closeLabel={t('accountTab.errorClose')}
+          detailLabel={t('accountTab.errorShowDetail')}
+          onClose={() => setFailure(null)}
+        />
+      )}
 
       {error && (
         <p role="alert" className="master-error master-split__alert">
