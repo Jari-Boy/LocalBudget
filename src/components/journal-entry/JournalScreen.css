@@ -131,22 +131,8 @@
 .journal-screen__view-bar {
   display: flex;
   align-items: center;
-  align-self: stretch;
-  justify-content: flex-end;
+  align-self: flex-end;
   gap: 8px;
-}
-
-/* 上側のページ送り(計画Issue #318)。切替の行の左の空きいっぱいに広げ、範囲とページ番号を空きの中央に置く */
-.journal-screen__view-pager {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.journal-screen__view-pager .list-pager {
-  padding: 0;
-  border: 0;
-  justify-content: center;
-  gap: 6px 28px;
 }
 
 .journal-screen__reset-columns {

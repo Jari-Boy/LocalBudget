@@ -96,6 +96,11 @@ export interface JournalLineTableProps {
    * 補正して行が動かないようにするときの、位置の基準に使う
    */
   scrollRegionRef?: (element: HTMLDivElement | null) => void
+  /**
+   * 表の枠の中の上辺・下辺に置くもの(ページ送り、計画Issue #318)。表が横にスクロールしても、枠の見えている幅に収まって動かない
+   */
+  pagerTop?: ReactNode
+  pagerBottom?: ReactNode
   /** 選択中の仕訳。その仕訳のすべての行を強調する */
   selectedId: number | null
   /**
@@ -207,7 +212,7 @@ function BulkCheckbox({
  * すべての列を初期の幅に戻せる。
  * 表示用の名前解決(lookup)と編集内容(値と変更通知)だけを受け取り、DB・Repositoryには依存しない。
  */
-export function JournalLineTable({ entries, lookup, selectedId, onSelect, editing, bulk, columns, scrollRegionRef, sort }: JournalLineTableProps) {
+export function JournalLineTable({ entries, lookup, selectedId, onSelect, editing, bulk, columns, scrollRegionRef, sort, pagerTop, pagerBottom }: JournalLineTableProps) {
   // ---- 列幅の調整(フックは、仕訳がないときの早期returnより前に置く) ----
   const ownColumns = useJournalLineTableColumns()
   const { widths, widthsRef, resizeTo, commit, resetColumn } = columns ?? ownColumns
@@ -672,6 +677,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
           scrollRegionRef?.(element)
         }}
       >
+      {pagerTop !== undefined && <div className="journal-line-table__pager">{pagerTop}</div>}
       <table
         ref={(element) => {
           tableRef.current = element
@@ -773,6 +779,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
           )
         })}
       </table>
+      {pagerBottom !== undefined && <div className="journal-line-table__pager">{pagerBottom}</div>}
       </div>
     </div>
   )

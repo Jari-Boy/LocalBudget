@@ -2360,16 +2360,26 @@ describe('JournalScreen: 仕訳一覧のページ送り(計画Issue #253・#318)
     expect(pager('bottom').getByText(`1–${PAGE} / ${PAGE + 50}件`)).toBeInTheDocument()
   })
 
-  it('上側のページ送りは、表示方式(仕訳単位・明細行単位)の切替と同じ行の左に置く(仕訳単位でも明細行単位でも)', async () => {
+  it('仕訳単位では、ページ送りを一覧の上と下に、枠つきの箱で置く', async () => {
     setup({ entries: makeManyEntries(PAGE + 50) })
     await screen.findByText('仕訳1')
-    const toggle = screen.getByRole('group', { name: '表示方式' })
     const top = screen.getByRole('navigation', { name: 'ページ送り(表の上)' })
-    expect(top.closest('.journal-screen__view-bar')).toBe(toggle.closest('.journal-screen__view-bar'))
+    const bottom = screen.getByRole('navigation', { name: 'ページ送り(表の下)' })
+    expect(top.parentElement).toHaveClass('journal-screen__pager')
+    expect(bottom.parentElement).toHaveClass('journal-screen__pager')
+    // 表示方式の切替の行には置かない
+    expect(top.closest('.journal-screen__view-bar')).toBeNull()
+  })
 
-    fireEvent.click(within(toggle).getByRole('button', { name: '明細行単位' }))
-    const lineTop = screen.getByRole('navigation', { name: 'ページ送り(表の上)' })
-    expect(lineTop.closest('.journal-screen__view-bar')).toBe(screen.getByRole('group', { name: '表示方式' }).closest('.journal-screen__view-bar'))
+  it('明細行単位では、ページ送りを表の枠の中の上辺と下辺に置く(割勘・明細取込の画面と同じ)', async () => {
+    localStorage.setItem('localbudget:journal-view-mode', 'line')
+    setup({ entries: makeManyEntries(LINE_PAGE + 50) })
+    await screen.findByText('仕訳1')
+    const frame = screen.getByRole('table', { name: '仕訳の明細行' }).closest('.journal-line-table')
+    expect(frame).not.toBeNull()
+    expect(frame).toContainElement(screen.getByRole('navigation', { name: 'ページ送り(表の上)' }))
+    expect(frame).toContainElement(screen.getByRole('navigation', { name: 'ページ送り(表の下)' }))
+    expect(screen.getByRole('navigation', { name: 'ページ送り(表の上)' }).closest('.journal-screen__pager')).toBeNull()
   })
 
   it('「さらにN件表示」は出さない', async () => {

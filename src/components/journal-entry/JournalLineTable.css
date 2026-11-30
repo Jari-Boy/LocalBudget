@@ -471,3 +471,15 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
+
+/*
+ * 表の枠の中の上辺・下辺に置くページ送り(計画Issue #318)。表は横にスクロールするが、ページ送りは枠の見えている幅に収め、
+ * 横にスクロールしても動かさない(sticky で左端に留める)。罫線と余白は ListPager が持つ。
+ */
+.journal-line-table__pager {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
