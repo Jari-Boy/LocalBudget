@@ -4,7 +4,7 @@
  * db.export() → 開き直し(リロードの再現)の後も、一覧が残り、リロード前の操作を取り消せることを検証する。
  * 検証する範囲: 件数・バイト数の上限による破棄、1件で上限を超える操作の扱い、スキーマが変わったときの破棄、
  * 取消が現在のDBと合わないと判断したときの破棄、履歴表自身が記録の対象外であること、
- * 保存後に古いバックアップを復元した場合に別の行を壊さないこと、起動時の通知が一度だけ出ること。
+ * 保存後に古いバックアップを復元した場合に別の行を壊さないこと、起動時の通知が一度だけ出ること、履歴を読むだけの起動では書き込まない(副次的なWorkerが古いDBで上書き保存しない)こと。
  * 外部依存: sql.js(ネットワークアクセスなし)。
  */
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -223,6 +223,38 @@ describe('上限', () => {
     const { history: reloaded } = reload({ maxBytes: 3000 })
     expect(reloaded.list().map((o) => o.label)).toEqual(['journalEntry.update'])
     expect(reloaded.getNotice()?.reason).toBe('too_large')
+  })
+})
+
+describe('起動時の書き込み', () => {
+  it('履歴を一度も書いていないDBを開くだけでは、書き込み(db.run)をしない(自動保存を予約しない)', async () => {
+    const fresh = await createTestDatabase()
+    runMigrations(fresh)
+    const originalRun = fresh.run.bind(fresh)
+    const statements: string[] = []
+    fresh.run = ((sql: string, ...rest: unknown[]) => {
+      statements.push(sql)
+      return (originalRun as (...args: unknown[]) => Database)(sql, ...rest)
+    }) as Database['run']
+
+    createOperationHistory(fresh)
+
+    expect(statements).toEqual([])
+  })
+
+  it('履歴を書いたあとのDBを開くだけでも、書き込みをしない', () => {
+    history.record('journalEntry.create', () => createEntry(1000))
+    const reopened = reopen(db)
+    const statements: string[] = []
+    const originalRun = reopened.run.bind(reopened)
+    reopened.run = ((sql: string, ...rest: unknown[]) => {
+      statements.push(sql)
+      return (originalRun as (...args: unknown[]) => Database)(sql, ...rest)
+    }) as Database['run']
+
+    createOperationHistory(reopened)
+
+    expect(statements).toEqual([])
   })
 })
 

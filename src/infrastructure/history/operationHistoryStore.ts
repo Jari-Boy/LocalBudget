@@ -149,17 +149,15 @@ function toOperation(row: unknown[]): PersistedOperation {
  * - スキーマの指紋が、履歴を最後に書いたときと違う(マイグレーション直後など)。履歴が空のときは通知しない
  * - 履歴の内容が壊れていて読めない
  * 前回の書き込みで残した通知(too_large・inconsistent)も、ここで受け取って消す(通知は一度だけ出す)。
- * 変更があるときだけ書き込む(読み取りだけの起動で、不要な保存を予約しない)。
+ * 変更があるときだけ書き込む(読み取りだけの起動で、不要な保存を予約しない。履歴を一度も書いていないDBでは何も書かない)。
  */
 export function loadPersistedHistory(db: Database, signature: string): LoadedHistory {
   const stateRow = db.exec(
     `SELECT schema_signature, next_operation_id, notice FROM ${HISTORY_STATE_TABLE} WHERE id = 1`,
   )[0]?.values[0]
   if (!stateRow) {
-    db.run(
-      `INSERT INTO ${HISTORY_STATE_TABLE} (id, schema_signature, next_operation_id, notice) VALUES (1, ?, 1, NULL)`,
-      [signature],
-    )
+    // 履歴を一度も書いていないDB。起動時には何も書かない(書くと自動保存が予約され、読み取りだけの
+    // 副次的なWorkerが、古いDBで保存先を上書きしてしまう)。状態の行は、最初の操作を書くときに作る
     return { operations: [], nextId: 1, notice: null }
   }
 
