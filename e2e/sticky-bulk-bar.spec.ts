@@ -68,7 +68,7 @@ test.describe('上部固定の一括編集バーとタブ、表の見出し(明�
     await expect(bulkBar(page)).toBeVisible()
     expect(Math.abs((await boxOf(target)).y - before.y)).toBeLessThan(1.5)
 
-    await bulkBar(page).getByRole('button', { name: '選択を解除' }).click()
+    await bulkBar(page).getByRole('button', { name: '選択をすべて解除' }).click()
     await expect(bulkBar(page)).toHaveCount(0)
     expect(Math.abs((await boxOf(target)).y - before.y)).toBeLessThan(1.5)
   })
