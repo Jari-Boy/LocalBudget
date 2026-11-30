@@ -13,7 +13,7 @@
 .journal-screen__head {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
 }
@@ -346,7 +346,7 @@
   display: flex;
   justify-content: flex-end;
   /* 「やめる」と「本当に削除する」を押し間違えにくいよう、間を空ける */
-  gap: 10px;
+  gap: 8px;
 }
 
 .journal-screen__inline-field {
