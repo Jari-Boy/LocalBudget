@@ -1471,16 +1471,17 @@ describe('JournalScreen(明細行単位)', () => {
       expect(detail()).toBeInTheDocument()
     })
 
-    it('明細行単位のときだけ「列幅を初期値に戻す」が表の見出しの左上(日付の列の上)に出て、列幅を変えると押せる', async () => {
+    it('明細行単位のときだけ「列幅を初期値に戻す」が表の見出しの内側の左上(日付の列の上)に出て、列幅を変えると押せる', async () => {
       setup()
       await ready()
       expect(screen.queryByRole('button', { name: '列幅を初期値に戻す' })).not.toBeInTheDocument()
       switchTo('明細行単位')
       const reset = screen.getByRole('button', { name: '列幅を初期値に戻す' })
       expect(reset).toBeDisabled()
-      // 表のすぐ上の、左寄せの行に置く(ページ送りの行とは別)
-      expect(reset.parentElement).toHaveClass('journal-screen__reset-row')
-      expect(reset.parentElement!.nextElementSibling).toContainElement(lineTable())
+      // 表の見出しの内側、上段(借方・貸方の行)の左の空き(日付〜コメントの列の上)に置く。固定中に出る見出しの複製には出さない
+      expect(reset.closest('thead')).toBe(lineTable().querySelector('thead'))
+      expect(reset.closest('tr')).toHaveClass('journal-line-table__group-head')
+      expect(screen.getAllByRole('button', { name: '列幅を初期値に戻す' })).toHaveLength(1)
       expect(reset.closest('.journal-screen__view-bar')).toBeNull()
       fireEvent.keyDown(within(lineTable()).getByRole('separator', { name: '日付の列幅' }), { key: 'ArrowRight' })
       expect(reset).toBeEnabled()

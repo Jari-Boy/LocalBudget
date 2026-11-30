@@ -1560,14 +1560,14 @@ export function JournalScreen(props: JournalScreenProps) {
                   />
                 </div>
               )}
-              {/* 表の見出しの左上(日付の列の上)。ページ送りの行とは別に、表のすぐ上へ置く(計画Issue #318) */}
-              <div className="journal-screen__reset-row">
-                <button type="button" className="journal-screen__reset-columns" disabled={lineColumns.isDefault} onClick={lineColumns.resetAll}>
-                  列幅を初期値に戻す
-                </button>
-              </div>
               <JournalLineTable
                 scrollRegionRef={setLineRegion}
+                // 表の見出しの内側の左上(日付の列の上)に置く(計画Issue #318)
+                headLeading={
+                  <button type="button" className="journal-screen__reset-columns" disabled={lineColumns.isDefault} onClick={lineColumns.resetAll}>
+                    列幅を初期値に戻す
+                  </button>
+                }
                 columns={lineColumns}
                 sort={{
                   current: lineSort,

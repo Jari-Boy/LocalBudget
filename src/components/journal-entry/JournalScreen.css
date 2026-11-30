@@ -168,12 +168,24 @@
  * 表示方式(仕訳単位・明細行単位)の切替。タブの行の右端、絞り込みボタンの左に置く(計画Issue #318)。
  * 見た目は従来のまま(つながったボタン・緑の枠・選択中は緑ベタ)で、高さだけ低くする(36px → 30px)
  */
+/*
+ * 親の overflow: hidden で角を丸めると、子の背景が上辺の枠線にかかって欠けて見えることがある。
+ * 親は枠だけ持ち、両端のボタンの角を枠の内側の半径(枠の太さ1pxを引いた値)で丸める
+ */
 .journal-screen__view-toggle {
   display: flex;
   flex: 0 0 auto;
+  box-sizing: border-box;
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+}
+
+.journal-screen__view-toggle-button:first-child {
+  border-radius: calc(var(--radius-lg) - 1px) 0 0 calc(var(--radius-lg) - 1px);
+}
+
+.journal-screen__view-toggle-button:last-child {
+  border-radius: 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0;
 }
 
 .journal-screen__view-toggle-button {
@@ -191,12 +203,6 @@
 .journal-screen__view-toggle-button[aria-pressed='true'] {
   background: var(--color-accent);
   color: #ffffff;
-}
-
-/* 「列幅を初期値に戻す」の行。表のすぐ上の左端(日付の列の上)に置く(明細行単位のときだけ) */
-.journal-screen__reset-row {
-  display: flex;
-  justify-content: flex-start;
 }
 
 /* 明細行単位: 一覧が画面幅いっぱいになる(詳細パネルは出さない) */

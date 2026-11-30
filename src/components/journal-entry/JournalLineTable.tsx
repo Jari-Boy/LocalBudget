@@ -96,6 +96,11 @@ export interface JournalLineTableProps {
    * 補正して行が動かないようにするときの、位置の基準に使う
    */
   scrollRegionRef?: (element: HTMLDivElement | null) => void
+  /**
+   * 見出しの上段(借方・貸方の行)の左の空き(日付〜コメントの列の上)に置くもの(「列幅を初期値に戻す」、計画Issue #318)。
+   * 固定中に出る見出しの複製には出さない(同じボタンが2つにならないように)
+   */
+  headLeading?: ReactNode
   /** 選択中の仕訳。その仕訳のすべての行を強調する */
   selectedId: number | null
   /**
@@ -207,7 +212,7 @@ function BulkCheckbox({
  * すべての列を初期の幅に戻せる。
  * 表示用の名前解決(lookup)と編集内容(値と変更通知)だけを受け取り、DB・Repositoryには依存しない。
  */
-export function JournalLineTable({ entries, lookup, selectedId, onSelect, editing, bulk, columns, scrollRegionRef, sort }: JournalLineTableProps) {
+export function JournalLineTable({ entries, lookup, selectedId, onSelect, editing, bulk, columns, scrollRegionRef, sort, headLeading }: JournalLineTableProps) {
   // ---- 列幅の調整(フックは、仕訳がないときの早期returnより前に置く) ----
   const ownColumns = useJournalLineTableColumns()
   const { widths, widthsRef, resizeTo, commit, resetColumn } = columns ?? ownColumns
@@ -613,10 +618,13 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         {resize}
       </SortableHeaderCell>
     )
-  const thead = (
+  /** 見出し。本物の表と、固定用の複製で同じものを使う。leading は上段の左の空きに入れるもの(本物の表だけ) */
+  const renderThead = (leading: ReactNode) => (
     <thead>
       <tr className="journal-line-table__group-head">
-        <td colSpan={4} />
+        <td colSpan={4} className="journal-line-table__head-leading">
+          {leading}
+        </td>
         <th colSpan={sideSpan} scope="colgroup" className="journal-line-table__debit-start">
           借方
         </th>
@@ -663,7 +671,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         tableStyle={{ minWidth: totalTableWidth(widths) + checkColumnsWidth }}
       >
         {colgroup}
-        {thead}
+        {renderThead(null)}
       </FloatingTableHeader>
       <div
         className="journal-line-table"
@@ -682,7 +690,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         style={{ minWidth: totalTableWidth(widths) + checkColumnsWidth }}
       >
         {colgroup}
-        {thead}
+        {renderThead(headLeading)}
         {entries.map((entry) => {
           const tag = resolveSourceTag(entry.sourceType, entry.financialInstitutionName)
           const isEditing = editing !== undefined && editing.entryId === entry.id

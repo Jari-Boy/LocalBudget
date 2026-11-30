@@ -471,3 +471,9 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
+
+/* 見出しの上段の左の空き(日付〜コメントの列の上)。「列幅を初期値に戻す」を置く(計画Issue #318) */
+.journal-line-table__head-leading {
+  padding: 4px 6px;
+  vertical-align: middle;
+}
