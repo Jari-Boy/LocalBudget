@@ -76,7 +76,7 @@ tags: [domain, entry-point]
 |---|---|---|
 | 初回セットアップ・用語集・はじめのチェックリスト | 初回起動時の保存先・世帯メンバー・科目の初期設定(`onboarding_completed`の印は`seed_markers`)、簿記用語の用語集(`/glossary`)。 | [architecture.md 6章](./architecture.md)の実装状況(計画Issue #177)、[accounts.md 3.1](./domain/accounts.md#31-フィールド定義) |
 | キーワードルール | 摘要のキーワードから取引先・相手科目を推定する`keyword_rules`。 | [counterparties.md 1.3](./domain/counterparties.md#13-外部明細取込との関係)、[schema/keyword_rules.sql](./schema/keyword_rules.sql) |
-| 操作履歴(ロールバック) | Workerのメモリに記録する逆操作SQLによる取消。永続化しない。 | [journal.md 1.5](./domain/journal.md#15-仕訳の編集削除)、[architecture.md 2章](./architecture.md) |
+| 操作履歴(ロールバック) | 記録した逆操作SQLによる取消。DBファイル内の履歴表にも保存し、リロード後も取り消せる(100件・5MiB上限、バックアップにも入る)。 | [journal.md 1.5](./domain/journal.md#15-仕訳の編集削除)、[architecture.md 2章](./architecture.md)、[decisions/2026-11-30-07.md](./decisions/2026-11-30-07.md) |
 | スキーマ変更(マイグレーション) | 本番運用後のスキーマ変更の手順(最新スキーマ+差分、凍結)。 | [guides/schema-migration.md](./guides/schema-migration.md) |
 | 分析(グラフ・推移) | FS・予算・グラフ分析を1画面に統合した分析画面(`src/domain/analysis`)。 | [financial-statements.md 2章](./domain/financial-statements.md#2-財務諸表fs)、[budgets.md](./domain/budgets.md) |
 | 勘定科目グループ | 科目の表示用グルーピング(`account_groups`)。 | [accounts.md 3.3](./domain/accounts.md#33-勘定科目グループマスタaccount_groups) |
