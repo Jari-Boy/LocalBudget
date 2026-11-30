@@ -130,7 +130,7 @@ tags: [domain, accounts]
 > **なぜ反対仕訳を使わないか**
 > 当初は[journal.md 1.8](./journal.md#18-関連仕訳グループjournal_entry_link_groups)の`reverses`(反対仕訳)で「元仕訳を打ち消し、新科目で再計上する」方式を検討したが、これは統合対象の仕訳1件につき「元仕訳+反対仕訳+再計上仕訳」の3件に膨れ、仕訳一覧のノイズが増える。「バス代」「電車賃」の科目自体を切り替えるという行為は、取引の経済的な事実(いつ・いくら・何に使ったか)を何も変えないラベルの貼り替えに過ぎない。そのため、[1.5 仕訳の編集・削除](./journal.md#15-仕訳の編集削除)の「日常的な訂正は直接編集で完結させる」という方針と同じ考え方で、直接UPDATEを採用する。この判断により`journal_entry_links.reverses`はどのユースケースからも使われなくなったため、設計そのものから削除した([journal.md 1.8](./journal.md#18-関連仕訳グループjournal_entry_link_groups)参照)。
 
-**統合後の統合元科目**: 付け替え後は仕訳が0件になるため、[2.1](#21-操作ルール)の通り物理削除できる(非アクティブ化に留めることも可能)。
+**統合後の統合元科目**: 統合パネルの「統合元を削除する」(既定オン、計画Issue #315)をオンにすると、付け替えのあと統合元を削除する。このとき`journal_lines`のほか、テンプレート行・定期取引ルール行・仕訳下書き行・`keyword_rules`・`budgets`・`external_transaction_refs`・`account_balance_records`・`import_mapping_definition_accounts`・`statement_import_drafts`の参照も統合先へ付け替える(予算は同じ月を合算、ほかのUNIQUE衝突は統合先を優先して統合元側を破棄。`docs/decisions/2026-11-30-03.md`)。`account_merge_log`は名前のスナップショットが残り、統合元のidはNULLになる。オフのときは統合元が残り、仕訳が0件になるため[2.1](#21-操作ルール)の通り物理削除できる(非アクティブ化に留めることも可能)。操作履歴から取り消すと、統合と削除の両方が戻る。
 
 **操作ログ(`account_merge_log`)**: どの科目がいつ・何件、どの科目に統合されたかを追跡するため、統合1回(1つの統合元→統合先のペア)につき1行のログを残す。統合元科目は後に物理削除されうるため、`source_account_id`だけでなく科目名のスナップショットも持つ([reconciliation.md](./reconciliation.md)の`external_transaction_refs`と同じ「スナップショットを持つ」考え方)。
 
