@@ -271,7 +271,7 @@ Bからの振込CSV(1:N):        (借) 資産・普通預金        50,000
 - **クローズ済みなのに残高があるバッチ**(クローズ後に仕訳が編集された場合): 一覧に「残高あり」の印、パネルに警告、割勘・精算画面の「精算」タブに件数の赤丸を出す(`isClosedWithBalance`・`countClosedWithBalance`)。クローズ済みのバッチでは「精算する仕訳を探す」「バッチの削除」を出さない(再オープンしてから精算する)。紐づけの解除はクローズ済みでも可能。
 - **その場での追加**: 仕訳の行・一括編集・明細取込の行・一括設定の選択欄(`BatchSelect`)には「+ 新しいバッチ」があり、名前だけでバッチを作ってそのまま選べる(計画Issue #269)。相手(`counterparty_id`)は作成時には決めず、精算タブで設定する。同名のバッチがあるときは注意を出すが、追加は止めない。
 - **選択欄**: クローズ済みのバッチは、仕訳画面・取り込み画面・割勘タブなどの選択欄(`BatchSelect`)の候補に出ない。現在の値がクローズ済みのときだけ、色付きの「Close」バッジ付きで候補に残す。絞り込みパネルの精算バッチの候補はクローズ済みも含む(過去のバッチの仕訳を探せるように)。
-- **グループ化(旧#248)**: クローズで候補が絞られるため、導入後の運用を見て要否を再評価する。必要なら別の計画Issueで、専用テーブルか汎用の仕組みかを合意してから起票する(本Issueでは実装しない)。
+- **グループ化(計画Issue #275)**: 精算バッチは、表示専用のグループ(`settlement_batch_groups`)に分けて整理できる。管理はマスタの「精算バッチ」タブで行い、選択欄(`BatchSelect`)ではグループが階層(インデント)で出る。詳細は[2.3](#23-精算バッチグループsettlement_batch_groups)と[決定](../decisions/2026-11-30-05.md)。
 
 ## 2. 精算バッチマスタ(settlement_batches)
 
@@ -285,6 +285,8 @@ Bからの振込CSV(1:N):        (借) 資産・普通預金        50,000
 | `name` | バッチ名 | 例:「6月生活費」「スマホ24回払い」、自由記述 |
 | `type` | 種別 | ENUM: `expense_splitting`(割勘)のみ。分割払い(`installment`)は計画Issue #167で廃止した([1.6](#16-分割消込消込残高による完了判定)参照) |
 | `is_active` | クローズされていないか | BOOLEAN NOT NULL DEFAULT TRUE。FALSEがクローズ済み(精算済み、計画Issue #249)。利用者が決める状態で、残高から計算した結果は保存しない。クローズ済みは選択欄の候補に出ない |
+| `settlement_batch_group_id` | 表示用グループ | FK(`settlement_batch_groups`)、任意。単一所属。NULL=未分類(計画Issue #275) |
+| `sort_order` | 表示順 | 同じ入れ物(グループ、最上位なら全体)の中での表示順。サブグループと直属のバッチで1つの表示順を共有する(計画Issue #275) |
 | `counterparty_id` | 取引先ID | [counterparties.md](./counterparties.md)参照、nullable。世帯外の相手との割勘バッチにのみ設定する(世帯メンバー間のバッチはnull、[expense-splitting.md 1.4](./expense-splitting.md#14-世帯外の相手との割勘)参照) |
 | `created_at` | 作成日時 | |
 | `updated_at` | 更新日時 | |
@@ -296,3 +298,17 @@ Bからの振込CSV(1:N):        (借) 資産・普通預金        50,000
 ### 2.2 DDL
 
 実装: [schema/settlement_batches.sql](../schema/settlement_batches.sql)
+
+### 2.3 精算バッチグループ(settlement_batch_groups)
+
+精算バッチを年ごと・旅行ごとなどに整理する表示専用のグループ(計画Issue #275)。勘定科目グループ([accounts.md 3.3](./accounts.md#33-勘定科目グループマスタaccount_groups))・プロジェクトグループ([projects.md](./projects.md))と同じ仕様で、種類ごとの表として持つ(共通テーブル案は[計画Issue #143の決定](../decisions/2026-11-06-02.md)で不採用)。集計・残高・クローズの判定には一切関与しない。
+
+| カラム | 内容 | 制約・備考 |
+|---|---|---|
+| `id` | グループID | PK |
+| `name` | グループ名 | 同じ親グループ内でユニーク(非アクティブは除外) |
+| `parent_group_id` | 親グループ | FK(自己参照)、任意。NULL=最上位。循環参照になる親変更はRepository層で拒否する |
+| `sort_order` | 表示順 | 同じ入れ物の中での表示順。サブグループと直属のバッチで1つの表示順を共有する |
+| `is_active` | 有効か | BOOLEAN NOT NULL DEFAULT TRUE |
+
+子グループまたは所属するバッチがあるグループは物理削除できない(トリガーで強制)。`category`は持たない。既存のバッチは未分類のまま保たれる(スキーマv14の差分、[schema-migration.md](../guides/schema-migration.md))。管理はマスタの「精算バッチ」タブ、選択欄の階層表示は`BatchSelect`(`SettlementBatchGroupsProvider`経由)で行う。クローズ済みバッチの扱い(候補に出さない・現在の値は残す)は変わらない。
