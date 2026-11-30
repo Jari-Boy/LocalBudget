@@ -6,9 +6,11 @@
  * DB・DOM非依存、外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
+import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import {
   activeConditionCount,
+  batchFilterCategories,
   EMPTY_FILTER_INPUT,
   EMPTY_ROW_FILTER,
   expandTreeValues,
@@ -310,5 +312,39 @@ describe('pruneSelection', () => {
     const result = pruneSelection(new Set([1, 2]), () => true)
     expect([...result.kept].sort()).toEqual([1, 2])
     expect(result.removed).toBe(0)
+  })
+})
+
+describe('batchFilterCategories(精算バッチグループ、計画Issue #275)', () => {
+  const batch = (id: number, name: string, settlementBatchGroupId: number | null, isActive = true) =>
+    ({ id, name, settlementBatchGroupId, sortOrder: id, isActive }) as SettlementBatch
+  const group = { id: 1, name: '2026年', parentGroupId: null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
+
+  it('グループを渡すと、バッチをグループの階層で出す(クローズ済みも候補に含める)', () => {
+    const [category] = batchFilterCategories([batch(10, '沖縄旅行', 1), batch(11, '京都旅行', 1, false)], [group])
+
+    expect(category.nodes).toEqual([
+      {
+        kind: 'group',
+        id: '1',
+        name: '2026年',
+        children: [
+          { kind: 'item', value: '10', name: '沖縄旅行', isActive: true },
+          { kind: 'item', value: '11', name: '京都旅行', isActive: true },
+        ],
+      },
+    ])
+  })
+
+  it('グループを渡さないときは、バッチをフラットで出す', () => {
+    const [category] = batchFilterCategories([batch(10, '沖縄旅行', null)])
+
+    expect(category.nodes).toEqual([{ kind: 'item', value: '10', name: '沖縄旅行', isActive: true }])
+  })
+
+  it('グループを選ぶ値(g:グループID)は、配下のバッチのidに展開される', () => {
+    const categories = batchFilterCategories([batch(10, '沖縄旅行', 1), batch(12, '忘年会', null)], [group])
+
+    expect(expandTreeValues(categories, ['g:1'])).toEqual([10])
   })
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Counterparty } from '../../domain/counterparty/Counterparty'
 import type { CounterpartyRepository } from '../../domain/counterparty/CounterpartyRepository'
@@ -12,7 +12,7 @@ import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/S
 import type { SettlementBatchGroupRepository } from '../../domain/settlement-batch-group/SettlementBatchGroupRepository'
 import { describeDeletionBlocks } from './describeDeletionBlocks'
 import { CounterpartySelect } from './CounterpartySelect'
-import { GroupedMasterTab, type GroupedMasterActions } from './GroupedMasterTab'
+import { GroupedMasterTab, type GroupedMasterActions, type LeafFormState } from './GroupedMasterTab'
 import { buildSettlementBatchTree, parseNodeId } from './masterTreeNodes'
 import type { MaybeAsync } from './maybeAsync'
 import { uniqueName } from './uniqueName'
@@ -155,29 +155,69 @@ export function SettlementBatchMasterTab({
         return describeDeletionBlocks(count > 0 ? [{ source: 'journalLines', count }] : [], t)
       }}
       onChanged={load}
-      renderLeafExtra={(id, { reload, busy }) => {
+      renderLeafExtra={(id, { setFormState, busy }) => {
         const batch = data.batches.find((b) => b.id === id)
         if (!batch) return null
         return (
-          <div className="master-field">
-            <span className="master-field__label">相手</span>
-            <CounterpartySelect
-              label="相手"
-              counterparties={data.counterparties}
-              counterpartyGroups={data.counterpartyGroups}
-              emptyLabel="(なし)"
-              value={batch.counterpartyId === null ? '' : String(batch.counterpartyId)}
-              disabled={busy}
-              onChange={(value) => {
-                void (async () => {
-                  await settlementBatchRepository.update(id, { counterpartyId: value === '' ? null : Number(value) })
-                  await reload()
-                })()
-              }}
-            />
-          </div>
+          <CounterpartyField
+            batch={batch}
+            counterparties={data.counterparties}
+            counterpartyGroups={data.counterpartyGroups}
+            busy={busy}
+            setFormState={setFormState}
+            save={async (counterpartyId) => {
+              await settlementBatchRepository.update(id, { counterpartyId })
+            }}
+          />
         )
       }}
     />
+  )
+}
+
+interface CounterpartyFieldProps {
+  batch: SettlementBatch
+  counterparties: readonly Counterparty[]
+  counterpartyGroups: readonly CounterpartyGroup[]
+  busy: boolean
+  /** 右パネルの「保存」「キャンセル」「未保存の警告」と連動するため、フォームの状態を親へ渡す */
+  setFormState: (state: LeafFormState | null) => void
+  save: (counterpartyId: number | null) => Promise<void>
+}
+
+/**
+ * 精算バッチの相手(取引先)の選択欄。選んだ内容は下書きとして持ち、右パネルの「保存」で名称と一緒に保存する
+ * (「キャンセル」で保存済みの値に戻り、未保存のまま別の行へ移ろうとすると確認が出る)。所属グループ・並び順は、
+ * ほかのマスタタブと同じく選んだ時点で保存済みなので、ここでは扱わない。
+ */
+function CounterpartyField({ batch, counterparties, counterpartyGroups, busy, setFormState, save }: CounterpartyFieldProps) {
+  const [value, setValue] = useState(batch.counterpartyId === null ? '' : String(batch.counterpartyId))
+  const saveRef = useRef(save)
+  saveRef.current = save
+  const valueRef = useRef(value)
+  valueRef.current = value
+  const dirty = value !== (batch.counterpartyId === null ? '' : String(batch.counterpartyId))
+
+  useEffect(() => {
+    setFormState({
+      dirty,
+      valid: true,
+      save: () => saveRef.current(valueRef.current === '' ? null : Number(valueRef.current)),
+    })
+  }, [dirty, setFormState])
+
+  return (
+    <div className="master-field">
+      <span className="master-field__label">相手</span>
+      <CounterpartySelect
+        label="相手"
+        counterparties={counterparties}
+        counterpartyGroups={counterpartyGroups}
+        emptyLabel="(なし)"
+        value={value}
+        disabled={busy}
+        onChange={setValue}
+      />
+    </div>
   )
 }

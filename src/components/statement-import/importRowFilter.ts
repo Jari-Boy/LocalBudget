@@ -6,7 +6,10 @@
  * expandTreeValues で対象のid(グループは配下の項目)に展開して判定に使う。
  * 絞り込みは表示だけの条件で、行の状態・並び・グループ判定には触れない。DB・DOM非依存。
  */
+import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { matchesSearch } from '../../domain/search/normalizeForSearch'
+import { buildBatchCategories } from '../master/buildBatchCategories'
 import { GROUP_VALUE_PREFIX, type TreeSelectCategory, type TreeSelectNode } from '../common/tree-select/treeSelectModel'
 
 /** 「未設定」(その項目が決まっていない行)を表す選択欄の値と、展開後の印 */
@@ -168,11 +171,15 @@ export function memberFilterCategories(
   ]
 }
 
-/** 精算バッチの選択欄の候補(階層は無いのでフラット) */
-export function batchFilterCategories(batches: readonly { id: number; name: string }[]): TreeSelectCategory[] {
-  return [
-    { key: 'batches', name: '', nodes: batches.map((b) => ({ kind: 'item' as const, value: String(b.id), name: b.name, isActive: true })) },
-  ]
+/**
+ * 精算バッチの選択欄の候補。精算バッチグループ(計画Issue #275)を渡すと、グループの階層で出す。渡さない・空のときはフラット。
+ * 過去のバッチの行を探せるように、クローズ済みも含める
+ */
+export function batchFilterCategories(
+  batches: readonly SettlementBatch[],
+  groups: readonly SettlementBatchGroup[] = [],
+): TreeSelectCategory[] {
+  return buildBatchCategories({ batches, groups })
 }
 
 /** 選択欄の候補の先頭に、「未設定」だけの区分を足す(複数選択の欄には、先頭に固定する特別な項目が無いため、仕訳一覧の「未割当」と同じく項目として並べる) */

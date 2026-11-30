@@ -7,7 +7,7 @@
  * 外部依存はなし(コールバックはvi.fnで置き換える)。
  */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HouseholdMember } from '../../domain/household-member/HouseholdMember'
@@ -16,6 +16,7 @@ import i18n from '../../infrastructure/i18n/i18n'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import { EMPTY_FILTER_INPUT, type ImportFilterInput } from './importRowFilter'
 import { ImportRowFilterPanel } from './ImportRowFilterPanel'
+import { SettlementBatchGroupsProvider } from '../master/SettlementBatchGroupsContext'
 
 afterEach(cleanup)
 
@@ -189,5 +190,33 @@ describe('ImportRowFilterPanel: 借方・貸方の切替と金額スライダー
 
     expect(panel().queryByRole('slider')).toBeNull()
     expect(panel().getByLabelText('金額の下限')).toBeInTheDocument()
+  })
+
+  it('精算バッチグループがあるとき、精算バッチの欄はグループの階層で出る(計画Issue #275)', async () => {
+    const groups = [{ id: 1, name: '2026年', parentGroupId: null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }]
+    const grouped = [{ id: 7, name: '10月分の立替', settlementBatchGroupId: 1, sortOrder: 0, isActive: true }] as SettlementBatch[]
+    render(
+      <I18nextProvider i18n={i18n}>
+        <SettlementBatchGroupsProvider repository={{ findAll: async () => groups }}>
+          <ImportRowFilterPanel
+            input={EMPTY_FILTER_INPUT}
+            onChange={vi.fn()}
+            onClear={vi.fn()}
+            counterAccountCategories={flat('費用', [['10', '食費']])}
+            counterpartyCategories={flat('取引先', [['20', 'セブン-イレブン']])}
+            projectCategories={flat('プロジェクト', [['30', '出張']])}
+            members={members}
+            batches={grouped}
+            resultCount={1}
+            dates={['2026-09-15']}
+          />
+        </SettlementBatchGroupsProvider>
+      </I18nextProvider>,
+    )
+
+    await waitFor(() => {
+      fireEvent.click(panel().getByRole('button', { name: /^精算バッチ/ }))
+      expect(within(screen.getByRole('dialog', { name: '精算バッチ' })).getByText('2026年')).toBeInTheDocument()
+    })
   })
 })

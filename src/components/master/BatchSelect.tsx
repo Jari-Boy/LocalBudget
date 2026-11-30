@@ -3,9 +3,8 @@ import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBa
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
-import type { TreeSelectCategory, TreeSelectNode } from '../common/tree-select/treeSelectModel'
-import { buildTreeSelectCategories } from './buildTreeSelectCategories'
-import { buildSettlementBatchTree } from './masterTreeNodes'
+import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
+import { buildBatchCategories } from './buildBatchCategories'
 import { useSettlementBatchGroups } from './SettlementBatchGroupsContext'
 
 export interface BatchSelectProps {
@@ -68,36 +67,7 @@ export function BatchSelect({
   const categories = useMemo<TreeSelectCategory[]>(() => {
     // クローズ済み(is_active = false)は候補に出さない。現在の値だけは残す(計画Issue #249)
     const candidates = batches.filter((b) => String(b.id) === value || (b.isActive && (filter === undefined || filter(b))))
-    if (candidates.length === 0) return []
-    if (groups.length > 0) {
-      const tree = buildSettlementBatchTree({ groups, batches: candidates, counterpartyNameById: new Map() })
-      const closedIds = new Set(candidates.filter((b) => !b.isActive).map((b) => String(b.id)))
-      const decorate = (nodes: readonly TreeSelectNode[]): TreeSelectNode[] =>
-        nodes
-          .map((n): TreeSelectNode =>
-            n.kind === 'group'
-              ? { ...n, children: decorate(n.children) }
-              : closedIds.has(n.value)
-                ? { ...n, badge: 'Close' }
-                : n,
-          )
-          // 候補が1つも無いグループ(中身がすべてクローズ済みなど)は出さない
-          .filter((n) => n.kind === 'item' || n.children.length > 0)
-      return buildTreeSelectCategories(tree, new Set()).map((c) => ({ ...c, nodes: decorate(c.nodes) }))
-    }
-    return [
-      {
-        key: 'batches',
-        name: '精算バッチ',
-        nodes: candidates.map((b) => ({
-          kind: 'item' as const,
-          value: String(b.id),
-          name: b.name,
-          isActive: true,
-          ...(b.isActive ? {} : { badge: 'Close' }),
-        })),
-      },
-    ]
+    return buildBatchCategories({ batches: candidates, groups, closedBadge: true })
   }, [batches, groups, filter, value])
   const openCreateDialog = onCreate === undefined && onCreateBatch !== undefined ? () => setCreating(true) : onCreate
   const sameNameNotice = (name: string) =>

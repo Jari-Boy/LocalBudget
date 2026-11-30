@@ -128,7 +128,7 @@ describe('SettlementBatchMasterTab', () => {
     await waitFor(() => expect(batches.findById(batch.id)!.settlementBatchGroupId).toBe(y2026.id))
   })
 
-  it('相手(取引先)を選び直すと、すぐにバッチの相手が変わる', async () => {
+  it('相手(取引先)を選んでも、「保存」を押すまでは保存されない', async () => {
     const tanaka = counterparties.create({ name: '田中さん' })
     const batch = batches.create({ name: '沖縄旅行', type: 'expense_splitting' })
     renderTab()
@@ -136,7 +136,43 @@ describe('SettlementBatchMasterTab', () => {
 
     choose('相手', '田中さん', panel('精算バッチの編集'))
 
+    expect(panel('精算バッチの編集').getByRole('button', { name: '相手: 田中さん' })).toBeInTheDocument()
+    expect(batches.findById(batch.id)!.counterpartyId).toBeNull()
+
+    fireEvent.click(panel('精算バッチの編集').getByRole('button', { name: '保存' }))
+
     await waitFor(() => expect(batches.findById(batch.id)!.counterpartyId).toBe(tanaka.id))
+  })
+
+  it('相手と名称を変えて「保存」を押すと、両方が保存される', async () => {
+    const tanaka = counterparties.create({ name: '田中さん' })
+    const batch = batches.create({ name: '沖縄旅行', type: 'expense_splitting' })
+    renderTab()
+    await open('沖縄旅行')
+
+    choose('相手', '田中さん', panel('精算バッチの編集'))
+    fireEvent.change(panel('精算バッチの編集').getByLabelText('名称'), { target: { value: '沖縄家族旅行' } })
+    fireEvent.click(panel('精算バッチの編集').getByRole('button', { name: '保存' }))
+
+    await waitFor(() =>
+      expect(batches.findById(batch.id)).toMatchObject({ name: '沖縄家族旅行', counterpartyId: tanaka.id }),
+    )
+  })
+
+  it('相手だけを変えたときも「保存」が押せ、「キャンセル」で元の相手に戻る', async () => {
+    const tanaka = counterparties.create({ name: '田中さん' })
+    const suzuki = counterparties.create({ name: '鈴木さん' })
+    const batch = batches.create({ name: '沖縄旅行', type: 'expense_splitting', counterpartyId: tanaka.id })
+    renderTab()
+    await open('沖縄旅行')
+
+    choose('相手', '鈴木さん', panel('精算バッチの編集'))
+    expect(panel('精算バッチの編集').getByRole('button', { name: 'キャンセル' })).toBeEnabled()
+    fireEvent.click(panel('精算バッチの編集').getByRole('button', { name: 'キャンセル' }))
+
+    expect(await panel('精算バッチの編集').findByRole('button', { name: '相手: 田中さん' })).toBeInTheDocument()
+    expect(batches.findById(batch.id)!.counterpartyId).toBe(tanaka.id)
+    expect(suzuki.id).not.toBe(tanaka.id)
   })
 
   it('「下へ」で並び順が入れ替わる', async () => {

@@ -42,6 +42,11 @@ export interface JournalFilterOptions {
   projectCategories: readonly TreeSelectCategory[]
   members: readonly JournalFilterChoice[]
   batches: readonly JournalFilterChoice[]
+  /**
+   * 精算バッチ欄の、グループの階層つきの候補(計画Issue #275)。渡すと、batchesの代わりにこれを使う(「未割当」は先頭に足す)。
+   * 渡さないときは、batchesのフラットで出す
+   */
+  batchCategories?: readonly TreeSelectCategory[]
   sourceTypes: readonly JournalFilterChoice[]
   /** 絞り込む対象の仕訳の日付(期間を月で選ぶときの、月の選択肢を作る。計画Issue #314)。省略時は選択肢が空 */
   entryDates?: readonly string[]
@@ -94,7 +99,10 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
   const [split, setSplit] = useState(() => hasSideConditions(filter))
   const activeCount = countActiveConditions(filter)
   const shows = (key: JournalFilterFieldKey) => !hide.includes(key)
-  const batchCategories = flat([{ value: NO_BATCH_VALUE, name: '未割当' }, ...options.batches])
+  const batchCategories: TreeSelectCategory[] =
+    options.batchCategories === undefined
+      ? flat([{ value: NO_BATCH_VALUE, name: '未割当' }, ...options.batches])
+      : [...flat([{ value: NO_BATCH_VALUE, name: '未割当' }]), ...options.batchCategories]
 
   const switchSplit = (next: boolean) => {
     setSplit(next)

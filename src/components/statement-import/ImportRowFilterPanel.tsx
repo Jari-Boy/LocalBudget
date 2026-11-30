@@ -6,6 +6,7 @@ import '../common/journal-filter/JournalFilterPanel.css'
 import { PeriodRangeInput } from '../common/period-range/PeriodRangeInput'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
+import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
 import {
   activeConditionCount,
   batchFilterCategories,
@@ -61,6 +62,7 @@ export function ImportRowFilterPanel({
   dates,
 }: ImportRowFilterPanelProps) {
   const { t } = useTranslation('statementImport')
+  const batchGroups = useSettlementBatchGroups()
   const unset = t('filterUnset')
   const unassigned = t('filterUnassigned')
   const categories = useMemo(
@@ -69,9 +71,9 @@ export function ImportRowFilterPanel({
       counterparty: withUnsetCategory(counterpartyCategories, unset),
       project: withUnsetCategory(projectCategories, unset),
       member: withUnsetCategory(memberFilterCategories(members), unset),
-      batch: withUnsetCategory(batchFilterCategories(batches), unassigned),
+      batch: withUnsetCategory(batchFilterCategories(batches, batchGroups), unassigned),
     }),
-    [counterAccountCategories, counterpartyCategories, projectCategories, members, batches, unset, unassigned],
+    [counterAccountCategories, counterpartyCategories, projectCategories, members, batches, batchGroups, unset, unassigned],
   )
   const activeCount = activeConditionCount(resolveFilterInput(input, categories))
 
