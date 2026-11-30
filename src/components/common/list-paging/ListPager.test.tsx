@@ -1,30 +1,30 @@
 // @vitest-environment jsdom
 /**
- * ImportPager(明細取込画面の一覧のページ送り、計画Issue #263)のコンポーネントテスト。
+ * ListPager(仕訳一覧・割勘画面・明細取込画面の一覧のページ送り、計画Issue #263・#318)のコンポーネントテスト。
  * 「1–50 / N件」の範囲表示、ページ番号(いまのページの印・省略)、前へ/次へ(先頭・最終ページで押せない)、
- * 押したページ番号の通知、行が無いときは何も出さないことを確認する。
+ * 押したページ番号の通知、行が無いときは何も出さないこと、表の上と下に置く(position)ときの見た目の区別を確認する。
  * 外部依存はなし(コールバックはvi.fnで置き換える)。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import i18n from '../../infrastructure/i18n/i18n'
-import { ImportPager } from './ImportPager'
+import i18n from '../../../infrastructure/i18n/i18n'
+import { ListPager, type ListPagerProps } from './ListPager'
 
 afterEach(cleanup)
 
-function renderPager(total: number, page: number, pageSize = 50) {
+function renderPager(total: number, page: number, extra: Partial<ListPagerProps> = {}) {
   const onPage = vi.fn()
   render(
     <I18nextProvider i18n={i18n}>
-      <ImportPager total={total} page={page} pageSize={pageSize} onPage={onPage} />
+      <ListPager total={total} page={page} pageSize={50} onPage={onPage} {...extra} />
     </I18nextProvider>,
   )
   return { onPage }
 }
 
-describe('ImportPager', () => {
+describe('ListPager', () => {
   it('いま出している行の範囲と全体の件数を「1–50 / 372件」の形で出す', () => {
     renderPager(372, 1)
 
@@ -85,5 +85,23 @@ describe('ImportPager', () => {
 
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     expect(onPage).not.toHaveBeenCalled()
+  })
+
+  it('既定(下)は list-pager--bottom、position="top" では list-pager--top を付ける', () => {
+    renderPager(400, 1)
+    expect(screen.getByRole('navigation')).toHaveClass('list-pager', 'list-pager--bottom')
+
+    cleanup()
+    renderPager(400, 1, { position: 'top' })
+    expect(screen.getByRole('navigation')).toHaveClass('list-pager', 'list-pager--top')
+  })
+
+  it('表の上と下に同時に置けるよう、position ごとに別のラベルを付ける', () => {
+    renderPager(400, 1, { position: 'top' })
+    expect(screen.getByRole('navigation', { name: 'ページ送り(表の上)' })).toBeInTheDocument()
+
+    cleanup()
+    renderPager(400, 1, { position: 'bottom' })
+    expect(screen.getByRole('navigation', { name: 'ページ送り(表の下)' })).toBeInTheDocument()
   })
 })

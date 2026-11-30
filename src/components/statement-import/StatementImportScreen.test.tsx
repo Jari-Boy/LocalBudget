@@ -2995,6 +2995,10 @@ describe('StatementImportScreen', () => {
 2026/10/06,ランチ,-800,96200
 2026/10/07,家賃,-50000,46200
 `
+    /** 表の上・下のページ送り(計画Issue #318) */
+    const pager = (position: 'top' | 'bottom') =>
+      within(screen.getByRole('navigation', { name: position === 'top' ? 'ページ送り(表の上)' : 'ページ送り(表の下)' }))
+
     /** n行のCSV(1ページ分の件数を超える行数で、ページ送りを確かめる)。摘要は「店001」「店002」… */
     const manyRows = (n: number) =>
       HEADER + Array.from({ length: n }, (_, i) => `2026/10/05,店${String(i + 1).padStart(3, '0')},-100,100`).join('\n') + '\n'
@@ -3077,17 +3081,32 @@ describe('StatementImportScreen', () => {
       renderScreen()
       await chooseCsv(manyRows(TOTAL))
 
-      expect(screen.getByText(`1–${PAGE} / ${TOTAL}件`)).toBeInTheDocument()
+      expect(pager('bottom').getByText(`1–${PAGE} / ${TOTAL}件`)).toBeInTheDocument()
       expect(screen.getAllByRole('row', { name: /店001/ }).length).toBeGreaterThan(0)
       expect(screen.getAllByRole('row', { name: new RegExp(rowLabel(PAGE)) }).length).toBeGreaterThan(0)
       expect(screen.queryByRole('row', { name: new RegExp(rowLabel(PAGE + 1)) })).not.toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: '次のページ' }))
+      fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
 
-      expect(screen.getByText(`${PAGE + 1}–${TOTAL} / ${TOTAL}件`)).toBeInTheDocument()
+      expect(pager('bottom').getByText(`${PAGE + 1}–${TOTAL} / ${TOTAL}件`)).toBeInTheDocument()
       expect(screen.getAllByRole('row', { name: new RegExp(rowLabel(PAGE + 1)) }).length).toBeGreaterThan(0)
       expect(screen.queryByRole('row', { name: /店001/ })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: '2ページ目' })).toHaveAttribute('aria-current', 'page')
+      expect(pager('bottom').getByRole('button', { name: '2ページ目' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('ページ送りは表の上と下の両方に出て、どちらで移っても同じページになる(計画Issue #318)', async () => {
+      makeMapping()
+      renderScreen()
+      await chooseCsv(manyRows(TOTAL))
+
+      expect(pager('top').getByText(`1–${PAGE} / ${TOTAL}件`)).toBeInTheDocument()
+      expect(pager('bottom').getByText(`1–${PAGE} / ${TOTAL}件`)).toBeInTheDocument()
+
+      fireEvent.click(pager('top').getByRole('button', { name: '次のページ' }))
+
+      expect(pager('top').getByText(`${PAGE + 1}–${TOTAL} / ${TOTAL}件`)).toBeInTheDocument()
+      expect(pager('bottom').getByText(`${PAGE + 1}–${TOTAL} / ${TOTAL}件`)).toBeInTheDocument()
+      expect(pager('bottom').getByRole('button', { name: '2ページ目' })).toHaveAttribute('aria-current', 'page')
     })
 
     it('ページを切り替えても、ほかのページで入力した内容は残る', async () => {
@@ -3096,8 +3115,8 @@ describe('StatementImportScreen', () => {
       await chooseCsv(manyRows(TOTAL))
       fireEvent.change(screen.getByLabelText('店001のコメント'), { target: { value: '1ページ目のメモ' } })
 
-      fireEvent.click(screen.getByRole('button', { name: '次のページ' }))
-      fireEvent.click(screen.getByRole('button', { name: '前のページ' }))
+      fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+      fireEvent.click(pager('bottom').getByRole('button', { name: '前のページ' }))
 
       expect(screen.getByLabelText('店001のコメント')).toHaveValue('1ページ目のメモ')
     })
@@ -3111,7 +3130,7 @@ describe('StatementImportScreen', () => {
 
       expect(within(screen.getByRole('group', { name: '選択した明細への一括設定' })).getByText(`${PAGE}件に一括設定`)).toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: '次のページ' }))
+      fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
 
       expect(screen.queryByRole('group', { name: '選択した明細への一括設定' })).not.toBeInTheDocument()
       expect(screen.getByRole('checkbox', { name: '新規の明細をすべて選択' })).not.toBeChecked()
@@ -3134,19 +3153,19 @@ describe('StatementImportScreen', () => {
       await screen.findByText(new RegExp(`${PAGE}件を確定しました。未入力の10件は確定していません`))
       expect(userEntries()).toHaveLength(PAGE)
       // 残りの10件は、1ページ目に繰り上がる
-      expect(screen.getByText('1–10 / 10件')).toBeInTheDocument()
+      expect(pager('bottom').getByText('1–10 / 10件')).toBeInTheDocument()
     })
 
     it('新しいCSVを選び直すと、開くタブとページは最初(「新規」の1ページ目)に戻る', async () => {
       makeMapping()
       renderScreen()
       await chooseCsv(manyRows(TOTAL))
-      fireEvent.click(screen.getByRole('button', { name: '次のページ' }))
-      expect(screen.getByText(`${PAGE + 1}–${TOTAL} / ${TOTAL}件`)).toBeInTheDocument()
+      fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+      expect(pager('bottom').getByText(`${PAGE + 1}–${TOTAL} / ${TOTAL}件`)).toBeInTheDocument()
 
       await chooseCsv(manyRows(TOTAL))
 
-      await waitFor(() => expect(screen.getByText(`1–${PAGE} / ${TOTAL}件`)).toBeInTheDocument())
+      await waitFor(() => expect(pager('bottom').getByText(`1–${PAGE} / ${TOTAL}件`)).toBeInTheDocument())
     })
   })
 
