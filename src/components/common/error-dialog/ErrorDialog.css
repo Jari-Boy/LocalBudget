@@ -1,0 +1,24 @@
+/* 操作の失敗を知らせるダイアログ(計画Issue #326)。枠・ボタンは確認ダイアログ(confirm-dialog)と共通 */
+.error-dialog__title {
+  color: var(--color-danger);
+}
+
+.error-dialog__detail {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.error-dialog__detail summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.error-dialog__detail-text {
+  margin: 6px 0 0;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  word-break: break-all;
+}

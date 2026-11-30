@@ -524,3 +524,9 @@ tags: [guide, patterns, history]
 **症状(予防)**: 統合が付け替えるのが仕訳明細とキーワードルールだけだと、統合元を削除したとき、ほかの参照が残ってFK違反(統合ごと失敗)になるか、`ON DELETE CASCADE`で予算などが静かに消える。付け替えでUNIQUE(同じ科目・同じ月の予算など)に衝突することもある。
 **対策**: 付け替え対象はスキーマの外部キーから洗い出して`reassignMasterReferences.ts`に集める。UNIQUE衝突は表ごとに決める(予算は合算、外部明細・残高記録・取込マッピング・明細取込の一時保存は統合先優先)。失敗時は全体をROLLBACKする。参照するテーブルを増やしたら、ここへの追加と`*.mergeDelete.test.ts`への確認を足す。
 **該当箇所(例)**: `src/infrastructure/db/reassignMasterReferences.ts`、`docs/decisions/2026-11-30-03.md`
+
+## 保存中の二重実行を`useState`の`busy`だけで防ぐと、再描画前の2回目が通り、古い一覧から計算した保存がDBの検証で失敗する(計画Issue #326)
+
+**症状**: マスタの並べ替えを続けてドロップすると、「並べ替えに失敗しました」がたまに出る。2回目のドロップが、1回目の保存と再読み込みの前の古い一覧から並びを計算し、DBの循環参照の検証などで弾かれる。
+**対策**: 二重実行の判定は、再描画を待たず同期的に読み書きできる`useRef`(`savingRef`)で行い、保存中のドロップは捨てる。`busy`のstateは表示の無効化に使い、判定には使わない。失敗は画面上部のメッセージではなく、共通部品`ErrorDialog`(原因は折りたたみ)で知らせる。再現は実DBのテスト(`GroupedMasterTab.dropWhileBusy.test.tsx`)で行う。
+**該当箇所(例)**: `src/components/master/GroupedMasterTab.tsx`、`src/components/master/AccountMasterTab.tsx`、`docs/decisions/2026-11-30-06.md`

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ErrorDialog } from '../common/error-dialog/ErrorDialog'
 import { useEscapeDiscard } from '../common/unsaved-changes/useEscapeDiscard'
 import { useGuardedAction, useUnsavedEditGuard } from '../common/unsaved-changes/useUnsavedEditGuard'
 import type { Account, AccountCategory } from '../../domain/account/Account'
@@ -132,7 +133,11 @@ export function AccountMasterTab({
   const [flash, setFlash] = useState('')
   const [mergeResult, setMergeResult] = useState('')
   const [error, setError] = useState('')
+  /** 並べ替えの失敗(ダイアログで出す。計画Issue #326)。原因は例外のメッセージ */
+  const [failure, setFailure] = useState<{ message: string; detail: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  /** 保存中かどうかの同期的な判定。stateは再描画までクロージャの値が古いままなので、ドロップの二重実行はこちらで防ぐ(計画Issue #326) */
+  const savingRef = useRef(false)
   /** 既定の世帯メンバーを変えるときの、過去の明細行の扱いの確認待ち(計画Issue #169) */
   const [memberChange, setMemberChange] = useState<MemberChangePlan | null>(null)
   /** 未保存の編集があれば、行の選択・新規作成の開始の前に確認を通す(計画Issue #190) */
@@ -193,7 +198,14 @@ export function AccountMasterTab({
   }
 
   /** 操作を実行する。成功したらtrue、失敗してエラー文言を出したらfalse */
-  const run = async (action: () => Promise<void>, errorMessage: string, successMessage = ''): Promise<boolean> => {
+  const run = async (
+    action: () => Promise<void>,
+    errorMessage: string,
+    successMessage = '',
+    /** trueなら、失敗を画面の上のメッセージではなくダイアログで知らせる(下の方で作業していても気づけるように。計画Issue #326) */
+    asDialog = false,
+  ): Promise<boolean> => {
+    savingRef.current = true
     setBusy(true)
     setError('')
     setFlash('')
@@ -202,10 +214,12 @@ export function AccountMasterTab({
       await load()
       setFlash(successMessage)
       return true
-    } catch {
-      setError(errorMessage)
+    } catch (e) {
+      if (asDialog) setFailure({ message: errorMessage, detail: e instanceof Error ? e.message : String(e) })
+      else setError(errorMessage)
       return false
     } finally {
+      savingRef.current = false
       setBusy(false)
     }
   }
@@ -228,8 +242,10 @@ export function AccountMasterTab({
   }
 
   /** ツリー表で組み立てた移動後のノード配列を、DBの親グループと並び順に書き戻す */
-  const applyMove = (next: TreeTableNode[]) =>
-    run(async () => {
+  // 保存中のドロップは無視する(古い一覧から並びを計算して保存すると、循環参照の検証などで失敗するため。計画Issue #326)
+  const applyMove = async (next: TreeTableNode[]): Promise<boolean> => {
+    if (savingRef.current) return false
+    return run(async () => {
       for (const update of computeTreeNodeUpdates(tree.nodes, next, tree.sortOrders)) {
         const { kind, id } = parseNodeId(update.id)
         const parentId = update.parentId === null ? null : parseNodeId(update.parentId).id
@@ -239,7 +255,8 @@ export function AccountMasterTab({
           await accountRepository.update(id, { accountGroupId: parentId, sortOrder: update.sortOrder })
         }
       }
-    }, t('accountTab.moveError'))
+    }, t('accountTab.moveError'), '', true)
+  }
 
   const moveInto = (id: string, targetId: string) => {
     const result = resolveTreeMove(tree.nodes, [id], { id: targetId, zone: 'inside' })
@@ -401,6 +418,17 @@ export function AccountMasterTab({
           </p>
         )}
       </div>
+
+      {failure !== null && (
+        <ErrorDialog
+          title={t('accountTab.moveErrorTitle')}
+          message={failure.message}
+          detail={failure.detail}
+          closeLabel={t('accountTab.errorClose')}
+          detailLabel={t('accountTab.errorShowDetail')}
+          onClose={() => setFailure(null)}
+        />
+      )}
 
       {error && (
         <p role="alert" className="master-error master-split__alert">
