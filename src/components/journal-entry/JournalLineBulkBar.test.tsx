@@ -214,6 +214,20 @@ describe('JournalLineBulkBar', () => {
     expect(screen.getByRole('button', { name: '一括編集のプロジェクト: 変更しない' })).toBeInTheDocument()
   })
 
+  it('項目の並びは 科目・取引先・精算バッチ・プロジェクト・世帯メンバー の順で、明細行単位の表の列と同じ(計画Issue #325)', () => {
+    renderBar(<Harness selected={[sel(e1, 11)]} />)
+    const order = [
+      screen.getByRole('button', { name: '一括編集の科目: 変更しない' }),
+      screen.getByRole('button', { name: '一括編集の取引先: 変更しない' }),
+      findBatchButton('一括編集の精算バッチ'),
+      screen.getByRole('button', { name: '一括編集のプロジェクト: 変更しない' }),
+      findMemberButton('一括編集の世帯メンバー'),
+    ]
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
   describe('項目の選択', () => {
     it('科目を選ぶと pick に反映され、「N行に適用」が出る(変更内容の一覧は出さない)', () => {
       const onPick = vi.fn()

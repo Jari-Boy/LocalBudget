@@ -569,7 +569,7 @@ describe('SplitTab', () => {
 
     const table = screen.getByRole('table', { name: '妻さん分の割勘仕訳' })
     const cols = Array.from(table.querySelectorAll('colgroup col')) as HTMLElement[]
-    expect(cols).toHaveLength(8)
+    expect(cols).toHaveLength(10)
     expect(cols.every((c) => c.style.width.endsWith('%'))).toBe(true)
     expect(cols.reduce((sum, c) => sum + Number.parseFloat(c.style.width), 0)).toBeCloseTo(100)
   })
@@ -1144,5 +1144,110 @@ describe('SplitTab 分担バー', () => {
 
     expect(debitBox('ランチ')).not.toBeChecked()
     expect(clear()).toBeDisabled()
+  })
+})
+
+/**
+ * 割勘タブの表の列の並び(計画Issue #325)。仕訳一覧の明細行単位の表と同じ 科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額 の順で、
+ * 候補の表にもプレビューの表にもプロジェクトの列があること、プロジェクトの列も並び替え・列幅の調整ができることを検証する。
+ */
+describe('SplitTab: 列の並びとプロジェクトの列(計画Issue #325)', () => {
+  const STORAGE_KEY = 'localbudget:split-line-table-column-widths'
+  afterEach(() => localStorage.removeItem(STORAGE_KEY))
+
+  const dataWithProject = () => {
+    const data = makeData([
+      entry(5, '2026-10-20', '宿代', 'manual', [
+        line(51, 5, 'debit', 1, 42000, { projectId: 5, counterpartyId: 9, householdMemberId: 2 }),
+        line(52, 5, 'credit', 2, 42000),
+      ]),
+    ])
+    data.projects = [{ id: 5, name: '夏の旅行', isActive: true } as never]
+    return data
+  }
+
+  it('候補の表の見出しは、借方・貸方とも 科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額 の順に並ぶ', () => {
+    setup(dataWithProject())
+
+    const heads = within(screen.getByRole('region', { name: '割勘する行' }))
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent ?? '')
+    const names = ['科目', '取引先・精算バッチ', 'プロジェクト', '世帯メンバー', '金額']
+    for (const side of [0, 1]) {
+      const idx = names.map((name) => heads.map((h, i) => (h.startsWith(name) || (name === '科目' && h.endsWith('の科目')) ? i : -1)).filter((i) => i >= 0)[side])
+      expect(idx.every((i) => i !== undefined)).toBe(true)
+      expect(idx).toEqual([...idx].sort((a, b) => a - b))
+    }
+  })
+
+  it('候補の行には、借方の側が 科目・取引先・プロジェクト・世帯メンバー・金額 の順でセルが並ぶ', () => {
+    setup(dataWithProject())
+
+    const cells = within(rowOf('宿代')).getAllByRole('cell').map((c) => c.textContent)
+    const start = cells.indexOf('食費')
+    expect(cells.slice(start, start + 5)).toEqual(['食費', '友人A', '夏の旅行', '妻', formatCurrency(42000, 'JPY')])
+  })
+
+  it('プロジェクトの見出しにも、並び替えボタンと列幅のつまみがある(借方・貸方とも)', () => {
+    setup(dataWithProject())
+
+    expect(screen.getAllByRole('button', { name: 'プロジェクト' })).toHaveLength(2)
+    expect(screen.getByRole('separator', { name: '借方のプロジェクトの列幅' })).toBeInTheDocument()
+    expect(screen.getByRole('separator', { name: '貸方のプロジェクトの列幅' })).toBeInTheDocument()
+  })
+
+  it('プロジェクトの列幅を変えると保存され、貸方の列幅も連動する。保存のない列幅は初期値で補う', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ memo: 300 }))
+    setup(dataWithProject())
+    const handle = (name: string) => screen.getByRole('separator', { name })
+    const before = Number(handle('借方のプロジェクトの列幅').getAttribute('aria-valuenow'))
+    expect(before).toBeGreaterThan(0)
+
+    fireEvent.keyDown(handle('借方のプロジェクトの列幅'), { key: 'ArrowRight' })
+
+    expect(handle('貸方のプロジェクトの列幅').getAttribute('aria-valuenow')).toBe(String(before + 8))
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').project).toBe(before + 8)
+  })
+
+  it('プロジェクトの見出しを押すと、プロジェクトの名前で並び替わる', () => {
+    const data = dataWithProject()
+    data.entries = [
+      ...data.entries,
+      entry(6, '2026-10-21', '別の旅行', 'manual', [line(61, 6, 'debit', 1, 100, { projectId: 6 }), line(62, 6, 'credit', 2, 100)]),
+    ]
+    data.projects = [{ id: 5, name: 'ぞう', isActive: true } as never, { id: 6, name: 'あひる', isActive: true } as never]
+    setup(data)
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'プロジェクト' })[0])
+
+    const memos = within(screen.getByRole('region', { name: '割勘する行' }))
+      .getAllByRole('button', { name: /^(宿代|別の旅行|ランチ)$/ })
+      .map((b) => b.textContent)
+    expect(memos.indexOf('別の旅行')).toBeLessThan(memos.indexOf('宿代'))
+  })
+
+  it('割勘仕訳のプレビューは、借方・貸方とも 科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額 の10列で、元の行のプロジェクトを出す', () => {
+    setup(dataWithProject())
+    fireEvent.click(debitBox('宿代'))
+    chooseBothPartners()
+
+    const table = screen.getByRole('table', { name: '妻さん分の割勘仕訳' })
+    const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent)
+    expect(heads).toEqual([
+      '妻さん分 借方の科目',
+      '取引先・精算バッチ',
+      'プロジェクト',
+      '世帯メンバー',
+      '金額',
+      '貸方の科目',
+      '取引先・精算バッチ',
+      'プロジェクト',
+      '世帯メンバー',
+      '金額',
+    ])
+    const first = Array.from(table.querySelectorAll('tbody tr')[0].querySelectorAll('td')).map((c) => c.textContent)
+    expect(first[0]).toBe('食費')
+    expect(first[2]).toBe('夏の旅行')
+    expect(first[7]).toBe('夏の旅行')
   })
 })

@@ -81,6 +81,7 @@ const self = { key: 9, kind: 'householdMember' as const, targetId: 1, ratioInput
 const accountName = (id: number) => ({ [FOOD]: '食費', [INCOME]: '雑収入', [ASSET]: '未収金', [LIABILITY]: '未払金' })[id] ?? ''
 const memberName = (id: number) => ({ 1: '太郎', 2: '花子' })[id] ?? ''
 const counterpartyName = (id: number) => (id === 9 ? '友人' : '')
+const projectName = (id: number) => (id === 7 ? '夏の旅行' : '')
 
 const common = {
   accounts: ACCOUNTS,
@@ -90,6 +91,7 @@ const common = {
   accountName,
   memberName,
   counterpartyName,
+  projectName,
 }
 
 describe('buildSplitPreviews', () => {
@@ -110,6 +112,17 @@ describe('buildSplitPreviews', () => {
     expect(preview.rows[2].debit?.partner).toBe('2行の割勘')
     expect(preview.rows[2].credit?.partner).toBe('2行の割勘')
     expect(Object.keys(preview.rows[0])).toEqual(['debit', 'credit'])
+  })
+
+  it('元の行のプロジェクトを、費用・収益の行に引き継いで出す。付いていない行と立替金・未払金の行は空(計画Issue #325)', () => {
+    const trip = { entry: ENTRY, line: { ...line(10, FOOD, 'debit', 2400), projectId: 7 } }
+    const [preview] = buildSplitPreviews({ ...common, selectedLines: [trip], participants: [member, self] })
+    expect(preview.rows[0].debit?.project).toBe('夏の旅行')
+    expect(preview.rows[0].credit?.project).toBe('夏の旅行')
+    expect(preview.rows[1].debit?.project).toBe('')
+    expect(preview.rows[1].credit?.project).toBe('')
+    const [noProject] = buildSplitPreviews({ ...common, selectedLines: [food], participants: [member, self] })
+    expect(noProject.rows[0].debit?.project).toBe('')
   })
 
   it('世帯外の相手には、取引先付きの費用・収益の行と立替金の行を返す', () => {

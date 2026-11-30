@@ -1,3 +1,4 @@
+import type { Account } from '../../domain/account/Account'
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { FloatingTableHeader } from '../common/sticky/FloatingTableHeader'
 import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
@@ -14,7 +15,7 @@ import { JournalMemberSelect } from './JournalMemberSelect'
 import { createEmptyJournalEntryFormLine, isCounterpartyEligibleCategory, type JournalEntryFormLine } from './journalEntryFormLine'
 import type { JournalEditorLine, JournalEditorMaster, JournalEditorValue } from './JournalEntryEditor'
 import { applyAccountChange } from './journalLineAccountChange'
-import { LEFT_COLUMN_KEYS, SIDE_COLUMN_KEYS, totalTableWidth, type ColumnKey } from './journalLineTableColumns'
+import { LEFT_COLUMN_KEYS, SIDE_COLUMNS, SIDE_COLUMN_KEYS, totalTableWidth, type ColumnKey } from './journalLineTableColumns'
 import { useJournalLineTableColumns, type JournalLineTableColumns } from './useJournalLineTableColumns'
 import { JournalLineTableResizeHandle } from './JournalLineTableResizeHandle'
 import { pairLinesBySide } from './journalLineTableModel'
@@ -54,7 +55,7 @@ export interface JournalLineTableEditing {
   /** 渡すと、プロジェクトの選択ツリーに「+ 新規追加」を出す */
   onRequestCreateProject?: (apply: (id: number) => void) => void
   /** 渡すと、科目の選択ツリーに「+ 新規追加」を出す */
-  onRequestCreateAccount?: (apply: (id: number) => void) => void
+  onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void
   /** 渡すと、精算バッチの選択欄に「+ 新しいバッチ」を出す(計画Issue #269) */
   onCreateBatch?: (name: string) => Promise<SettlementBatch>
 }
@@ -120,16 +121,10 @@ export interface JournalLineTableSort {
   onSort: (key: JournalSortKey) => void
 }
 
-/**
- * 借方・貸方それぞれの列。取引先は費用・収益の科目の行だけ、精算バッチはシステム管理の立替金・未払金の行だけが
- * 持てて、同じ行に両方が付くことはないため、1列(「取引先・精算バッチ」)にまとめる
- */
-const SIDE_COLUMNS = ['科目', 'プロジェクト', '取引先・精算バッチ', '世帯メンバー', '金額'] as const
-/** 日付〜コメントの列の名前(LEFT_COLUMN_KEYS と同じ並び) */
+/** 日付〜コメントの列の名前(LEFT_COLUMN_KEYS と同じ並び)。借方・貸方の列の並びと名前は SIDE_COLUMNS(計画Issue #325) */
 const LEFT_COLUMNS = ['日付', '出どころ', '摘要', 'コメント'] as const
-/** 並び替えのキー(LEFT_COLUMNS・SIDE_COLUMNS と同じ並び。側ごとのキーは `debit-account` のように側を前に付ける) */
+/** 並び替えのキー(LEFT_COLUMNS と同じ並び。側ごとのキーは `debit-account` のように側を前に付けた SIDE_COLUMNS の key) */
 const LEFT_SORT_KEYS = ['date', 'source', 'memo', 'comment'] as const satisfies readonly JournalSortKey[]
-const SIDE_SORT_COLUMNS = ['account', 'project', 'partner', 'member', 'amount'] as const
 const SIDE_LABEL: Record<JournalLineSide, string> = { debit: '借方', credit: '貸方' }
 /** 表の列数(日付・出どころ・摘要・コメント + 借方5列 + 貸方5列) */
 const COLUMN_COUNT = 4 + SIDE_COLUMNS.length * 2
@@ -338,8 +333,8 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
           : ''
     const values = [
       line === null ? '' : lookup.accountName(line.accountId),
-      line?.projectId == null ? '' : text(lookup.projectName(line.projectId)),
       partner,
+      line?.projectId == null ? '' : text(lookup.projectName(line.projectId)),
       line === null ? '' : lookup.memberName(line.householdMemberId),
       line === null ? '' : formatCurrency(line.amount, currency),
     ]
@@ -347,7 +342,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     return [
       checkCell(line, side),
       ...values.map((value, i) => (
-        <td key={SIDE_COLUMNS[i]} data-side={side} className={cellClass(i, side, hasCheck) + selectedClass}>
+        <td key={SIDE_COLUMNS[i].key} data-side={side} className={cellClass(i, side, hasCheck) + selectedClass}>
           {value}
         </td>
       )),
@@ -377,9 +372,9 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     if (editing !== undefined) update({ lines: editing.value.lines.filter((l) => l.key !== key) })
   }
 
-  const changeAccount = (key: number, accountId: number | null) =>
+  const changeAccount = (key: number, accountId: number | null, createdAccount?: Account) =>
     updateLine(key, (line) =>
-      applyAccountChange({ line, accountId, accountById, bookkeeperId: editing?.value.householdMemberId ?? null }),
+      applyAccountChange({ line, accountId, accountById, bookkeeperId: editing?.value.householdMemberId ?? null, createdAccount }),
     )
 
   const editSideCells = (item: (JournalEditorLine & { side: JournalLineSide | null }) | null, side: JournalLineSide, sideCount: number): ReactNode[] => {
@@ -387,7 +382,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     const accountSpan = hasCheck ? 2 : undefined
     const accountClass = cellClass(0, side, false)
     if (editing === undefined || item === null) {
-      return SIDE_COLUMNS.map((name, i) => (
+      return SIDE_COLUMNS.map(({ key: name }, i) => (
         <td key={name} colSpan={i === 0 ? accountSpan : undefined} className={i === 0 ? accountClass : cellClass(i, side, hasCheck)} />
       ))
     }
@@ -409,22 +404,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         onCreate={
           editing.onRequestCreateAccount === undefined
             ? undefined
-            : () => editing.onRequestCreateAccount?.((id) => changeAccount(key, id))
-        }
-      />,
-      <TreeSelect
-        key="project"
-        label={`${sideName}のプロジェクト`}
-        categories={master.projectCategories}
-        favoriteKind="project"
-        value={line.projectId === null ? '' : String(line.projectId)}
-        emptyLabel="プロジェクトなし"
-        placeholder="なし"
-        onChange={(v) => updateLine(key, (l) => ({ ...l, projectId: v === '' ? null : Number(v) }))}
-        onCreate={
-          editing.onRequestCreateProject === undefined
-            ? undefined
-            : () => editing.onRequestCreateProject?.((id) => updateLine(key, (l) => ({ ...l, projectId: id })))
+            : () => editing.onRequestCreateAccount?.((id, created) => changeAccount(key, id, created))
         }
       />,
       // 取引先(費用・収益の科目)と精算バッチ(システム管理の立替金・未払金)は、どちらか一方しか持てないため1つのセルに出す
@@ -455,6 +435,21 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
           onChange={(value) => updateLine(key, (l) => ({ ...l, settlementBatchId: value === '' ? null : Number(value) }))}
         />
       ) : null,
+      <TreeSelect
+        key="project"
+        label={`${sideName}のプロジェクト`}
+        categories={master.projectCategories}
+        favoriteKind="project"
+        value={line.projectId === null ? '' : String(line.projectId)}
+        emptyLabel="プロジェクトなし"
+        placeholder="なし"
+        onChange={(v) => updateLine(key, (l) => ({ ...l, projectId: v === '' ? null : Number(v) }))}
+        onCreate={
+          editing.onRequestCreateProject === undefined
+            ? undefined
+            : () => editing.onRequestCreateProject?.((id) => updateLine(key, (l) => ({ ...l, projectId: id })))
+        }
+      />,
       defaultMember !== undefined && line.householdMemberId === defaultMember.id ? (
         <span key="member" className="journal-line-table__locked">
           {defaultMember.name}(科目の既定)
@@ -488,7 +483,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
       </span>,
     ]
     return cells.map((cell, i) => (
-      <td key={SIDE_COLUMNS[i]} colSpan={i === 0 ? accountSpan : undefined} className={i === 0 ? accountClass : cellClass(i, side, hasCheck)}>
+      <td key={SIDE_COLUMNS[i].key} colSpan={i === 0 ? accountSpan : undefined} className={i === 0 ? accountClass : cellClass(i, side, hasCheck)}>
         {cell}
       </td>
     ))
@@ -641,14 +636,14 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
                 {sideHeadCheck(sideName)}
               </th>
             ) : null,
-            ...SIDE_COLUMNS.map((name, i) =>
+            ...SIDE_COLUMNS.map(({ key, label }, i) =>
               headCell(
-                `${sideName}-${SIDE_SORT_COLUMNS[i]}`,
-                name,
-                [i === 0 && !hasCheck ? sideStartClass(sideName) : '', name === '金額' ? 'journal-line-table__cell--amount' : '']
+                `${sideName}-${key}` as JournalSortKey,
+                label,
+                [i === 0 && !hasCheck ? sideStartClass(sideName) : '', key === 'amount' ? 'journal-line-table__cell--amount' : '']
                   .filter(Boolean)
                   .join(' '),
-                <>{resizeHandle(SIDE_COLUMN_KEYS[i], `${SIDE_LABEL[sideName]}の${name}`)}</>,
+                <>{resizeHandle(key, `${SIDE_LABEL[sideName]}の${label}`)}</>,
               ),
             ),
           ]

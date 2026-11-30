@@ -38,7 +38,7 @@ import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
 import { compareJournalSort, cycleJournalSort, type JournalSort, type JournalSortKey, type JournalSortLookup } from '../journal-entry/journalEntrySort'
 import { JournalLineTableResizeHandle } from '../journal-entry/JournalLineTableResizeHandle'
 import { useJournalLineTableColumns } from '../journal-entry/useJournalLineTableColumns'
-import type { ColumnKey } from '../journal-entry/journalLineTableColumns'
+import { SIDE_COLUMNS, type ColumnKey, type SideColumnKey } from '../journal-entry/journalLineTableColumns'
 import '../journal-entry/JournalLineTable.css'
 import './SplitSettleScreen.css'
 
@@ -90,8 +90,8 @@ function toDate(entryDate: string): Date {
 
 /** 候補の表の列幅の保存先。仕訳一覧の明細行単位の表とは別に持つ(同じつまみ・同じ保存の仕組みを使う、計画Issue #271) */
 const COLUMN_WIDTHS_STORAGE_KEY = 'localbudget:split-line-table-column-widths'
-/** 割勘仕訳のプレビューの表の列幅(%)。借方・貸方とも「科目・世帯メンバー・取引先/精算バッチ・金額」。分担相手ごとの表で同じにして縦線をそろえる */
-const PREVIEW_COLUMN_PERCENTS = [14, 11, 14, 11, 14, 11, 14, 11]
+/** 割勘仕訳のプレビューの表の列幅(%)。借方・貸方とも「科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額」(SIDE_COLUMNS の並び)。分担相手ごとの表で同じにして縦線をそろえる */
+const PREVIEW_COLUMN_PERCENTS = [13, 11, 10, 8, 8, 13, 11, 10, 8, 8]
 /** 固定した絞り込み欄とタブの行との隙間(px)。絞り込み欄に CSS 変数 --split-filter-gap として渡し、CSS(top・隙間の背景)と、下に固定するバーの位置の計算が同じ値を使う */
 const FILTER_STICKY_GAP = 8
 /** 行のチェックの列の幅(px)。固定で、列幅の調整の対象外 */
@@ -311,8 +311,9 @@ export function SplitTab({
         accountName: (id) => data.accounts.find((a) => a.id === id)?.name ?? '',
         memberName: (id) => data.members.find((m) => m.id === id)?.name ?? '',
         counterpartyName: (id) => data.counterparties.find((c) => c.id === id)?.name ?? '',
+        projectName: (id) => data.projects.find((p) => p.id === id)?.name ?? '',
       }),
-    [chosen, data.accounts, data.members, data.counterparties, partners, mode, today, batchLabel],
+    [chosen, data.accounts, data.members, data.counterparties, data.projects, partners, mode, today, batchLabel],
   )
 
   const patchPartner = (key: number, changes: Partial<ExpenseSplittingParticipantRow>) => {
@@ -439,6 +440,7 @@ export function SplitTab({
   const detailEntry = data.entries.find((e) => e.id === detailEntryId)
   const accountName = (id: number) => data.accounts.find((a) => a.id === id)?.name ?? '(不明な科目)'
   const memberName = (id: number) => data.members.find((m) => m.id === id)?.name ?? ''
+  const projectName = (id: number | null) => (id === null ? '' : (data.projects.find((p) => p.id === id)?.name ?? ''))
   const partnerOf = (line: SplittableLine['line']) => {
     if (line.counterpartyId !== null) return data.counterparties.find((c) => c.id === line.counterpartyId)?.name ?? ''
     if (line.settlementBatchId !== null) return data.batches.find((b) => b.id === line.settlementBatchId)?.name ?? ''
@@ -448,7 +450,7 @@ export function SplitTab({
   /** 並び替えの値に使う名前(表に出る名前と同じ) */
   const sortLookup: JournalSortLookup = {
     accountName: (id) => data.accounts.find((a) => a.id === id)?.name ?? '',
-    projectName: () => '',
+    projectName: (id) => projectName(id),
     counterpartyName: (id) => data.counterparties.find((c) => c.id === id)?.name ?? '',
     batchName: (id) => data.batches.find((b) => b.id === id)?.name ?? '',
     memberName: memberName,
@@ -489,7 +491,7 @@ export function SplitTab({
     return data.counterparties.find((c) => c.id === row.targetId)?.name ?? '未選択'
   }
 
-  /** 借方・貸方の側ごとのセル(チェック・科目・取引先/精算バッチ・世帯メンバー・金額)。選べない行は無効なチェックと理由 */
+  /** 借方・貸方の側ごとのセル(チェック・科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額)。選べない行は無効なチェックと理由 */
   const sideCells = (item: SplittableLine | null, side: JournalLineSide) => {
     const start = side === 'debit' ? 'journal-line-table__debit-start' : 'journal-line-table__credit-start'
     if (item === null) {
@@ -497,6 +499,7 @@ export function SplitTab({
         <td key="check" className={`journal-line-table__cell journal-line-table__cell--check ${start}`} />,
         <td key="account" className="journal-line-table__cell" />,
         <td key="partner" className="journal-line-table__cell" />,
+        <td key="project" className="journal-line-table__cell" />,
         <td key="member" className="journal-line-table__cell" />,
         <td key="amount" className="journal-line-table__cell journal-line-table__cell--amount" />,
       ]
@@ -522,6 +525,9 @@ export function SplitTab({
       </td>,
       <td key="partner" className={`journal-line-table__cell${selectedClass}${dim}`}>
         {partnerOf(line)}
+      </td>,
+      <td key="project" className={`journal-line-table__cell${selectedClass}${dim}`}>
+        {projectName(line.projectId)}
       </td>,
       <td key="member" className={`journal-line-table__cell${selectedClass}${dim}`}>
         {memberName(line.householdMemberId)}
@@ -554,7 +560,7 @@ export function SplitTab({
   const getScale = () => {
     const shown = lineCardRef.current?.querySelector<HTMLTableElement>('table.split-settle__line-table')?.offsetWidth ?? 0
     const w = widthsRef.current
-    const total = w.date + w.memo + w.comment + 2 * (CHECK_COLUMN_WIDTH + w.account + w.partner + w.member + w.amount)
+    const total = w.date + w.memo + w.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((sum, c) => sum + w[c.key], 0))
     return shown > 0 ? shown / total : 1
   }
 
@@ -573,7 +579,7 @@ export function SplitTab({
     />
   )
   const tableWidth =
-    widths.date + widths.memo + widths.comment + 2 * (CHECK_COLUMN_WIDTH + widths.account + widths.partner + widths.member + widths.amount)
+    widths.date + widths.memo + widths.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((sum, c) => sum + widths[c.key], 0))
 
   return (
     <>
@@ -855,10 +861,7 @@ export function SplitTab({
                   <col style={{ width: widths.comment }} />
                   {(['debit', 'credit'] as const).flatMap((side) => [
                     <col key={`${side}-check`} style={{ width: CHECK_COLUMN_WIDTH }} />,
-                    <col key={`${side}-account`} style={{ width: widths.account }} />,
-                    <col key={`${side}-partner`} style={{ width: widths.partner }} />,
-                    <col key={`${side}-member`} style={{ width: widths.member }} />,
-                    <col key={`${side}-amount`} style={{ width: widths.amount }} />,
+                    ...SIDE_COLUMNS.map(({ key }) => <col key={`${side}-${key}`} style={{ width: widths[key] }} />),
                   ])}
                 </colgroup>
                 <thead>
@@ -873,10 +876,15 @@ export function SplitTab({
                       >
                         {sideHeadCheck(side)}
                       </th>,
-                      sortHead(`${side}-account`, `${SIDE_LABEL[side]}の科目`, resizeHandle('account', `${SIDE_LABEL[side]}の科目`)),
-                      sortHead(`${side}-partner`, '取引先・精算バッチ', resizeHandle('partner', `${SIDE_LABEL[side]}の取引先・精算バッチ`)),
-                      sortHead(`${side}-member`, '世帯メンバー', resizeHandle('member', `${SIDE_LABEL[side]}の世帯メンバー`)),
-                      sortHead(`${side}-amount`, '金額', resizeHandle('amount', `${SIDE_LABEL[side]}の金額`), 'journal-line-table__cell--amount'),
+                      ...SIDE_COLUMNS.map(({ key, label }) =>
+                        sortHead(
+                          `${side}-${key}` as JournalSortKey,
+                          // 科目の見出しだけ、借方・貸方のどちらかを名前に含める(従来どおり)
+                          key === 'account' ? `${SIDE_LABEL[side]}の科目` : label,
+                          resizeHandle(key, `${SIDE_LABEL[side]}の${label}`),
+                          key === 'amount' ? 'journal-line-table__cell--amount' : undefined,
+                        ),
+                      ),
                     ])}
                   </tr>
                 </thead>
@@ -933,39 +941,59 @@ export function SplitTab({
                   </colgroup>
                   <thead>
                     <tr>
-                      <th className="journal-line-table__debit-start">{`${preview.partnerName}さん分 借方の科目`}</th>
-                      <th>世帯メンバー</th>
-                      <th>取引先・精算バッチ</th>
-                      <th className="journal-line-table__cell--amount">金額</th>
-                      <th className="journal-line-table__credit-start">貸方の科目</th>
-                      <th>世帯メンバー</th>
-                      <th>取引先・精算バッチ</th>
-                      <th className="journal-line-table__cell--amount">金額</th>
+                      {(['debit', 'credit'] as const).flatMap((side) =>
+                        SIDE_COLUMNS.map(({ key, label }) => (
+                          <th
+                            key={`${side}-${key}`}
+                            className={
+                              key === 'account'
+                                ? `journal-line-table__${side}-start`
+                                : key === 'amount'
+                                  ? 'journal-line-table__cell--amount'
+                                  : undefined
+                            }
+                          >
+                            {key === 'account' ? (side === 'debit' ? `${preview.partnerName}さん分 借方の科目` : '貸方の科目') : label}
+                          </th>
+                        )),
+                      )}
                     </tr>
                   </thead>
                   <tbody>
                     {preview.rows.map((row, i) => (
                       <tr key={i}>
-                        <td className="journal-line-table__cell journal-line-table__debit-start">{row.debit?.accountName ?? ''}</td>
-                        <td className="journal-line-table__cell">{row.debit?.memberName ?? ''}</td>
-                        <td className="journal-line-table__cell">{row.debit?.partner ?? ''}</td>
-                        <td className="journal-line-table__cell journal-line-table__cell--amount">
-                          {row.debit === null ? '' : formatCurrency(row.debit.amount, 'JPY')}
-                        </td>
-                        <td className="journal-line-table__cell journal-line-table__credit-start">{row.credit?.accountName ?? ''}</td>
-                        <td className="journal-line-table__cell">{row.credit?.memberName ?? ''}</td>
-                        <td className="journal-line-table__cell">{row.credit?.partner ?? ''}</td>
-                        <td className="journal-line-table__cell journal-line-table__cell--amount">
-                          {row.credit === null ? '' : formatCurrency(row.credit.amount, 'JPY')}
-                        </td>
+                        {(['debit', 'credit'] as const).flatMap((side) => {
+                          const view = row[side]
+                          const values: Record<SideColumnKey, string> = {
+                            account: view?.accountName ?? '',
+                            partner: view?.partner ?? '',
+                            project: view?.project ?? '',
+                            member: view?.memberName ?? '',
+                            amount: view === null ? '' : formatCurrency(view.amount, 'JPY'),
+                          }
+                          return SIDE_COLUMNS.map(({ key }) => (
+                            <td
+                              key={`${side}-${key}`}
+                              className={[
+                                'journal-line-table__cell',
+                                key === 'account' ? `journal-line-table__${side}-start` : '',
+                                key === 'amount' ? 'journal-line-table__cell--amount' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                            >
+                              {values[key]}
+                            </td>
+                          ))
+                        })}
                       </tr>
                     ))}
                     <tr className="split-settle__preview-total">
-                      <td className="journal-line-table__cell journal-line-table__debit-start" colSpan={3}>
+                      <td className="journal-line-table__cell journal-line-table__debit-start" colSpan={4}>
                         借方の合計
                       </td>
                       <td className="journal-line-table__cell journal-line-table__cell--amount">{formatCurrency(preview.debitTotal, 'JPY')}</td>
-                      <td className="journal-line-table__cell journal-line-table__credit-start" colSpan={3}>
+                      <td className="journal-line-table__cell journal-line-table__credit-start" colSpan={4}>
                         貸方の合計
                       </td>
                       <td className="journal-line-table__cell journal-line-table__cell--amount">{formatCurrency(preview.creditTotal, 'JPY')}</td>

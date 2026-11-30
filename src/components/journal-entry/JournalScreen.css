@@ -345,6 +345,8 @@
 .journal-screen__delete-actions {
   display: flex;
   justify-content: flex-end;
+  /* 「やめる」と「本当に削除する」を押し間違えにくいよう、間を空ける */
+  gap: 8px;
 }
 
 .journal-screen__inline-field {

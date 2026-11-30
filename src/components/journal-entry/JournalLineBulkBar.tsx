@@ -178,18 +178,6 @@ export function JournalLineBulkBar({
             onCreate={createRequester(onRequestCreateAccount, (id) => ({ accountId: id }))}
           />
         </BulkBarField>
-        <BulkBarField label="プロジェクト">
-          <TreeSelect
-            label="一括編集のプロジェクト"
-            categories={withClearOption(master.projectCategories)}
-            favoriteKind="project"
-            value={changeToValue(pick.project)}
-            emptyLabel={KEEP_LABEL}
-            placeholder={KEEP_LABEL}
-            onChange={(v) => change({ project: valueToChange(v) })}
-            onCreate={createRequester(onRequestCreateProject, (id) => ({ project: { kind: 'set', value: id } }))}
-          />
-        </BulkBarField>
         <BulkBarField label="取引先" reason={why(rules.counterpartyAllowed, '費用・収益の行のみ')}>
           <TreeSelect
             label="一括編集の取引先"
@@ -213,6 +201,18 @@ export function JournalLineBulkBar({
             disabled={!rules.batchAllowed}
             onCreateBatch={onCreateBatch}
             onChange={(v) => change({ batch: valueToChange(v) })}
+          />
+        </BulkBarField>
+        <BulkBarField label="プロジェクト">
+          <TreeSelect
+            label="一括編集のプロジェクト"
+            categories={withClearOption(master.projectCategories)}
+            favoriteKind="project"
+            value={changeToValue(pick.project)}
+            emptyLabel={KEEP_LABEL}
+            placeholder={KEEP_LABEL}
+            onChange={(v) => change({ project: valueToChange(v) })}
+            onCreate={createRequester(onRequestCreateProject, (id) => ({ project: { kind: 'set', value: id } }))}
           />
         </BulkBarField>
         <BulkBarField label="世帯メンバー" reason={why(rules.memberAllowed, '既定メンバーのある科目は不可')}>

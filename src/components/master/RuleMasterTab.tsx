@@ -147,7 +147,7 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
   /** 行の取引先・プロジェクトをその場で追加するダイアログ(選択ツリーの「+ 新規追加」、計画Issue #180) */
   const [counterpartyDialog, setCounterpartyDialog] = useState<{ apply: (id: number) => void } | null>(null)
   const [projectDialog, setProjectDialog] = useState<{ apply: (id: number) => void } | null>(null)
-  const [accountDialog, setAccountDialog] = useState<{ apply: (id: number) => void } | null>(null)
+  const [accountDialog, setAccountDialog] = useState<{ apply: (id: number, created?: Account) => void } | null>(null)
 
   const {
     recurringTransactionRuleRepository: ruleRepo,
@@ -435,7 +435,7 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
               }}
               onCreated={(created) => {
                 setData((prev) => (prev === null ? prev : { ...prev, accounts: [...prev.accounts, created] }))
-                accountDialog.apply(created.id)
+                accountDialog.apply(created.id, created)
                 setAccountDialog(null)
               }}
               onCancel={() => setAccountDialog(null)}

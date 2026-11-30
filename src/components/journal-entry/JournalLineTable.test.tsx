@@ -169,10 +169,25 @@ describe('JournalLineTable(閲覧)', () => {
   it('取引先と精算バッチは、同じ「取引先・精算バッチ」の列に出る', () => {
     const { container } = renderTable()
     const cellsOf = (id: number) => within(rowsOf(container, id)[0]).getAllByRole('cell').map((c) => c.textContent)
-    // 借方側の「取引先・精算バッチ」は、借方の先頭(科目)から数えて3列目
-    const partnerIndex = (id: number) => cellsOf(id).indexOf('食費') + 2
+    // 借方側の「取引先・精算バッチ」は、借方の先頭(科目)から数えて2列目(計画Issue #325)
+    const partnerIndex = (id: number) => cellsOf(id).indexOf('食費') + 1
     expect(cellsOf(1)[partnerIndex(1)]).toBe('セブンイレブン')
     expect(cellsOf(3)[partnerIndex(3)]).toBe('11月の割勘')
+  })
+
+  it('借方・貸方の列は 科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額 の順に並ぶ(計画Issue #325)', () => {
+    const { container } = renderTable()
+    const cells = within(rowsOf(container, 1)[0]).getAllByRole('cell').map((c) => c.textContent)
+    const start = cells.indexOf('食費')
+    expect(cells.slice(start, start + 5)).toEqual(['食費', 'セブンイレブン', '自宅', '太郎', formatCurrency(1280, 'JPY')])
+  })
+
+  it('列見出しも 科目・取引先・精算バッチ・プロジェクト・世帯メンバー・金額 の順に並ぶ(計画Issue #325)', () => {
+    renderTable()
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent ?? '')
+    const order = ['科目', '取引先・精算バッチ', 'プロジェクト', '世帯メンバー', '金額'].map((name) => heads.findIndex((h) => h.startsWith(name)))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(order.every((i) => i >= 0)).toBe(true)
   })
 
   it('摘要がない仕訳は「(摘要なし)」と表示される', () => {

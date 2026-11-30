@@ -16,6 +16,8 @@ export interface SplitPreviewLine {
   memberName: string
   /** 取引先(世帯外の相手)または精算バッチの名前。無ければ空文字 */
   partner: string
+  /** 元の行から引き継いだプロジェクトの名前。無ければ空文字(立替金・未払金の行は空) */
+  project: string
   amount: number
 }
 
@@ -44,6 +46,7 @@ export function buildSplitPreviews(params: {
   accountName: (accountId: number) => string
   memberName: (memberId: number) => string
   counterpartyName: (counterpartyId: number) => string
+  projectName: (projectId: number) => string
 }): SplitPreview[] {
   const { selectedLines, accounts } = params
   const plan = planLineExpenseSplit({
@@ -67,6 +70,7 @@ export function buildSplitPreviews(params: {
         : l.settlementBatchId != null
           ? params.batchLabel
           : '',
+    project: l.projectId == null ? '' : params.projectName(l.projectId),
     amount: l.amount,
   })
 

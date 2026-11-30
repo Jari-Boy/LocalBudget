@@ -90,4 +90,19 @@ describe('applyAccountChange', () => {
     expect(result.projectId).toBe(5)
     expect(result.side).toBe('debit')
   })
+
+  it('作成した直後の科目(accountById にまだない)に変えたときは、渡した科目で判定し、費用・収益なら取引先を保ち、既定メンバーも使う(計画Issue #325)', () => {
+    const created = account(50, 'expense', { householdMemberId: 2 })
+    const result = applyAccountChange({ line: base, accountId: 50, accountById, bookkeeperId: 1, createdAccount: created })
+    expect(result.accountId).toBe(50)
+    expect(result.counterpartyId).toBe(9)
+    expect(result.householdMemberId).toBe(2)
+  })
+
+  it('作成した直後の科目が資産などなら、取引先は外す。渡した科目と違う科目に変えるときは、渡した科目を使わない', () => {
+    const createdAsset = account(51, 'asset')
+    expect(applyAccountChange({ line: base, accountId: 51, accountById, bookkeeperId: 1, createdAccount: createdAsset }).counterpartyId).toBeNull()
+    const other = applyAccountChange({ line: base, accountId: 1, accountById, bookkeeperId: 1, createdAccount: createdAsset })
+    expect(other.counterpartyId).toBe(9)
+  })
 })

@@ -1,3 +1,4 @@
+import type { Account } from '../../domain/account/Account'
 import type { JournalLineSide } from '../../domain/journal/JournalEntry'
 import { isSettlementBatchTaggableAccount } from '../../domain/settlement-batch/isSettlementBatchTaggableAccount'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
@@ -41,7 +42,7 @@ export interface JournalLinesEditorProps {
   /** 渡すと、プロジェクトの選択ツリーに「+ 新規追加」を出す。作成後に呼ぶ apply へプロジェクトのIDを渡す(計画Issue #180) */
   onRequestCreateProject?: (apply: (id: number) => void) => void
   /** 渡すと、科目の選択ツリーに「+ 新規追加」を出す。作成後に呼ぶ apply へ科目のIDを渡す(計画Issue #180) */
-  onRequestCreateAccount?: (apply: (id: number) => void) => void
+  onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void
 }
 
 const SIDES: { side: JournalLineSide; label: string }[] = [
@@ -85,8 +86,8 @@ export function JournalLinesEditor({
   }
 
   /** 科目を変えたとき、その科目では持てない取引先・精算バッチ・メンバーの指定を外す */
-  const changeAccount = (key: number, accountId: number | null) =>
-    updateLine(key, (line) => applyAccountChange({ line, accountId, accountById, bookkeeperId }))
+  const changeAccount = (key: number, accountId: number | null, createdAccount?: Account) =>
+    updateLine(key, (line) => applyAccountChange({ line, accountId, accountById, bookkeeperId, createdAccount }))
 
   return (
     <>
@@ -124,7 +125,7 @@ export function JournalLinesEditor({
                               onCreate={
                                 onRequestCreateAccount === undefined
                                   ? undefined
-                                  : () => onRequestCreateAccount((id) => changeAccount(key, id))
+                                  : () => onRequestCreateAccount((id, created) => changeAccount(key, id, created))
                               }
                             />
                           )}

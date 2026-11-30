@@ -11,6 +11,8 @@ import {
   DEFAULT_COLUMN_WIDTHS,
   MAX_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
+  SIDE_COLUMNS,
+  SIDE_COLUMN_KEYS,
   clampColumnWidth,
   isDefaultColumnWidths,
   loadColumnWidths,
@@ -36,8 +38,17 @@ function createStorage(): Storage {
 const STORAGE_KEY = 'localbudget:journal-line-table-column-widths'
 
 describe('列幅の定義', () => {
-  it('列は 日付・出どころ・摘要・コメントと、借方・貸方で連動する 科目・プロジェクト・取引先/精算バッチ・世帯メンバー・金額 の9種類', () => {
-    expect(COLUMN_KEYS).toEqual(['date', 'source', 'memo', 'comment', 'account', 'project', 'partner', 'member', 'amount'])
+  it('列は 日付・出どころ・摘要・コメントと、借方・貸方で連動する 科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額 の9種類', () => {
+    expect(COLUMN_KEYS).toEqual(['date', 'source', 'memo', 'comment', 'account', 'partner', 'project', 'member', 'amount'])
+  })
+
+  it('借方・貸方の列の並びは 科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額 で、見出しの名前もこの定義が持つ(計画Issue #325)', () => {
+    expect(SIDE_COLUMNS.map((c) => c.key)).toEqual(['account', 'partner', 'project', 'member', 'amount'])
+    expect(SIDE_COLUMNS.map((c) => c.label)).toEqual(['科目', '取引先・精算バッチ', 'プロジェクト', '世帯メンバー', '金額'])
+  })
+
+  it('SIDE_COLUMN_KEYS は SIDE_COLUMNS と同じ並び', () => {
+    expect(SIDE_COLUMN_KEYS).toEqual(SIDE_COLUMNS.map((c) => c.key))
   })
 
   it('すべての列に、上限・下限の範囲内の初期の幅がある', () => {

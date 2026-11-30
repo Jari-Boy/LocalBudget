@@ -316,7 +316,7 @@ export function JournalScreen(props: JournalScreenProps) {
   /** プロジェクトの追加ダイアログ(行のプロジェクトの選択ツリーの「+ 新規追加」、計画Issue #180) */
   const [projectDialog, setProjectDialog] = useState<{ apply: (id: number) => void } | null>(null)
   /** 科目の登録ダイアログ(行の科目の選択ツリーの「+ 新規追加」、計画Issue #180) */
-  const [accountDialog, setAccountDialog] = useState<{ apply: (id: number) => void } | null>(null)
+  const [accountDialog, setAccountDialog] = useState<{ apply: (id: number, created?: Account) => void } | null>(null)
   const [counterpartyDialog, setCounterpartyDialog] = useState<{ apply: (id: number) => void } | null>(null)
   /** 詳細を開いた時点の編集内容。現在の内容と違えば、未保存の変更がある */
   const [baseline, setBaseline] = useState('')
@@ -1909,7 +1909,7 @@ export function JournalScreen(props: JournalScreenProps) {
               }}
               onCreated={(created) => {
                 setData((prev) => (prev === null ? prev : { ...prev, accounts: [...prev.accounts, created] }))
-                accountDialog.apply(created.id)
+                accountDialog.apply(created.id, created)
                 setAccountDialog(null)
               }}
               onCancel={() => setAccountDialog(null)}

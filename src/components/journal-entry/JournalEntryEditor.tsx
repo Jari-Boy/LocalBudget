@@ -64,7 +64,7 @@ export interface JournalEntryEditorProps {
   /** 渡すと、プロジェクトの選択ツリーに「+ 新規追加」を出す。作成後に呼ぶ apply へプロジェクトのIDを渡す */
   onRequestCreateProject?: (apply: (id: number) => void) => void
   /** 渡すと、科目の選択ツリーに「+ 新規追加」を出す。作成後に呼ぶ apply へ科目のIDを渡す(計画Issue #180) */
-  onRequestCreateAccount?: (apply: (id: number) => void) => void
+  onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void
 }
 
 /**
