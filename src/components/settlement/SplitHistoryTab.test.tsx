@@ -4,7 +4,7 @@
  * 画面最上位の「履歴」タブに移したもの。
  * これまでの割勘が相手・負担額・状態つきで出ること、「未精算」「精算済み」で分かれること、摘要から詳細ダイアログが開くこと、
  * 取り消し(2回押し)で仕訳を削除し、紐づく仕訳が0件になった精算バッチも削除すること、
- * 件数が150件を超えるときは150件ずつ「さらにN件表示」で出すことを、インメモリの偽Repository(vi.fn)で検証する。
+ * 件数が150件を超えるときは150件ずつのページ送り(表の上下に置く)で出すことを、インメモリの偽Repository(vi.fn)で検証する。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -282,45 +282,56 @@ describe('SplitHistoryTab: 割勘の取り消しと精算バッチ', () => {
   })
 })
 
-describe('SplitHistoryTab: 150件ずつの表示(計画Issue #268)', () => {
+describe('SplitHistoryTab: 150件ずつのページ送り(計画Issue #268・#318)', () => {
   const rowCount = () => within(screen.getByRole('region', { name: '割勘履歴' })).getAllByRole('row').length - 1
+  /** 表の上・下のページ送り(計画Issue #318) */
+  const pager = (position: 'top' | 'bottom') =>
+    within(screen.getByRole('navigation', { name: position === 'top' ? 'ページ送り(表の上)' : 'ページ送り(表の下)' }))
 
-  it('150件以下のときは全件を出し、「さらに表示」は出さない', () => {
+  it('150件以下のときは全件を出し、範囲だけのページ送りを出す(ページ番号は出さない)', () => {
     setup(manySplitsData(150))
 
     expect(rowCount()).toBe(150)
+    expect(pager('bottom').getByText('1–150 / 150件')).toBeInTheDocument()
+    expect(pager('bottom').queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^さらに/ })).not.toBeInTheDocument()
   })
 
-  it('150件を超えるときは、新しい150件だけを出し、「150 / 160件を表示中」と「さらに10件表示」を出す', () => {
+  it('150件を超えるときは、新しい150件だけを出し、表の上下に「1–150 / 160件」のページ送りを出す(「さらにN件表示」は出さない)', () => {
     setup(manySplitsData(160))
 
     expect(rowCount()).toBe(150)
     expect(screen.getByText('割勘159')).toBeInTheDocument()
     expect(screen.getByText('割勘10')).toBeInTheDocument()
     expect(screen.queryByText('割勘9')).not.toBeInTheDocument()
-    expect(screen.getByText('150 / 160件を表示中')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'さらに10件表示' })).toBeInTheDocument()
-  })
-
-  it('「さらに10件表示」を押すと残りも出て、ボタンは消える', () => {
-    setup(manySplitsData(160))
-
-    fireEvent.click(screen.getByRole('button', { name: 'さらに10件表示' }))
-
-    expect(rowCount()).toBe(160)
-    expect(screen.getByText('割勘0')).toBeInTheDocument()
+    expect(pager('top').getByText('1–150 / 160件')).toBeInTheDocument()
+    expect(pager('bottom').getByText('1–150 / 160件')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^さらに/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/件を表示中/)).not.toBeInTheDocument()
   })
 
-  it('「未精算」「精算済み」を切り替えると、増やした表示件数は先頭の150件に戻る', () => {
+  it('次のページへ移ると残りが出て、前のページへ戻ると1ページ目に戻れる', () => {
     setup(manySplitsData(160))
-    fireEvent.click(screen.getByRole('button', { name: 'さらに10件表示' }))
-    expect(rowCount()).toBe(160)
+
+    fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+    expect(rowCount()).toBe(10)
+    expect(screen.getByText('割勘0')).toBeInTheDocument()
+    expect(screen.queryByText('割勘159')).not.toBeInTheDocument()
+
+    fireEvent.click(pager('top').getByRole('button', { name: '前のページ' }))
+    expect(rowCount()).toBe(150)
+    expect(screen.getByText('割勘159')).toBeInTheDocument()
+  })
+
+  it('「未精算」「精算済み」を切り替えると、先頭のページに戻る', () => {
+    setup(manySplitsData(160))
+    fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+    expect(rowCount()).toBe(10)
 
     fireEvent.click(screen.getByRole('button', { name: '精算済み 0' }))
     fireEvent.click(screen.getByRole('button', { name: '未精算 160' }))
 
     expect(rowCount()).toBe(150)
+    expect(pager('bottom').getByRole('button', { name: '1ページ目' })).toHaveAttribute('aria-current', 'page')
   })
 })

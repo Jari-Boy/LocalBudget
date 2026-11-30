@@ -1,0 +1,60 @@
+/*
+ * 一覧のページ送り(計画Issue #263・#318)。明細取込画面の .import-pager を共通部品にした。表の枠の中、上辺か下辺に置き、
+ * 表との境目に罫線を引く(上辺は下の罫線、下辺は上の罫線)。値は design/tokens.css のトークンを使う。
+ */
+.list-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 8px;
+}
+
+.list-pager--bottom {
+  border-top: 1px solid var(--color-border);
+}
+
+.list-pager--top {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.list-pager__range {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.list-pager__nav {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.list-pager__btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.list-pager__btn[aria-current='page'] {
+  color: #fff;
+  font-weight: 600;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.list-pager__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.list-pager__gap {
+  color: var(--color-text-muted);
+}

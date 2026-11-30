@@ -1034,3 +1034,13 @@
   gap: 8px;
 }
 
+
+/* 選んだ行の「(うち他のページN行)」(計画Issue #318)。見えない行が合計に入っていることに気づけるよう、色で目立たせる */
+.split-settle__other {
+  margin-left: 6px;
+  color: var(--color-warning-text);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+/* 候補・履歴の表の上下に置くページ送りの枠の中の余白は、ListPager が持つ。履歴・候補の表の枠(カード)の中に置く */

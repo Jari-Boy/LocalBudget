@@ -25,8 +25,10 @@ import './JournalLineBulkBar.css'
 type RequestCreate = (apply: (id: number) => void) => void
 
 export interface JournalLineBulkBarProps {
-  /** 選択中の明細行(表示中の行だけ) */
+  /** 選択中の明細行(ページをまたいで保つ。表示中のページの外の行も含む、計画Issue #318) */
   selected: readonly BulkSelectedLine[]
+  /** selected のうち、いま表示しているページの外にある行の数(絞り込みで隠れた行も含む)。省略は0 */
+  otherPageCount?: number
   /** 変える項目の選択。親が持つ。選べなくなった項目は、変更のたびにこの部品が「変更しない」に戻して通知する */
   pick: BulkPick
   onPickChange: (pick: BulkPick) => void
@@ -104,6 +106,7 @@ function valueToChange(value: string): BulkChange<number> {
  */
 export function JournalLineBulkBar({
   selected,
+  otherPageCount = 0,
   pick,
   onPickChange,
   master,
@@ -156,11 +159,16 @@ export function JournalLineBulkBar({
         ariaLabel="一括編集"
         summary={
           <>
-            <strong className="bulk-bar__count">{`${stats.lineCount}行を選択中(借方 ${stats.debitCount}行・貸方 ${stats.creditCount}行、${stats.entryCount}件の仕訳)`}</strong>
+            <strong className="bulk-bar__count">
+              {`${stats.lineCount}行を選択中`}
+              {otherPageCount > 0 && <span className="bulk-bar__other">{`(うち他のページ${otherPageCount}行)`}</span>}
+              {`(借方 ${stats.debitCount}行・貸方 ${stats.creditCount}行、${stats.entryCount}件の仕訳)`}
+            </strong>
             <span className="bulk-bar__hint">{HINT}</span>
           </>
         }
         onClearSelection={onClearSelection}
+        clearAll
         applyLabel={empty ? '適用' : `${stats.lineCount}行に適用`}
         applyDisabled={busy || empty || selected.length === 0}
         onApply={onAskConfirm}
@@ -235,6 +243,11 @@ export function JournalLineBulkBar({
             message={
               <>
                 {`${stats.lineCount}行(${stats.entryCount}件の仕訳)を更新します。元に戻せません。`}
+                {otherPageCount > 0 && (
+                  <span className="journal-line-bulk__note journal-line-bulk__note--block">
+                    {`うち${otherPageCount}行は、いま表示していない他のページの行です。`}
+                  </span>
+                )}
                 {warnings.map((w) => (
                   <span key={w.text} className="journal-line-bulk__note journal-line-bulk__note--block">
                     {w.text}

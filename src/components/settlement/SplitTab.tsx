@@ -12,8 +12,8 @@ import {
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { formatDate } from '../../infrastructure/i18n/formatDate'
 import { JournalFilterPanel } from '../common/journal-filter/JournalFilterPanel'
-import { ListLoadMore } from '../common/list-paging/ListLoadMore'
-import { nextDisplayLimit, resolveShownCount } from '../common/list-paging/listPaging'
+import { ListPager } from '../common/list-paging/ListPager'
+import { pageRange } from '../common/list-paging/pageRange'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import { EntryDetailDialog } from './EntryDetailDialog'
@@ -188,8 +188,8 @@ export function SplitTab({
   /** エラーを出す場所。摘要・分担相手の欄の近くか、それ以外は「割勘を記録」ボタンの隣 */
   const [errorTarget, setErrorTarget] = useState<'memo' | 'partner' | 'commit'>('commit')
   const [createForRowKey, setCreateForRowKey] = useState<number | null>(null)
-  /** 「さらに表示」で増やした表示件数の上限。絞り込み条件を変えると先頭の1ページ分に戻す */
-  const [displayLimit, setDisplayLimit] = useState<number>(SPLIT_LIST_PAGE_SIZE.candidate)
+  /** 候補の表のいまのページ(1始まり、計画Issue #318)。範囲外は pageRange が収める。絞り込み条件を変えると先頭に戻す */
+  const [page, setPage] = useState(1)
   const [detailEntryId, setDetailEntryId] = useState<number | null>(null)
   /**
    * 候補の表の、列見出しでの並び替え(計画Issue #302)。見出しを押した時点に描画している候補(1ページ分)の値で並びを決め、
@@ -210,25 +210,16 @@ export function SplitTab({
       .filter((c) => visibleIds.has(c.entry.id))
       .sort((a, b) => b.entry.entryDate.localeCompare(a.entry.entryDate) || b.entry.id - a.entry.id)
   }, [candidates, data.accounts, filter, derived.filterContext])
-  /** 表に出す仕訳の件数。上限までだが、チェック済みの行(絞り込みで隠れたものは数えない)が範囲の外にあるときは、いちばん後ろの行が見えるまで広げる */
-  const lastCheckedIndex = shown.reduce(
-    (last, item, index) => (item.lines.some((l) => checkedIds.has(l.line.id)) ? index : last),
-    -1,
-  )
-  const shownCount = resolveShownCount({
-    total: shown.length,
-    limit: displayLimit,
-    pageSize: SPLIT_LIST_PAGE_SIZE.candidate,
-    selectedIndex: lastCheckedIndex,
-  })
+  /** 候補の表のいまのページの範囲(計画Issue #268・#318)。ページの移動は表の上下のページ送りで行う */
+  const listPage = pageRange({ total: shown.length, page, pageSize: SPLIT_LIST_PAGE_SIZE.candidate })
   /** 描画する候補。列見出しを押しているときは、描画中の1ページ分の中だけを並べ替える(全件は並べない、計画Issue #302) */
   const visible = useMemo(() => {
-    const page = shown.slice(0, shownCount)
-    return lineSort === null ? page : page.sort((a, b) => compareJournalSort(lineSort, a.entry.id, b.entry.id))
-  }, [shown, shownCount, lineSort])
+    const entries = shown.slice(listPage.start, listPage.end)
+    return lineSort === null ? entries : entries.sort((a, b) => compareJournalSort(lineSort, a.entry.id, b.entry.id))
+  }, [shown, listPage.start, listPage.end, lineSort])
   const rows = useMemo(() => buildSplitLineTableRows(visible), [visible])
 
-  /** 選んだ行(絞り込みで隠れた行も含む)。候補の並びのまま */
+  /** 選んだ行(絞り込みで隠れた行・ほかのページの行も含む)。候補の並びのまま。ページをめくっても保つ(計画Issue #318) */
   const chosen = useMemo<SelectedSplitLine[]>(
     () =>
       candidates.flatMap(({ entry, lines }) =>
@@ -236,6 +227,11 @@ export function SplitTab({
       ),
     [candidates, checkedIds],
   )
+  /** 選んだ行のうち、いま表示しているページの外にある行の数(絞り込みで隠れた行も含む)。バーに常に出す */
+  const otherPageCount = useMemo(() => {
+    const visibleIds = new Set(visible.flatMap((item) => item.lines.map((l) => l.line.id)))
+    return chosen.filter((c) => !visibleIds.has(c.line.id)).length
+  }, [chosen, visible])
   const net = chosen.reduce((sum, c) => sum + signedLineAmount(c.line), 0)
   const debitTotal = chosen.filter((c) => c.line.side === 'debit').reduce((sum, c) => sum + c.line.amount, 0)
   const creditTotal = chosen.filter((c) => c.line.side === 'credit').reduce((sum, c) => sum + c.line.amount, 0)
@@ -349,7 +345,7 @@ export function SplitTab({
     },
     scopeOf: (id) => sideByLineId.get(id),
   })
-  /** 選んだ行をすべて外す(バーの「選択を解除」・Esc) */
+  /** 選んだ行をすべて外す(バーの「選択をすべて解除」・Esc)。ほかのページの分も外れる */
   const clearSelection = () => {
     setCheckedIds(new Set())
     setFlash('')
@@ -359,9 +355,15 @@ export function SplitTab({
   useEscapeToClear(checkedIds.size > 0 ? clearSelection : null)
 
   const changeFilter = (next: JournalEntryFilter) => {
-    setDisplayLimit(SPLIT_LIST_PAGE_SIZE.candidate)
+    setPage(1)
     setLineSort(null)
     onFilterChange(next)
+  }
+
+  /** ページを移る。列見出しの並び替えは解く(値は押した時点の1ページ分に対して作るため)。チェックは保つ(計画Issue #318) */
+  const goToPage = (next: number) => {
+    setPage(next)
+    setLineSort(null)
   }
 
   const changeMode = (next: ExpenseSplittingAllocationMode) => {
@@ -631,7 +633,15 @@ export function SplitTab({
                 <div className="split-settle__totals">
                   <div className="split-settle__line">
                     <span>選んだ行</span>
-                    <span className="split-settle__num">{`${chosen.length}行`}</span>
+                    <span className="split-settle__num">
+                      {`${chosen.length}行`}
+                      {otherPageCount > 0 && (
+                        <span
+                          className="split-settle__other"
+                          title="ほかのページ(絞り込みで隠れた行を含む)でチェックした行も、選択した合計に含めています"
+                        >{`(うち他のページ${otherPageCount}行)`}</span>
+                      )}
+                    </span>
                   </div>
                   {creditTotal > 0 && (
                     <>
@@ -682,7 +692,7 @@ export function SplitTab({
                 {flash !== '' && <span className="split-settle__flash">{flash}</span>}
               </div>
               <button type="button" className="split-settle__btn split-settle__btn--small" disabled={chosen.length === 0} onClick={clearSelection}>
-                選択を解除
+                選択をすべて解除
               </button>
               <button
                 type="button"
@@ -848,6 +858,7 @@ export function SplitTab({
               </button>
             </div>
           )}
+          <ListPager position="top" total={shown.length} page={listPage.page} pageSize={SPLIT_LIST_PAGE_SIZE.candidate} onPage={goToPage} />
           <StickyHeaderTable
             frameClassName="split-settle__scroll"
             tableClassName="journal-line-table__table split-settle__line-table"
@@ -914,12 +925,7 @@ export function SplitTab({
               })}
             </tbody>
           </StickyHeaderTable>
-          <ListLoadMore
-            total={shown.length}
-            shown={shownCount}
-            pageSize={SPLIT_LIST_PAGE_SIZE.candidate}
-            onMore={() => setDisplayLimit(nextDisplayLimit(shownCount, SPLIT_LIST_PAGE_SIZE.candidate))}
-          />
+          <ListPager position="bottom" total={shown.length} page={listPage.page} pageSize={SPLIT_LIST_PAGE_SIZE.candidate} onPage={goToPage} />
         </section>
 
         {previews.length > 0 && (

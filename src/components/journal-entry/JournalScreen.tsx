@@ -102,8 +102,8 @@ import { JournalMemberSelect } from './JournalMemberSelect'
 import { useJournalLineTableColumns } from './useJournalLineTableColumns'
 import { loadJournalViewMode, saveJournalViewMode, type JournalViewMode } from './journalViewMode'
 import { compareJournalSort, cycleJournalSort, type JournalSort } from './journalEntrySort'
-import { ListLoadMore } from '../common/list-paging/ListLoadMore'
-import { nextDisplayLimit, resolveShownCount } from '../common/list-paging/listPaging'
+import { ListPager } from '../common/list-paging/ListPager'
+import { pageRange } from '../common/list-paging/pageRange'
 import { JOURNAL_LIST_PAGE_SIZE } from './journalListPaging'
 import { RelatedEntriesSection } from './RelatedEntriesSection'
 import { describeTemplateExpansionWarnings, expandJournalTemplate } from './expandJournalTemplate'
@@ -288,8 +288,8 @@ export function JournalScreen(props: JournalScreenProps) {
   const stickyHeight = useElementHeight(stickyElement)
   /** 明細行単位の表の枠。一括編集バーの出入りで表が上下にずれる分を、ページのスクロールで補正する位置の基準にする(計画Issue #266) */
   const [lineRegion, setLineRegion] = useState<HTMLDivElement | null>(null)
-  /** 「さらに表示」で増やした表示件数の上限。null は先頭の1ページ分(計画Issue #253)。絞り込み条件を変えると戻す */
-  const [displayLimit, setDisplayLimit] = useState<number | null>(null)
+  /** いまのページ(1始まり、計画Issue #318)。範囲外は pageRange が収める。絞り込み条件を変えると先頭に戻す。保存しない */
+  const [page, setPage] = useState(1)
   /**
    * 絞り込み条件を変えた時点で条件に合っていた仕訳のID(計画Issue #303)。編集で仕訳が条件から外れても、
    * 条件を変えるまでは一覧に残すために持つ。null は、まだデータを読めておらず取っていない状態
@@ -441,47 +441,73 @@ export function JournalScreen(props: JournalScreenProps) {
   }, [pinnedEntryIds, data, derived, filter])
 
   /**
-   * 一覧に描画する仕訳(計画Issue #253)。絞り込みと並べ替えは全件に対して行い、描画だけを1ページ分ずつに分ける。
-   * 選択中の仕訳が範囲の外にあるときは、その仕訳が見える最小のページ分まで広げる。
+   * 一覧に描画する仕訳(計画Issue #253・#318)。絞り込みと並べ替えは全件に対して行い、描画だけを1ページ分ずつに分ける。
+   * ページの移動は表の上下のページ送りで行う(「さらにN件表示」は廃止)。
    */
   const pageSize = JOURNAL_LIST_PAGE_SIZE[viewMode]
-  const shownCount = useMemo(
-    () =>
-      resolveShownCount({
-        total: matchedEntries.length,
-        limit: displayLimit ?? pageSize,
-        pageSize,
-        selectedIndex: selection?.kind === 'entry' ? matchedEntries.findIndex((e) => e.id === selection.id) : -1,
-      }),
-    [matchedEntries, displayLimit, pageSize, selection],
+  const listPage = useMemo(
+    () => pageRange({ total: matchedEntries.length, page, pageSize }),
+    [matchedEntries.length, page, pageSize],
   )
   /**
    * 描画する仕訳。明細行単位の表で列見出しを押しているときは、描画中の1ページ分の中だけを、その並び(押した時点の値で固定)に
-   * 並べ替える(計画Issue #302)。全件の並び替えは、値の計算も、選択中の仕訳が動いたときの表示の広がり(#253)による
-   * 描画の増加も重くなるため行わない。値が無い仕訳(「さらに表示」で増えた分など)は、並び替えた分のあとに元の順で続く
+   * 並べ替える(計画Issue #302)。全件の並び替えは、値の計算も重くなるため行わない。ページを移ると並び替えは解除する
+   * (並び替えの値は押した時点の1ページ分に対して作るため、別のページの仕訳には値が無い)
    */
   const visibleEntries = useMemo(() => {
-    const page = matchedEntries.slice(0, shownCount)
-    return lineSortActive && lineSort !== null ? page.sort((a, b) => compareJournalSort(lineSort, a.id, b.id)) : page
-  }, [matchedEntries, shownCount, lineSort, lineSortActive])
+    const entries = matchedEntries.slice(listPage.start, listPage.end)
+    return lineSortActive && lineSort !== null ? entries.sort((a, b) => compareJournalSort(lineSort, a.id, b.id)) : entries
+  }, [matchedEntries, listPage, lineSort, lineSortActive])
+
+  /** ページを移る。並び替えと適用の確認は解く。一括編集のチェックは保つ(ページをまたぐ、計画Issue #318) */
+  const goToPage = (next: number) => {
+    setPage(next)
+    setLineSort(null)
+    setBulkConfirming(false)
+  }
 
   /**
-   * 一括編集のチェックは、表示中の行だけを対象にする(見えない行を更新してしまわないため)。絞り込みや表示件数の
-   * 先頭への復帰で表示から外れた行のチェックは落とす。残しておくと、「さらに表示」で再び見えたときに
-   * 黙ってチェック済みに戻ってしまう(計画Issue #253)。
+   * 選択中の仕訳(詳細に開いている仕訳)が別のページへ動いたとき(日付を変えて保存した、新規に作った、関連仕訳を開いたなど)は、
+   * その仕訳があるページへ移る。ページ送りでユーザーが移ったときは、選択中の仕訳のページは変わらないので動かさない。
+   * 絞り込み条件を変えたときは先頭ページに戻す決まりなので、その変化では動かさない(計画Issue #318)
    */
+  const selectedEntryId = selection?.kind === 'entry' ? selection.id : null
+  const selectedEntryPage = useMemo(() => {
+    if (selectedEntryId === null) return null
+    const index = matchedEntries.findIndex((e) => e.id === selectedEntryId)
+    return index < 0 ? null : Math.floor(index / pageSize) + 1
+  }, [matchedEntries, selectedEntryId, pageSize])
+  const revealedFilter = useRef(filter)
+  useEffect(() => {
+    if (revealedFilter.current === filter && selectedEntryPage !== null) setPage(selectedEntryPage)
+  }, [selectedEntryId, selectedEntryPage]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    revealedFilter.current = filter
+  }, [filter])
+
+  /** 表示中のページの明細行のid。選択のうち、ここに無いものが「他のページ」(絞り込みで隠れた行を含む)の選択になる */
   const visibleLineIds = useMemo(
     () => new Set(visibleEntries.flatMap((e) => e.lines.map((l) => l.id))),
     [visibleEntries],
   )
-  useEffect(() => {
-    if (!bulkLineIds.some((id) => !visibleLineIds.has(id))) return
-    setBulkLineIds(bulkLineIds.filter((id) => visibleLineIds.has(id)))
-    setBulkConfirming(false)
-  }, [bulkLineIds, visibleLineIds])
 
   /**
-   * 絞り込み条件を変える。増やした表示件数は先頭の1ページ分に戻し、列見出しでの並び替えは解除する
+   * 選択中の明細行は、ページをまたいで保つ(計画Issue #318)。表示中のページの外の行(絞り込みで隠れた行を含む)も数え、
+   * 一括編集の対象にする。見えない行への意図しない更新を防ぐため、件数を常に出し(うち他のページ○行)、確認画面にも出す
+   */
+  const bulkLineIdSet = useMemo(() => new Set(bulkLineIds), [bulkLineIds])
+  const bulkSelected: BulkSelectedLine[] = useMemo(
+    () =>
+      data === null || bulkLineIdSet.size === 0
+        ? []
+        : data.entries
+            .filter((entry) => entry.sourceType !== 'auto_balance_adjustment') // 自動調整仕訳は一括編集の対象にしない(計画Issue #205)
+            .flatMap((entry) => entry.lines.filter((line) => bulkLineIdSet.has(line.id)).map((line) => ({ entry, line }))),
+    [data, bulkLineIdSet],
+  )
+
+  /**
+   * 絞り込み条件を変える。先頭のページに戻し、列見出しでの並び替えは解除する
    * (並び替えの値は見出しを押した時点の対象に対して作るため、対象が変わったら作り直す。計画Issue #302)
    */
   const changeFilter = (next: JournalEntryFilter) => {
@@ -492,7 +518,7 @@ export function JournalScreen(props: JournalScreenProps) {
         ? null
         : pinFilteredEntryIds(data.entries, data.accounts, next, derived.filterContext),
     )
-    setDisplayLimit(null)
+    setPage(1)
     setLineSort(null)
   }
 
@@ -1010,6 +1036,17 @@ export function JournalScreen(props: JournalScreenProps) {
     note: p.entryDate === p.dueDate ? undefined : `期日 ${slashDate(p.dueDate)}`,
   }))
 
+  /**
+   * ページ送り(計画Issue #318)。固定せず、一覧と一緒にスクロールで流れる。件数が0のときは出さない。
+   * 仕訳単位・明細行単位とも、枠つきの箱で、上はタブの直下の行(全幅)、下は一覧・表の下に置く
+   */
+  const pagerBox = (position: 'top' | 'bottom') =>
+    matchedEntries.length === 0 ? null : (
+      <div className="journal-screen__pager">
+        <ListPager position={position} total={matchedEntries.length} page={listPage.page} pageSize={pageSize} onPage={goToPage} />
+      </div>
+    )
+
   /** 一括編集の選択と、変える項目の選択・確認をすべて解く(タブ・表示方式の切替、インライン編集の開始のとき) */
   const resetBulk = () => {
     setBulkLineIds([])
@@ -1179,11 +1216,11 @@ export function JournalScreen(props: JournalScreenProps) {
   })()
 
   // ---- 一括編集(計画Issue #182) ----
-  /** 表示中の明細行(選べる行)。絞り込みで見えなくなった行は、選択に含めない */
+  /** 表示中のページの明細行(選べる行)。見出しのチェック・仕訳の切り替えの対象はこの行だけ */
   const visibleLines: BulkSelectedLine[] = visibleEntries
     .filter((entry) => entry.sourceType !== 'auto_balance_adjustment') // 自動調整仕訳は一括編集の対象にしない(計画Issue #205)
     .flatMap((entry) => entry.lines.map((line) => ({ entry, line })))
-  const bulkSelected = visibleLines.filter((s) => bulkLineIds.includes(s.line.id))
+  const bulkOtherPageCount = bulkSelected.filter((s) => !visibleLineIds.has(s.line.id)).length
   const bulkBarShown = lineView && bulkSelected.length > 0
   const bulkSelectedIds = new Set(bulkSelected.map((s) => s.line.id))
   /** 選択した行に合わせて、選べなくなった項目の選択を外した、変える項目の選択 */
@@ -1385,6 +1422,26 @@ export function JournalScreen(props: JournalScreenProps) {
           ))}
         </div>
         {tab === 'list' && (
+          <div role="group" aria-label="表示方式" className="journal-screen__view-toggle">
+            {(
+              [
+                ['entry', '仕訳単位'],
+                ['line', '明細行単位'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={(lineView ? 'line' : 'entry') === mode}
+                className="journal-screen__view-toggle-button"
+                onClick={() => changeViewMode(mode)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {tab === 'list' && (
           <FilterToggleButton
             open={filterOpen}
             activeCount={countActiveConditions(filter)}
@@ -1410,29 +1467,8 @@ export function JournalScreen(props: JournalScreenProps) {
 
       {tab === 'list' && (
         <div className="journal-screen__view-bar">
-          {lineView && (
-            <button type="button" className="journal-screen__reset-columns" disabled={lineColumns.isDefault} onClick={lineColumns.resetAll}>
-              列幅を初期値に戻す
-            </button>
-          )}
-        <div role="group" aria-label="表示方式" className="journal-screen__view-toggle">
-          {(
-            [
-              ['entry', '仕訳単位'],
-              ['line', '明細行単位'],
-            ] as const
-          ).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={(lineView ? 'line' : 'entry') === mode}
-              className="journal-screen__view-toggle-button"
-              onClick={() => changeViewMode(mode)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+          {/* 上側のページ送り。タブの直下の行の全幅に置く(表示方式の切替はタブの行へ移した、計画Issue #318)。固定せず、スクロールで流れる */}
+          {pagerBox('top')}
         </div>
       )}
 
@@ -1504,6 +1540,7 @@ export function JournalScreen(props: JournalScreenProps) {
                 <div className="journal-screen__bulk-bar">
                   <JournalLineBulkBar
                     selected={bulkSelected}
+                    otherPageCount={bulkOtherPageCount}
                     pick={effectiveBulkPick}
                     onPickChange={(next) => {
                       setBulkPick(next)
@@ -1525,6 +1562,12 @@ export function JournalScreen(props: JournalScreenProps) {
               )}
               <JournalLineTable
                 scrollRegionRef={setLineRegion}
+                // 表の見出しの内側の左上(日付の列の上)に置く(計画Issue #318)
+                headLeading={
+                  <button type="button" className="journal-screen__reset-columns" disabled={lineColumns.isDefault} onClick={lineColumns.resetAll}>
+                    列幅を初期値に戻す
+                  </button>
+                }
                 columns={lineColumns}
                 sort={{
                   current: lineSort,
@@ -1544,14 +1587,10 @@ export function JournalScreen(props: JournalScreenProps) {
                   onToggleEntry: toggleBulkEntry,
                 }}
               />
-              <ListLoadMore
-                total={matchedEntries.length}
-                shown={shownCount}
-                pageSize={pageSize}
-                onMore={() => setDisplayLimit(nextDisplayLimit(shownCount, pageSize))}
-              />
+              {pagerBox('bottom')}
             </>
           ) : (
+          <>
           <JournalResultList
             items={tab === 'list' ? listItems : tab === 'drafts' ? draftItems : proposalItems}
             hideAccounts={tab === 'proposals'}
@@ -1573,15 +1612,9 @@ export function JournalScreen(props: JournalScreenProps) {
               }
             }}
           />
+          </>
           )}
-          {tab === 'list' && !lineView && (
-            <ListLoadMore
-              total={matchedEntries.length}
-              shown={shownCount}
-              pageSize={pageSize}
-              onMore={() => setDisplayLimit(nextDisplayLimit(shownCount, pageSize))}
-            />
-          )}
+          {tab === 'list' && !lineView && pagerBox('bottom')}
         </div>
 
         {!lineView && (

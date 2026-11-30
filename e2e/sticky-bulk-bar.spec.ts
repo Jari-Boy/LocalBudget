@@ -68,7 +68,7 @@ test.describe('上部固定の一括編集バーとタブ、表の見出し(明�
     await expect(bulkBar(page)).toBeVisible()
     expect(Math.abs((await boxOf(target)).y - before.y)).toBeLessThan(1.5)
 
-    await bulkBar(page).getByRole('button', { name: '選択を解除' }).click()
+    await bulkBar(page).getByRole('button', { name: '選択をすべて解除' }).click()
     await expect(bulkBar(page)).toHaveCount(0)
     expect(Math.abs((await boxOf(target)).y - before.y)).toBeLessThan(1.5)
   })
@@ -133,6 +133,28 @@ test.describe('上部固定の一括編集バーとタブ、表の見出し(明�
       return hit !== null && hit.closest('.journal-screen__bulk-bar') !== null
     })
     expect(gapIsCovered).toBe(true)
+  })
+
+  test('下にスクロールして見出しが固定されても、「列幅を初期値に戻す」は見出しの左上に見え続け、押して列幅を戻せる(計画Issue #318)', async ({ page }) => {
+    await openLineView(page)
+    // 列幅を変えて、ボタンを押せる状態にする
+    const handle = page.getByRole('separator', { name: '日付の列幅' }).first()
+    await handle.focus()
+    await page.keyboard.press('ArrowRight')
+
+    await page.evaluate(() => window.scrollTo(0, 900))
+    await expect(floatingHeader(page)).toHaveAttribute('data-stuck', 'true')
+
+    const reset = floatingHeader(page).getByRole('button', { name: '列幅を初期値に戻す' })
+    await expect(reset).toBeVisible()
+    await expect(reset).toBeEnabled()
+    await expect(reset).toBeInViewport({ ratio: 1 })
+    // 日付の列の上(見出しの上段)にある
+    const resetBox = await boxOf(reset)
+    const dateBox = await boxOf(floatingHeader(page).getByRole('columnheader', { name: '日付' }))
+    expect(resetBox.y + resetBox.height).toBeLessThanOrEqual(dateBox.y + 1)
+    await reset.click()
+    await expect(reset).toBeDisabled()
   })
 
   /** 計画Issue #280: 2段構成のバーの高さは固定で、理由の有無で変わらず、表の見出しの固定位置(--sticky-bulk-h)と一致する */

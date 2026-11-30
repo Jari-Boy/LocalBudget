@@ -1,5 +1,7 @@
 /* 仕訳画面(計画Issue #152)。値はdesign/tokens.cssのトークンを使う。 */
 .journal-screen {
+  /* 固定したタブの領域(.journal-screen__sticky)が、下に8pxの余白を自分で持つので、右パネルの追従位置にはさらに足さない(計画Issue #318) */
+  --sticky-side-panel-gap: 0px;
   /* スクロール位置の相殺(useKeepRowsInPlace)とブラウザのスクロールアンカーが二重にならないようにする */
   overflow-anchor: none;
   display: flex;
@@ -126,13 +128,23 @@
   color: var(--color-text-muted);
 }
 
-/* 仕訳一覧タブの表示方式の切替(計画Issue #182) */
-/* 表示方式の切替と、その左隣の「列幅を初期値に戻す」(明細行単位のときだけ) */
+/* タブの下の行: 上側のページ送り(全幅の枠つきの箱、計画Issue #318) */
 .journal-screen__view-bar {
   display: flex;
   align-items: center;
-  align-self: flex-end;
+  align-self: stretch;
   gap: 8px;
+  /*
+   * 前後の隙間を、画面の行間(16px)ではなく、上(タブの行)は12px、下(一覧・表)は8pxにする(計画Issue #318)。
+   * 固定したタブの領域は下に8pxの余白を自分で持つので、上はあと4px(12 - 8)、行間の16pxから引いて合わせる
+   */
+  margin-top: -12px;
+  margin-bottom: -8px;
+}
+
+.journal-screen__view-bar > .journal-screen__pager {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .journal-screen__reset-columns {
@@ -152,17 +164,34 @@
   cursor: not-allowed;
 }
 
+/*
+ * 表示方式(仕訳単位・明細行単位)の切替。タブの行の右端、絞り込みボタンの左に置く(計画Issue #318)。
+ * 見た目は従来のまま(つながったボタン・緑の枠・選択中は緑ベタ)で、高さだけ低くする(36px → 30px)
+ */
+/*
+ * 親の overflow: hidden で角を丸めると、子の背景が上辺の枠線にかかって欠けて見えることがある。
+ * 親は枠だけ持ち、両端のボタンの角を枠の内側の半径(枠の太さ1pxを引いた値)で丸める
+ */
 .journal-screen__view-toggle {
   display: flex;
+  flex: 0 0 auto;
+  box-sizing: border-box;
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+}
+
+.journal-screen__view-toggle-button:first-child {
+  border-radius: calc(var(--radius-lg) - 1px) 0 0 calc(var(--radius-lg) - 1px);
+}
+
+.journal-screen__view-toggle-button:last-child {
+  border-radius: 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0;
 }
 
 .journal-screen__view-toggle-button {
   font: inherit;
   font-size: var(--font-size-sm);
-  min-height: 36px;
+  min-height: var(--control-height-sm);
   padding: 0 16px;
   border: 0;
   background: var(--color-surface);
@@ -397,4 +426,18 @@
   width: 18px;
   height: 18px;
   accent-color: var(--color-accent);
+}
+
+/*
+ * 一覧・明細行単位の表の上下に置くページ送り(計画Issue #318)。表の枠とは別の箱にして、上下に1つずつ置く。
+ * 固定はせず、一覧と一緒にスクロールで流れる。ページ送りの部品(ListPager)が持つ罫線は、箱の枠に任せるため消す。
+ */
+.journal-screen__pager {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.journal-screen__pager .list-pager {
+  border: 0;
 }

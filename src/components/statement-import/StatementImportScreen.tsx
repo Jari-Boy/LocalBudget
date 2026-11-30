@@ -86,13 +86,13 @@ import {
   IMPORT_PAGE_SIZE,
   buildTabIndices,
   importTabPanelId,
-  pageRange,
   summarizeTabs,
   type ImportTabKey,
   type RowTab,
 } from './importTabs'
 import { ImportTabBar, type ImportTabItem } from './ImportTabBar'
-import { ImportPager } from './ImportPager'
+import { ListPager } from '../common/list-paging/ListPager'
+import { pageRange } from '../common/list-paging/pageRange'
 import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
 import { FloatingTableHeader } from '../common/sticky/FloatingTableHeader'
 import { useElementHeight } from '../common/sticky/useElementHeight'
@@ -2588,6 +2588,14 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
             {importHead}
           </FloatingTableHeader>
           <div className="import-table-wrap" ref={setImportRegion}>
+            {/* 上側のページ送り。固定せず、表と一緒にスクロールで流れる(計画Issue #318) */}
+            <ListPager
+              position="top"
+              total={shownTabIndices.length}
+              page={shownPage.page}
+              pageSize={IMPORT_PAGE_SIZE}
+              onPage={goToPage}
+            />
             <table className="import-table" aria-label={t('tableLabel')} ref={setImportTable}>
               {importHead}
               <tbody>
@@ -3065,7 +3073,8 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                 })}
               </tbody>
             </table>
-            <ImportPager
+            <ListPager
+              position="bottom"
               total={shownTabIndices.length}
               page={shownPage.page}
               pageSize={IMPORT_PAGE_SIZE}

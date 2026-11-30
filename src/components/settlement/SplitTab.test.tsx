@@ -6,7 +6,7 @@
  * 選んだ行の合計(借方と貸方は差し引き)と相手の負担額が出ること、「割勘を記録」で仕訳が作られて画面が更新されること、
  * 相手を選ばないと記録できないことを、インメモリの偽Repository(vi.fn)で検証する。
  * 割勘履歴は履歴タブ(SplitHistoryTab、計画Issue #268)にあり、そのテストは SplitHistoryTab.test.tsx にある。
- * 候補は仕訳150件ずつ「さらにN件表示」で出し、チェック済みの行が150件の外にあるときは選択行まで広げる(計画Issue #268)。
+ * 候補は仕訳150件ずつのページ送り(表の上下に置く)で出し、チェックはページをまたいで保つ。別のページのチェック済みの行も合計に含め、バーに「うち他のページ○行」を出す(計画Issue #268・#318)。
  */
 import '@testing-library/jest-dom/vitest'
 import { useState } from 'react'
@@ -761,7 +761,7 @@ describe('SplitTab: 割勘する行の範囲選択・Esc(計画Issue #235 D)', (
  * 割勘する行の候補の150件(仕訳単位)ずつの表示(計画Issue #268)。候補は日付の新しい順で、
  * 先頭が「ランチ」(10/5)、続いて「支出{N-1}」…「支出0」(9/1、同じ日付なら id の大きい順)。
  */
-describe('SplitTab: 割勘する行の150件ずつの表示(計画Issue #268)', () => {
+describe('SplitTab: 割勘する行のページ送り(計画Issue #268・#318)', () => {
   /** 候補が total 件ある状態(ランチ+支出0〜支出{total-2}) */
   function manyCandidates(total: number): SplitSettleData {
     const extras = Array.from({ length: total - 1 }, (_, i) =>
@@ -775,51 +775,97 @@ describe('SplitTab: 割勘する行の150件ずつの表示(計画Issue #268)', 
   /** 表に出ている、選べる行のチェックの数(見出しの全選択と、選べない行は数えない) */
   const checkboxCount = () =>
     screen.getAllByRole('checkbox', { name: /の行を選択$/ }).filter((c) => !(c as HTMLInputElement).disabled).length
+  /** 表の上・下のページ送り(計画Issue #318) */
+  const pager = (position: 'top' | 'bottom') =>
+    within(screen.getByRole('navigation', { name: position === 'top' ? 'ページ送り(表の上)' : 'ページ送り(表の下)' }))
+  const bar = () => screen.getByRole('region', { name: '分担' })
 
-  it('150件以下のときは全件を出し、「さらに表示」は出さない', () => {
+  it('150件以下のときは全件を出し、範囲だけのページ送りを出す(ページ番号は出さない)', () => {
     setup(manyCandidates(150))
 
     expect(checkboxCount()).toBe(150)
+    expect(pager('bottom').getByText('1–150 / 150件')).toBeInTheDocument()
+    expect(pager('bottom').queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^さらに/ })).not.toBeInTheDocument()
   })
 
-  it('150件を超えるときは、新しい150件だけを出し、「150 / 160件を表示中」と「さらに10件表示」を出す', () => {
+  it('150件を超えるときは、新しい150件だけを出し、表の上下に「1–150 / 160件」のページ送りを出す(「さらにN件表示」は出さない)', () => {
     setup(manyCandidates(160))
 
     expect(checkboxCount()).toBe(150)
     expect(screen.getByText('ランチ')).toBeInTheDocument()
     expect(screen.queryByText('支出0')).not.toBeInTheDocument()
-    expect(screen.getByText('150 / 160件を表示中')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'さらに10件表示' })).toBeInTheDocument()
+    expect(pager('top').getByText('1–150 / 160件')).toBeInTheDocument()
+    expect(pager('bottom').getByText('1–150 / 160件')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^さらに/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/件を表示中/)).not.toBeInTheDocument()
   })
 
-  it('「さらに10件表示」を押すと残りも出て、ボタンは消える', () => {
+  it('次のページへ移ると残りが出て、前のページへ戻ると1ページ目に戻れる', () => {
     setup(manyCandidates(160))
 
-    fireEvent.click(screen.getByRole('button', { name: 'さらに10件表示' }))
-
-    expect(checkboxCount()).toBe(160)
+    fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+    expect(checkboxCount()).toBe(10)
     expect(screen.getByText('支出0')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^さらに/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('ランチ')).not.toBeInTheDocument()
+    expect(pager('top').getByText('151–160 / 160件')).toBeInTheDocument()
+
+    fireEvent.click(pager('top').getByRole('button', { name: '1ページ目' }))
+    expect(checkboxCount()).toBe(150)
+    expect(screen.getByText('ランチ')).toBeInTheDocument()
   })
 
-  it('チェック済みの行が150件の外にあるときは、その行が見える件数まで表示を広げる', () => {
-    // 支出0(id 100)は新しい順で160番目。最初から選んだ状態にすると、150件の外なので、その行を含む件数まで(全体の160件)広がる
+  it('チェック済みの行が別のページにあっても、表示するページは変わらず、バーに「うち他のページ」として数える', () => {
+    // 支出0(id 100)は新しい順で160番目(2ページ目)。最初から選んだ状態にしても、1ページ目のまま
     setup(manyCandidates(160), { initialCheckedEntryIds: [100] })
 
-    expect(checkboxCount()).toBe(160)
-    expect(debitBox('支出0')).toBeChecked()
-    expect(screen.queryByRole('button', { name: /^さらに/ })).not.toBeInTheDocument()
-  })
-
-  it('チェック済みの行が150件の中にあるときは、表示を広げない', () => {
-    setup(manyCandidates(160), { initialCheckedEntryIds: [149] })
-
     expect(checkboxCount()).toBe(150)
-    expect(screen.getByRole('button', { name: 'さらに10件表示' })).toBeInTheDocument()
+    expect(screen.queryByText('支出0')).not.toBeInTheDocument()
+    expect(bar()).toHaveTextContent('選んだ行1行(うち他のページ1行)')
   })
 
-  it('絞り込み条件を変えると、増やした表示件数は先頭の150件に戻る', () => {
+  it('ページをめくっても、チェックは消えず、割勘の合計は別のページのチェック済みの行も含めた値になる', () => {
+    setup(manyCandidates(160))
+
+    fireEvent.click(debitBox('ランチ'))
+    expect(bar()).toHaveTextContent('選んだ行1行')
+    expect(bar()).not.toHaveTextContent('うち他のページ')
+
+    fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+    fireEvent.click(debitBox('支出0'))
+    // ランチ(1ページ目)の金額と、支出0(2ページ目)の100円が、どちらも合計に入る
+    expect(bar()).toHaveTextContent('選んだ行2行(うち他のページ1行)')
+    expect(bar()).toHaveTextContent(formatCurrency(1200 + 100, 'JPY'))
+
+    fireEvent.click(pager('bottom').getByRole('button', { name: '前のページ' }))
+    expect(debitBox('ランチ')).toBeChecked()
+    expect(bar()).toHaveTextContent('選んだ行2行(うち他のページ1行)')
+  })
+
+  it('「選択をすべて解除」で、ほかのページの分も含めて選択が解除される', () => {
+    setup(manyCandidates(160), { initialCheckedEntryIds: [100] })
+    fireEvent.click(debitBox('ランチ'))
+    expect(bar()).toHaveTextContent('選んだ行2行(うち他のページ1行)')
+
+    fireEvent.click(screen.getByRole('button', { name: '選択をすべて解除' }))
+
+    expect(bar()).toHaveTextContent('選んだ行0行')
+    fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+    expect(debitBox('支出0')).not.toBeChecked()
+  })
+
+  it('Shift+クリックの範囲選択は同じページの中だけで、前のページの行を基点にしても範囲には広がらない', () => {
+    setup(manyCandidates(160))
+    fireEvent.click(debitBox('ランチ'))
+    fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+
+    fireEvent.click(debitBox('支出0'), { shiftKey: true })
+
+    // 基点が表示中に無いので、押した行だけが選ばれる
+    expect(bar()).toHaveTextContent('選んだ行2行(うち他のページ1行)')
+  })
+
+  it('絞り込み条件を変えると、先頭のページに戻る', () => {
     const data = manyCandidates(160)
     function Harness() {
       const [filter, setFilter] = useState<JournalEntryFilter>({})
@@ -837,14 +883,14 @@ describe('SplitTab: 割勘する行の150件ずつの表示(計画Issue #268)', 
       )
     }
     render(<Harness />)
-    fireEvent.click(screen.getByRole('button', { name: 'さらに10件表示' }))
-    expect(checkboxCount()).toBe(160)
+    fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+    expect(checkboxCount()).toBe(10)
 
-    // 「支出」を含む摘要は159件(ランチを除く)。表示件数が戻らなければ159件すべてが出てしまう
+    // 「支出」を含む摘要は159件(ランチを除く)。先頭ページに戻らなければ、2ページ目の9件になる
     fireEvent.change(screen.getByRole('searchbox', { name: '摘要で検索' }), { target: { value: '支出' } })
 
     expect(checkboxCount()).toBe(150)
-    expect(screen.getByRole('button', { name: 'さらに9件表示' })).toBeInTheDocument()
+    expect(pager('bottom').getByText('1–150 / 159件')).toBeInTheDocument()
   })
 })
 
@@ -1133,9 +1179,9 @@ describe('SplitTab 分担バー', () => {
     expect(foldButton()).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('「選択を解除」で選んだ行がすべて外れ、行を選んでいないときは押せない', () => {
+  it('「選択をすべて解除」で選んだ行がすべて外れ、行を選んでいないときは押せない', () => {
     setup()
-    const clear = () => screen.getByRole('button', { name: '選択を解除' })
+    const clear = () => screen.getByRole('button', { name: '選択をすべて解除' })
     expect(clear()).toBeDisabled()
 
     fireEvent.click(debitBox('ランチ'))

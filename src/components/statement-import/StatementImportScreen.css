@@ -1218,57 +1218,6 @@
   min-width: 0;
 }
 
-/* ページ送り: 各タブの表の下。表の枠の中に、上の罫線で区切って置く */
-.import-pager {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 8px;
-  border-top: 1px solid var(--color-border);
-}
-
-.import-pager__range {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.import-pager__nav {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-}
-
-.import-pager__btn {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 8px;
-  font: inherit;
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.import-pager__btn[aria-current='page'] {
-  color: #fff;
-  font-weight: 600;
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
-.import-pager__btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.import-pager__gap {
-  color: var(--color-text-muted);
-}
-
 /* キーワードの「N行を上書き」の確認ダイアログ(計画Issue #291)。キーワードのポップアップ(30)より前に出す */
 .import-overwrite-confirm .confirm-dialog__backdrop {
   z-index: 31;

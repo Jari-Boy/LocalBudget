@@ -9,10 +9,11 @@
  * 承認待ちの定期仕訳タブの摘要・コメントの編集と保存、土日の調整後の日付と金額の初期値の表示、一覧に科目を出さないこと、
  * 複数の提案のまとめて確定(チェックの連動・すべて選択・起票者の一括指定・confirmManyの呼び出し)も検証する。
  * 未保存の警告を出さない設定(計画Issue #190)のときは、仕訳の切り替えも画面外への移動もリロードも確認を出さないことも検証する。
- * 仕訳一覧の分割表示(計画Issue #253)として、1ページ分(JOURNAL_LIST_PAGE_SIZE)ずつの描画と「さらに表示」、絞り込み後の全体件数の表示、
- * 絞り込み条件の変更での先頭への復帰、選択中の仕訳が表示範囲の外にならないこと、明細行単位でも同じ分割になること、
- * 見出しのチェックが表示中の行だけを選ぶこと、2ページ目の行での行クリック・範囲選択、表示から外れた行のチェックが落ちること、
- * 表示中の最後の仕訳を削除したときの次の選択も検証する。
+ * 仕訳一覧のページ送り(計画Issue #253・#318)として、1ページ分(JOURNAL_LIST_PAGE_SIZE)ずつの描画と、表の上下のページ送り(前へ・次へ・ページ番号)、
+ * 絞り込み後の全体件数の表示、「さらにN件表示」を出さないこと、絞り込み条件の変更での先頭ページへの復帰、明細行単位でも同じページ送りになること、
+ * 見出しのチェックが表示中のページの行だけを選ぶこと、2ページ目の行での行クリック・範囲選択(同じページ内のみ)、
+ * ページをめくっても一括編集のチェックが残ること、「N行を選択中(うち他のページM行)」の表示、「選択をすべて解除」、
+ * 確認画面の他のページ分の注記、表示中の最後の仕訳を削除したときの次の選択も検証する。
  * 絞り込み欄の開閉(計画Issue #266)として、初期状態が閉じていること、アイコンのボタンでの開閉、閉じても条件が保たれ件数バッジが出ること、
  * ボタンがタブと同じ行にあることも検証する(既存テストは memoSearch で開いてから検索欄を使う)。
  * 外部依存はインメモリの偽Repository(vi.fn)で置き換える。
@@ -1470,17 +1471,27 @@ describe('JournalScreen(明細行単位)', () => {
       expect(detail()).toBeInTheDocument()
     })
 
-    it('明細行単位のときだけ「列幅を初期値に戻す」が表示方式の切替の左隣に出て、列幅を変えると押せる', async () => {
+    it('明細行単位のときだけ「列幅を初期値に戻す」が表の見出しの内側の左上(日付の列の上)に出て、列幅を変えると押せる', async () => {
       setup()
       await ready()
       expect(screen.queryByRole('button', { name: '列幅を初期値に戻す' })).not.toBeInTheDocument()
       switchTo('明細行単位')
       const reset = screen.getByRole('button', { name: '列幅を初期値に戻す' })
       expect(reset).toBeDisabled()
-      expect(reset.compareDocumentPosition(viewToggle()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(reset.parentElement).toBe(viewToggle().parentElement)
+      // 表の見出しの内側、上段(借方・貸方の行)の左の空き(日付〜コメントの列の上)に置く
+      expect(reset.closest('thead')).toBe(lineTable().querySelector('thead'))
+      expect(reset.closest('tr')).toHaveClass('journal-line-table__group-head')
+      // 下へスクロールして見出しが固定されたとき(複製が出る)も消えないよう、複製の見出しにも同じボタンがある。
+      // 固定していない間の複製は支援技術にも操作にも出ない(aria-hidden・inert)ので、ふつうの検索では1つだけ見つかる
+      expect(screen.getAllByRole('button', { name: '列幅を初期値に戻す' })).toHaveLength(1)
+      const floating = document.querySelector('.floating-table-header--lines')
+      expect(floating).not.toBeNull()
+      expect(within(floating as HTMLElement).getByRole('button', { name: '列幅を初期値に戻す', hidden: true })).toBeDisabled()
+      expect(reset.closest('.journal-screen__view-bar')).toBeNull()
       fireEvent.keyDown(within(lineTable()).getByRole('separator', { name: '日付の列幅' }), { key: 'ArrowRight' })
       expect(reset).toBeEnabled()
+      // 固定用の複製のボタンも、同じ状態になる(固定中はこちらを押す)
+      expect(within(floating as HTMLElement).getByRole('button', { name: '列幅を初期値に戻す', hidden: true })).toBeEnabled()
       fireEvent.click(reset)
       expect(reset).toBeDisabled()
     })
@@ -1703,7 +1714,7 @@ describe('JournalScreen(明細行単位)', () => {
       expect(screen.queryByRole('region', { name: '一括編集' })).not.toBeInTheDocument()
       fireEvent.click(debitBox('ランチ'))
       expect(within(bulkBar()).getByText('1行を選択中(借方 1行・貸方 0行、1件の仕訳)')).toBeInTheDocument()
-      fireEvent.click(within(bulkBar()).getByRole('button', { name: '選択を解除' }))
+      fireEvent.click(within(bulkBar()).getByRole('button', { name: '選択をすべて解除' }))
       expect(screen.queryByRole('region', { name: '一括編集' })).not.toBeInTheDocument()
       expect(debitBox('ランチ')).not.toBeChecked()
     })
@@ -2047,20 +2058,23 @@ describe('JournalScreen(明細行単位)', () => {
       it('選択を解除してから行を押してインライン編集を始めると、チェックは押せなくなる(選択中の行の押下は編集に入らない、計画Issue #235 C)', async () => {
         await setupLineView()
         fireEvent.click(debitBox('ランチ'))
-        fireEvent.click(within(bulkBar()).getByRole('button', { name: '選択を解除' }))
+        fireEvent.click(within(bulkBar()).getByRole('button', { name: '選択をすべて解除' }))
         fireEvent.click(screen.getByRole('button', { name: '家賃' }))
         expect(screen.getByLabelText('摘要')).toHaveValue('家賃')
         expect(screen.queryByRole('region', { name: '一括編集' })).not.toBeInTheDocument()
         for (const box of screen.getAllByRole('checkbox')) expect(box).toBeDisabled()
       })
 
-      it('絞り込みで見えなくなった行は、選択に含まれない(表示中の行だけが対象)', async () => {
+      it('絞り込みで見えなくなった行も選択に残り、「うち他のページ」として数える(計画Issue #318。割勘画面と同じ扱い)', async () => {
         await setupLineView()
         fireEvent.click(debitBox('ランチ'))
         fireEvent.click(debitBox('家賃'))
         expect(within(bulkBar()).getByText(/^2行を選択中/)).toBeInTheDocument()
         fireEvent.change(memoSearch(), { target: { value: '家賃' } })
-        expect(within(bulkBar()).getByText('1行を選択中(借方 1行・貸方 0行、1件の仕訳)')).toBeInTheDocument()
+        expect(bulkBar()).toHaveTextContent('2行を選択中(うち他のページ1行)(借方 2行・貸方 0行、2件の仕訳)')
+        // 絞り込みを戻すと、隠れていた行は選択されたまま見える
+        fireEvent.change(memoSearch(), { target: { value: '' } })
+        expect(debitBox('ランチ')).toBeChecked()
       })
 
       it('表示方式を切り替えると、一括編集の選択は解除される', async () => {
@@ -2338,90 +2352,133 @@ function makeManyEntries(count: number): JournalEntry[] {
   })
 }
 
-describe('JournalScreen: 仕訳一覧の分割表示(計画Issue #253)', () => {
+describe('JournalScreen: 仕訳一覧のページ送り(計画Issue #253・#318)', () => {
   // 1ページ分の件数は仕訳単位・明細行単位ごとの定数。値を変えてもテストが崩れないよう、定数から組み立てる
   const PAGE = JOURNAL_LIST_PAGE_SIZE.entry
   const LINE_PAGE = JOURNAL_LIST_PAGE_SIZE.line
   const listed = (id: number) => screen.queryByText(`仕訳${id}`)
+  /** 表の上・下のページ送り(計画Issue #318) */
+  const pager = (position: 'top' | 'bottom') =>
+    within(screen.getByRole('navigation', { name: position === 'top' ? 'ページ送り(表の上)' : 'ページ送り(表の下)' }))
 
-  it('全体が1ページ分を超えるときは、初めは1ページ分だけ描き、「N / 全体件数を表示中」と「さらに50件表示」を出す', async () => {
+  it('全体が1ページ分を超えるときは、初めは1ページ目だけ描き、表の上下に「1–N / 全体件数」のページ送りを出す', async () => {
     setup({ entries: makeManyEntries(PAGE + 50) })
     await screen.findByText('仕訳1')
     expect(listed(PAGE)).toBeInTheDocument()
     expect(listed(PAGE + 1)).not.toBeInTheDocument()
-    expect(screen.getByText(`${PAGE} / ${PAGE + 50}件を表示中`)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'さらに50件表示' })).toBeInTheDocument()
+    expect(pager('top').getByText(`1–${PAGE} / ${PAGE + 50}件`)).toBeInTheDocument()
+    expect(pager('bottom').getByText(`1–${PAGE} / ${PAGE + 50}件`)).toBeInTheDocument()
   })
 
-  it('絞り込み欄の「該当N件」は、表示中の件数ではなく、絞り込み後の全体件数を出す', async () => {
+  it('表示方式(仕訳単位・明細行単位)の切替は、タブの行の右端、絞り込みボタンの左に置く', async () => {
+    setup({ entries: makeManyEntries(PAGE + 50) })
+    await screen.findByText('仕訳1')
+    const toggle = screen.getByRole('group', { name: '表示方式' })
+    const filterButton = screen.getByRole('button', { name: /^絞り込みを(開く|閉じる)/ })
+    const tabbar = toggle.closest('.journal-screen__tabbar')
+    expect(tabbar).not.toBeNull()
+    expect(tabbar).toContainElement(filterButton)
+    // 切替が絞り込みボタンの直前に並ぶ
+    expect(toggle.nextElementSibling).toBe(filterButton)
+  })
+
+  it('ページ送りは、仕訳単位でも明細行単位でも、上はタブの直下の行(全幅)、下は一覧・表の下に、枠つきの箱で置く', async () => {
+    setup({ entries: makeManyEntries(LINE_PAGE + 50) })
+    await screen.findByText('仕訳1')
+    const check = () => {
+      const top = screen.getByRole('navigation', { name: 'ページ送り(表の上)' })
+      const bottom = screen.getByRole('navigation', { name: 'ページ送り(表の下)' })
+      expect(top.parentElement).toHaveClass('journal-screen__pager')
+      expect(bottom.parentElement).toHaveClass('journal-screen__pager')
+      expect(top.closest('.journal-screen__view-bar')).not.toBeNull()
+      expect(bottom.closest('.journal-screen__view-bar')).toBeNull()
+      // 表の枠(明細行単位)の中には置かない
+      expect(top.closest('.journal-line-table')).toBeNull()
+      expect(bottom.closest('.journal-line-table')).toBeNull()
+    }
+    check()
+    fireEvent.click(within(screen.getByRole('group', { name: '表示方式' })).getByRole('button', { name: '明細行単位' }))
+    check()
+  })
+
+  it('「さらにN件表示」は出さない', async () => {
+    setup({ entries: makeManyEntries(PAGE + 50) })
+    await screen.findByText('仕訳1')
+    expect(screen.queryByRole('button', { name: /さらに/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/件を表示中/)).not.toBeInTheDocument()
+  })
+
+  it('絞り込み欄の「該当N件」は、1ページの件数ではなく、絞り込み後の全体件数を出す', async () => {
     setup({ entries: makeManyEntries(PAGE + 50) })
     await screen.findByText('仕訳1')
     memoSearch()
     expect(screen.getByText(`${PAGE + 50}件`)).toBeInTheDocument()
   })
 
-  it('「さらに表示」を押すと残りが表示され、全件を表示済みになるとボタンも件数も消える', async () => {
+  it('次のページへ移ると残りが表示され、前のページへ戻ると1ページ目に戻れる', async () => {
     setup({ entries: makeManyEntries(PAGE + 50) })
     await screen.findByText('仕訳1')
-    fireEvent.click(screen.getByRole('button', { name: 'さらに50件表示' }))
+    fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
     expect(listed(PAGE + 50)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /さらに/ })).not.toBeInTheDocument()
-    expect(screen.queryByText(/件を表示中/)).not.toBeInTheDocument()
+    expect(listed(PAGE + 1)).toBeInTheDocument()
+    expect(listed(1)).not.toBeInTheDocument()
+    expect(pager('top').getByText(`${PAGE + 1}–${PAGE + 50} / ${PAGE + 50}件`)).toBeInTheDocument()
+
+    fireEvent.click(pager('top').getByRole('button', { name: '前のページ' }))
+    expect(listed(1)).toBeInTheDocument()
+    expect(listed(PAGE + 1)).not.toBeInTheDocument()
   })
 
-  it('全体が1ページ分に収まるときは、ボタンも件数も出さない', async () => {
+  it('ページ番号を押すと、そのページへ移る(先頭ページへも戻れる)', async () => {
+    setup({ entries: makeManyEntries(PAGE * 3 + 10) })
+    await screen.findByText('仕訳1')
+    fireEvent.click(pager('bottom').getByRole('button', { name: '4ページ目' }))
+    expect(listed(PAGE * 3 + 10)).toBeInTheDocument()
+    fireEvent.click(pager('bottom').getByRole('button', { name: '1ページ目' }))
+    expect(listed(1)).toBeInTheDocument()
+  })
+
+  it('全体が1ページ分に収まるときは、範囲だけを出してページ番号は出さない', async () => {
     setup({ entries: makeManyEntries(PAGE - 50) })
     await screen.findByText('仕訳1')
     expect(listed(PAGE - 50)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /さらに/ })).not.toBeInTheDocument()
+    expect(pager('bottom').getByText(`1–${PAGE - 50} / ${PAGE - 50}件`)).toBeInTheDocument()
+    expect(pager('bottom').queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('絞り込み条件を変えると、増やした表示件数は先頭の1ページ分に戻る', async () => {
+  it('絞り込み条件を変えると、先頭のページに戻る', async () => {
     setup({ entries: makeManyEntries(PAGE + 50) })
     await screen.findByText('仕訳1')
-    fireEvent.click(screen.getByRole('button', { name: 'さらに50件表示' }))
+    fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
     expect(listed(PAGE + 50)).toBeInTheDocument()
     fireEvent.change(memoSearch(), { target: { value: '仕訳' } })
+    expect(listed(1)).toBeInTheDocument()
     expect(listed(PAGE)).toBeInTheDocument()
     expect(listed(PAGE + 1)).not.toBeInTheDocument()
-    expect(screen.getByText(`${PAGE} / ${PAGE + 50}件を表示中`)).toBeInTheDocument()
+    expect(pager('bottom').getByRole('button', { name: '1ページ目' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('選択中の仕訳が表示範囲の外になるときは、その仕訳が見える最小のページ分まで表示を広げる', async () => {
-    const total = PAGE * 2 + 50
-    setup({ entries: makeManyEntries(total) })
+  it('明細行単位でも、初めは1ページ目の仕訳だけを描き、上下のページ送りで移れる', async () => {
+    localStorage.setItem('localbudget:journal-view-mode', 'line')
+    setup({ entries: makeManyEntries(LINE_PAGE + 50) })
     await screen.findByText('仕訳1')
-    fireEvent.click(screen.getByRole('button', { name: `さらに${PAGE}件表示` }))
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`仕訳${PAGE + 30}`) }))
-    // 絞り込みを変えると先頭に戻るが、選択中の仕訳(2ページ目)は見えたままにする
-    fireEvent.change(memoSearch(), { target: { value: '仕訳' } })
-    expect(listed(PAGE + 30)).toBeInTheDocument()
-    expect(listed(PAGE * 2)).toBeInTheDocument()
-    expect(listed(PAGE * 2 + 1)).not.toBeInTheDocument()
-    expect(screen.getByText(`${PAGE * 2} / ${total}件を表示中`)).toBeInTheDocument()
-    // 絞り込み欄を開く操作(計画Issue #266)が増えたぶん、全体を並列で流したときに既定の15秒に近づくため、この重い一覧のテストだけ制限を延ばす
-  }, 30000)
-
-  it('明細行単位でも、初めは1ページ分の仕訳だけを描き、「さらに表示」で増やせる', async () => {
-    localStorage.setItem('localbudget:journal-view-mode', 'line')
-    setup({ entries: makeManyEntries(LINE_PAGE + 50) })
-    await screen.findByText(`${LINE_PAGE} / ${LINE_PAGE + 50}件を表示中`)
-    // 表は1仕訳につき1行(借方・貸方を横に並べる)。見出し行などは数えず、増えた行数で確かめる
-    const before = screen.getAllByRole('row').length
+    expect(pager('top').getByText(`1–${LINE_PAGE} / ${LINE_PAGE + 50}件`)).toBeInTheDocument()
     expect(screen.queryByText(`仕訳${LINE_PAGE + 1}`)).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'さらに50件表示' }))
-    expect(screen.getAllByRole('row').length - before).toBe(50)
+    fireEvent.click(pager('top').getByRole('button', { name: '次のページ' }))
+    expect(screen.getByText(`仕訳${LINE_PAGE + 1}`)).toBeInTheDocument()
+    expect(screen.queryByText('仕訳1')).not.toBeInTheDocument()
+    expect(pager('bottom').getByText(`${LINE_PAGE + 1}–${LINE_PAGE + 50} / ${LINE_PAGE + 50}件`)).toBeInTheDocument()
   })
 
-  it('明細行単位の見出しのチェック(借方・貸方)は、表示中の行だけを選ぶ', async () => {
+  it('明細行単位の見出しのチェック(借方・貸方)は、表示中のページの行だけを選ぶ', async () => {
     localStorage.setItem('localbudget:journal-view-mode', 'line')
     setup({ entries: makeManyEntries(LINE_PAGE + 50) })
-    await screen.findByText(`${LINE_PAGE} / ${LINE_PAGE + 50}件を表示中`)
+    await screen.findByText('仕訳1')
     fireEvent.click(screen.getByRole('checkbox', { name: '借方の行をすべて選択' }))
     expect(screen.getByText(new RegExp(`${LINE_PAGE}行を選択中`))).toBeInTheDocument()
   })
 
-  it('表示中の最後の仕訳を削除すると、まだ表示していない仕訳へは飛ばず、表示中の直前の仕訳を選ぶ', async () => {
+  it('表示中のページの最後の仕訳を削除すると、次のページの仕訳へは飛ばず、表示中の直前の仕訳を選ぶ', async () => {
     const props = setup({ entries: makeManyEntries(PAGE + 50) })
     await screen.findByText('仕訳1')
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`仕訳${PAGE}(?!\\d)`) }))
@@ -2431,32 +2488,161 @@ describe('JournalScreen: 仕訳一覧の分割表示(計画Issue #253)', () => {
     await waitFor(() => expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue(`仕訳${PAGE - 1}`))
   })
 
+  describe('選択中の仕訳が別のページへ動いたとき(計画Issue #318)', () => {
+    /** 保存したとき、直した取引日が再読み込み後の一覧にも反映されるようにする */
+    function reflectDateOnUpdate(props: ReturnType<typeof setup>, list: JournalEntry[]) {
+      props.journalEntryRepository.update.mockImplementation(async (id: number, input?: unknown) => {
+        const target = list.find((e) => e.id === id)!
+        target.entryDate = (input as { entryDate: string }).entryDate
+        return target
+      })
+    }
+
+    it('1ページ目の仕訳の取引日を古くして保存すると、その仕訳がある後ろのページへ移り、詳細の選択も保たれる', async () => {
+      const list = makeManyEntries(PAGE + 50)
+      const props = setup({ entries: list })
+      reflectDateOnUpdate(props, list)
+      await screen.findByText('仕訳1')
+      fireEvent.click(screen.getByRole('button', { name: /仕訳5(?!\d)/ }))
+      fireEvent.change(within(detail()).getByLabelText('取引日'), { target: { value: '2000-01-01' } })
+      fireEvent.click(within(detail()).getByRole('button', { name: '保存' }))
+      await waitFor(() => expect(props.journalEntryRepository.update).toHaveBeenCalledTimes(1))
+
+      // いちばん古い日付になったので、最後のページ(2ページ目)へ移る。1ページ目の仕訳は出なくなる
+      await waitFor(() => expect(listed(1)).not.toBeInTheDocument())
+      expect(listed(5)).toBeInTheDocument()
+      expect(pager('top').getByText(`${PAGE + 1}–${PAGE + 50} / ${PAGE + 50}件`)).toBeInTheDocument()
+      expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('仕訳5')
+    })
+
+    it('ページ送りで別のページへ移っても、選択中の仕訳のページへは引き戻さない', async () => {
+      setup({ entries: makeManyEntries(PAGE + 50) })
+      await screen.findByText('仕訳1')
+      fireEvent.click(screen.getByRole('button', { name: /仕訳5(?!\d)/ }))
+      fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+
+      expect(listed(PAGE + 1)).toBeInTheDocument()
+      expect(listed(5)).not.toBeInTheDocument()
+      // 詳細は、2ページ目へ移っても、選択中の仕訳のまま
+      expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('仕訳5')
+    })
+
+    it('絞り込み条件を変えたときは、選択中の仕訳のページ番号が変わっても、先頭のページに戻る', async () => {
+      // 新しい順に、摘要が AAA の仕訳100件、続けて BBB の仕訳350件。BBB だけに絞ると、BBB101 が先頭になる
+      const list = makeManyEntries(450).map((e) => ({ ...e, memo: `${e.id <= 100 ? 'AAA' : 'BBB'}${e.id}` }))
+      setup({ entries: list })
+      await screen.findByText('AAA1')
+      fireEvent.click(pager('bottom').getByRole('button', { name: '3ページ目' }))
+      // BBB341 は全体で341番目(3ページ目)、BBB だけに絞ると241番目(2ページ目)になる
+      fireEvent.click(screen.getByRole('button', { name: /BBB341(?!\d)/ }))
+      expect(screen.getByText('BBB341')).toBeInTheDocument()
+
+      fireEvent.change(memoSearch(), { target: { value: 'BBB' } })
+
+      // 選択中の仕訳(絞り込み後は2ページ目)を追わず、先頭ページに戻る
+      expect(screen.getByText('BBB101')).toBeInTheDocument()
+      expect(screen.queryByText('BBB341')).not.toBeInTheDocument()
+      expect(pager('bottom').getByRole('button', { name: '1ページ目' })).toHaveAttribute('aria-current', 'page')
+    })
+  })
+
   // 数百行の表を描いて何度も操作する重いテスト群。全体を並列で流して負荷が高いとき、既定の15秒に近づくため、この群だけ制限を延ばす
-  describe('明細行単位で「さらに表示」した後の一括編集の選択', { timeout: 30000 }, () => {
+  describe('明細行単位でページをめくったときの一括編集の選択(計画Issue #318)', { timeout: 30000 }, () => {
     const debitBoxes = () => screen.getAllByRole('checkbox', { name: '借方の行を選択' })
     const selectedCount = (n: number) => screen.queryByText(new RegExp(`(^|\\D)${n}行を選択中`))
+    const bulkBar = () => screen.getByRole('region', { name: '一括編集' })
+    const next = () => fireEvent.click(pager('bottom').getByRole('button', { name: '次のページ' }))
+    const prev = () => fireEvent.click(pager('bottom').getByRole('button', { name: '前のページ' }))
+    /** 変える項目の科目を選ぶ(適用ボタンは、変える項目を選ぶまで押せない) */
+    const chooseAccount = (option: string) => {
+      fireEvent.click(within(bulkBar()).getByRole('button', { name: '一括編集の科目: 変更しない' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '一括編集の科目' })).getByRole('button', { name: option }))
+    }
 
-    async function openSecondPage() {
+    async function openFirstPage() {
       localStorage.setItem('localbudget:journal-view-mode', 'line')
       setup({ entries: makeManyEntries(LINE_PAGE + 50) })
-      await screen.findByText(`${LINE_PAGE} / ${LINE_PAGE + 50}件を表示中`)
-      fireEvent.click(screen.getByRole('button', { name: 'さらに50件表示' }))
-      expect(debitBoxes()).toHaveLength(LINE_PAGE + 50)
+      await screen.findByText('仕訳1')
+      expect(debitBoxes()).toHaveLength(LINE_PAGE)
     }
 
     it('2ページ目の行をチェックし、Shift+クリックで範囲選択でき、1ページ目の行は選ばれない', async () => {
-      await openSecondPage()
-      fireEvent.click(debitBoxes()[LINE_PAGE + 9])
+      await openFirstPage()
+      next()
+      fireEvent.click(debitBoxes()[9])
       expect(selectedCount(1)).toBeInTheDocument()
-      fireEvent.click(debitBoxes()[LINE_PAGE + 12], { shiftKey: true })
+      fireEvent.click(debitBoxes()[12], { shiftKey: true })
       expect(selectedCount(4)).toBeInTheDocument()
       expect(debitBoxes()[0]).not.toBeChecked()
-      expect(debitBoxes()[LINE_PAGE + 10]).toBeChecked()
+      expect(debitBoxes()[10]).toBeChecked()
+    })
+
+    it('ページをめくっても、一括編集のチェックは消えず、戻ってきたときもチェックされたままになる', async () => {
+      await openFirstPage()
+      fireEvent.click(debitBoxes()[2])
+      next()
+      expect(debitBoxes().every((box) => !(box as HTMLInputElement).checked)).toBe(true)
+      prev()
+      expect(debitBoxes()[2]).toBeChecked()
+      expect(selectedCount(1)).toBeInTheDocument()
+    })
+
+    it('「N行を選択中(うち他のページM行)」を常時出し、ページの移動と選択の変更に追従する', async () => {
+      await openFirstPage()
+      fireEvent.click(debitBoxes()[2])
+      fireEvent.click(debitBoxes()[3])
+      expect(bulkBar()).not.toHaveTextContent('うち他のページ')
+
+      next()
+      expect(bulkBar()).toHaveTextContent('2行を選択中(うち他のページ2行)')
+      fireEvent.click(debitBoxes()[0])
+      expect(bulkBar()).toHaveTextContent('3行を選択中(うち他のページ2行)')
+      prev()
+      expect(bulkBar()).toHaveTextContent('3行を選択中(うち他のページ1行)')
+    })
+
+    it('「選択をすべて解除」で、ほかのページの分も含めて選択が解除される', async () => {
+      await openFirstPage()
+      fireEvent.click(debitBoxes()[2])
+      next()
+      fireEvent.click(debitBoxes()[1])
+      expect(bulkBar()).toHaveTextContent('2行を選択中(うち他のページ1行)')
+
+      fireEvent.click(screen.getByRole('button', { name: '選択をすべて解除' }))
+
+      expect(screen.queryByText(/行を選択中/)).not.toBeInTheDocument()
+      prev()
+      expect(debitBoxes()[2]).not.toBeChecked()
+    })
+
+    it('一括編集の確認画面に、対象の行数と、ほかのページの分の行数を出す', async () => {
+      await openFirstPage()
+      fireEvent.click(debitBoxes()[2])
+      next()
+      fireEvent.click(debitBoxes()[1])
+      chooseAccount('食費')
+      fireEvent.click(screen.getByRole('button', { name: '2行に適用' }))
+
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveTextContent('2行(2件の仕訳)を更新します')
+      expect(dialog).toHaveTextContent('うち1行は、いま表示していない他のページの行です')
+    })
+
+    it('選択が表示中のページだけのときは、確認画面に他のページの注記を出さない', async () => {
+      await openFirstPage()
+      fireEvent.click(debitBoxes()[2])
+      chooseAccount('食費')
+      fireEvent.click(screen.getByRole('button', { name: '1行に適用' }))
+
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveTextContent('1行(1件の仕訳)を更新します')
+      expect(dialog).not.toHaveTextContent('他のページ')
     })
 
     it('選択中に、2ページ目の行の左側(摘要など)を押すと、その仕訳の行のチェックを切り替える', async () => {
-      await openSecondPage()
-      fireEvent.click(debitBoxes()[LINE_PAGE + 9])
+      await openFirstPage()
+      next()
+      fireEvent.click(debitBoxes()[0])
       const row = screen.getByText(`仕訳${LINE_PAGE + 20}`).closest('tr')!
       fireEvent.click(within(row).getByText(`仕訳${LINE_PAGE + 20}`))
       // 最初に選んだ1行 + 押した仕訳の借方・貸方の2行
@@ -2465,29 +2651,32 @@ describe('JournalScreen: 仕訳一覧の分割表示(計画Issue #253)', () => {
       expect(within(row).getByRole('checkbox', { name: '貸方の行を選択' })).toBeChecked()
     })
 
-    it('絞り込み条件を変えて表示から外れた行のチェックは外れ、「さらに表示」で再び見えてもチェックは戻らない', async () => {
-      await openSecondPage()
-      fireEvent.click(debitBoxes()[LINE_PAGE + 5])
-      expect(selectedCount(1)).toBeInTheDocument()
-      fireEvent.change(memoSearch(), { target: { value: '仕訳' } })
-      fireEvent.click(screen.getByRole('button', { name: 'さらに50件表示' }))
-      expect(debitBoxes()[LINE_PAGE + 5]).not.toBeChecked()
-      expect(screen.queryByText(/行を選択中/)).not.toBeInTheDocument()
+    it('Shift+クリックの範囲選択は同じページの中だけで、前のページの行を基点にしても範囲には広がらない', async () => {
+      await openFirstPage()
+      fireEvent.click(debitBoxes()[5])
+      next()
+      fireEvent.click(debitBoxes()[3], { shiftKey: true })
+      // 基点が表示中に無いので、押した行だけが選ばれる(前のページの行まで範囲にしない)
+      expect(selectedCount(2)).toBeInTheDocument()
+      expect(debitBoxes()[3]).toBeChecked()
+      expect(debitBoxes()[2]).not.toBeChecked()
     })
 
-    it('絞り込み後も表示中の行のチェックは保たれる', async () => {
-      await openSecondPage()
-      fireEvent.click(debitBoxes()[2])
-      fireEvent.change(memoSearch(), { target: { value: '仕訳' } })
-      expect(debitBoxes()[2]).toBeChecked()
+    it('絞り込み条件を変えて先頭ページに戻っても、隠れた行のチェックは選択に残る', async () => {
+      await openFirstPage()
+      next()
+      fireEvent.click(debitBoxes()[5])
       expect(selectedCount(1)).toBeInTheDocument()
+      fireEvent.change(memoSearch(), { target: { value: '仕訳1' } })
+      // 絞り込みの外に出た行も、選択の件数に数える(割勘画面と同じ扱い)
+      expect(screen.getByText(/1行を選択中/)).toBeInTheDocument()
     })
   })
 })
 
 /**
  * 仕訳画面の「明細行単位」の表の、列見出しでの並び替え(計画Issue #302)。見出しを押すごとに 昇順→降順→解除 で仕訳が並び替わり、
- * 描画中の1ページ分の中だけを並べ替えること(全件は並べない。重くしないため)、「さらに表示」の件数は並び替えで変わらないこと、
+ * 描画中の1ページ分の中だけを並べ替えること(全件は並べない。重くしないため)、ページを移ると並び替えが解除されること、
  * 押した時点の値で固定され保存しても行が動かないこと、絞り込み条件の変更・仕訳単位への切替で解除されること、
  * 仕訳単位の一覧(従来の並び)には影響しないことを検証する。
  */
@@ -2542,42 +2731,42 @@ describe('JournalScreen: 明細行単位の列見出しでの並び替え(計画
     expect(headerCell('金額', 1)).toHaveAttribute('aria-sort', 'none')
   })
 
-  it('1ページを超えるときは、描画中の1ページ分の中だけを並び替え、表示する件数も仕訳も増やさない(重くしない)', async () => {
+  it('1ページを超えるときは、描画中の1ページ分の中だけを並び替え、ほかのページの仕訳は出さない(重くしない)', async () => {
     const LINE_PAGE = JOURNAL_LIST_PAGE_SIZE.line
     setup({ entries: makeManyEntries(LINE_PAGE + 50) })
-    await screen.findByText(`${LINE_PAGE} / ${LINE_PAGE + 50}件を表示中`)
+    await screen.findByText('仕訳1')
 
-    // 日付の昇順 = 描画中の1ページ分のうち、いちばん古い仕訳(idが最大)が先頭。1ページ目に出ていなかった仕訳は出ない。
-    // 開いた直後に強調されている仕訳1は並びの末尾へ動くが、並び替えは1ページ分の中だけなので、表示は広がらない
+    // 日付の昇順 = 描画中の1ページ分のうち、いちばん古い仕訳(idが最大)が先頭。2ページ目の仕訳は出ない。
     fireEvent.click(headerButton('日付'))
     expect(orderOf()).toHaveLength(LINE_PAGE)
     expect(orderOf()[0]).toBe(LINE_PAGE)
     expect(orderOf()[LINE_PAGE - 1]).toBe(1)
     expect(screen.queryByText(`仕訳${LINE_PAGE + 1}`)).not.toBeInTheDocument()
-    expect(screen.getByText(`${LINE_PAGE} / ${LINE_PAGE + 50}件を表示中`)).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'ページ送り(表の上)' })).toHaveTextContent(`1–${LINE_PAGE} / ${LINE_PAGE + 50}件`)
   })
 
-  it('並べたあとに「さらに表示」を押すと、増えた仕訳は並び替えた分のあとに元の順で続く', async () => {
+  it('並べたあとにページを移ると、並び替えは解除され、移ったページの仕訳は元の順(日付の新しい順)で出る', async () => {
     const LINE_PAGE = JOURNAL_LIST_PAGE_SIZE.line
     setup({ entries: makeManyEntries(LINE_PAGE + 50) })
-    await screen.findByText(`${LINE_PAGE} / ${LINE_PAGE + 50}件を表示中`)
+    await screen.findByText('仕訳1')
     fireEvent.click(headerButton('日付'))
-    fireEvent.click(screen.getByRole('button', { name: 'さらに50件表示' }))
+    expect(headerCell('日付')).toHaveAttribute('aria-sort', 'ascending')
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'ページ送り(表の下)' })).getByRole('button', { name: '次のページ' }))
     const order = orderOf()
-    expect(order).toHaveLength(LINE_PAGE + 50)
-    expect(order[0]).toBe(LINE_PAGE)
-    expect(order.slice(LINE_PAGE)).toEqual(Array.from({ length: 50 }, (_, i) => LINE_PAGE + 1 + i))
+    expect(order).toEqual(Array.from({ length: 50 }, (_, i) => LINE_PAGE + 1 + i))
+    expect(headerCell('日付')).toHaveAttribute('aria-sort', 'none')
   })
 
-  it('並び替えても「さらに表示」で増やした表示件数は変わらない', async () => {
+  it('2ページ目で並び替えると、そのページの中だけが並び、ページは変わらない', async () => {
     const LINE_PAGE = JOURNAL_LIST_PAGE_SIZE.line
     setup({ entries: makeManyEntries(LINE_PAGE + 50) })
-    await screen.findByText(`${LINE_PAGE} / ${LINE_PAGE + 50}件を表示中`)
-    fireEvent.click(screen.getByRole('button', { name: 'さらに50件表示' }))
-    expect(orderOf()).toHaveLength(LINE_PAGE + 50)
+    await screen.findByText('仕訳1')
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'ページ送り(表の下)' })).getByRole('button', { name: '次のページ' }))
     fireEvent.click(headerButton('日付'))
-    expect(orderOf()).toHaveLength(LINE_PAGE + 50)
-    expect(screen.queryByRole('button', { name: /さらに/ })).not.toBeInTheDocument()
+    // 日付の昇順 = 2ページ目のうち、いちばん古い仕訳(idが最大)が先頭
+    expect(orderOf()).toHaveLength(50)
+    expect(orderOf()[0]).toBe(LINE_PAGE + 50)
+    expect(screen.getByRole('navigation', { name: 'ページ送り(表の上)' })).toHaveTextContent(`${LINE_PAGE + 1}–${LINE_PAGE + 50} / ${LINE_PAGE + 50}件`)
   })
 
   it('並べたあとに仕訳を編集して保存しても、行は動かない(押した時点の値で固定)', async () => {

@@ -9,6 +9,11 @@ export interface BulkBarFrameProps {
   /** 1段目の左: 選択件数・案内・結果の文。画面ごとに中身を決める */
   summary: ReactNode
   onClearSelection: () => void
+  /**
+   * 解除が全ページ分に及ぶとき(仕訳一覧。ページをまたいで選択を保つため、計画Issue #318)に渡す。
+   * ボタンの文言を「選択をすべて解除」にし、表示中の行だけを外す普通の解除と見分けられる色にする
+   */
+  clearAll?: boolean
   /** 適用ボタンの文言(「N行に適用」など) */
   applyLabel: string
   applyDisabled: boolean
@@ -30,6 +35,7 @@ export function BulkBarFrame({
   role,
   summary,
   onClearSelection,
+  clearAll = false,
   applyLabel,
   applyDisabled,
   onApply,
@@ -40,8 +46,12 @@ export function BulkBarFrame({
     <section aria-label={ariaLabel} role={role} className="bulk-bar">
       <div className="bulk-bar__top">
         <div className="bulk-bar__summary">{summary}</div>
-        <button type="button" className="bulk-bar__button" onClick={onClearSelection}>
-          選択を解除
+        <button
+          type="button"
+          className={clearAll ? 'bulk-bar__button bulk-bar__button--warn' : 'bulk-bar__button'}
+          onClick={onClearSelection}
+        >
+          {clearAll ? '選択をすべて解除' : '選択を解除'}
         </button>
         <button type="button" className="bulk-bar__button bulk-bar__button--primary" disabled={applyDisabled} onClick={onApply}>
           {applyLabel}
