@@ -246,6 +246,7 @@ describe('ProjectMasterTab', () => {
       update: projects.update.bind(projects),
       deactivate: projects.deactivate.bind(projects),
       activate: projects.activate.bind(projects),
+      merge: projects.merge.bind(projects),
       delete: (id: number) => {
         calls += 1
         return new Promise<void>((resolve) => release.push(() => resolve(projects.delete(id))))
@@ -283,6 +284,7 @@ describe('ProjectMasterTab', () => {
       update: projects.update.bind(projects),
       deactivate: projects.deactivate.bind(projects),
       activate: projects.activate.bind(projects),
+      merge: projects.merge.bind(projects),
       delete: () => {
         throw new Error('constraint')
       },
