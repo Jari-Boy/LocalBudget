@@ -136,16 +136,17 @@
   gap: 8px;
 }
 
-/* 上側のページ送り(計画Issue #318)。切替の行の左の空きに置き、残りの幅を取って切替を右へ寄せる */
+/* 上側のページ送り(計画Issue #318)。切替の行の左の空きいっぱいに広げ、範囲とページ番号を空きの中央に置く */
 .journal-screen__view-pager {
-  margin-right: auto;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .journal-screen__view-pager .list-pager {
   padding: 0;
   border: 0;
-  justify-content: flex-start;
+  justify-content: center;
+  gap: 6px 28px;
 }
 
 .journal-screen__reset-columns {
