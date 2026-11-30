@@ -61,6 +61,8 @@ function Harness(props: {
   bookkeeperId?: number | null
   allowBlankAmounts?: boolean
   onRequestCreateProject?: (apply: (id: number) => void) => void
+  onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void
+  onRequestCreateCounterparty?: (apply: (id: number) => void) => void
   onCreateBatch?: JournalLinesEditorProps['onCreateBatch']
   onLinesChange?: (lines: JournalEditorLine[]) => void
 }) {
@@ -77,6 +79,8 @@ function Harness(props: {
       readOnlyLines={props.readOnlyLines}
       allowBlankAmounts={props.allowBlankAmounts}
       onRequestCreateProject={props.onRequestCreateProject}
+      onRequestCreateAccount={props.onRequestCreateAccount}
+      onRequestCreateCounterparty={props.onRequestCreateCounterparty}
       onCreateBatch={props.onCreateBatch}
     />
   )
@@ -263,3 +267,66 @@ describe('JournalLinesEditor: 金額の空欄を許すモード(allowBlankAmount
     expect(within(screen.getByRole('group', { name: '借方' })).queryByText('空欄(起票時に入力)')).toBeNull()
   })
 })
+
+/**
+ * 科目・プロジェクト・取引先をその場で新規追加したとき、行のほかの欄(取引先・プロジェクト・世帯メンバーなど)が外れない(計画Issue #325)。
+ * 追加ダイアログは作成が終わったとき、作成した項目のidと(科目なら)科目そのものを apply に渡す。科目は作成した直後で、行編集が持つ
+ * 科目の一覧にはまだなく、渡された科目で取引先を保てるか判定する。
+ */
+describe('JournalLinesEditor: 新規追加で作った項目を選んだとき、ほかの欄を保つ(計画Issue #325)', () => {
+  const filled = (): JournalEditorLine[] => [
+    { key: 1, line: { accountId: 1, side: 'debit', amountInput: '1200', projectId: 5, householdMemberId: 1, counterpartyId: 9 } },
+    line(2, 'credit', 2, '1200'),
+  ]
+  const lastDebit = (onLinesChange: ReturnType<typeof vi.fn>) =>
+    (onLinesChange.mock.calls.at(-1)![0] as JournalEditorLine[]).find((l) => l.line.side === 'debit')!.line
+  const openCreate = (column: string, name: string) => {
+    fireEvent.click(within(screen.getByRole('group', { name: column })).getByRole('button', { name: new RegExp(`^${name}`) }))
+    fireEvent.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: /新規追加/ }))
+  }
+
+  it('科目を新規追加したとき、取引先とプロジェクトと世帯メンバーが外れない(費用の科目)', () => {
+    const onRequestCreateAccount = vi.fn()
+    const onLinesChange = vi.fn()
+    render(<Harness initial={filled()} onRequestCreateAccount={onRequestCreateAccount} onLinesChange={onLinesChange} />)
+
+    openCreate('借方', '科目')
+    onRequestCreateAccount.mock.calls[0][0](10, account(10, '外食費', 'expense'))
+
+    expect(lastDebit(onLinesChange)).toMatchObject({ accountId: 10, counterpartyId: 9, projectId: 5, householdMemberId: 1 })
+  })
+
+  it('科目を新規追加したとき、作った科目が資産なら取引先は外れる(対象外の科目のため)', () => {
+    const onRequestCreateAccount = vi.fn()
+    const onLinesChange = vi.fn()
+    render(<Harness initial={filled()} onRequestCreateAccount={onRequestCreateAccount} onLinesChange={onLinesChange} />)
+
+    openCreate('借方', '科目')
+    onRequestCreateAccount.mock.calls[0][0](11, account(11, '財布', 'asset'))
+
+    expect(lastDebit(onLinesChange)).toMatchObject({ accountId: 11, counterpartyId: null, projectId: 5 })
+  })
+
+  it('プロジェクトを新規追加したとき、科目・取引先・世帯メンバーは変わらない', () => {
+    const onRequestCreateProject = vi.fn()
+    const onLinesChange = vi.fn()
+    render(<Harness initial={filled()} onRequestCreateProject={onRequestCreateProject} onLinesChange={onLinesChange} />)
+
+    openCreate('借方', 'プロジェクト')
+    onRequestCreateProject.mock.calls[0][0](30)
+
+    expect(lastDebit(onLinesChange)).toMatchObject({ accountId: 1, counterpartyId: 9, projectId: 30, householdMemberId: 1 })
+  })
+
+  it('取引先を新規追加したとき、科目・プロジェクト・世帯メンバーは変わらない', () => {
+    const onRequestCreateCounterparty = vi.fn()
+    const onLinesChange = vi.fn()
+    render(<Harness initial={filled()} onRequestCreateCounterparty={onRequestCreateCounterparty} onLinesChange={onLinesChange} />)
+
+    openCreate('借方', '取引先')
+    onRequestCreateCounterparty.mock.calls[0][0](40)
+
+    expect(lastDebit(onLinesChange)).toMatchObject({ accountId: 1, counterpartyId: 40, projectId: 5, householdMemberId: 1 })
+  })
+})
+

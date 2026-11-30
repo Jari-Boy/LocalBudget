@@ -1,3 +1,4 @@
+import type { Account } from '../../domain/account/Account'
 import { useMemo, useState } from 'react'
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
@@ -20,7 +21,7 @@ export interface CreateRuleFromEntryDialogProps {
   onCreateBatch?: (name: string) => Promise<SettlementBatch>
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
   onRequestCreateProject?: (apply: (id: number) => void) => void
-  onRequestCreateAccount?: (apply: (id: number) => void) => void
+  onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void
 }
 
 /**

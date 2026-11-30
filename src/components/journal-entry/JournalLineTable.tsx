@@ -1,3 +1,4 @@
+import type { Account } from '../../domain/account/Account'
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { FloatingTableHeader } from '../common/sticky/FloatingTableHeader'
 import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
@@ -54,7 +55,7 @@ export interface JournalLineTableEditing {
   /** 渡すと、プロジェクトの選択ツリーに「+ 新規追加」を出す */
   onRequestCreateProject?: (apply: (id: number) => void) => void
   /** 渡すと、科目の選択ツリーに「+ 新規追加」を出す */
-  onRequestCreateAccount?: (apply: (id: number) => void) => void
+  onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void
   /** 渡すと、精算バッチの選択欄に「+ 新しいバッチ」を出す(計画Issue #269) */
   onCreateBatch?: (name: string) => Promise<SettlementBatch>
 }
@@ -371,9 +372,9 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     if (editing !== undefined) update({ lines: editing.value.lines.filter((l) => l.key !== key) })
   }
 
-  const changeAccount = (key: number, accountId: number | null) =>
+  const changeAccount = (key: number, accountId: number | null, createdAccount?: Account) =>
     updateLine(key, (line) =>
-      applyAccountChange({ line, accountId, accountById, bookkeeperId: editing?.value.householdMemberId ?? null }),
+      applyAccountChange({ line, accountId, accountById, bookkeeperId: editing?.value.householdMemberId ?? null, createdAccount }),
     )
 
   const editSideCells = (item: (JournalEditorLine & { side: JournalLineSide | null }) | null, side: JournalLineSide, sideCount: number): ReactNode[] => {
@@ -403,7 +404,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         onCreate={
           editing.onRequestCreateAccount === undefined
             ? undefined
-            : () => editing.onRequestCreateAccount?.((id) => changeAccount(key, id))
+            : () => editing.onRequestCreateAccount?.((id, created) => changeAccount(key, id, created))
         }
       />,
       // 取引先(費用・収益の科目)と精算バッチ(システム管理の立替金・未払金)は、どちらか一方しか持てないため1つのセルに出す
