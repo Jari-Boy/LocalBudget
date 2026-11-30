@@ -49,6 +49,13 @@ describe('BulkBarFrame', () => {
     expect(within(bar).getByRole('button', { name: '3行に適用' })).toBeInTheDocument()
   })
 
+  it('clearAll を渡すと、解除ボタンの名前が「選択をすべて解除」になり、通常の解除と見分けられる(計画Issue #318)', () => {
+    renderFrame({ clearAll: true })
+    const button = screen.getByRole('button', { name: '選択をすべて解除' })
+    expect(button).toHaveClass('bulk-bar__button--warn')
+    expect(screen.queryByRole('button', { name: '選択を解除' })).not.toBeInTheDocument()
+  })
+
   it('選択を解除・適用のボタンが、それぞれ呼び出し側の関数を呼ぶ', () => {
     const props = renderFrame()
     fireEvent.click(screen.getByRole('button', { name: '選択を解除' }))

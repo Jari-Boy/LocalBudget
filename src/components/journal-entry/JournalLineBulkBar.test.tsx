@@ -90,6 +90,8 @@ const sel = (e: JournalEntry, lineId: number): BulkSelectedLine => ({ entry: e, 
 
 interface HarnessProps {
   selected: BulkSelectedLine[]
+  /** 選択のうち、表示中のページの外にある行の数(計画Issue #318) */
+  otherPageCount?: number
   initialPick?: BulkPick
   initialConfirming?: boolean
   busy?: boolean
@@ -104,12 +106,13 @@ interface HarnessProps {
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
 }
 
-function Harness({ selected, initialPick = EMPTY_BULK_PICK, initialConfirming = false, busy = false, onApply, onClearSelection, onAskConfirm, onCancelConfirm, onPick, masterOverride, onRequestCreateAccount, onRequestCreateProject, onRequestCreateCounterparty }: HarnessProps) {
+function Harness({ selected, otherPageCount, initialPick = EMPTY_BULK_PICK, initialConfirming = false, busy = false, onApply, onClearSelection, onAskConfirm, onCancelConfirm, onPick, masterOverride, onRequestCreateAccount, onRequestCreateProject, onRequestCreateCounterparty }: HarnessProps) {
   const [pick, setPick] = useState(initialPick)
   const [confirming, setConfirming] = useState(initialConfirming)
   return (
     <JournalLineBulkBar
       selected={selected}
+      otherPageCount={otherPageCount}
       pick={pick}
       onPickChange={(next) => {
         setPick(next)
@@ -190,6 +193,17 @@ describe('JournalLineBulkBar: 2段構成(計画Issue #280)', () => {
     expect(fieldOf('プロジェクト').querySelector('.bulk-bar__why')).not.toBeNull()
   })
 
+  it('確認画面に、他のページの行の数を注記する。他のページの選択が無いときは注記しない(計画Issue #318)', () => {
+    const pick = { ...EMPTY_BULK_PICK, project: { kind: 'set' as const, value: 30 } }
+    const { unmount } = render(<Harness selected={[sel(e1, 11), sel(e2, 21)]} otherPageCount={1} initialPick={pick} initialConfirming />)
+    expect(confirmDialog()).toHaveTextContent('2行(2件の仕訳)を更新します。')
+    expect(confirmDialog()).toHaveTextContent('うち1行は、いま表示していない他のページの行です。')
+    unmount()
+
+    render(<Harness selected={[sel(e1, 11)]} otherPageCount={0} initialPick={pick} initialConfirming />)
+    expect(confirmDialog()).not.toHaveTextContent('他のページ')
+  })
+
   it('確認はバーの中ではなくダイアログで出る(バーの高さが増えない)', () => {
     render(<Harness selected={[sel(e1, 11)]} initialPick={{ ...EMPTY_BULK_PICK, project: { kind: 'set', value: 30 } }} initialConfirming />)
     expect(within(screen.getByRole('region', { name: '一括編集' })).queryByText(/元に戻せません/)).not.toBeInTheDocument()
@@ -198,12 +212,21 @@ describe('JournalLineBulkBar: 2段構成(計画Issue #280)', () => {
 })
 
 describe('JournalLineBulkBar', () => {
-  it('選択件数(行・借方の行・貸方の行・仕訳の件数)を表示し、「選択を解除」で onClearSelection が呼ばれる', () => {
+  it('選択件数(行・借方の行・貸方の行・仕訳の件数)を表示し、「選択をすべて解除」で onClearSelection が呼ばれる', () => {
     const onClearSelection = vi.fn()
     renderBar(<Harness selected={[sel(e1, 11), sel(e1, 12), sel(e2, 21)]} onClearSelection={onClearSelection} />)
     expect(screen.getByText('3行を選択中(借方 2行・貸方 1行、2件の仕訳)')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '選択を解除' }))
+    fireEvent.click(screen.getByRole('button', { name: '選択をすべて解除' }))
     expect(onClearSelection).toHaveBeenCalledTimes(1)
+  })
+
+  it('他のページの選択があるときは、「N行を選択中(うち他のページM行)」と出し、無いときは出さない(計画Issue #318)', () => {
+    const { unmount } = render(<Harness selected={[sel(e1, 11), sel(e1, 12), sel(e2, 21)]} otherPageCount={2} />)
+    expect(screen.getByRole('region', { name: '一括編集' })).toHaveTextContent('3行を選択中(うち他のページ2行)(借方 2行・貸方 1行、2件の仕訳)')
+    unmount()
+
+    render(<Harness selected={[sel(e1, 11)]} otherPageCount={0} />)
+    expect(screen.getByRole('region', { name: '一括編集' })).not.toHaveTextContent('他のページ')
   })
 
   it('初期はすべて「変更しない」で、適用は押せない。変える項目を選ぶよう促す', () => {

@@ -398,3 +398,17 @@
   height: 18px;
   accent-color: var(--color-accent);
 }
+
+/*
+ * 一覧・明細行単位の表の上下に置くページ送り(計画Issue #318)。表の枠とは別の箱にして、上下に1つずつ置く。
+ * 固定はせず、一覧と一緒にスクロールで流れる。ページ送りの部品(ListPager)が持つ罫線は、箱の枠に任せるため消す。
+ */
+.journal-screen__pager {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.journal-screen__pager .list-pager {
+  border: 0;
+}

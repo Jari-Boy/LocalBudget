@@ -119,6 +119,13 @@
   cursor: pointer;
 }
 
+.bulk-bar__button--warn {
+  border-color: var(--color-warning-line);
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  font-weight: 600;
+}
+
 .bulk-bar__button--primary {
   border-color: var(--color-accent);
   background: var(--color-accent);
@@ -140,4 +147,10 @@
   .bulk-bar__fields--6 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* 概要の中の「(うち他のページN行)」(仕訳一覧、計画Issue #318)。見えない行に一括編集がかかる事故を防ぐため、色で目立たせる */
+.bulk-bar__other {
+  color: var(--color-warning-text);
+  font-weight: 700;
 }
