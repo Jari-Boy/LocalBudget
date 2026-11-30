@@ -7,9 +7,7 @@
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import i18n from '../../../infrastructure/i18n/i18n'
 import { ListPager, type ListPagerProps } from './ListPager'
 
 afterEach(cleanup)
@@ -17,9 +15,7 @@ afterEach(cleanup)
 function renderPager(total: number, page: number, extra: Partial<ListPagerProps> = {}) {
   const onPage = vi.fn()
   render(
-    <I18nextProvider i18n={i18n}>
-      <ListPager total={total} page={page} pageSize={50} onPage={onPage} {...extra} />
-    </I18nextProvider>,
+    <ListPager total={total} page={page} pageSize={50} onPage={onPage} {...extra} />,
   )
   return { onPage }
 }
