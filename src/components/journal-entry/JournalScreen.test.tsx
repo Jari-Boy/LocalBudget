@@ -1471,15 +1471,17 @@ describe('JournalScreen(明細行単位)', () => {
       expect(detail()).toBeInTheDocument()
     })
 
-    it('明細行単位のときだけ「列幅を初期値に戻す」が表示方式の切替の左隣に出て、列幅を変えると押せる', async () => {
+    it('明細行単位のときだけ「列幅を初期値に戻す」が表の見出しの左上(日付の列の上)に出て、列幅を変えると押せる', async () => {
       setup()
       await ready()
       expect(screen.queryByRole('button', { name: '列幅を初期値に戻す' })).not.toBeInTheDocument()
       switchTo('明細行単位')
       const reset = screen.getByRole('button', { name: '列幅を初期値に戻す' })
       expect(reset).toBeDisabled()
-      expect(reset.compareDocumentPosition(viewToggle()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(reset.parentElement).toBe(viewToggle().parentElement)
+      // 表のすぐ上の、左寄せの行に置く(ページ送りの行とは別)
+      expect(reset.parentElement).toHaveClass('journal-screen__reset-row')
+      expect(reset.parentElement!.nextElementSibling).toContainElement(lineTable())
+      expect(reset.closest('.journal-screen__view-bar')).toBeNull()
       fireEvent.keyDown(within(lineTable()).getByRole('separator', { name: '日付の列幅' }), { key: 'ArrowRight' })
       expect(reset).toBeEnabled()
       fireEvent.click(reset)
@@ -2360,27 +2362,35 @@ describe('JournalScreen: 仕訳一覧のページ送り(計画Issue #253・#318)
     expect(pager('bottom').getByText(`1–${PAGE} / ${PAGE + 50}件`)).toBeInTheDocument()
   })
 
-  it('仕訳単位では、ページ送りを枠つきの箱にして、上は表示方式の切替と同じ行(タブの直下)の左に、下は一覧の下に置く', async () => {
+  it('表示方式(仕訳単位・明細行単位)の切替は、タブの行の右端、絞り込みボタンの左に置く', async () => {
     setup({ entries: makeManyEntries(PAGE + 50) })
     await screen.findByText('仕訳1')
-    const top = screen.getByRole('navigation', { name: 'ページ送り(表の上)' })
-    const bottom = screen.getByRole('navigation', { name: 'ページ送り(表の下)' })
-    expect(top.parentElement).toHaveClass('journal-screen__pager')
-    expect(bottom.parentElement).toHaveClass('journal-screen__pager')
-    // 上側は、表示方式の切替と同じ行の左に置く(タブの直下。計画Issue #318)
-    expect(top.closest('.journal-screen__view-bar')).toBe(screen.getByRole('group', { name: '表示方式' }).closest('.journal-screen__view-bar'))
-    expect(bottom.closest('.journal-screen__view-bar')).toBeNull()
+    const toggle = screen.getByRole('group', { name: '表示方式' })
+    const filterButton = screen.getByRole('button', { name: /^絞り込みを(開く|閉じる)/ })
+    const tabbar = toggle.closest('.journal-screen__tabbar')
+    expect(tabbar).not.toBeNull()
+    expect(tabbar).toContainElement(filterButton)
+    // 切替が絞り込みボタンの直前に並ぶ
+    expect(toggle.nextElementSibling).toBe(filterButton)
   })
 
-  it('明細行単位では、ページ送りを表の枠の中の上辺と下辺に置く(割勘・明細取込の画面と同じ)', async () => {
-    localStorage.setItem('localbudget:journal-view-mode', 'line')
+  it('ページ送りは、仕訳単位でも明細行単位でも、上はタブの直下の行(全幅)、下は一覧・表の下に、枠つきの箱で置く', async () => {
     setup({ entries: makeManyEntries(LINE_PAGE + 50) })
     await screen.findByText('仕訳1')
-    const frame = screen.getByRole('table', { name: '仕訳の明細行' }).closest('.journal-line-table')
-    expect(frame).not.toBeNull()
-    expect(frame).toContainElement(screen.getByRole('navigation', { name: 'ページ送り(表の上)' }))
-    expect(frame).toContainElement(screen.getByRole('navigation', { name: 'ページ送り(表の下)' }))
-    expect(screen.getByRole('navigation', { name: 'ページ送り(表の上)' }).closest('.journal-screen__pager')).toBeNull()
+    const check = () => {
+      const top = screen.getByRole('navigation', { name: 'ページ送り(表の上)' })
+      const bottom = screen.getByRole('navigation', { name: 'ページ送り(表の下)' })
+      expect(top.parentElement).toHaveClass('journal-screen__pager')
+      expect(bottom.parentElement).toHaveClass('journal-screen__pager')
+      expect(top.closest('.journal-screen__view-bar')).not.toBeNull()
+      expect(bottom.closest('.journal-screen__view-bar')).toBeNull()
+      // 表の枠(明細行単位)の中には置かない
+      expect(top.closest('.journal-line-table')).toBeNull()
+      expect(bottom.closest('.journal-line-table')).toBeNull()
+    }
+    check()
+    fireEvent.click(within(screen.getByRole('group', { name: '表示方式' })).getByRole('button', { name: '明細行単位' }))
+    check()
   })
 
   it('「さらにN件表示」は出さない', async () => {

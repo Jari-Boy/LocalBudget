@@ -128,22 +128,22 @@
   color: var(--color-text-muted);
 }
 
-/* 仕訳一覧タブの表示方式の切替(計画Issue #182) */
-/* 表示方式の切替と、その左隣の「列幅を初期値に戻す」(明細行単位のときだけ) */
+/* タブの下の行: 上側のページ送り(全幅の枠つきの箱、計画Issue #318) */
 .journal-screen__view-bar {
   display: flex;
   align-items: center;
   align-self: stretch;
-  justify-content: flex-end;
   gap: 8px;
-  /* タブの行(下に8pxの余白がある固定領域)との間を、画面の行間(16px)ではなく8pxにする(計画Issue #318) */
-  margin-top: -16px;
+  /*
+   * 前後の隙間を、画面の行間(16px)ではなく、上(タブの行)は12px、下(一覧・表)は8pxにする(計画Issue #318)。
+   * 固定したタブの領域は下に8pxの余白を自分で持つので、上はあと4px(12 - 8)、行間の16pxから引いて合わせる
+   */
+  margin-top: -12px;
+  margin-bottom: -8px;
 }
 
-/* 仕訳単位の上側のページ送り(枠つきの箱)。切替の行の左に置き、切替は右に寄せる */
 .journal-screen__view-bar > .journal-screen__pager {
-  margin-right: auto;
-  max-width: 100%;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -164,8 +164,13 @@
   cursor: not-allowed;
 }
 
+/*
+ * 表示方式(仕訳単位・明細行単位)の切替。タブの行の右端、絞り込みボタンの左に置く(計画Issue #318)。
+ * 見た目は従来のまま(つながったボタン・緑の枠・選択中は緑ベタ)で、高さだけ低くする(36px → 30px)
+ */
 .journal-screen__view-toggle {
   display: flex;
+  flex: 0 0 auto;
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -174,7 +179,7 @@
 .journal-screen__view-toggle-button {
   font: inherit;
   font-size: var(--font-size-sm);
-  min-height: 36px;
+  min-height: var(--control-height-sm);
   padding: 0 16px;
   border: 0;
   background: var(--color-surface);
@@ -186,6 +191,12 @@
 .journal-screen__view-toggle-button[aria-pressed='true'] {
   background: var(--color-accent);
   color: #ffffff;
+}
+
+/* 「列幅を初期値に戻す」の行。表のすぐ上の左端(日付の列の上)に置く(明細行単位のときだけ) */
+.journal-screen__reset-row {
+  display: flex;
+  justify-content: flex-start;
 }
 
 /* 明細行単位: 一覧が画面幅いっぱいになる(詳細パネルは出さない) */

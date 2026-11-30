@@ -1039,12 +1039,8 @@ export function JournalScreen(props: JournalScreenProps) {
   /** 一括編集の選択と、変える項目の選択・確認をすべて解く(タブ・表示方式の切替、インライン編集の開始のとき) */
   /**
    * ページ送り(計画Issue #318)。固定せず、一覧と一緒にスクロールで流れる。件数が0のときは出さない。
-   * 仕訳単位は一覧の上と下に枠つきの箱(pagerBox)で置き、明細行単位は割勘・明細取込と同じく表の枠の中の上辺と下辺に置く(lineViewPager)
+   * 仕訳単位・明細行単位とも、枠つきの箱で、上はタブの直下の行(全幅)、下は一覧・表の下に置く
    */
-  const lineViewPager = (position: 'top' | 'bottom') =>
-    matchedEntries.length === 0 ? undefined : (
-      <ListPager position={position} total={matchedEntries.length} page={listPage.page} pageSize={pageSize} onPage={goToPage} />
-    )
   const pagerBox = (position: 'top' | 'bottom') =>
     matchedEntries.length === 0 ? null : (
       <div className="journal-screen__pager">
@@ -1426,6 +1422,26 @@ export function JournalScreen(props: JournalScreenProps) {
           ))}
         </div>
         {tab === 'list' && (
+          <div role="group" aria-label="表示方式" className="journal-screen__view-toggle">
+            {(
+              [
+                ['entry', '仕訳単位'],
+                ['line', '明細行単位'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={(lineView ? 'line' : 'entry') === mode}
+                className="journal-screen__view-toggle-button"
+                onClick={() => changeViewMode(mode)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {tab === 'list' && (
           <FilterToggleButton
             open={filterOpen}
             activeCount={countActiveConditions(filter)}
@@ -1451,31 +1467,8 @@ export function JournalScreen(props: JournalScreenProps) {
 
       {tab === 'list' && (
         <div className="journal-screen__view-bar">
-          {/* 仕訳単位の上側のページ送り。タブの直下の、表示方式の切替と同じ行の左に置く(計画Issue #318)。固定せず、スクロールで流れる */}
-          {!lineView && pagerBox('top')}
-          {lineView && (
-            <button type="button" className="journal-screen__reset-columns" disabled={lineColumns.isDefault} onClick={lineColumns.resetAll}>
-              列幅を初期値に戻す
-            </button>
-          )}
-        <div role="group" aria-label="表示方式" className="journal-screen__view-toggle">
-          {(
-            [
-              ['entry', '仕訳単位'],
-              ['line', '明細行単位'],
-            ] as const
-          ).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={(lineView ? 'line' : 'entry') === mode}
-              className="journal-screen__view-toggle-button"
-              onClick={() => changeViewMode(mode)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+          {/* 上側のページ送り。タブの直下の行の全幅に置く(表示方式の切替はタブの行へ移した、計画Issue #318)。固定せず、スクロールで流れる */}
+          {pagerBox('top')}
         </div>
       )}
 
@@ -1567,10 +1560,14 @@ export function JournalScreen(props: JournalScreenProps) {
                   />
                 </div>
               )}
+              {/* 表の見出しの左上(日付の列の上)。ページ送りの行とは別に、表のすぐ上へ置く(計画Issue #318) */}
+              <div className="journal-screen__reset-row">
+                <button type="button" className="journal-screen__reset-columns" disabled={lineColumns.isDefault} onClick={lineColumns.resetAll}>
+                  列幅を初期値に戻す
+                </button>
+              </div>
               <JournalLineTable
                 scrollRegionRef={setLineRegion}
-                pagerTop={lineViewPager('top')}
-                pagerBottom={lineViewPager('bottom')}
                 columns={lineColumns}
                 sort={{
                   current: lineSort,
@@ -1590,6 +1587,7 @@ export function JournalScreen(props: JournalScreenProps) {
                   onToggleEntry: toggleBulkEntry,
                 }}
               />
+              {pagerBox('bottom')}
             </>
           ) : (
           <>

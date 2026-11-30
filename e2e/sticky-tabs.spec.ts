@@ -82,6 +82,37 @@ test.describe('各画面のタブ・絞り込み欄の上部固定', () => {
     expect(box.y + box.height).toBeLessThanOrEqual(721)
   })
 
+  test('仕訳一覧: ページ送りの箱は、タブの行の下線から12px下、その下の一覧から8px上に置く(計画Issue #318)', async ({ page }) => {
+    await open(page)
+    await page.evaluate(async () => {
+      const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
+      const client = await createDbClient()
+      const expense = await client.account.create({ category: 'expense', name: 'ランチ代', isReconcilable: null })
+      const cash = await client.account.create({ category: 'asset', name: '現金', isReconcilable: false })
+      const [member] = await client.householdMember.findAll()
+      await client.journalEntry.create({
+        entryDate: '2026-10-05',
+        memo: '明細01',
+        householdMemberId: member.id,
+        lines: [
+          { householdMemberId: member.id, accountId: expense.id, side: 'debit', amount: 100 },
+          { householdMemberId: member.id, accountId: cash.id, side: 'credit', amount: 100 },
+        ],
+      })
+      await client.autoSave.flush()
+    })
+    await page.reload()
+    await page.getByRole('link', { name: '仕訳', exact: true }).click()
+    const pager = page.getByRole('navigation', { name: 'ページ送り(表の上)' })
+    await expect(pager).toBeVisible()
+
+    const tabbar = (await page.locator('.journal-screen__tabbar').boundingBox())!
+    const box = (await pager.locator('xpath=..').boundingBox())!
+    const list = (await page.locator('.journal-screen__list').boundingBox())!
+    expect(Math.round(box.y - (tabbar.y + tabbar.height))).toBe(12)
+    expect(Math.round(list.y - (box.y + box.height))).toBe(8)
+  })
+
   test('仕訳一覧: 右の詳細パネルは、固定したタブの行に覆われず、その下に追従する', async ({ page }) => {
     await open(page)
     await page.evaluate(async () => {
