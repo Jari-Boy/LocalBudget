@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-11-30
 
+* **Creation**: [decisions/2026-11-30-05.md](./decisions/2026-11-30-05.md) を追加した(計画Issue #275、精算バッチのグループ化。スキーマv14)。[domain/settlement.md](./domain/settlement.md)・[schema/settlement_batches.sql](./schema/settlement_batches.sql)・[guides/schema-migration.md](./guides/schema-migration.md) に反映した。
 * **Creation**: [decisions/2026-11-30-04.md](./decisions/2026-11-30-04.md) を追加した(計画Issue #319、定期仕訳ルールの科目選択欄から初期残高・残高調整を除く)。
 * **Creation**: [decisions/2026-11-30-03.md](./decisions/2026-11-30-03.md) を追加した(計画Issue #315、科目・プロジェクト・取引先の統合で統合元を削除可能にする。プロジェクトの統合を新設)。
 * **Creation**: [decisions/2026-11-30-02.md](./decisions/2026-11-30-02.md) を追加した(計画Issue #318、「さらにN件表示」のページ番号式への置き換えと一括編集の選択の全ページ保持)。2026-11-22-01・2026-11-12-07・2026-11-23-02・2026-11-22-04 を一部置き換える。

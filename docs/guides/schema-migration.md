@@ -26,7 +26,7 @@ tags: [guide, schema]
 
 デプロイの仕組みが無いため、凍結は手作業とする。**初回の本番デプロイの直前に、次の手順を必ず行う**(忘れると、以後の差分の書き忘れをCIが検出できない)。
 
-1. `main` が最新で、`npx vitest run` が通ることと、`LATEST_SCHEMA_VERSION` が凍結するバージョンであることを確認する(v2〜v13の差分を足したため、現在は13。1から始めたい場合は、v2〜v13の差分の扱いを先に決める)。
+1. `main` が最新で、`npx vitest run` が通ることと、`LATEST_SCHEMA_VERSION` が凍結するバージョンであることを確認する(v2〜v14の差分を足したため、現在は14。1から始めたい場合は、v2〜v14の差分の扱いを先に決める)。
 2. `npm run schema:freeze` を実行する。`src/infrastructure/db/schemaFixtures/v{N}.sql`(N = `LATEST_SCHEMA_VERSION`。スキーマと、起動時の初期投入データ)が作られる。凍結済みのバージョンのファイルは上書きしない(公開済みスキーマの記録は不変)。
 3. 生成された `v{N}.sql` を確認してコミットする。
 4. 次の「凍結時の後片付け」を行う。
@@ -73,7 +73,7 @@ SQLiteは、これらを `ALTER TABLE` で変えられない。**テーブルを
 
 記録(表の形を変えないデータ変換): v3・v4・v7はキーワードと取込済みの摘要の標準化、v10(計画Issue #279)は`keyword_rules.pattern`を「かな+空白+分離した濁点・半濁点」を1文字にまとめる規則で再正規化(重なりのまとめ方はv3・v4・v7と同じ)、v11(同)は取込済み(`source_type = 'external_import'`)の`journal_entries.memo`の同じ形を整える。突合用の`external_transaction_refs.description`と`external_id`は変えない。規則は凍結された差分の中に写して持つ。
 
-記録(列の追加): v12(計画Issue #289)は`external_transaction_refs.financial_institution_name`(TEXT、NULL許容)を追加する。取込時の金融機関名のスナップショットで、既存データはNULLのまま(画面では「外部明細」と表示)。v13(計画Issue #316)は、ユーザーによるequity科目の新設を禁止していたトリガー`prevent_user_created_equity_account`を`DROP TRIGGER`で取り除く(表の形・データは変えない)。
+記録(列の追加): v12(計画Issue #289)は`external_transaction_refs.financial_institution_name`(TEXT、NULL許容)を追加する。取込時の金融機関名のスナップショットで、既存データはNULLのまま(画面では「外部明細」と表示)。v13(計画Issue #316)は、ユーザーによるequity科目の新設を禁止していたトリガー`prevent_user_created_equity_account`を`DROP TRIGGER`で取り除く(表の形・データは変えない)。v14(計画Issue #275)は、精算バッチのグループの表`settlement_batch_groups`(入れ子可、同じ親の下で有効な名前の重複禁止、子や中身があるグループの削除を拒むトリガー付き)を足し、`settlement_batches`に`settlement_batch_group_id`(NULL=未分類)と`sort_order`(既定0)の列を足す(`migrationV14SettlementBatchGroups.ts`)。データの変換はせず、既存のバッチは未分類・並び順0のままになる。
 
 ## 5. 補足
 
