@@ -262,7 +262,7 @@ interface StorageAdapter {
 - **付けるヘッダー（全ページ）**: CSP・`X-Content-Type-Options: nosniff`・`X-Frame-Options: DENY`・`Referrer-Policy: no-referrer`・`Strict-Transport-Security: max-age=31536000`・`Cross-Origin-Opener-Policy: same-origin`・`Permissions-Policy`（camera・microphone・geolocation・payment・usb・serial・bluetoothを閉じる）。CORP・COEPは不要な破損リスクがあるので付けない。
 - **HSTS**: `max-age`（1年）のみ。`includeSubDomains`・`preload`は、独自ドメイン確定前は取り消しにくいので付けない。
 - **キャッシュ方針**: `/assets/*`は`public, max-age=31536000, immutable`。`/`・`/index.html`・`/sw.js`・`/manifest.webmanifest`は`no-cache`（7章。PWAの更新を妨げないため）。
-- **本番ビルドのアセット**: `build.assetsInlineLimit: 0`。小さいアセット（日本語フォントのサブセット64件）が`data:`でインライン化されると、`data:`を許さないCSPでブロックされるため、CSPを緩めずファイルとして出す（`docs/guides/knowledge.md`）。
+- **本番ビルドのアセット**: `build.assetsInlineLimit: 0`。小さいアセット（日本語フォントのサブセット64件）が`data:`でインライン化されると、`data:`を許さないCSPでブロックされるため、CSPを緩めずファイルとして出す。woff2は`globPatterns`の対象でprecacheされるが、旧形式のwoffは対象外（`docs/guides/knowledge.md`）。
 - **検証**: `e2e/csp.spec.ts`（新方式に改訂）と`e2e/security-headers.pwa.spec.ts`（`dist/_headers`・`dist/index.html`の内容と、`/*`のヘッダーを全応答に付けて起動してもCSP違反なくDB（sql.js・Worker）が起動すること）。デプロイ後は`npm run check:headers -- <URL>`（`scripts/check-headers.mjs`）で公開URLの応答ヘッダーを検査する（ネットワークに接続するためCIには含めない）。Cloudflare Pages上の実際の配信は未確認で、デプロイ後に確認する。手順は`docs/guides/deploy-cloudflare-pages.md`。
 
 ## 12. 起票方式（外部明細取込・マニュアル起票）

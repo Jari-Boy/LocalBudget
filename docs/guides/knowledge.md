@@ -245,5 +245,5 @@ Issue #187(`e2e/journal-entry.spec.ts`の「ランチ代」の`UNIQUE constraint
 
 ## 本番ビルドでは小さいアセットがdata:にインライン化され、CSPで落ちる(開発サーバーでは再現しない)ため、`assetsInlineLimit: 0`にしている(計画Issue #334)
 
-**内容**: Viteは、本番ビルドで小さいアセット(既定は4KiB未満)を`data:`のURLとしてCSSにインライン化する。日本語フォントのサブセットのうち小さい64件が`data:font/woff(2);base64`になっていたが、CSP(`default-src 'self'`)は`data:`を許さないので、ブロックされて一部の文字が代替フォントで表示されていた。開発サーバーではアセットがインライン化されないため再現せず、CSPのヘッダーを付けて本番ビルドを実ブラウザで起動する検証(`e2e/security-headers.pwa.spec.ts`)で初めて検出された。対処は、CSPを`data:`へ緩めず、`vite.config.ts`の`build.assetsInlineLimit: 0`でファイルとして出すこと。Service Workerがprecacheするので、読み込みの回数は実質増えない。CSPに関わる変更は、開発サーバーだけで確かめず、本番ビルド(dist)で確かめる。
+**内容**: Viteは、本番ビルドで小さいアセット(既定は4KiB未満)を`data:`のURLとしてCSSにインライン化する。日本語フォントのサブセットのうち小さい64件が`data:font/woff(2);base64`になっていたが、CSP(`default-src 'self'`)は`data:`を許さないので、ブロックされて一部の文字が代替フォントで表示されていた。開発サーバーではアセットがインライン化されないため再現せず、CSPのヘッダーを付けて本番ビルドを実ブラウザで起動する検証(`e2e/security-headers.pwa.spec.ts`)で初めて検出された。対処は、CSPを`data:`へ緩めず、`vite.config.ts`の`build.assetsInlineLimit: 0`でファイルとして出すこと。ファイルになったアセットのうちwoff2は`globPatterns`の対象でService Workerがprecacheするが、旧形式のwoffは対象外(現行のブラウザはwoff2を使うので実害は小さい)。CSPに関わる変更は、開発サーバーだけで確かめず、本番ビルド(dist)で確かめる。
 **参考**: `vite.config.ts`、`e2e/security-headers.pwa.spec.ts`、`docs/decisions/2026-11-30-09.md`、計画Issue #334

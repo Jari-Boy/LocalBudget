@@ -27,7 +27,8 @@ export default defineConfig({
     // 小さいアセットはVite既定でdata:のURLとしてCSSにインライン化されるが、CSP(default-src 'self')が
     // data:を許さないため、本番で日本語フォントの小さいサブセット(64件)がブロックされていた
     // (計画Issue #334で、ヘッダー付きの起動テストが検出)。CSPをdata:へ緩めず、ファイルとして出す。
-    // どれもService Workerがprecacheするので、読み込みの回数は実質増えない。
+    // ファイルになったもののうちwoff2(現行のブラウザが使う形式)はService Workerがprecacheするので、
+    // 読み込みの回数は実質増えない(旧形式のwoffは下のglobPatternsに無く、precacheされない)。
     assetsInlineLimit: 0,
   },
   plugins: [
