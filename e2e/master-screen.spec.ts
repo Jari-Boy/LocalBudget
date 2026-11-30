@@ -100,6 +100,16 @@ test.describe('マスタ画面', () => {
     await expect(page.getByRole('region', { name: 'プロジェクトの編集' })).toBeVisible()
   })
 
+  test('精算バッチタブで、グループと精算バッチを追加できる(計画Issue #275)', async ({ page }) => {
+    await openMasterTab(page, '世帯メンバー')
+
+    await page.getByRole('navigation', { name: '領域内のタブ' }).getByRole('link', { name: '精算バッチ', exact: true }).click()
+    await page.getByRole('button', { name: 'グループを追加' }).click()
+    await expect(page.getByRole('region', { name: 'グループの編集' })).toBeVisible()
+    await page.getByRole('button', { name: '精算バッチを追加' }).click()
+    await expect(page.getByRole('region', { name: '精算バッチの編集' })).toBeVisible()
+  })
+
   test('仕訳画面の定期仕訳タブで、科目を選んでルールを登録でき、一覧に次回の日付が出る(計画Issue #180)', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
