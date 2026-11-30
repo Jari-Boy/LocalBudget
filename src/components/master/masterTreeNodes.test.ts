@@ -15,11 +15,14 @@ import type { JournalTemplate } from '../../domain/journal-template/JournalTempl
 import type { JournalTemplateGroup } from '../../domain/journal-template-group/JournalTemplateGroup'
 import type { Project } from '../../domain/project/Project'
 import type { ProjectGroup } from '../../domain/project-group/ProjectGroup'
+import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import {
   buildAccountTree,
   buildCounterpartyTree,
   buildJournalTemplateTree,
   buildProjectTree,
+  buildSettlementBatchTree,
   groupNodeId,
   leafNodeId,
   parseNodeId,
@@ -294,5 +297,54 @@ describe('buildJournalTemplateTree(計画Issue #201)', () => {
 
     expect(nodes.map((n) => n.id)).toEqual([leafNodeId(1), groupNodeId(1), leafNodeId(2)])
     expect(sortOrders.get(groupNodeId(1))).toBe(5)
+  })
+})
+
+describe('buildSettlementBatchTree(計画Issue #275)', () => {
+  const group: SettlementBatchGroup = { id: 1, name: '2026年', parentGroupId: null, sortOrder: 0, isActive: true, ...stamp }
+  const batch = (overrides: Partial<SettlementBatch> & Pick<SettlementBatch, 'id' | 'name'>): SettlementBatch => ({
+    type: 'expense_splitting',
+    counterpartyId: null,
+    isActive: true,
+    settlementBatchGroupId: null,
+    sortOrder: 0,
+    ...stamp,
+    ...overrides,
+  })
+
+  it('区分は「すべての精算バッチ」の1つだけで、相手と状態を列に出す', () => {
+    const { categories, nodes } = buildSettlementBatchTree({
+      groups: [group],
+      batches: [batch({ id: 2, name: '沖縄旅行', settlementBatchGroupId: 1, counterpartyId: 5 })],
+      counterpartyNameById: new Map([[5, '田中さん']]),
+    })
+
+    expect(categories).toEqual([{ key: 'settlementBatch', name: 'すべての精算バッチ' }])
+    expect(nodes.find((n) => n.id === leafNodeId(2))).toMatchObject({
+      parentId: groupNodeId(1),
+      cells: ['田中さん', '未精算'],
+    })
+  })
+
+  it('世帯メンバー間のバッチ(相手なし)は相手の列が空で、クローズ済みは「精算済み」と出る', () => {
+    const { nodes } = buildSettlementBatchTree({
+      groups: [],
+      batches: [batch({ id: 3, name: '忘年会', isActive: false })],
+      counterpartyNameById: new Map(),
+    })
+
+    expect(nodes.find((n) => n.id === leafNodeId(3))).toMatchObject({ parentId: null, cells: ['', '精算済み'] })
+  })
+
+  it('グループは列が空で、グループと項目を並び順で混在させて並べる', () => {
+    const { nodes, sortOrders } = buildSettlementBatchTree({
+      groups: [{ ...group, sortOrder: 1 }],
+      batches: [batch({ id: 2, name: 'A', sortOrder: 0 })],
+      counterpartyNameById: new Map(),
+    })
+
+    expect(nodes.map((n) => n.id)).toEqual([leafNodeId(2), groupNodeId(1)])
+    expect(nodes.find((n) => n.id === groupNodeId(1))?.cells).toEqual(['', ''])
+    expect(sortOrders.get(groupNodeId(1))).toBe(1)
   })
 })

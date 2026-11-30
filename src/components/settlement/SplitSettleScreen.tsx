@@ -8,6 +8,7 @@ import { useElementHeight } from '../common/sticky/useElementHeight'
 import { SettleTab } from './SettleTab'
 import { SplitHistoryTab } from './SplitHistoryTab'
 import { SplitTab } from './SplitTab'
+import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
 import { deriveSplitSettle, loadSplitSettleData, type SplitSettleData, type SplitSettleRepositories } from './splitSettleData'
 import './SplitSettleScreen.css'
 
@@ -57,7 +58,8 @@ export function SplitSettleScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repositories])
 
-  const derived = useMemo(() => (data === null ? null : deriveSplitSettle(data)), [data])
+  const batchGroups = useSettlementBatchGroups()
+  const derived = useMemo(() => (data === null ? null : deriveSplitSettle(data, batchGroups)), [data, batchGroups])
   // クローズ済みなのに残高があるバッチの数。精算タブの赤丸に出す(計画Issue #249)
   const closedWithBalance = useMemo(
     () =>

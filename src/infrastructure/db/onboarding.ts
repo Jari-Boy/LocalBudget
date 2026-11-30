@@ -96,6 +96,7 @@ const USER_DATA_TABLES = [
   'journal_template_groups',
   'recurring_transaction_rules',
   'settlement_batches',
+  'settlement_batch_groups',
   'account_balance_records',
 ] as const
 

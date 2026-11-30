@@ -21,11 +21,10 @@ export class SqlJsSettlementBatchRepository implements SettlementBatchRepository
   }
 
   create(input: CreateSettlementBatchInput): SettlementBatch {
-    this.db.run('INSERT INTO settlement_batches (name, type, counterparty_id) VALUES (?, ?, ?)', [
-      input.name,
-      input.type,
-      input.counterpartyId ?? null,
-    ])
+    this.db.run(
+      'INSERT INTO settlement_batches (name, type, counterparty_id, settlement_batch_group_id, sort_order) VALUES (?, ?, ?, ?, ?)',
+      [input.name, input.type, input.counterpartyId ?? null, input.settlementBatchGroupId ?? null, input.sortOrder ?? 0],
+    )
     return this.findById(lastInsertRowId(this.db))!
   }
 
@@ -46,11 +45,16 @@ export class SqlJsSettlementBatchRepository implements SettlementBatchRepository
     if (!current) {
       throw new Error(`settlement batch not found: ${id}`)
     }
-    this.db.run('UPDATE settlement_batches SET name = ?, counterparty_id = ? WHERE id = ?', [
-      input.name === undefined ? current.name : input.name,
-      input.counterpartyId === undefined ? current.counterpartyId : input.counterpartyId,
-      id,
-    ])
+    this.db.run(
+      'UPDATE settlement_batches SET name = ?, counterparty_id = ?, settlement_batch_group_id = ?, sort_order = ? WHERE id = ?',
+      [
+        input.name === undefined ? current.name : input.name,
+        input.counterpartyId === undefined ? current.counterpartyId : input.counterpartyId,
+        input.settlementBatchGroupId === undefined ? current.settlementBatchGroupId : input.settlementBatchGroupId,
+        input.sortOrder === undefined ? current.sortOrder : input.sortOrder,
+        id,
+      ],
+    )
     return this.findById(id)!
   }
 
@@ -98,6 +102,8 @@ function mapRowToSettlementBatch(columns: string[], values: unknown[]): Settleme
     type: get<SettlementBatchType>('type'),
     counterpartyId: get<number | null>('counterparty_id'),
     isActive: get<number>('is_active') === 1,
+    settlementBatchGroupId: get<number | null>('settlement_batch_group_id'),
+    sortOrder: get<number>('sort_order'),
     createdAt: get<string>('created_at'),
     updatedAt: get<string>('updated_at'),
   }

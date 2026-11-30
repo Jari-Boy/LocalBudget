@@ -24,6 +24,7 @@ const MASTER_TABLES: ReadonlySet<string> = new Set([
   'journal_templates',
   'journal_template_groups',
   'settlement_batches',
+  'settlement_batch_groups',
 ])
 
 export interface ImpactSummary {

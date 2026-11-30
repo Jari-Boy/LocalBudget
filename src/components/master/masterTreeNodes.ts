@@ -8,6 +8,8 @@ import { describeTemplateContent, summarizeTemplateAmount } from '../../domain/j
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import type { Project } from '../../domain/project/Project'
 import type { ProjectGroup } from '../../domain/project-group/ProjectGroup'
+import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import type { TreeTableCategory, TreeTableNode } from '../common/tree-table/treeTableModel'
 
 /**
@@ -246,4 +248,45 @@ export function buildProjectTree({
     })),
   ]
   return assemble([{ key: category, name: 'すべてのプロジェクト' }], raws)
+}
+
+/**
+ * 精算バッチのツリー(計画Issue #275)。列は 相手(取引先)・精算(未精算/精算済み)。精算済みはクローズ済みのこと。
+ * クローズは振替仕訳を伴う精算タブの操作なので、有効/無効の目のボタンは出さない(activeは入れない)。
+ */
+export function buildSettlementBatchTree({
+  groups,
+  batches,
+  counterpartyNameById,
+}: {
+  groups: readonly SettlementBatchGroup[]
+  batches: readonly SettlementBatch[]
+  counterpartyNameById: ReadonlyMap<number, string>
+}): MasterTreeData {
+  const category = 'settlementBatch'
+  const raws: RawNode[] = [
+    ...groups.map((g) => ({
+      sortOrder: g.sortOrder,
+      node: {
+        id: groupNodeId(g.id),
+        kind: 'group' as const,
+        category,
+        parentId: g.parentGroupId === null ? null : groupNodeId(g.parentGroupId),
+        name: g.name,
+        cells: ['', ''],
+      },
+    })),
+    ...batches.map((b) => ({
+      sortOrder: b.sortOrder,
+      node: {
+        id: leafNodeId(b.id),
+        kind: 'leaf' as const,
+        category,
+        parentId: b.settlementBatchGroupId === null ? null : groupNodeId(b.settlementBatchGroupId),
+        name: b.name,
+        cells: [b.counterpartyId === null ? '' : (counterpartyNameById.get(b.counterpartyId) ?? ''), b.isActive ? '未精算' : '精算済み'],
+      },
+    })),
+  ]
+  return assemble([{ key: category, name: 'すべての精算バッチ' }], raws)
 }

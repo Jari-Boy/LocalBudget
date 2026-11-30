@@ -52,6 +52,11 @@ export interface GroupedMasterTabProps {
   actions: GroupedMasterActions
   /** 項目が有効か */
   isLeafActive: (leafId: number) => boolean
+  /**
+   * trueなら、右パネルの有効/無効のボタンを出さない(計画Issue #275。精算バッチは、有効/無効がクローズに当たり、
+   * 振替仕訳を伴う精算タブの操作でだけ切り替えるため)。一覧の目のボタンは、状態の列と項目のactiveで決まる
+   */
+  hideActiveToggle?: boolean
   /** 項目を削除できない理由(削除できるなら空文字) */
   leafBlockedText: (leafId: number) => string
   /** 変更後に呼び出し元のデータを読み直す */
@@ -93,6 +98,7 @@ export function GroupedMasterTab({
   leafLabel,
   actions,
   isLeafActive,
+  hideActiveToggle,
   favoriteKind,
   leafBlockedText,
   onChanged,
@@ -324,6 +330,7 @@ export function GroupedMasterTab({
           busy={busy}
           flash={flash}
           armed={armedId === selected.id}
+          hideActiveToggle={hideActiveToggle}
           isActive={selected.kind === 'leaf' ? isLeafActive(parseNodeId(selected.id).id) : true}
           blockedText={
             selected.kind === 'group'
@@ -378,6 +385,7 @@ interface NodePanelProps {
   flash: string
   armed: boolean
   isActive: boolean
+  hideActiveToggle?: boolean
   blockedText: string
   /** 項目の固有のフォーム。状態を渡すsetFormStateを受け取る */
   renderExtra?: (context: { setFormState: (state: LeafFormState | null) => void }) => ReactNode
@@ -517,7 +525,7 @@ function NodePanel(props: NodePanelProps) {
         >
           {props.armed ? t('accountTab.deleteConfirm') : t(isGroup ? 'accountTab.deleteGroup' : 'accountTab.delete')}
         </button>
-        {!isGroup && (
+        {!isGroup && !props.hideActiveToggle && (
           <ActiveToggleButton active={props.isActive} disabled={busy} onClick={props.onToggleActive} />
         )}
         <span role="status" className="master-flash">

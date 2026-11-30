@@ -22,6 +22,7 @@ import type { JournalEntryLinkGroupRepository } from '../../domain/journal-link-
 import type { JournalTemplateRepository } from '../../domain/journal-template/JournalTemplateRepository'
 import type { JournalTemplateGroupRepository } from '../../domain/journal-template-group/JournalTemplateGroupRepository'
 import type { ProjectRepository } from '../../domain/project/ProjectRepository'
+import type { SettlementBatchGroupRepository } from '../../domain/settlement-batch-group/SettlementBatchGroupRepository'
 import type { ProjectGroupRepository } from '../../domain/project-group/ProjectGroupRepository'
 import type { RecurringTransactionRuleRepository } from '../../domain/recurring-transaction/RecurringTransactionRuleRepository'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
@@ -43,6 +44,7 @@ import { SqlJsJournalTemplateRepository } from '../db/SqlJsJournalTemplateReposi
 import { SqlJsJournalTemplateGroupRepository } from '../db/SqlJsJournalTemplateGroupRepository'
 import { SqlJsProjectRepository } from '../db/SqlJsProjectRepository'
 import { SqlJsProjectGroupRepository } from '../db/SqlJsProjectGroupRepository'
+import { SqlJsSettlementBatchGroupRepository } from '../db/SqlJsSettlementBatchGroupRepository'
 import { SqlJsRecurringTransactionRuleRepository } from '../db/SqlJsRecurringTransactionRuleRepository'
 import { SqlJsSettlementBatchRepository } from '../db/SqlJsSettlementBatchRepository'
 import { importDatabaseBackup } from '../backup/importDatabaseBackup'
@@ -136,6 +138,8 @@ export interface RepositoryRegistry {
   /** プロジェクトグループ(計画Issue #143)。表示専用、集計には関与しない */
   projectGroup: ProjectGroupRepository
   settlementBatch: SettlementBatchRepository
+  /** 精算バッチグループ(計画Issue #275)。表示専用、残高・クローズの判定には関与しない */
+  settlementBatchGroup: SettlementBatchGroupRepository
   recurringTransactionRule: RecurringTransactionRuleRepository
   /** 定期仕訳の提案評価・仕訳生成(計画Issue #121、docs/domain/recurring-transactions.md 1.2節)のRPC API */
   recurringTransactionProposal: RecurringTransactionProposalRpcApi
@@ -236,6 +240,7 @@ export function createRepositoryRegistry(
     project: recorded('project', new SqlJsProjectRepository(db)),
     projectGroup: recorded('projectGroup', new SqlJsProjectGroupRepository(db)),
     settlementBatch: recorded('settlementBatch', new SqlJsSettlementBatchRepository(db)),
+    settlementBatchGroup: recorded('settlementBatchGroup', new SqlJsSettlementBatchGroupRepository(db)),
     recurringTransactionRule: recorded('recurringTransactionRule', new SqlJsRecurringTransactionRuleRepository(db)),
     recurringTransactionProposal: recorded(
       'recurringTransactionProposal',

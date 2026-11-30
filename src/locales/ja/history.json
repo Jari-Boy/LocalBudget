@@ -104,6 +104,7 @@
     "project": "プロジェクト",
     "projectGroup": "プロジェクトグループ",
     "settlementBatch": "精算バッチ",
+    "settlementBatchGroup": "精算バッチグループ",
     "recurringTransactionRule": "定期仕訳のルール",
     "recurringTransactionProposal": "定期仕訳"
   },
@@ -145,6 +146,7 @@
     "project_groups": "プロジェクトグループ",
     "budgets": "予算",
     "settlement_batches": "精算バッチ",
+    "settlement_batch_groups": "精算バッチグループ",
     "external_transaction_refs": "取込の記録",
     "import_mapping_definitions": "明細マッピング",
     "recurring_transaction_rules": "定期仕訳のルール",

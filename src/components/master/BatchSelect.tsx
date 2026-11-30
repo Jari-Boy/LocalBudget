@@ -1,14 +1,22 @@
 import { useMemo, useState } from 'react'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
+import { buildBatchCategories } from './buildBatchCategories'
+import { useSettlementBatchGroups } from './SettlementBatchGroupsContext'
 
 export interface BatchSelectProps {
   /** 項目の名称(ボタンの前置き・検索欄・ポップアップのラベル) */
   label: string
   /** 候補のもと。絞り込み条件(filter)以外の加工は画面側でしない。並び順はそのまま使う */
   batches: readonly SettlementBatch[]
+  /**
+   * 精算バッチグループ(計画Issue #275)。渡して空でなければ、グループの階層(インデント)で候補を出す(グループなしのバッチは最上位)。
+   * 並び順はマスタの並び順(sortOrder)に従う。渡さないときは、SettlementBatchGroupsProviderのグループを使い、それも無い(空の)ときは、batchesの並び順のままフラットに出す
+   */
+  groups?: readonly SettlementBatchGroup[]
   /** 画面ごとの絞り込み条件。合わないバッチは候補に出さない(現在の値は残す)。呼び出し側で安定した参照にする */
   filter?: (batch: SettlementBatch) => boolean
   /** 選択中のバッチのid(文字列)。未選択は空文字。leadingOptionsの値も入る */
@@ -34,13 +42,14 @@ export interface BatchSelectProps {
 
 /**
  * 精算バッチを1つ選ぶ共通の選択欄(計画Issue #234。MemberSelect・CounterpartySelectのバッチ版)。
- * 画面ごとに候補を組み立てず、バッチと絞り込み条件(filter)だけを渡す。バッチに階層は無いので、元の並び順のまま
- * フラットに並べる。クローズ済みのバッチは候補に出さず、現在の値のときだけ「Close」バッジ付きで残す(計画Issue #249)。検索(ひらがな/カタカナ等を区別しない)・矢印キー・1件に絞れたときのEnter確定・「+ 新規追加」は、
+ * 画面ごとに候補を組み立てず、バッチと絞り込み条件(filter)だけを渡す。groups(精算バッチグループ、計画Issue #275)を渡すと
+ * グループの階層で並べ、渡さなければ元の並び順のままフラットに並べる。クローズ済みのバッチは候補に出さず、現在の値のときだけ「Close」バッジ付きで残す(計画Issue #249)。検索(ひらがな/カタカナ等を区別しない)・矢印キー・1件に絞れたときのEnter確定・「+ 新規追加」は、
  * 部品(TreeSelect)の中で行う。現在の値のバッチは、filterに合わなくても候補に残す。
  */
 export function BatchSelect({
   label,
   batches,
+  groups: groupsProp,
   filter,
   value,
   onChange,
@@ -53,24 +62,13 @@ export function BatchSelect({
   onCreateBatch,
 }: BatchSelectProps) {
   const [creating, setCreating] = useState(false)
+  const contextGroups = useSettlementBatchGroups()
+  const groups = groupsProp ?? contextGroups
   const categories = useMemo<TreeSelectCategory[]>(() => {
     // クローズ済み(is_active = false)は候補に出さない。現在の値だけは残す(計画Issue #249)
     const candidates = batches.filter((b) => String(b.id) === value || (b.isActive && (filter === undefined || filter(b))))
-    if (candidates.length === 0) return []
-    return [
-      {
-        key: 'batches',
-        name: '精算バッチ',
-        nodes: candidates.map((b) => ({
-          kind: 'item' as const,
-          value: String(b.id),
-          name: b.name,
-          isActive: true,
-          ...(b.isActive ? {} : { badge: 'Close' }),
-        })),
-      },
-    ]
-  }, [batches, filter, value])
+    return buildBatchCategories({ batches: candidates, groups, closedBadge: true })
+  }, [batches, groups, filter, value])
   const openCreateDialog = onCreate === undefined && onCreateBatch !== undefined ? () => setCreating(true) : onCreate
   const sameNameNotice = (name: string) =>
     name !== '' && batches.some((b) => b.name === name) ? '同じ名前のバッチがあります(クローズ済みを含む)。このまま追加もできます。' : null

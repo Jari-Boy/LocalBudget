@@ -51,7 +51,9 @@ import { JournalResultList } from '../common/journal-result/JournalResultList'
 import { AutoBalanceAdjustmentDetail } from './AutoBalanceAdjustmentDetail'
 import { describeAutoBalanceAdjustment } from '../../domain/journal/describeAutoBalanceAdjustment'
 import { SOURCE_TAGS, DRAFT_TAG, resolveSourceTag, type JournalResultItem } from '../common/journal-result/journalResultModel'
+import { buildBatchCategories } from '../master/buildBatchCategories'
 import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
+import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
 import { buildAccountTree, buildCounterpartyTree, buildProjectTree } from '../master/masterTreeNodes'
 import type { MaybeAsync } from '../master/maybeAsync'
 import { useEscapeToClear } from '../common/range-selection/useEscapeToClear'
@@ -269,6 +271,8 @@ export function JournalScreen(props: JournalScreenProps) {
   const { t: tCommon } = useTranslation('common')
 
   const [data, setData] = useState<LoadedData | null>(null)
+  /** 精算バッチの絞り込みの候補を、グループの階層で出す(計画Issue #275) */
+  const batchGroups = useSettlementBatchGroups()
   const [tab, setTab] = useState<JournalScreenTab>(props.initialTab ?? 'list')
   /** 仕訳一覧タブの表示方式(計画Issue #182)。localStorageに保存し、再訪時に復元する。初期値は仕訳単位 */
   const [viewMode, setViewMode] = useState<JournalViewMode>(loadJournalViewMode)
@@ -393,6 +397,7 @@ export function JournalScreen(props: JournalScreenProps) {
       projectCategories,
       members: data.members.map((m) => ({ value: String(m.id), name: m.name })),
       batches: data.batches.map((b) => ({ value: String(b.id), name: b.name })),
+      batchCategories: buildBatchCategories({ batches: data.batches, groups: batchGroups }),
       sourceTypes: buildSourceFilterChoices(data.entries),
       ...buildEntryRangeOptions(data.entries),
     }
@@ -412,7 +417,7 @@ export function JournalScreen(props: JournalScreenProps) {
         : [{ id: index + 1, ruleId: p.ruleId, dueDate: p.dueDate, entryDate: p.entryDate, defaultAmount: p.defaultAmount, defaultLines: p.defaultLines, rule }]
     })
     return { accountById, accountNameOf, filterContext, filterOptions, master, relatedIdsByEntryId, proposalRows }
-  }, [data])
+  }, [data, batchGroups])
 
   const matchedIds = useMemo(
     () => (data === null ? undefined : matchedAccountIdsOf(filter, data.accounts, data.accountGroups)),

@@ -49,6 +49,7 @@ import type { AccountBalanceRecordRepository } from '../../domain/reconciliation
 import { AccountCreateForm } from '../master/AccountCreateForm'
 import { NO_EQUITY_CATEGORIES } from '../master/accountCreateCategories'
 import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
+import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
 import { AccountSelect } from '../master/AccountSelect'
 import { BulkBarField, BulkBarFrame } from '../common/bulk-bar/BulkBarFrame'
 import { BatchSelect } from '../master/BatchSelect'
@@ -300,6 +301,8 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     approximateDuplicateOptions,
   } = props
   const { t } = useTranslation('statementImport')
+  /** 精算バッチの絞り込みの候補を、グループの階層で出す(計画Issue #275。絞り込みパネルと同じグループを使う) */
+  const batchGroups = useSettlementBatchGroups()
   const { t: tCommon } = useTranslation('common')
   const { t: tMaster } = useTranslation('master')
 
@@ -1458,7 +1461,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     counterparty: categories.counterparties,
     project: categories.projects,
     member: memberFilterCategories(data.members),
-    batch: batchFilterCategories(data.batches),
+    batch: batchFilterCategories(data.batches, batchGroups),
   }
   const rowFilter = resolveFilterInput(rowFilterInput, filterCategories)
   /** 行が絞り込みの条件に合うか(計画Issue #258)。重複の行は入力欄を持たないので、科目などの条件には合わない */

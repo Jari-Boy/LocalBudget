@@ -21,9 +21,11 @@ import type { ProjectGroup } from '../../domain/project-group/ProjectGroup'
 import type { ProjectGroupRepository } from '../../domain/project-group/ProjectGroupRepository'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import type { JournalFilterOptions } from '../common/journal-filter/JournalFilterPanel'
 import { buildEntryRangeOptions, buildSourceFilterChoices } from '../common/journal-filter/journalFilterModel'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
+import { buildBatchCategories } from '../master/buildBatchCategories'
 import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
 import { buildAccountTree, buildCounterpartyTree, buildProjectTree } from '../master/masterTreeNodes'
 import type { MaybeAsync } from '../master/maybeAsync'
@@ -131,7 +133,7 @@ export interface SplitSettleDerived {
 }
 
 /** 絞り込みパネルと分担相手の選択ツリーに渡す、マスタから導いた値(JournalScreenと同じ組み立て) */
-export function deriveSplitSettle(data: SplitSettleData): SplitSettleDerived {
+export function deriveSplitSettle(data: SplitSettleData, batchGroups: readonly SettlementBatchGroup[] = []): SplitSettleDerived {
   const accountCategories = buildTreeSelectCategories(
     buildAccountTree({ groups: data.accountGroups, accounts: data.accounts, memberNameById: new Map() }),
     inactiveIds(data.accounts),
@@ -162,6 +164,7 @@ export function deriveSplitSettle(data: SplitSettleData): SplitSettleDerived {
       projectCategories,
       members: data.members.map((m) => ({ value: String(m.id), name: m.name })),
       batches: data.batches.map((b) => ({ value: String(b.id), name: b.name })),
+      batchCategories: buildBatchCategories({ batches: data.batches, groups: batchGroups }),
       sourceTypes: buildSourceFilterChoices(data.entries),
       ...buildEntryRangeOptions(data.entries),
     },
