@@ -1,5 +1,7 @@
 /* 仕訳画面(計画Issue #152)。値はdesign/tokens.cssのトークンを使う。 */
 .journal-screen {
+  /* 固定したタブの領域(.journal-screen__sticky)が、下に8pxの余白を自分で持つので、右パネルの追従位置にはさらに足さない(計画Issue #318) */
+  --sticky-side-panel-gap: 0px;
   /* スクロール位置の相殺(useKeepRowsInPlace)とブラウザのスクロールアンカーが二重にならないようにする */
   overflow-anchor: none;
   display: flex;

@@ -16,14 +16,20 @@
   .split-settle__body > .split-settle__side,
   .split-settle__body > .split-settle__panel {
     /*
-     * 追従する位置は、上部に固定したタブ・絞り込み欄(--sticky-head-h、画面側が測って入れる)の下から16px。
+     * 追従する位置は、上部に固定したタブ・絞り込み欄(--sticky-head-h、画面側が測って入れる)の下から、見える隙間が8pxになる位置
+     * (--sticky-side-panel-gap、既定8px。計画Issue #318)。固定した領域が下の余白を自分で持つ画面は、その分を引いた値を画面側で入れる。
      * 割勘は、絞り込み欄の高さの分(--sticky-head-extra)も足す。固定した行に覆われて見切れないようにする(計画Issue #266)
      */
-    --sticky-side-panel-top: calc(var(--sticky-head-h, 0px) + var(--sticky-head-extra, 0px) + 16px);
+    --sticky-side-panel-top: calc(var(--sticky-head-h, 0px) + var(--sticky-head-extra, 0px) + var(--sticky-side-panel-gap, 8px));
     position: sticky;
     top: var(--sticky-side-panel-top);
-    max-height: calc(100vh - var(--sticky-side-panel-top) - 16px);
-    max-height: calc(100dvh - var(--sticky-side-panel-top) - 16px);
+    /*
+     * 下に空ける余白は、main の下余白(40px)に合わせる。ページの一番下までスクロールすると、パネルは親(一覧との囲み)の下端で止まり、
+     * 親の下端は画面の下端から main の下余白の分だけ上にある。余白が足りないと、パネルが上へ押し上げられて、固定したタブに重なる(計画Issue #318)
+     */
+    --sticky-side-panel-bottom: 40px;
+    max-height: calc(100vh - var(--sticky-side-panel-top) - var(--sticky-side-panel-bottom));
+    max-height: calc(100dvh - var(--sticky-side-panel-top) - var(--sticky-side-panel-bottom));
     overflow-y: auto;
   }
 }

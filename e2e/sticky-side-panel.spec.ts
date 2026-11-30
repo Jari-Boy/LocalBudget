@@ -39,6 +39,48 @@ test.describe('右パネルの追従', () => {
     await expect(panel).toBeInViewport({ ratio: 1 })
   })
 
+  test('スクロールして追従したとき、右のパネルと、上部に固定したタブとの隙間は8pxになる(マスタ、計画Issue #318)', async ({ page }) => {
+    await openAccountsTab(page)
+    await page.getByRole('button', { name: '食費', exact: true }).click()
+    const panel = page.locator('.master-split > .master-panel')
+    await expect(panel).toBeVisible()
+    await makeListTall(page)
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+
+    const tabs = await page.locator('.app-shell__tabs').boundingBox()
+    const box = await panel.boundingBox()
+    expect(tabs).not.toBeNull()
+    expect(box).not.toBeNull()
+    expect(Math.round(box!.y - (tabs!.y + tabs!.height))).toBe(8)
+  })
+
+  test('スクロールして追従したとき、右の詳細パネルと、上部に固定したタブの領域との隙間は8pxになる(仕訳一覧、計画Issue #318)', async ({ page }) => {
+    // 仕訳画面は、一覧(340px)とパネル(1000px)が横に並ぶ幅(サイドナビ・余白を除いて1356px以上)が要る
+    await page.setViewportSize({ width: 1800, height: 720 })
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    await page.getByRole('link', { name: '仕訳', exact: true }).click()
+    const panel = page.locator('.journal-screen__body > .journal-screen__detail')
+    await expect(panel).toBeVisible()
+    await page.evaluate(() => {
+      const filler = document.createElement('div')
+      filler.style.height = '3000px'
+      document.querySelector('.journal-screen__list')?.appendChild(filler)
+    })
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+
+    // 固定したタブの行(下の余白を含む)の下端と、パネルの上端の差。見える隙間は、タブの行の下線から測る
+    const sticky = await page.locator('.journal-screen__sticky').boundingBox()
+    const box = await panel.boundingBox()
+    expect(sticky).not.toBeNull()
+    expect(box).not.toBeNull()
+    // 固定領域は、タブの下線の下に8pxの余白を持つ。その余白の分もあわせて、見える隙間が8pxになる
+    const tabsBottom = await page.locator('.journal-screen__tabbar').boundingBox()
+    expect(Math.round(box!.y - (tabsBottom!.y + tabsBottom!.height))).toBe(8)
+  })
+
   test('2件以上チェックしたときの右の一括操作パネルも、一覧を下までスクロールしても画面内に見える', async ({ page }) => {
     await openAccountsTab(page)
     await page.getByRole('checkbox', { name: '食費を選択' }).check()
