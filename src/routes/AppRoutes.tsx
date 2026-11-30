@@ -35,6 +35,7 @@ import { AppShell } from '../components/layout/AppShell'
 import { AccountMasterTab } from '../components/master/AccountMasterTab'
 import { CounterpartyMasterTab } from '../components/master/CounterpartyMasterTab'
 import { MemberMasterTab } from '../components/master/MemberMasterTab'
+import { SettlementBatchGroupsProvider } from '../components/master/SettlementBatchGroupsContext'
 import { SettlementBatchMasterTab } from '../components/master/SettlementBatchMasterTab'
 import type { SettlementBatchGroupRepository } from '../domain/settlement-batch-group/SettlementBatchGroupRepository'
 import { ProjectMasterTab } from '../components/master/ProjectMasterTab'
@@ -252,6 +253,8 @@ export function AppRoutes() {
     />
     {/* お気に入り(計画Issue #231 フェーズ4)。選択欄とマスタ画面の★が同じ状態を見る。画面を移るたびに読み直して、統合・削除などの変更に追従する */}
     <FavoritesProvider repositories={favoriteRepositories} refreshKey={location.pathname}>
+    {/* 精算バッチグループ(計画Issue #275)。精算バッチの選択欄が階層で候補を出す。画面を移るたびに読み直す */}
+    <SettlementBatchGroupsProvider repository={settlementBatchGroupRepository} refreshKey={location.pathname}>
     <Routes>
       {/* 中継(ハブ)画面とホーム画面は廃止した。旧URLは各領域の入口画面へリダイレクトする */}
       <Route path="/" element={<Navigate to="/journal/entries" replace />} />
@@ -506,6 +509,7 @@ export function AppRoutes() {
 
       <Route path="*" element={<Navigate to="/journal/entries" replace />} />
     </Routes>
+    </SettlementBatchGroupsProvider>
     </FavoritesProvider>
     </>
   )
