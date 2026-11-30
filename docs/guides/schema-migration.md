@@ -73,7 +73,7 @@ SQLiteは、これらを `ALTER TABLE` で変えられない。**テーブルを
 
 記録(表の形を変えないデータ変換): v3・v4・v7はキーワードと取込済みの摘要の標準化、v10(計画Issue #279)は`keyword_rules.pattern`を「かな+空白+分離した濁点・半濁点」を1文字にまとめる規則で再正規化(重なりのまとめ方はv3・v4・v7と同じ)、v11(同)は取込済み(`source_type = 'external_import'`)の`journal_entries.memo`の同じ形を整える。突合用の`external_transaction_refs.description`と`external_id`は変えない。規則は凍結された差分の中に写して持つ。
 
-記録(列の追加): v12(計画Issue #289)は`external_transaction_refs.financial_institution_name`(TEXT、NULL許容)を追加する。取込時の金融機関名のスナップショットで、既存データはNULLのまま(画面では「外部明細」と表示)。v13(計画Issue #316)は、ユーザーによるequity科目の新設を禁止していたトリガー`prevent_user_created_equity_account`を`DROP TRIGGER`で取り除く(表の形・データは変えない)。v14(計画Issue #275)は、精算バッチのグループの表`settlement_batch_groups`(入れ子可、同じ親の下で有効な名前の重複禁止、子や中身があるグループの削除を拒むトリガー付き)を足し、`settlement_batches`に`settlement_batch_group_id`(NULL=未分類)と`sort_order`(既定0)の列を足す(`migrationV14SettlementBatchGroups.ts`)。データの変換はせず、既存のバッチは未分類・並び順0のままになる。
+記録(列の追加): v12(計画Issue #289)は`external_transaction_refs.financial_institution_name`(TEXT、NULL許容)を追加する。取込時の金融機関名のスナップショットで、既存データはNULLのまま(画面では「外部明細」と表示)。v13(計画Issue #316)は、ユーザーによるequity科目の新設を禁止していたトリガー`prevent_user_created_equity_account`を`DROP TRIGGER`で取り除く(表の形・データは変えない)。v14(計画Issue #275)は、精算バッチのグループの表`settlement_batch_groups`(入れ子可、同じ親の下で有効な名前の重複禁止、子や中身があるグループの削除を拒むトリガー付き)を足し、`settlement_batches`に`settlement_batch_group_id`(NULL=未分類)と`sort_order`(既定0)の列を足す(`migrationV14SettlementBatchGroups.ts`)。データの変換はせず、既存のバッチは未分類・並び順0のままになる。v15(計画Issue #296)は、操作履歴の永続化の表`operation_history`・`operation_history_state`を足す(`migrationV15OperationHistory.ts`。空で始まる)。履歴は取消用SQLが列名を含むので、マイグレーションでスキーマが変わると、起動時に破棄して画面で知らせる(スキーマの指紋が変わるため)。
 
 ## 5. 補足
 

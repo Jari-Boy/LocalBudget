@@ -38,10 +38,10 @@ test.describe('操作履歴', () => {
     expect(result.previewCount).toBe(1)
     expect(result.afterUndoCount).toBe(0)
     expect(result.found).toBeNull()
-    expect(result.limit).toBe(50)
+    expect(result.limit).toBe(100)
   })
 
-  test('サイドナビの「操作履歴」から画面を開くと、起動直後(履歴は再読み込みで消える)は0件の表示になる', async ({
+  test('サイドナビの「操作履歴」から画面を開くと、履歴が無いときは0件の表示になる', async ({
     page,
   }) => {
     await page.goto('/')
@@ -49,6 +49,36 @@ test.describe('操作履歴', () => {
 
     await expect(page.getByRole('heading', { name: '操作履歴', level: 1 })).toBeVisible()
     await expect(page.getByText('戻せる操作はまだありません')).toBeVisible()
-    await expect(page.getByText(/履歴 0 \/ 50件/)).toBeVisible()
+    await expect(page.getByText(/履歴 0 \/ 100件/)).toBeVisible()
+  })
+
+  test('リロード後も履歴の一覧が残り、リロード前の操作を取り消せる(計画Issue #296)', async ({ page }) => {
+    await page.goto('/')
+    const name = `E2E永続履歴${Date.now()}`
+    const created = await page.evaluate(async (counterpartyName) => {
+      const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
+      const client = await createDbClient()
+      const counterparty = await client.counterparty.create({ name: counterpartyName })
+      await client.autoSave.flush()
+      return counterparty.id
+    }, name)
+
+    await page.reload()
+
+    const result = await page.evaluate(
+      async ({ id }) => {
+        const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
+        const client = await createDbClient()
+        const list = await client.history.list()
+        const target = list.find((o) => o.label === 'counterparty.create')
+        if (!target) return { found: false, existsAfterUndo: true }
+        await client.history.undoTo(target.id)
+        return { found: true, existsAfterUndo: (await client.counterparty.findById(id)) !== null }
+      },
+      { id: created },
+    )
+
+    expect(result.found).toBe(true)
+    expect(result.existsAfterUndo).toBe(false)
   })
 })

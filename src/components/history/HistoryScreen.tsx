@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { HistoryOperation, UndoPreview } from '../../infrastructure/history/OperationHistory'
+import type { HistoryNotice, HistoryOperation, UndoPreview } from '../../infrastructure/history/OperationHistory'
 import { OperationDetailBlock, OperationSubject } from './HistoryDetail'
 import { describeUndoSteps, summarizeImpact } from './historyDisplay'
 import './HistoryScreen.css'
@@ -16,6 +16,8 @@ export interface HistoryScreenApi {
   limit(): MaybeAsync<number>
   previewUndoTo(operationId: number): MaybeAsync<UndoPreview>
   undoTo(operationId: number): MaybeAsync<number>
+  /** 履歴を破棄した・引き継げなかった理由(計画Issue #296)。無ければnull */
+  notice?(): MaybeAsync<HistoryNotice | null>
 }
 
 export interface HistoryScreenProps {
@@ -33,8 +35,8 @@ function timeOf(operation: HistoryOperation): string {
 }
 
 /**
- * 操作履歴(ロールバック)画面(計画Issue #202、承認済みモックアップ)。履歴はWorkerのメモリ上にだけあり、
- * 再読み込みで消える。左に操作の一覧(新しい順)、右に「戻す範囲」を出し、選んだ操作とそれ以降を
+ * 操作履歴(ロールバック)画面(計画Issue #202、承認済みモックアップ)。履歴はDBファイルの履歴表にも保存され
+ * (計画Issue #296)、再読み込みしても残る。左に操作の一覧(新しい順)、右に「戻す範囲」を出し、選んだ操作とそれ以降を
  * 画面内の確認を経てまとめて戻す。
  */
 export function HistoryScreen({ history }: HistoryScreenProps) {
@@ -47,6 +49,7 @@ export function HistoryScreen({ history }: HistoryScreenProps) {
   const [busy, setBusy] = useState(false)
   const [flash, setFlash] = useState('')
   const [error, setError] = useState('')
+  const [discarded, setDiscarded] = useState<HistoryNotice | null>(null)
 
   const reload = useCallback(async () => {
     try {
@@ -62,6 +65,17 @@ export function HistoryScreen({ history }: HistoryScreenProps) {
   useEffect(() => {
     void reload()
   }, [reload])
+
+  useEffect(() => {
+    // 履歴を破棄した理由。取消が合わずに破棄したときも読み直す(reloadの後に走るので、undoの後でも更新される)
+    void (async () => {
+      try {
+        setDiscarded((await Promise.resolve(history.notice?.())) ?? null)
+      } catch {
+        setDiscarded(null)
+      }
+    })()
+  }, [history, operations])
 
   useEffect(() => {
     if (pickedId === null) {
@@ -133,6 +147,14 @@ export function HistoryScreen({ history }: HistoryScreenProps) {
         <span>{t('notice.memory')}</span>
         <span>{t('notice.backup')}</span>
       </div>
+
+      {discarded !== null && (
+        <div className="history__flash" role="status">
+          {t(`notice.discarded.${discarded.reason}`, {
+            operation: discarded.reason === 'too_large' ? titleOf({ label: discarded.label } as HistoryOperation) : '',
+          })}
+        </div>
+      )}
 
       {flash !== '' && (
         <div className="history__flash" role="status">

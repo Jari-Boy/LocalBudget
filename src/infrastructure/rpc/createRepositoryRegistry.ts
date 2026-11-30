@@ -51,6 +51,7 @@ import { importDatabaseBackup } from '../backup/importDatabaseBackup'
 import {
   createOperationHistory,
   DEFAULT_HISTORY_LIMIT,
+  type HistoryNotice,
   type HistoryOperation,
   type OperationHistory,
   type UndoPreview,
@@ -93,8 +94,8 @@ export interface BackupRpcApi {
 }
 
 /**
- * 操作履歴(ロールバック、計画Issue #202)のRPC API。履歴はWorkerのメモリ上にだけあり、永続化・
- * バックアップには含まれない。Repositoryの書き込みはレジストリが自動で記録するため、メインスレッドが
+ * 操作履歴(ロールバック、計画Issue #202)のRPC API。履歴はWorkerのメモリ上にあり、DBファイルの履歴表にも
+ * 保存される(計画Issue #296。リロード後も残り、バックアップにも入る)。Repositoryの書き込みはレジストリが自動で記録するため、メインスレッドが
  * 記録のために呼ぶ必要はない。複数のRPC呼び出しからなるバッチ(CSV取込確定・割勘・精算など)だけは、
  * beginGroup〜endGroupで囲むと履歴上1件の取消単位になる。
  */
@@ -109,6 +110,8 @@ export interface HistoryRpcApi {
   beginGroup(label: string): void
   /** グループを閉じる。metaを渡すと、その操作にCSV取込のファイル・金融機関などを添える(計画Issue #295) */
   endGroup(meta?: OperationMeta): void
+  /** 起動時に履歴を破棄した・引き継げなかった理由(計画Issue #296)。無ければnull */
+  notice(): HistoryNotice | null
 }
 
 export interface RepositoryRegistry {
@@ -259,6 +262,7 @@ export function createRepositoryRegistry(
       undoTo: (operationId) => history.undoTo(operationId),
       beginGroup: (label) => history.beginGroup(label),
       endGroup: (meta) => history.endGroup(meta),
+      notice: () => history.getNotice(),
     },
     onboarding: createOnboardingApi(db),
   }

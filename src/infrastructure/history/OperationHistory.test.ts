@@ -4,7 +4,7 @@
  * トリガーが自動で記録し、「選んだ操作とそれ以降」を新しい順に逆順で戻せることを検証する。
  * 検証する範囲: 仕訳の作成・編集・削除と波及削除(関連仕訳グループ)の復元、バッチ(グループ)を履歴上1件と
  * して扱うこと、科目統合のような広範囲の書き換えの取消、上限を超えた古い履歴の破棄、
- * バックアップ(db.export)に履歴が含まれないこと、取消の途中で失敗したときに全体がROLLBACKされること。
+ * バックアップ(db.export)にTEMPのトリガー・一時表が入らないこと(履歴の永続化は OperationHistory.persistence.test.ts)、取消の途中で失敗したときに全体がROLLBACKされること。
  * 外部依存: sql.js(ネットワークアクセスなし)。
  */
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -129,7 +129,7 @@ describe('記録', () => {
 })
 
 describe('バックアップに含まれない', () => {
-  it('db.exportしたデータには履歴の表もトリガーも入らない', async () => {
+  it('db.exportしたデータには、記録用の一時表(TEMP)もトリガーも入らない', async () => {
     history.record('journalEntry.create', () => createEntry(1000))
 
     const exported = db.export()
