@@ -8,18 +8,28 @@ interface SchemaObject {
   sql: string
 }
 
+/**
+ * SQLiteが自動で作る内部オブジェクトだけを、比較から除く限定列挙。
+ * `sqlite_`で始まる名前を一律に除くと、PRAGMA writable_schemaでsqlite_masterへ直接書かれた
+ * `sqlite_evil`などのトリガー・ビューが検証をすり抜ける(SQLiteは読み込み時に名前を検査しない)。
+ * そのため、内部の表(sqlite_sequence・sqlite_stat1〜4)と、SQL定義を持たない自動索引だけを除く。
+ */
+function isSqliteInternalObject(type: string, name: string, sql: string): boolean {
+  if (type === 'table') return name === 'sqlite_sequence' || /^sqlite_stat[1-4]$/.test(name)
+  if (type === 'index') return sql === '' && name.startsWith('sqlite_autoindex_')
+  return false
+}
+
 function readSchemaObjects(db: Database): SchemaObject[] {
-  const rows =
-    db.exec(
-      `SELECT type, name, tbl_name, COALESCE(sql, '') FROM main.sqlite_master
-       WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`,
-    )[0]?.values ?? []
-  return rows.map((row) => ({
-    type: row[0] as string,
-    name: row[1] as string,
-    tblName: row[2] as string,
-    sql: row[3] as string,
-  }))
+  const rows = db.exec(`SELECT type, name, tbl_name, COALESCE(sql, '') FROM main.sqlite_master`)[0]?.values ?? []
+  return rows
+    .map((row) => ({
+      type: row[0] as string,
+      name: row[1] as string,
+      tblName: row[2] as string,
+      sql: row[3] as string,
+    }))
+    .filter((o) => !isSqliteInternalObject(o.type, o.name, o.sql))
 }
 
 const objectKey = (o: SchemaObject): string => `${o.type}\u0001${o.name}\u0001${o.tblName}`

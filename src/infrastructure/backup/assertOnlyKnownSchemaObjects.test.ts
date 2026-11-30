@@ -62,6 +62,34 @@ describe('assertOnlyKnownSchemaObjects', () => {
     expect(() => assertOnlyKnownSchemaObjects(db, reference)).toThrow(InvalidBackupFileError)
   })
 
+  it('sqlite_で始まる名前のトリガー・ビューも拒否する(writable_schemaで作れるため、名前による除外をしない、evaluator指摘)', async () => {
+    const reference = await latestDb()
+
+    const withTrigger = await latestDb()
+    withTrigger.run('PRAGMA writable_schema = 1')
+    withTrigger.run(
+      `INSERT INTO sqlite_master (type, name, tbl_name, rootpage, sql) VALUES ('trigger', 'sqlite_evil', 'journal_lines', 0,
+       'CREATE TRIGGER sqlite_evil AFTER INSERT ON journal_lines BEGIN DELETE FROM accounts; END')`,
+    )
+    expect(() => assertOnlyKnownSchemaObjects(withTrigger, reference)).toThrow(/sqlite_evil/)
+
+    const withView = await latestDb()
+    withView.run('PRAGMA writable_schema = 1')
+    withView.run(
+      `INSERT INTO sqlite_master (type, name, tbl_name, rootpage, sql) VALUES ('view', 'sqlite_evil_view', 'sqlite_evil_view', 0,
+       'CREATE VIEW sqlite_evil_view AS SELECT * FROM accounts')`,
+    )
+    expect(() => assertOnlyKnownSchemaObjects(withView, reference)).toThrow(/sqlite_evil_view/)
+  })
+
+  it('SQLiteが作る内部オブジェクト(sqlite_stat1・sqlite_sequence・自動索引)は拒否しない', async () => {
+    const db = await latestDb()
+    const reference = await latestDb()
+    db.run('ANALYZE')
+    expect(db.exec(`SELECT name FROM sqlite_master WHERE name = 'sqlite_stat1'`)).not.toEqual([])
+    expect(() => assertOnlyKnownSchemaObjects(db, reference)).not.toThrow()
+  })
+
   it('基準DBにあって取り込むDBに無いオブジェクトは許す(旧バージョンの不足はマイグレーションが補う)', async () => {
     const db = await latestDb()
     const reference = await latestDb()
