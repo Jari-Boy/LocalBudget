@@ -5,12 +5,24 @@
  */
 
 /** 列の種類。日付・出どころ・摘要・コメントと、借方・貸方で共通の5種類(取引先・精算バッチは1列) */
-export const COLUMN_KEYS = ['date', 'source', 'memo', 'comment', 'account', 'project', 'partner', 'member', 'amount'] as const
+export const COLUMN_KEYS = ['date', 'source', 'memo', 'comment', 'account', 'partner', 'project', 'member', 'amount'] as const
 export type ColumnKey = (typeof COLUMN_KEYS)[number]
 export type ColumnWidths = Record<ColumnKey, number>
 
-/** 借方・貸方それぞれが持つ列(この列の幅は借方と貸方で連動する) */
-export const SIDE_COLUMN_KEYS: readonly ColumnKey[] = ['account', 'project', 'partner', 'member', 'amount']
+/**
+ * 借方・貸方それぞれが持つ列の定義(キー・見出し・並び)。この列の幅は借方と貸方で連動する。
+ * 仕訳一覧の明細行単位の表・割勘の候補の表・割勘仕訳のプレビューの表は、この1か所の並びを使う(計画Issue #325)。
+ * 取引先は費用・収益の科目の行だけ、精算バッチはシステム管理の立替金・未払金の行だけが持てて、同じ行に両方が付くことは
+ * ないため、1列(「取引先・精算バッチ」)にまとめる。並び替えのキーは、側を前に付けた `debit-account` のように、この key を使う
+ */
+export const SIDE_COLUMNS: readonly { key: ColumnKey; label: string }[] = [
+  { key: 'account', label: '科目' },
+  { key: 'partner', label: '取引先・精算バッチ' },
+  { key: 'project', label: 'プロジェクト' },
+  { key: 'member', label: '世帯メンバー' },
+  { key: 'amount', label: '金額' },
+]
+export const SIDE_COLUMN_KEYS: readonly ColumnKey[] = SIDE_COLUMNS.map((c) => c.key)
 /** 日付〜コメントの列 */
 export const LEFT_COLUMN_KEYS: readonly ColumnKey[] = ['date', 'source', 'memo', 'comment']
 
