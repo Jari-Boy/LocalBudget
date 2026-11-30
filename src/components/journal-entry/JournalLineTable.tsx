@@ -98,7 +98,8 @@ export interface JournalLineTableProps {
   scrollRegionRef?: (element: HTMLDivElement | null) => void
   /**
    * 見出しの上段(借方・貸方の行)の左の空き(日付〜コメントの列の上)に置くもの(「列幅を初期値に戻す」、計画Issue #318)。
-   * 固定中に出る見出しの複製には出さない(同じボタンが2つにならないように)
+   * 下へスクロールして見出しが固定されたときも消えないよう、固定用の複製の見出しにも同じものを入れる
+   * (複製は、固定していない間は aria-hidden・inert なので、操作にも支援技術にも出ない)
    */
   headLeading?: ReactNode
   /** 選択中の仕訳。その仕訳のすべての行を強調する */
@@ -618,7 +619,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         {resize}
       </SortableHeaderCell>
     )
-  /** 見出し。本物の表と、固定用の複製で同じものを使う。leading は上段の左の空きに入れるもの(本物の表だけ) */
+  /** 見出し。本物の表と、固定用の複製で同じものを使う。leading は上段の左の空きに入れるもの */
   const renderThead = (leading: ReactNode) => (
     <thead>
       <tr className="journal-line-table__group-head">
@@ -671,7 +672,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         tableStyle={{ minWidth: totalTableWidth(widths) + checkColumnsWidth }}
       >
         {colgroup}
-        {renderThead(null)}
+        {renderThead(headLeading)}
       </FloatingTableHeader>
       <div
         className="journal-line-table"

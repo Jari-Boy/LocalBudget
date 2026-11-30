@@ -1478,13 +1478,20 @@ describe('JournalScreen(明細行単位)', () => {
       switchTo('明細行単位')
       const reset = screen.getByRole('button', { name: '列幅を初期値に戻す' })
       expect(reset).toBeDisabled()
-      // 表の見出しの内側、上段(借方・貸方の行)の左の空き(日付〜コメントの列の上)に置く。固定中に出る見出しの複製には出さない
+      // 表の見出しの内側、上段(借方・貸方の行)の左の空き(日付〜コメントの列の上)に置く
       expect(reset.closest('thead')).toBe(lineTable().querySelector('thead'))
       expect(reset.closest('tr')).toHaveClass('journal-line-table__group-head')
+      // 下へスクロールして見出しが固定されたとき(複製が出る)も消えないよう、複製の見出しにも同じボタンがある。
+      // 固定していない間の複製は支援技術にも操作にも出ない(aria-hidden・inert)ので、ふつうの検索では1つだけ見つかる
       expect(screen.getAllByRole('button', { name: '列幅を初期値に戻す' })).toHaveLength(1)
+      const floating = document.querySelector('.floating-table-header--lines')
+      expect(floating).not.toBeNull()
+      expect(within(floating as HTMLElement).getByRole('button', { name: '列幅を初期値に戻す', hidden: true })).toBeDisabled()
       expect(reset.closest('.journal-screen__view-bar')).toBeNull()
       fireEvent.keyDown(within(lineTable()).getByRole('separator', { name: '日付の列幅' }), { key: 'ArrowRight' })
       expect(reset).toBeEnabled()
+      // 固定用の複製のボタンも、同じ状態になる(固定中はこちらを押す)
+      expect(within(floating as HTMLElement).getByRole('button', { name: '列幅を初期値に戻す', hidden: true })).toBeEnabled()
       fireEvent.click(reset)
       expect(reset).toBeDisabled()
     })
