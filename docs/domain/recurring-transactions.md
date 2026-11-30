@@ -140,7 +140,7 @@ tags: [domain, recurring-transactions]
 - **金額0の行は仕訳に含めない**: 金額表で利息が0の回などの、金額0の行は、確認パネルにも出さず、生成する仕訳にも含めない(`buildRecurringTransactionJournalEntryInput`)。
 
 > **実装状況(計画Issue #39、#180で更新)**
-> 取引先の選択欄は、PL区分の科目の行にだけ表示する(判定は`isCounterpartyEligibleCategory`、`src/components/journal-entry/journalEntryFormLine.ts`。仕訳エディタ・明細取込と共通)。計画Issue #180で、ルールの作成・編集画面は仕訳エディタと同じ行編集の共通部品(`JournalLinesEditor`)を使うようになり、行の追加・削除、科目・金額・取引先・精算バッチ・プロジェクト・世帯メンバーの編集ができる。
+> 取引先の選択欄は、PL区分の科目の行にだけ表示する(判定は`isCounterpartyEligibleCategory`、`src/components/journal-entry/journalEntryFormLine.ts`。仕訳エディタ・明細取込と共通)。計画Issue #180で、ルールの作成・編集画面は仕訳エディタと同じ行編集の共通部品(`JournalLinesEditor`)を使うようになり、行の追加・削除、科目・金額・取引先・精算バッチ・プロジェクト・世帯メンバーの編集ができる。科目の選択欄は、作成・編集とも`RuleEditForm`の1か所で`filterRuleAccountCategories`を通し、システム管理の初期残高・残高調整を除く(仕訳画面の「定期仕訳の作成」ダイアログとマスタ画面で選べる科目が食い違わない。計画Issue #319、`docs/decisions/2026-11-30-04.md`)。
 
 > **仕訳画面の定期仕訳タブの挙動(計画Issue #154、#164、#180)**
 > 定期仕訳のルールの管理は、仕訳画面の「定期仕訳」タブにある(計画Issue #180。計画Issue #154ではマスタ画面のタブに置いたが、仕訳から定期仕訳を作る流れ・承認待ちと同じ画面のほうが自然なため移した。仕訳画面のタブは「仕訳一覧・下書き・承認待ち・定期仕訳」の順で、承認待ちに件数バッジを出す。旧URLの`/master/recurring`・`/journal/recurring/rules`は`/journal/entries?tab=rules`へリダイレクトする)。中身の`RuleMasterTab`(`src/components/master/`。部品の置き場所は変えていない)は、ルールの一覧(名称・繰り返し・金額・次回・状態)と、右パネルの作成・編集フォーム(`RuleEditForm`)を持つ。一覧と右パネルの幅の比率は、仕訳画面と同じ2:3である。
