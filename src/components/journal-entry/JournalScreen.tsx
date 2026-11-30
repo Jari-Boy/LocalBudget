@@ -1037,7 +1037,7 @@ export function JournalScreen(props: JournalScreenProps) {
   }))
 
   /** 一括編集の選択と、変える項目の選択・確認をすべて解く(タブ・表示方式の切替、インライン編集の開始のとき) */
-  /** 表の上と下に置くページ送り(計画Issue #318)。固定せず、一覧と一緒にスクロールで流れる。件数が0のときは出さない */
+  /** 一覧・表の下に置くページ送り(計画Issue #318)。上側は表示方式の切替の行に置く。固定せず、スクロールで流れる。件数が0のときは出さない */
   const pagerBox = (position: 'top' | 'bottom') =>
     matchedEntries.length === 0 ? null : (
       <div className="journal-screen__pager">
@@ -1444,6 +1444,12 @@ export function JournalScreen(props: JournalScreenProps) {
 
       {tab === 'list' && (
         <div className="journal-screen__view-bar">
+          {/* 上側のページ送り。表示方式の切替と同じ行の左の空きに置く(計画Issue #318)。固定せず、スクロールで流れる */}
+          {matchedEntries.length > 0 && (
+            <div className="journal-screen__view-pager">
+              <ListPager position="top" total={matchedEntries.length} page={listPage.page} pageSize={pageSize} onPage={goToPage} />
+            </div>
+          )}
           {lineView && (
             <button type="button" className="journal-screen__reset-columns" disabled={lineColumns.isDefault} onClick={lineColumns.resetAll}>
               列幅を初期値に戻す
@@ -1558,7 +1564,6 @@ export function JournalScreen(props: JournalScreenProps) {
                   />
                 </div>
               )}
-              {pagerBox('top')}
               <JournalLineTable
                 scrollRegionRef={setLineRegion}
                 columns={lineColumns}
@@ -1584,7 +1589,6 @@ export function JournalScreen(props: JournalScreenProps) {
             </>
           ) : (
           <>
-          {tab === 'list' && pagerBox('top')}
           <JournalResultList
             items={tab === 'list' ? listItems : tab === 'drafts' ? draftItems : proposalItems}
             hideAccounts={tab === 'proposals'}

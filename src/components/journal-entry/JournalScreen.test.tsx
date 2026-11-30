@@ -2360,6 +2360,18 @@ describe('JournalScreen: 仕訳一覧のページ送り(計画Issue #253・#318)
     expect(pager('bottom').getByText(`1–${PAGE} / ${PAGE + 50}件`)).toBeInTheDocument()
   })
 
+  it('上側のページ送りは、表示方式(仕訳単位・明細行単位)の切替と同じ行の左に置く(仕訳単位でも明細行単位でも)', async () => {
+    setup({ entries: makeManyEntries(PAGE + 50) })
+    await screen.findByText('仕訳1')
+    const toggle = screen.getByRole('group', { name: '表示方式' })
+    const top = screen.getByRole('navigation', { name: 'ページ送り(表の上)' })
+    expect(top.closest('.journal-screen__view-bar')).toBe(toggle.closest('.journal-screen__view-bar'))
+
+    fireEvent.click(within(toggle).getByRole('button', { name: '明細行単位' }))
+    const lineTop = screen.getByRole('navigation', { name: 'ページ送り(表の上)' })
+    expect(lineTop.closest('.journal-screen__view-bar')).toBe(screen.getByRole('group', { name: '表示方式' }).closest('.journal-screen__view-bar'))
+  })
+
   it('「さらにN件表示」は出さない', async () => {
     setup({ entries: makeManyEntries(PAGE + 50) })
     await screen.findByText('仕訳1')
