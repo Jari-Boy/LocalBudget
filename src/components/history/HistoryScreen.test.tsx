@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * 操作履歴画面(HistoryScreen、計画Issue #202)のテスト。
- * 履歴の一覧(新しい順)・0件の表示・保持の注意書き(件数/上限、再読み込みで消える、バックアップに含まれない)、
+ * 履歴の一覧(新しい順)・0件の表示・保持の注意書き(件数/上限、再読み込みしても残る、バックアップに含まれる)、
+ * 履歴を破棄した・引き継げなかった理由の通知(計画Issue #296)、
  * 操作を選ぶと右パネルに「戻す範囲」(件数・影響する仕訳/マスタ・新しい順の取消内容・残る操作の件数)が出ること、
  * 「この時点まで戻す」→画面内の確認→実行の流れ(確認でキャンセルすれば何も戻さない)、取り消し後に一覧を
  * 読み直してお知らせを出すこと、取消が失敗したときにエラーを出して履歴を保つことを検証する。
@@ -275,8 +276,25 @@ describe('HistoryScreen', () => {
     expect(items[0]).toHaveTextContent('仕訳を編集')
     expect(items[2]).toHaveTextContent('取引先を作成')
     expect(screen.getByText(/3 \/ 50件/)).toBeInTheDocument()
-    expect(screen.getByText(/再読み込みすると消えます/)).toBeInTheDocument()
-    expect(screen.getByText(/バックアップには含まれません/)).toBeInTheDocument()
+    expect(screen.getByText(/再読み込みしても残ります/)).toBeInTheDocument()
+    expect(screen.getByText(/バックアップに含まれます/)).toBeInTheDocument()
+  })
+
+  it('履歴を破棄した理由の通知が無いときは、通知を出さない', async () => {
+    setup()
+    await screen.findAllByRole('button', { name: /を(作成|編集|確定)|取込/ })
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [{ reason: 'schema_changed' as const }, /アプリの更新などでデータの構造が変わったため、以前の操作履歴は破棄しました/],
+    [{ reason: 'too_large' as const, label: 'statementImport.confirm' }, /「CSV取込を確定」は大きすぎるため、取り消せません。それ以前の履歴も破棄しました/],
+    [{ reason: 'inconsistent' as const }, /履歴が現在のデータと合わなくなったため、以前の操作履歴は破棄しました/],
+  ])('履歴を破棄した理由(%o)を、画面の上に知らせる', async (notice, message) => {
+    setup(OPS, { notice: vi.fn(async () => notice) })
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
   })
 
   it('履歴が0件のときは、戻せる操作がないことを表示する', async () => {

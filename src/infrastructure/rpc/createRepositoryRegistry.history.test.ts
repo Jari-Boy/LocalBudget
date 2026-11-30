@@ -117,7 +117,7 @@ describe('履歴への記録', () => {
   })
 
   it('履歴の上限を返す', () => {
-    expect(registry.history.limit()).toBe(50)
+    expect(registry.history.limit()).toBe(100)
   })
 })
 

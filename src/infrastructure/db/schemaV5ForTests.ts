@@ -76,11 +76,24 @@ END;
  * 該当の記述が無いDDLには何もしない。
  */
 export function toSchemaV13(sql: string): string {
-  if (!sql.includes('settlement_batch_group')) return sql
-  const v13 = sql
+  const base = toSchemaV14(sql)
+  if (!base.includes('settlement_batch_group')) return base
+  const v13 = base
     .replace(/-- 精算バッチグループ\(計画Issue #275\)[\s\S]*?-- settlement_batch_group_id = NULL は未分類\n/, '')
     .replace(/ {2}-- 表示用グループ\(計画Issue #275\)[\s\S]*?\n {2}sort_order {7}INTEGER NOT NULL DEFAULT 0,\n/, '')
     .replace(/CREATE INDEX idx_settlement_batches_group[^\n]*\n\n-- 精算バッチが所属するグループ[\s\S]*?END;\n/, '')
   if (v13.includes('settlement_batch_group')) throw new Error('v13のDDLに精算バッチグループの記述が残っている')
   return v13
+}
+
+/**
+ * テスト専用: 最新のDDLから、スキーマ v15(計画Issue #296)で足した操作履歴の表(operation_history・
+ * operation_history_state)を取り除いて、v14 のDDLにする。v14 以前のDBを最新のDDLから作って差分を流すテストが、
+ * v15 の差分と重ならないようにするために使う。該当の記述が無いDDLには何もしない。
+ */
+export function toSchemaV14(sql: string): string {
+  if (!sql.includes('operation_history')) return sql
+  const v14 = sql.replace(/-- operation_history: [\s\S]*$/, '')
+  if (v14.includes('operation_history')) throw new Error('v14のDDLに操作履歴の記述が残っている')
+  return v14
 }

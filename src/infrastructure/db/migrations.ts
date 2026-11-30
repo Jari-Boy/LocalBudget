@@ -13,6 +13,7 @@ import reconciliationSql from '../../../docs/schema/reconciliation.sql?raw'
 import statementImportSql from '../../../docs/schema/statement_import.sql?raw'
 import journalTemplatesSql from '../../../docs/schema/journal_templates.sql?raw'
 import seedMarkersSql from '../../../docs/schema/seed_markers.sql?raw'
+import operationHistorySql from '../../../docs/schema/operation_history.sql?raw'
 
 import { convertLegacyCounterpartyPatterns } from './legacyKeywordRules'
 import { MigrationFailedError, SchemaTooNewError } from './migrationErrors'
@@ -29,6 +30,7 @@ import { MIGRATION_V11_NORMALIZE_DETACHED_DAKUTEN_DESCRIPTIONS } from './migrati
 import { MIGRATION_V12_FINANCIAL_INSTITUTION_NAME } from './migrationV12FinancialInstitutionName'
 import { MIGRATION_V13_ALLOW_USER_EQUITY_ACCOUNTS } from './migrationV13AllowUserEquityAccounts'
 import { MIGRATION_V14_SETTLEMENT_BATCH_GROUPS } from './migrationV14SettlementBatchGroups'
+import { MIGRATION_V15_OPERATION_HISTORY } from './migrationV15OperationHistory'
 
 /**
  * 最新スキーマと差分の2本立て(計画Issue #42、docs/decisions/2026-11-15-06.md。
@@ -48,7 +50,7 @@ export interface MigrationPlan {
   diffs: Readonly<Record<number, readonly MigrationStep[]>>
 }
 
-export const LATEST_SCHEMA_VERSION = 14
+export const LATEST_SCHEMA_VERSION = 15
 
 // household_members → accounts(household_membersを参照) → projects/counterparties
 // → settlement_batches(counterpartiesを参照) → journal(accounts/projects/counterparties/
@@ -71,6 +73,8 @@ export const LATEST_SCHEMA_SQL: readonly string[] = [
   // 起動時の初期投入(seed)の印。seed側も CREATE TABLE IF NOT EXISTS で作るが、最新スキーマに含めておかないと、
   // 「新規作成」と「固定データ+差分」の比較が、seedが作る表の有無でずれる(計画Issue #42)
   seedMarkersSql,
+  // 操作履歴の永続化(計画Issue #296)
+  operationHistorySql,
 ]
 
 export const SCHEMA_PLAN: MigrationPlan = {
@@ -107,6 +111,8 @@ export const SCHEMA_PLAN: MigrationPlan = {
     13: MIGRATION_V13_ALLOW_USER_EQUITY_ACCOUNTS,
     // v14(計画Issue #275): 精算バッチのグループ(settlement_batch_groups)と、settlement_batchesの所属グループ・表示順の列の追加
     14: MIGRATION_V14_SETTLEMENT_BATCH_GROUPS,
+    // v15(計画Issue #296): 操作履歴の永続化の表(operation_history・operation_history_state)の追加
+    15: MIGRATION_V15_OPERATION_HISTORY,
   },
 }
 

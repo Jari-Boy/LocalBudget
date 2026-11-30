@@ -6,9 +6,32 @@ import {
   type OperationMeta,
   type RowRecord,
 } from './operationDetail'
+import {
+  computeSchemaSignature,
+  deletePersistedOperations,
+  HISTORY_TABLES,
+  insertPersistedOperation,
+  loadPersistedHistory,
+  serializeOperation,
+  writePersistedState,
+  type HistoryNotice,
+} from './operationHistoryStore'
 
-/** 履歴に保持する操作の既定の上限(計画Issue #202: 50〜100件の範囲で50件) */
-export const DEFAULT_HISTORY_LIMIT = 50
+export type { HistoryNotice } from './operationHistoryStore'
+
+/**
+ * 履歴に保持する操作の既定の上限。計画Issue #202で50件にし、リロード後も残すようにした計画Issue #296で
+ * 100件にした(件数の上限とは別に、永続化する分にはバイト数の上限もある)。
+ */
+export const DEFAULT_HISTORY_LIMIT = 100
+
+/**
+ * 履歴の表(DBファイル)へ永続化する分の、バイト数の上限の既定(5 MiB)。履歴の表はdb.export()でDB本体と一緒に
+ * 保存・バックアップされるので、CSV取込・科目統合のような数千行規模の操作でDBや保存時間が膨らむのを防ぐ。
+ * 超えたら、古い操作から永続化の対象から外す。1件でこの上限を超える操作は永続化せず、それ以前の履歴も
+ * (取り消す順序が崩れるため)リロードの後には残さない。リロードまでは、その操作も含めて取り消せる。
+ */
+export const DEFAULT_HISTORY_MAX_BYTES = 5 * 1024 * 1024
 
 /** 1つの表に対する、1操作での変更件数 */
 export interface TableChange {
@@ -49,6 +72,17 @@ export class OperationNotFoundError extends Error {
   }
 }
 
+/**
+ * 取消がいまのDBの内容と合わない(戻すはずの行が見つからないなど)と判断したときのエラー。
+ * 取消は何も変えずに取り消され、履歴は破棄される(別の行を壊さないため。計画Issue #296)。
+ */
+export class HistoryInconsistentError extends Error {
+  constructor() {
+    super('操作履歴が現在のデータと合わないため、取り消せませんでした。履歴を破棄しました')
+    this.name = 'HistoryInconsistentError'
+  }
+}
+
 export interface OperationHistory {
   /** 書き込みを伴う呼び出しを1件の操作として記録する。書き込みがなければ残さない */
   record<T>(label: string, fn: () => T): T
@@ -68,6 +102,11 @@ export interface OperationHistory {
    */
   untracked<T>(fn: () => T): T
   clear(): void
+  /**
+   * 起動時に履歴を破棄した・引き継げなかった理由(計画Issue #296)。無ければnull。永続化した通知は
+   * 起動時に受け取った時点で消えるので、次のリロードでは出ない。取消が合わず破棄したときも、ここに入る
+   */
+  getNotice(): HistoryNotice | null
 }
 
 /** トリガーが記録した、書き込み1行分の逆操作 */
@@ -88,6 +127,8 @@ interface DrainedRecord extends UndoRecord {
 interface StoredOperation extends HistoryOperation {
   /** 書き込んだ順。取消では逆順に実行する */
   undo: UndoRecord[]
+  /** 履歴の表に書いたときのバイト数(永続化の上限の判定に使う) */
+  bytes: number
 }
 
 const LOG_TABLE = '__undo_log'
@@ -120,16 +161,79 @@ function sqlLiteral(text: string): string {
  */
 export function createOperationHistory(
   db: Database,
-  options: { limit?: number } = {},
+  options: { limit?: number; maxBytes?: number } = {},
 ): OperationHistory {
   const limit = options.limit ?? DEFAULT_HISTORY_LIMIT
+  const maxBytes = options.maxBytes ?? DEFAULT_HISTORY_MAX_BYTES
   const operations: StoredOperation[] = []
   let nextId = 1
   let groupDepth = 0
   let groupLabel = ''
   let groupRecords: DrainedRecord[] = []
+  let notice: HistoryNotice | null = null
+  /** 履歴の表に書いてある操作のid */
+  let persistedIds = new Set<number>()
 
   installTriggers(db)
+
+  // 履歴の表が無いDB(スキーマが古いまま渡されたとき)は、従来どおりメモリだけで動く
+  const persistent = HISTORY_TABLES.every(
+    (name) => db.exec(`SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = '${name}'`).length > 0,
+  )
+  const signature = persistent ? computeSchemaSignature(db) : ''
+  if (persistent) {
+    const loaded = loadPersistedHistory(db, signature)
+    for (const operation of loaded.operations) {
+      operations.push({ ...operation, bytes: serializeOperation(operation).byteSize })
+    }
+    while (operations.length > limit) operations.shift()
+    persistedIds = new Set(loaded.operations.map((o) => o.id))
+    nextId = loaded.nextId
+    notice = loaded.notice
+  }
+
+  /**
+   * メモリの履歴を、履歴の表へ合わせる。バイト数の上限に収まる、新しい側の連続した範囲だけを書く
+   * (途中の1件が入らなければ、それより古い操作は書かない。間が抜けた履歴は取消の順序が崩れるため)。
+   * 新しく確定した操作が1件で上限を超えたときは、リロード後に通知するため理由を残す。
+   */
+  function persist(committed?: StoredOperation): void {
+    if (!persistent) return
+    const keep: StoredOperation[] = []
+    let total = 0
+    for (let i = operations.length - 1; i >= 0; i--) {
+      if (total + operations[i].bytes > maxBytes) break
+      total += operations[i].bytes
+      keep.unshift(operations[i])
+    }
+    const keepIds = new Set(keep.map((o) => o.id))
+    deletePersistedOperations(
+      db,
+      [...persistedIds].filter((id) => !keepIds.has(id)),
+    )
+    for (const operation of keep) {
+      if (persistedIds.has(operation.id)) continue
+      insertPersistedOperation(db, operation, serializeOperation(operation))
+    }
+    persistedIds = keepIds
+    const tooLarge = committed !== undefined && committed.bytes > maxBytes
+    writePersistedState(db, {
+      signature,
+      nextId,
+      ...(tooLarge ? { notice: { reason: 'too_large' as const, label: committed.label } } : {}),
+    })
+  }
+
+  /** 履歴をすべて破棄する(取消が現在のDBと合わないと判断したとき)。理由は通知として残す */
+  function discardAll(reason: 'inconsistent'): void {
+    operations.length = 0
+    groupRecords = []
+    notice = { reason }
+    if (!persistent) return
+    db.run('DELETE FROM operation_history')
+    persistedIds = new Set()
+    writePersistedState(db, { signature, nextId, notice })
+  }
 
   /** 一時テーブルの記録をメモリへ移す(一時テーブルは空になる) */
   function drain(): DrainedRecord[] {
@@ -178,7 +282,7 @@ export function createOperationHistory(
       after: r.afterJson,
     }))
     const detail = buildOperationDetail(db, rowRecords)
-    operations.push({
+    const stored: StoredOperation = {
       id: nextId++,
       label,
       recordedAt: new Date().toISOString(),
@@ -187,8 +291,12 @@ export function createOperationHistory(
       undo: records.map(({ table, op, sql }) => ({ table, op, sql })),
       ...(detail ? { detail } : {}),
       ...(meta ? { meta } : {}),
-    })
+      bytes: 0,
+    }
+    stored.bytes = serializeOperation(stored).byteSize
+    operations.push(stored)
     while (operations.length > limit) operations.shift()
+    persist(stored)
   }
 
   function toPublic(operation: StoredOperation): HistoryOperation {
@@ -259,6 +367,7 @@ export function createOperationHistory(
     undoTo(operationId: number): number {
       const index = indexOf(operationId)
       const undone = operations.length - index
+      const undoneIds = operations.slice(index).map((o) => o.id)
       const statements: string[] = []
       for (const operation of operations.slice(index).reverse()) {
         for (const record of [...operation.undo].reverse()) statements.push(record.sql)
@@ -272,15 +381,28 @@ export function createOperationHistory(
         db.exec(`UPDATE temp.${CTL_TABLE} SET suppress = 1`)
         // 逆順に戻す途中は、親子関係が一時的に崩れうるため、FKの検査をCOMMITまで遅らせる
         db.run('PRAGMA defer_foreign_keys = ON')
-        for (const statement of statements) db.run(statement)
+        for (const statement of statements) {
+          db.run(statement)
+          // どの取消用SQLも、ちょうど1行を戻す。違えば、履歴がいまのDBと合っていない(別の行を壊す前に止める)
+          if (db.getRowsModified() !== 1) throw new HistoryInconsistentError()
+        }
+        // 戻した操作は、データの変更と同じトランザクションで履歴の表から消す
+        if (persistent) {
+          deletePersistedOperations(
+            db,
+            undoneIds.filter((id) => persistedIds.has(id)),
+          )
+        }
         db.exec(`UPDATE temp.${CTL_TABLE} SET suppress = 0`)
         db.run('COMMIT')
       } catch (error) {
         db.run('ROLLBACK')
         db.exec(`UPDATE temp.${CTL_TABLE} SET suppress = 0`)
+        if (error instanceof HistoryInconsistentError) discardAll('inconsistent')
         throw error
       }
       operations.splice(index)
+      for (const id of undoneIds) persistedIds.delete(id)
       return undone
     },
 
@@ -300,6 +422,14 @@ export function createOperationHistory(
       groupRecords = []
       ensureInstalled()
       drain()
+      if (persistent) {
+        db.run('DELETE FROM operation_history')
+        persistedIds = new Set()
+      }
+    },
+
+    getNotice(): HistoryNotice | null {
+      return notice
     },
   }
 }
@@ -331,7 +461,10 @@ function installTriggers(db: Database): void {
     db.exec(
       `SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`,
     )[0]?.values ?? []
-  ).map((row) => row[0] as string)
+  )
+    .map((row) => row[0] as string)
+    // 履歴自身の表は記録しない(履歴への書き込みを履歴に残さない。計画Issue #296)
+    .filter((name) => !HISTORY_TABLES.includes(name))
 
   for (const table of tables) {
     const columns = (db.exec(`PRAGMA main.table_info(${quoteIdent(table)})`)[0]?.values ?? []).map(
