@@ -263,7 +263,7 @@ tags: [domain, recurring-transactions]
 | `rule_id` | ルール | FK、NOT NULL。ルール削除で一緒に削除(`ON DELETE CASCADE`) |
 | `line_no` | 行番号 | 1以上。`(rule_id, line_no)`に一意制約。金額表の`line_no`が参照する |
 | `side` | 借方/貸方 | `debit`/`credit` |
-| `account_id` | 科目 | FK、NOT NULL。無効化した科目は指定不可。`is_reconcilable`・システム管理科目も指定できる(計画Issue #145、[1.1](#11-位置づけ)参照) |
+| `account_id` | 科目 | FK、NOT NULL。無効化した科目は指定不可。`is_reconcilable`・システム管理科目も指定できる(計画Issue #145、[1.1](#11-位置づけ)参照)。ただし画面の選択欄には、システムが内部で使う初期残高(システム管理の資本)と残高調整は出さない(`isRecurringRuleSelectableAccount`、計画Issue #319)。ユーザー作成の資本科目・割勘の一時勘定・雑収入・雑損失は選べる。既存ルールが選択中の科目は、選べない科目でも編集画面の選択肢に残す。データの制約(Repositoryの検証)は変えていない |
 | `amount` | 金額 | 0以上(CHECK制約)。`fixed`・`last_confirmed`では正の整数をRepositoryが検証する。`schedule`では1回目の金額 |
 | `project_id` | プロジェクト | FK、任意。全区分の行に設定可([1.4](#14-ルールの仕訳構成スコープ)参照) |
 | `household_member_id` | 世帯メンバー | FK、任意。`NULL`なら行では決めず、確定時に 科目の既定メンバー > 起票者 の順で決まる |
