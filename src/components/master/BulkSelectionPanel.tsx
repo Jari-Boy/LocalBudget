@@ -12,6 +12,7 @@ import {
   type TreeTableNode,
 } from '../common/tree-table/treeTableModel'
 import { GroupNodeSelect } from './GroupNodeSelect'
+import { summarizeNames } from './summarizeNames'
 import './master.css'
 
 export interface BulkSelectionPanelProps {
@@ -51,7 +52,20 @@ export function BulkSelectionPanel({
   // 件数は葉の数で数える(計画Issue #235 E)
   const topIds = topLevelIds(nodes, checkedIds)
   const count = countCheckedItems(nodes, withDescendants(nodes, topIds))
-  const names = topIds.map((id) => nodes.find((n) => n.id === id)?.name ?? '').join('、')
+  // グループは1件として数えるが、何が選ばれているか分かるよう、配下の葉の名前を括弧で添える(計画Issue #315)
+  const nameOf = (id: string) => {
+    const node = nodes.find((n) => n.id === id)
+    if (node === undefined) return ''
+    if (node.kind !== 'group') return node.name
+    const leafNames = withDescendants(nodes, [id])
+      .flatMap((leafId) => {
+        const leaf = nodes.find((n) => n.id === leafId)
+        return leaf !== undefined && leaf.kind === 'leaf' ? [leaf.name] : []
+      })
+    return leafNames.length === 0 ? node.name : `${node.name}(${summarizeNames(leafNames)})`
+  }
+  // 件数が多いと画面からあふれるので、最初の数件と全体の件数だけを出す
+  const names = summarizeNames(topIds.map(nameOf))
 
   const moveTo = (targetId: string) => {
     if (targetId === '') return

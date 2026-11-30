@@ -1,6 +1,8 @@
 import type { Database } from 'sql.js'
 import type { CreateProjectInput, Project, UpdateProjectInput } from '../../domain/project/Project'
+import type { MergeOptions } from '../../domain/master/MergeOptions'
 import type { ProjectRepository } from '../../domain/project/ProjectRepository'
+import { reassignProjectReferences } from './reassignMasterReferences'
 
 /**
  * ProjectRepository(ドメイン層のポート)のsql.js実装。
@@ -73,6 +75,40 @@ export class SqlJsProjectRepository implements ProjectRepository {
 
   setFavorite(id: number, isFavorite: boolean): void {
     this.db.run('UPDATE projects SET is_favorite = ? WHERE id = ?', [isFavorite ? 1 : 0, id])
+  }
+
+  merge(targetId: number, sourceIds: number[], options?: MergeOptions): void {
+    this.db.run('BEGIN')
+    try {
+      if (sourceIds.length === 0) {
+        throw new Error('merge requires at least one source project')
+      }
+      if (!this.findById(targetId)) {
+        throw new Error(`project not found: ${targetId}`)
+      }
+      for (const sourceId of sourceIds) {
+        if (sourceId === targetId) {
+          throw new Error(`merge source must differ from target: ${sourceId}`)
+        }
+        if (!this.findById(sourceId)) {
+          throw new Error(`project not found: ${sourceId}`)
+        }
+        reassignProjectReferences(this.db, targetId, sourceId)
+        // 統合元のお気に入りは引き継がず外す。削除する場合は行ごと消えるので不要
+        if (!options?.deleteSources) {
+          this.db.run('UPDATE projects SET is_favorite = 0 WHERE id = ?', [sourceId])
+        }
+      }
+      if (options?.deleteSources) {
+        for (const sourceId of sourceIds) {
+          this.db.run('DELETE FROM projects WHERE id = ?', [sourceId])
+        }
+      }
+      this.db.run('COMMIT')
+    } catch (error) {
+      this.db.run('ROLLBACK')
+      throw error
+    }
   }
 }
 

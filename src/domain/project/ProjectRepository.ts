@@ -1,3 +1,4 @@
+import type { MergeOptions } from '../master/MergeOptions'
 import type { CreateProjectInput, Project, UpdateProjectInput } from './Project'
 
 /**
@@ -22,4 +23,11 @@ export interface ProjectRepository {
   findFavoriteIds(): number[]
   /** お気に入りの付け外し。表示専用で、ほかの項目は変えない。存在しないidを指定しても何も起きない */
   setFavorite(id: number, isFavorite: boolean): void
+  /**
+   * 複数のプロジェクト(統合元)を1つ(統合先)に統合する(計画Issue #315)。統合元の仕訳明細・テンプレート行・
+   * 定期取引ルール行・仕訳下書き行を統合先へ付け替える。統合ログは持たない(操作履歴から取り消せる)。
+   * 全体で1トランザクション。統合元は既定で残り、`options.deleteSources`を指定すると付け替えのあと削除する。
+   * 統合元が空・存在しないid・統合元が統合先と同じときは例外を投げ、何も変更しない。
+   */
+  merge(targetId: number, sourceIds: number[], options?: MergeOptions): void
 }

@@ -11,7 +11,7 @@ import { TreeSearchInput } from '../common/tree-table/TreeSearchInput'
 import { filterTreeNodes } from '../common/tree-table/filterTreeNodes'
 import { ActiveToggleButton } from './ActiveToggleButton'
 import { BulkSelectionPanel } from './BulkSelectionPanel'
-import { CATEGORY_ID_PREFIX, resolveTreeMove, topLevelIds, type TreeTableNode } from '../common/tree-table/treeTableModel'
+import { bulkSelectionCount, CATEGORY_ID_PREFIX, isExplicitGroupCheck, resolveTreeMove, type TreeTableNode } from '../common/tree-table/treeTableModel'
 import { GroupNodeSelect } from './GroupNodeSelect'
 import { groupNodeId, leafNodeId, parseNodeId, type MasterTreeData } from './masterTreeNodes'
 import { resolveAddParentGroupId } from './resolveAddParentGroupId'
@@ -105,6 +105,8 @@ export function GroupedMasterTab({
   const { t } = useTranslation('master')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [checkedIds, setCheckedIds] = useState<readonly string[]>([])
+  /** 直近のチェックの変更が、グループのチェックを直接押したものか(一括操作パネルに切り替える件数の数え方が変わる) */
+  const [explicitGroupCheck, setExplicitGroupCheck] = useState(false)
   /** 検索欄の文字列(計画Issue #219)。空でなければ一覧を絞り込み、その間はドラッグを無効にする */
   const [query, setQuery] = useState('')
   const [armedId, setArmedId] = useState<string | null>(null)
@@ -118,7 +120,19 @@ export function GroupedMasterTab({
   const liveCheckedIds = checkedIds.filter((id) => tree.nodes.some((n) => n.id === id))
   // 右パネルを一括操作パネルに切り替える条件は、チェックした「一番上の行」(グループと配下を同時にチェックしたときはグループ1件)が2件以上
   // (グループのチェックは配下に連動するため、行の数ではなく一番上の行の数で数える。計画Issue #235 E)
-  const bulkCount = topLevelIds(tree.nodes, liveCheckedIds).length
+  // ただし、グループの配下の葉をすべてチェックすると、グループも自動でチェックされて「一番上の行」が1件になる。
+  // 統合などの一括操作の対象になる葉が2件以上あるときは、その場合も一括操作パネルに切り替える(計画Issue #315)
+  const bulkCount = bulkSelectionCount(tree.nodes, liveCheckedIds, explicitGroupCheck)
+  // チェックの変更。グループのチェックを直接押したかを覚え、一括操作パネルへ切り替える件数の数え方を変える(計画Issue #315)
+  const changeChecked = (ids: readonly string[]) => {
+    const explicit = isExplicitGroupCheck(tree.nodes, liveCheckedIds, ids)
+    const apply = () => {
+      setExplicitGroupCheck(explicit)
+      setCheckedIds(ids)
+    }
+    if (bulkSelectionCount(tree.nodes, ids, explicit) >= 2) guarded(apply)
+    else apply()
+  }
   const searching = query.trim() !== ''
   const shownNodes = filterTreeNodes(tree.nodes, query)
   const categoryKey = tree.categories[0].key
@@ -253,7 +267,7 @@ export function GroupedMasterTab({
             selectedId={selectedId}
             onSelect={(id) => guarded(() => select(id))}
             // 2件以上のチェックは右パネルを一括操作パネルに差し替えるため、未保存の編集があれば確認を通す
-            onCheckedChange={(ids) => (topLevelIds(tree.nodes, ids).length >= 2 ? guarded(() => setCheckedIds(ids)) : setCheckedIds(ids))}
+            onCheckedChange={changeChecked}
             onMove={(next) => {
               setCheckedIds([])
               void applyMove(next)

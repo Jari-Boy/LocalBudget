@@ -10,8 +10,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildTreeTableRows,
+  bulkSelectionCount,
   countCheckedItems,
   dropZoneFor,
+  isExplicitGroupCheck,
   listMoveDestinations,
   moveScopeOf,
   reconcileTreeChecked,
@@ -329,5 +331,35 @@ describe('withDescendants(計画Issue #235 E)', () => {
   it('配下のない行はそのまま返し、空なら空を返す', () => {
     expect(withDescendants(nodes, ['misc'])).toEqual(['misc'])
     expect(withDescendants(nodes, [])).toEqual([])
+  })
+})
+
+describe('bulkSelectionCount(一括操作パネルに切り替える件数、計画Issue #315)', () => {
+  it('チェックした一番上の行の数を返す(グループのチェックを直接押したとき)', () => {
+    expect(bulkSelectionCount(nodes, ['misc'], true)).toBe(1)
+    expect(bulkSelectionCount(nodes, ['misc', 'salary'], true)).toBe(2)
+    expect(bulkSelectionCount(nodes, ['food', 'eat-out', 'grocery'], true)).toBe(1)
+  })
+
+  it('葉を1つずつチェックして、グループも自動でチェックされたときは、葉の数(2件)で数える', () => {
+    expect(bulkSelectionCount(nodes, ['food', 'eat-out', 'grocery'], false)).toBe(2)
+  })
+
+  it('チェックなしは0', () => {
+    expect(bulkSelectionCount(nodes, [], false)).toBe(0)
+  })
+})
+
+describe('isExplicitGroupCheck(グループのチェックを直接押したかの判定、計画Issue #315)', () => {
+  it('グループのチェックを押して、配下の葉が2つ以上いっしょに加わったときはtrue', () => {
+    expect(isExplicitGroupCheck(nodes, [], ['food', 'eat-out', 'grocery'])).toBe(true)
+  })
+
+  it('最後の葉をチェックして、グループが自動で加わっただけ(葉は1つだけ加わった)ならfalse', () => {
+    expect(isExplicitGroupCheck(nodes, ['eat-out'], ['eat-out', 'grocery', 'food'])).toBe(false)
+  })
+
+  it('グループが加わっていない変更(葉だけのチェック)はfalse', () => {
+    expect(isExplicitGroupCheck(nodes, [], ['misc'])).toBe(false)
   })
 })

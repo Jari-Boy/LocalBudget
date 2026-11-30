@@ -734,17 +734,56 @@ describe('AccountMasterTab', () => {
 
       check('交通費')
       check('バス代')
+      expect(mergePanel().getByRole('heading', { name: '科目を1つに統合' })).toBeInTheDocument()
       chooseTarget('交通費')
       fireEvent.click(mergePanel().getByRole('button', { name: '統合する' }))
-      expect(mergePanel().getByText(/仕訳の明細1行を付け替えます/)).toBeInTheDocument()
+      expect(mergePanel().getByText(/統合元を削除します/)).toBeInTheDocument()
       expect(entries.findById(entry.id)!.lines.some((l) => l.accountId === bus.id)).toBe(true)
-      fireEvent.click(mergePanel().getByRole('button', { name: '統合を実行' }))
+      fireEvent.click(mergePanel().getByRole('button', { name: '統合して削除を実行' }))
 
       await waitFor(() =>
         expect(entries.findById(entry.id)!.lines.map((l) => l.accountId)).not.toContain(bus.id),
       )
       expect(entries.findById(entry.id)!.lines.map((l) => l.accountId)).toContain(target.id)
+      expect(await screen.findByText(/「バス代」を「交通費」に統合し、統合元を削除しました/)).toBeInTheDocument()
+      expect(accounts.findById(bus.id)).toBeNull()
+    })
+
+    it('統合元を削除するチェックは既定でオンで、オフにすると確認文・実行ボタンが付け替えのみになり、統合元が残る', async () => {
+      accounts.create({ category: 'expense', name: '交通費', isReconcilable: null })
+      const bus = accounts.create({ category: 'expense', name: 'バス代', isReconcilable: null })
+      renderTab()
+      await selectCategory('費用')
+      await screen.findByRole('button', { name: '交通費' })
+      check('交通費')
+      check('バス代')
+      const deleteCheck = mergePanel().getByRole('checkbox', { name: '統合元を削除する' })
+      expect(deleteCheck).toBeChecked()
+
+      fireEvent.click(deleteCheck)
+      chooseTarget('交通費')
+      fireEvent.click(mergePanel().getByRole('button', { name: '統合する' }))
+      expect(mergePanel().queryByText(/統合元を削除します/)).not.toBeInTheDocument()
+      fireEvent.click(mergePanel().getByRole('button', { name: '統合を実行' }))
+
       expect(await screen.findByText(/「バス代」を「交通費」に統合しました/)).toBeInTheDocument()
+      expect(accounts.findById(bus.id)).not.toBeNull()
+    })
+
+    it('グループを開いたあと、そのグループ配下の科目を2つともチェックしても(グループも自動でチェックされる)、一括操作パネルと統合の欄が出る(計画Issue #315)', async () => {
+      const group = groups.create({ name: '預金', category: 'asset' })
+      accounts.create({ category: 'asset', name: '普通預金', isReconcilable: false, accountGroupId: group.id })
+      accounts.create({ category: 'asset', name: '定期預金', isReconcilable: false, accountGroupId: group.id })
+      renderTab()
+      await selectCategory('資産')
+      await expandAllGroups()
+
+      fireEvent.click(await screen.findByRole('button', { name: '預金' }))
+      check('普通預金')
+      check('定期預金')
+
+      expect(screen.getByRole('region', { name: '一括操作' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: '科目の統合' })).toBeInTheDocument()
     })
 
     it('2件以上チェックすると、右パネルが編集パネルから一括操作パネルに切り替わり、1件に戻すと編集パネルに戻る', async () => {
@@ -843,7 +882,7 @@ describe('AccountMasterTab', () => {
       expect(dialog.getByRole('button', { name: 'バス代' })).toBeInTheDocument()
     })
 
-    it('統合後、仕訳が0件になった統合元は、削除できるようになる', async () => {
+    it('削除をオフにして統合した場合、仕訳が0件になった統合元は、削除できるようになる', async () => {
       accounts.create({ category: 'expense', name: '交通費', isReconcilable: null })
       const bus = accounts.create({ category: 'expense', name: 'バス代', isReconcilable: null })
       const cash = accounts.create({ category: 'asset', name: '現金', isReconcilable: false })
@@ -853,6 +892,7 @@ describe('AccountMasterTab', () => {
       await screen.findByRole('button', { name: '交通費' })
       check('交通費')
       check('バス代')
+      fireEvent.click(mergePanel().getByRole('checkbox', { name: '統合元を削除する' }))
       chooseTarget('交通費')
       fireEvent.click(mergePanel().getByRole('button', { name: '統合する' }))
       fireEvent.click(await mergePanel().findByRole('button', { name: '統合を実行' }))

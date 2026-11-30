@@ -5,7 +5,9 @@ import type { AccountRepository } from '../../domain/account/AccountRepository'
 import type { AccountGroup } from '../../domain/account-group/AccountGroup'
 import { findAccountMergeBlock } from '../../domain/account/findAccountMergeBlock'
 import { AccountSelect } from './AccountSelect'
+import { MergeDeleteCheck } from './MergeDeleteCheck'
 import type { MaybeAsync } from './maybeAsync'
+import { summarizeNames } from './summarizeNames'
 import './master.css'
 
 /** 統合先に選べるのは有効な科目だけ */
@@ -31,6 +33,7 @@ export interface AccountMergePanelProps {
 export function AccountMergePanel({ accounts, accountGroups, lineCountOf, repository, onMerged }: AccountMergePanelProps) {
   const { t } = useTranslation('master')
   const [targetId, setTargetId] = useState('')
+  const [deleteSources, setDeleteSources] = useState(true)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
@@ -38,7 +41,7 @@ export function AccountMergePanel({ accounts, accountGroups, lineCountOf, reposi
   if (accounts.length < 2) return null
 
   const block = findAccountMergeBlock(accounts)
-  const title = t('bulk.mergeTitle')
+  const title = t('bulk.mergeTitle', { kind: t('bulk.mergeKindAccount') })
   const region = t('accountTab.mergeRegion')
 
   if (block !== null) {
@@ -52,17 +55,19 @@ export function AccountMergePanel({ accounts, accountGroups, lineCountOf, reposi
 
   const target = accounts.find((a) => String(a.id) === targetId)
   const sources = accounts.filter((a) => a.id !== target?.id)
-  const sourceNames = sources.map((s) => s.name).join('、')
+  const sourceNames = summarizeNames(sources.map((s) => s.name))
 
   const execute = async () => {
     if (!target) return
     setWorking(true)
     setError('')
     try {
-      await repository.merge(target.id, sources.map((s) => s.id))
+      await repository.merge(target.id, sources.map((s) => s.id), { deleteSources })
       setConfirming(false)
       setTargetId('')
-      await onMerged(t('accountTab.mergeDone', { sources: sourceNames, target: target.name }))
+      await onMerged(
+        t(deleteSources ? 'bulk.mergeDoneDelete' : 'accountTab.mergeDone', { sources: sourceNames, target: target.name }),
+      )
     } catch {
       setConfirming(false)
       setError(t('accountTab.mergeError'))
@@ -89,10 +94,19 @@ export function AccountMergePanel({ accounts, accountGroups, lineCountOf, reposi
           }}
         />
       </div>
+      <MergeDeleteCheck
+        checked={deleteSources}
+        onChange={(checked) => {
+          setDeleteSources(checked)
+          setConfirming(false)
+        }}
+        sourceNames={sourceNames}
+        disabled={working}
+      />
       {confirming && target ? (
         <>
-          <p className="master-note">
-            {t('accountTab.mergeConfirm', {
+          <p className="master-note master-note--lines">
+            {t(deleteSources ? 'bulk.mergeConfirmDelete' : 'accountTab.mergeConfirm', {
               sources: sourceNames,
               target: target.name,
               count: sources.reduce((sum, s) => sum + lineCountOf(s.id), 0),
@@ -100,7 +114,7 @@ export function AccountMergePanel({ accounts, accountGroups, lineCountOf, reposi
           </p>
           <div className="master-actions">
             <button type="button" className="master-btn master-btn--danger" disabled={working} onClick={() => void execute()}>
-              {t('accountTab.mergeRun')}
+              {t(deleteSources ? 'bulk.mergeRunDelete' : 'accountTab.mergeRun')}
             </button>
             <button type="button" className="master-btn" onClick={() => setConfirming(false)}>
               {t('accountTab.mergeCancel')}

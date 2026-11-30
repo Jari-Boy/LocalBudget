@@ -5,6 +5,8 @@ import type {
   UpdateCounterpartyInput,
 } from '../../domain/counterparty/Counterparty'
 import type { CounterpartyRepository } from '../../domain/counterparty/CounterpartyRepository'
+import type { MergeOptions } from '../../domain/master/MergeOptions'
+import { reassignCounterpartyReferences } from './reassignMasterReferences'
 
 /**
  * CounterpartyRepository(ドメイン層のポート)のsql.js実装。
@@ -91,7 +93,7 @@ export class SqlJsCounterpartyRepository implements CounterpartyRepository {
     return this.findById(id)!
   }
 
-  merge(targetId: number, sourceIds: number[]): void {
+  merge(targetId: number, sourceIds: number[], options?: MergeOptions): void {
     this.db.run('BEGIN')
     try {
       const target = this.findById(targetId)
@@ -108,12 +110,12 @@ export class SqlJsCounterpartyRepository implements CounterpartyRepository {
         const lineCount = this.countRows('journal_lines', 'counterparty_id', sourceId)
         const patternCount = this.countRows('keyword_rules', 'counterparty_id', sourceId)
 
-        this.db.run('UPDATE journal_lines SET counterparty_id = ? WHERE counterparty_id = ?', [
-          targetId,
-          sourceId,
-        ])
-        // 統合元のお気に入りは引き継がず、外す(統合先の状態は変えない。意図しない固定を残さない、計画Issue #231 フェーズ4)
-        this.db.run('UPDATE counterparties SET is_favorite = 0 WHERE id = ?', [sourceId])
+        reassignCounterpartyReferences(this.db, targetId, sourceId)
+        // 統合元のお気に入りは引き継がず、外す(統合先の状態は変えない。意図しない固定を残さない、計画Issue #231 フェーズ4)。
+        // 削除する場合は行ごと消えるので不要
+        if (!options?.deleteSources) {
+          this.db.run('UPDATE counterparties SET is_favorite = 0 WHERE id = ?', [sourceId])
+        }
         this.db.run(
           'UPDATE keyword_rules SET counterparty_id = ? WHERE counterparty_id = ?',
           [targetId, sourceId],
@@ -137,6 +139,12 @@ export class SqlJsCounterpartyRepository implements CounterpartyRepository {
         )
       }
 
+      // 付け替えと統合ログの記録がすべて終わってから削除する(ログのFKはON DELETE SET NULLで、名前のスナップショットは残る)
+      if (options?.deleteSources) {
+        for (const sourceId of sourceIds) {
+          this.db.run('DELETE FROM counterparties WHERE id = ?', [sourceId])
+        }
+      }
       this.db.run('COMMIT')
     } catch (error) {
       this.db.run('ROLLBACK')

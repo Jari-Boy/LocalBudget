@@ -20,12 +20,13 @@ import { describeDeletionBlocks } from './describeDeletionBlocks'
 import { GroupedMasterTab, type GroupedMasterActions } from './GroupedMasterTab'
 import { buildProjectTree, parseNodeId } from './masterTreeNodes'
 import type { MaybeAsync } from './maybeAsync'
+import { ProjectMergePanel } from './ProjectMergePanel'
 import { uniqueName } from './uniqueName'
 
 export interface ProjectMasterTabProps {
   accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll'>>
   projectRepository: MaybeAsync<
-    Pick<ProjectRepository, 'findAll' | 'create' | 'update' | 'delete' | 'deactivate' | 'activate'>
+    Pick<ProjectRepository, 'findAll' | 'create' | 'update' | 'delete' | 'deactivate' | 'activate' | 'merge'>
   >
   projectGroupRepository: MaybeAsync<Pick<ProjectGroupRepository, 'findAll' | 'create' | 'update' | 'delete'>>
   journalEntryRepository: MaybeAsync<Pick<JournalEntryRepository, 'findAll'>>
@@ -57,6 +58,7 @@ export function ProjectMasterTab({
   const { t } = useTranslation('master')
   const { t: tCommon } = useTranslation('common')
   const [data, setData] = useState<LoadedData | null>(null)
+  const [mergeResult, setMergeResult] = useState('')
 
   const load = useCallback(async () => {
     const [accounts, projects, groups, entries, rules] = await Promise.all([
@@ -142,6 +144,18 @@ export function ProjectMasterTab({
       isLeafActive={(id) => data.projects.find((p) => p.id === id)?.isActive ?? true}
       leafBlockedText={(id) => describeDeletionBlocks(listDeletionBlocks('project', usage.get('project', id)), t)}
       onChanged={load}
+      notice={mergeResult}
+      renderSelection={(checkedIds, { reload }) => (
+        <ProjectMergePanel
+          projects={data.projects.filter((p) => checkedIds.includes(p.id))}
+          projectGroups={data.groups}
+          repository={projectRepository}
+          onMerged={async (message) => {
+            setMergeResult(message)
+            await reload()
+          }}
+        />
+      )}
       renderLeafExtra={(id) => (
         <BalanceBreakdown balances={summarizeProjectAccountBalances(data.entries, data.accounts, id)} />
       )}

@@ -518,3 +518,9 @@ tags: [guide, patterns, history]
 **症状(予防)**: 名称は親が持ち、固有のフォームは子が持つ(`GroupedMasterTab`の`renderLeafExtra`)ように、入力の状態が複数の持ち主に分かれる画面で、名称だけ戻して固有のフォームが戻らない。また、選んだ時点で保存される項目(所属グループ・並び順・有効/無効)まで戻す対象と誤解する。
 **対策**: 「保存」で確定する入力だけを戻す対象とし、即時保存の項目は対象外と決めて記録する。子が持つ状態は親から書き換えず、子を`key`で作り直して保存済みの値から初期化し直す。Escで確認を出す規則は共通フック`useEscapeDiscard`(`src/components/common/unsaved-changes/`)を使い、画面ごとに`keydown`を書かない。ボタン名「キャンセル」はダイアログ・入力行にも使われるため、テストはその範囲に絞って探す。
 **該当箇所(例)**: `src/components/master/GroupedMasterTab.tsx`、`src/components/journal-entry/JournalScreen.tsx`、`docs/decisions/2026-11-23-06.md` 2026-11-23「マスタと仕訳の詳細パネルに『キャンセル』と、Escでの破棄の確認を足す」
+
+## マスタの統合・削除で、参照するテーブルの付け替えが一部だけだと、削除でFK違反や静かなCASCADE削除が起きる(計画Issue #315)
+
+**症状(予防)**: 統合が付け替えるのが仕訳明細とキーワードルールだけだと、統合元を削除したとき、ほかの参照が残ってFK違反(統合ごと失敗)になるか、`ON DELETE CASCADE`で予算などが静かに消える。付け替えでUNIQUE(同じ科目・同じ月の予算など)に衝突することもある。
+**対策**: 付け替え対象はスキーマの外部キーから洗い出して`reassignMasterReferences.ts`に集める。UNIQUE衝突は表ごとに決める(予算は合算、外部明細・残高記録・取込マッピング・明細取込の一時保存は統合先優先)。失敗時は全体をROLLBACKする。参照するテーブルを増やしたら、ここへの追加と`*.mergeDelete.test.ts`への確認を足す。
+**該当箇所(例)**: `src/infrastructure/db/reassignMasterReferences.ts`、`docs/decisions/2026-11-30-03.md`

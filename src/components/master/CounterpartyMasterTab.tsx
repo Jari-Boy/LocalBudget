@@ -18,6 +18,8 @@ import type { RecurringTransactionRuleRepository } from '../../domain/recurring-
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
 import { AccountSelect } from './AccountSelect'
+import { MergeDeleteCheck } from './MergeDeleteCheck'
+import { summarizeNames } from './summarizeNames'
 import { CounterpartySelect } from './CounterpartySelect'
 import { describeDeletionBlocks } from './describeDeletionBlocks'
 import { GroupedMasterTab, type GroupedMasterActions } from './GroupedMasterTab'
@@ -458,6 +460,7 @@ interface MergePanelProps {
 function MergePanel({ counterparties, counterpartyGroups, repository, onMerged }: MergePanelProps) {
   const { t } = useTranslation('master')
   const [targetId, setTargetId] = useState('')
+  const [deleteSources, setDeleteSources] = useState(true)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
@@ -465,17 +468,18 @@ function MergePanel({ counterparties, counterpartyGroups, repository, onMerged }
   if (counterparties.length < 2) return null
   const target = counterparties.find((c) => String(c.id) === targetId)
   const sources = counterparties.filter((c) => c.id !== target?.id)
+  const sourceNames = summarizeNames(sources.map((s) => s.name))
 
   const execute = async () => {
     if (!target) return
     setWorking(true)
     setError('')
     try {
-      await repository.merge(target.id, sources.map((s) => s.id))
+      await repository.merge(target.id, sources.map((s) => s.id), { deleteSources })
       setConfirming(false)
       setTargetId('')
       await onMerged(
-        t('counterpartyTab.mergeDone', { sources: sources.map((s) => s.name).join('、'), target: target.name }),
+        t(deleteSources ? 'bulk.mergeDoneDelete' : 'counterpartyTab.mergeDone', { sources: sourceNames, target: target.name }),
       )
     } catch {
       setConfirming(false)
@@ -487,7 +491,7 @@ function MergePanel({ counterparties, counterpartyGroups, repository, onMerged }
 
   return (
     <section className="master-subsection" aria-label={t('counterpartyTab.mergeRegion')}>
-      <h3 className="master-subsection__title">{t('bulk.mergeTitle')}</h3>
+      <h3 className="master-subsection__title">{t('bulk.mergeTitle', { kind: t('bulk.mergeKindCounterparty') })}</h3>
       <div className="master-field">
         <span className="master-field__label">{t('counterpartyTab.mergeTarget')}</span>
         <CounterpartySelect
@@ -502,14 +506,26 @@ function MergePanel({ counterparties, counterpartyGroups, repository, onMerged }
           }}
         />
       </div>
+      <MergeDeleteCheck
+        checked={deleteSources}
+        onChange={(checked) => {
+          setDeleteSources(checked)
+          setConfirming(false)
+        }}
+        sourceNames={sourceNames}
+        disabled={working}
+      />
       {confirming && target ? (
         <>
-          <p className="master-note">
-            {t('counterpartyTab.mergeConfirm', { sources: sources.map((s) => s.name).join('、'), target: target.name })}
+          <p className="master-note master-note--lines">
+            {t(deleteSources ? 'bulk.mergeConfirmDelete' : 'counterpartyTab.mergeConfirm', {
+              sources: sourceNames,
+              target: target.name,
+            })}
           </p>
           <div className="master-actions">
             <button type="button" className="master-btn master-btn--danger" disabled={working} onClick={() => void execute()}>
-              {t('counterpartyTab.mergeRun')}
+              {t(deleteSources ? 'bulk.mergeRunDelete' : 'counterpartyTab.mergeRun')}
             </button>
             <button type="button" className="master-btn" onClick={() => setConfirming(false)}>
               {t('counterpartyTab.patternCancel')}

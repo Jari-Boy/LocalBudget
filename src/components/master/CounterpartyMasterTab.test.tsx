@@ -230,16 +230,39 @@ describe('CounterpartyMasterTab', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'イオンを選択' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'イオンモールを選択' }))
     const merge = within(await screen.findByRole('region', { name: '取引先の統合' }))
+    expect(merge.getByRole('heading', { name: '取引先を1つに統合' })).toBeInTheDocument()
     chooseEntity('統合先', 'イオン', merge)
     fireEvent.click(merge.getByRole('button', { name: '統合する' }))
     expect(rules.findByCounterparty(aeonMall.id)).toHaveLength(1)
-    fireEvent.click(await merge.findByRole('button', { name: '統合を実行' }))
+    expect(merge.getByText(/統合元を削除します/)).toBeInTheDocument()
+    fireEvent.click(await merge.findByRole('button', { name: '統合して削除を実行' }))
 
     await waitFor(() =>
       expect(rules.findByCounterparty(aeon.id).map((p) => p.pattern)).toContain('イオンモール'),
     )
     expect(rules.findByCounterparty(aeonMall.id)).toHaveLength(0)
+    expect(await screen.findByText(/「イオンモール」を「イオン」に統合し、統合元を削除しました/)).toBeInTheDocument()
+    expect(counterparties.findById(aeonMall.id)).toBeNull()
+  })
+
+  it('統合元を削除するチェックをオフにして統合すると、統合元の取引先は残る', async () => {
+    const aeon = counterparties.create({ name: 'イオン' })
+    const aeonMall = counterparties.create({ name: 'イオンモール' })
+    renderTab()
+    await screen.findByRole('button', { name: 'イオン' })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'イオンを選択' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'イオンモールを選択' }))
+    const merge = within(await screen.findByRole('region', { name: '取引先の統合' }))
+    const deleteCheck = merge.getByRole('checkbox', { name: '統合元を削除する' })
+    expect(deleteCheck).toBeChecked()
+    fireEvent.click(deleteCheck)
+    chooseEntity('統合先', 'イオン', merge)
+    fireEvent.click(merge.getByRole('button', { name: '統合する' }))
+    fireEvent.click(await merge.findByRole('button', { name: '統合を実行' }))
+
     expect(await screen.findByText(/「イオンモール」を「イオン」に統合しました/)).toBeInTheDocument()
+    expect(counterparties.findById(aeonMall.id)).not.toBeNull()
+    expect(counterparties.findById(aeon.id)).not.toBeNull()
   })
 
   it('2件以上チェックすると、右側の一括操作パネルに移動と統合の欄が並ぶ', async () => {
