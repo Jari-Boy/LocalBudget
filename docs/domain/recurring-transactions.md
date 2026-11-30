@@ -140,7 +140,7 @@ tags: [domain, recurring-transactions]
 - **金額0の行は仕訳に含めない**: 金額表で利息が0の回などの、金額0の行は、確認パネルにも出さず、生成する仕訳にも含めない(`buildRecurringTransactionJournalEntryInput`)。
 
 > **実装状況(計画Issue #39、#180で更新)**
-> 取引先の選択欄は、PL区分の科目の行にだけ表示する(判定は`isCounterpartyEligibleCategory`、`src/components/journal-entry/journalEntryFormLine.ts`。仕訳エディタ・明細取込と共通)。計画Issue #180で、ルールの作成・編集画面は仕訳エディタと同じ行編集の共通部品(`JournalLinesEditor`)を使うようになり、行の追加・削除、科目・金額・取引先・精算バッチ・プロジェクト・世帯メンバーの編集ができる。
+> 取引先の選択欄は、PL区分の科目の行にだけ表示する(判定は`isCounterpartyEligibleCategory`、`src/components/journal-entry/journalEntryFormLine.ts`。仕訳エディタ・明細取込と共通)。計画Issue #180で、ルールの作成・編集画面は仕訳エディタと同じ行編集の共通部品(`JournalLinesEditor`)を使うようになり、行の追加・削除、科目・金額・取引先・精算バッチ・プロジェクト・世帯メンバーの編集ができる。科目の選択欄は、作成・編集とも`RuleEditForm`の1か所で`filterRuleAccountCategories`を通し、システム管理の初期残高・残高調整を除く(仕訳画面の「定期仕訳の作成」ダイアログとマスタ画面で選べる科目が食い違わない。計画Issue #319、`docs/decisions/2026-11-30-04.md`)。
 
 > **仕訳画面の定期仕訳タブの挙動(計画Issue #154、#164、#180)**
 > 定期仕訳のルールの管理は、仕訳画面の「定期仕訳」タブにある(計画Issue #180。計画Issue #154ではマスタ画面のタブに置いたが、仕訳から定期仕訳を作る流れ・承認待ちと同じ画面のほうが自然なため移した。仕訳画面のタブは「仕訳一覧・下書き・承認待ち・定期仕訳」の順で、承認待ちに件数バッジを出す。旧URLの`/master/recurring`・`/journal/recurring/rules`は`/journal/entries?tab=rules`へリダイレクトする)。中身の`RuleMasterTab`(`src/components/master/`。部品の置き場所は変えていない)は、ルールの一覧(名称・繰り返し・金額・次回・状態)と、右パネルの作成・編集フォーム(`RuleEditForm`)を持つ。一覧と右パネルの幅の比率は、仕訳画面と同じ2:3である。
@@ -263,7 +263,7 @@ tags: [domain, recurring-transactions]
 | `rule_id` | ルール | FK、NOT NULL。ルール削除で一緒に削除(`ON DELETE CASCADE`) |
 | `line_no` | 行番号 | 1以上。`(rule_id, line_no)`に一意制約。金額表の`line_no`が参照する |
 | `side` | 借方/貸方 | `debit`/`credit` |
-| `account_id` | 科目 | FK、NOT NULL。無効化した科目は指定不可。`is_reconcilable`・システム管理科目も指定できる(計画Issue #145、[1.1](#11-位置づけ)参照) |
+| `account_id` | 科目 | FK、NOT NULL。無効化した科目は指定不可。`is_reconcilable`・システム管理科目も指定できる(計画Issue #145、[1.1](#11-位置づけ)参照)。ただし画面の選択欄には、システムが内部で使う初期残高(システム管理の資本)と残高調整は出さない(`isRecurringRuleSelectableAccount`、計画Issue #319)。ユーザー作成の資本科目・割勘の一時勘定・雑収入・雑損失は選べる。既存ルールが選択中の科目は、選べない科目でも編集画面の選択肢に残す。データの制約(Repositoryの検証)は変えていない |
 | `amount` | 金額 | 0以上(CHECK制約)。`fixed`・`last_confirmed`では正の整数をRepositoryが検証する。`schedule`では1回目の金額 |
 | `project_id` | プロジェクト | FK、任意。全区分の行に設定可([1.4](#14-ルールの仕訳構成スコープ)参照) |
 | `household_member_id` | 世帯メンバー | FK、任意。`NULL`なら行では決めず、確定時に 科目の既定メンバー > 起票者 の順で決まる |

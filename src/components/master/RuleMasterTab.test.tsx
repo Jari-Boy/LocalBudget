@@ -560,7 +560,20 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     expect(await column(form, '借方').findByLabelText('光熱費の金額')).toBeInTheDocument()
   })
 
-  it('定期仕訳の行から開く科目の登録フォームでは、区分に「資本」を出さない(計画Issue #316。この画面の科目の選択欄は資本を出さない)', async () => {
+  it('行の科目の選択欄に、ユーザー作成の資本科目は出て、システム管理の「初期残高」は出ない(計画Issue #319)', async () => {
+    new SqlJsAccountRepository(db).create({ category: 'equity', name: '元入金', isReconcilable: null })
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
+    const form = panel('定期仕訳の追加')
+
+    fireEvent.click(column(form, '借方').getByRole('button', { name: /^科目/ }))
+    const picker = within(screen.getByRole('dialog', { name: '科目' }))
+
+    expect(picker.getByRole('button', { name: '元入金' })).toBeInTheDocument()
+    expect(picker.queryByRole('button', { name: '初期残高' })).not.toBeInTheDocument()
+  })
+
+  it('定期仕訳の行から開く科目の登録フォームでは、区分に「資本」を出さない(計画Issue #316。その場で登録する科目の区分は資本を除く)', async () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
     const form = panel('定期仕訳の追加')

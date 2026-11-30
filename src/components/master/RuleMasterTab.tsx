@@ -216,7 +216,7 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
     const inactive = (items: ReadonlyArray<{ id: number; isActive: boolean }>) =>
       new Set(items.filter((i) => !i.isActive).map((i) => i.id))
     return {
-      accounts: buildTreeSelectCategories(accountTree, inactive(data.accounts)).filter((c) => c.key !== 'equity'),
+      accounts: buildTreeSelectCategories(accountTree, inactive(data.accounts)),
       counterparties: buildTreeSelectCategories(counterpartyTree, inactive(data.counterparties)),
       projects: buildTreeSelectCategories(projectTree, inactive(data.projects)),
     }
