@@ -15,7 +15,8 @@ export type ColumnWidths = Record<ColumnKey, number>
  * 取引先は費用・収益の科目の行だけ、精算バッチはシステム管理の立替金・未払金の行だけが持てて、同じ行に両方が付くことは
  * ないため、1列(「取引先・精算バッチ」)にまとめる。並び替えのキーは、側を前に付けた `debit-account` のように、この key を使う
  */
-export const SIDE_COLUMNS: readonly { key: ColumnKey; label: string }[] = [
+export type SideColumnKey = 'account' | 'partner' | 'project' | 'member' | 'amount'
+export const SIDE_COLUMNS: readonly { key: SideColumnKey; label: string }[] = [
   { key: 'account', label: '科目' },
   { key: 'partner', label: '取引先・精算バッチ' },
   { key: 'project', label: 'プロジェクト' },
