@@ -170,12 +170,16 @@ export function GroupedMasterTab({
     setError('')
   }
 
-  const applyMove = (next: TreeTableNode[]) =>
-    run(async () => {
+  // 保存中のドロップは無視する。保存と再読み込みの前の古い一覧から並びを計算すると、DBの循環参照の検証などで
+  // 「並べ替えに失敗しました」がたまに出るため(計画Issue #326)
+  const applyMove = async (next: TreeTableNode[]): Promise<boolean> => {
+    if (busy) return false
+    return run(async () => {
       for (const update of computeTreeNodeUpdates(tree.nodes, next, tree.sortOrders)) {
         await actions.applyUpdate(update)
       }
     }, t('accountTab.moveError'))
+  }
 
   const moveInto = (id: string, targetId: string) => {
     const result = resolveTreeMove(tree.nodes, [id], { id: targetId, zone: 'inside' })

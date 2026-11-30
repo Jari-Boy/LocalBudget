@@ -228,8 +228,10 @@ export function AccountMasterTab({
   }
 
   /** ツリー表で組み立てた移動後のノード配列を、DBの親グループと並び順に書き戻す */
-  const applyMove = (next: TreeTableNode[]) =>
-    run(async () => {
+  // 保存中のドロップは無視する(古い一覧から並びを計算して保存すると、循環参照の検証などで失敗するため。計画Issue #326)
+  const applyMove = async (next: TreeTableNode[]): Promise<boolean> => {
+    if (busy) return false
+    return run(async () => {
       for (const update of computeTreeNodeUpdates(tree.nodes, next, tree.sortOrders)) {
         const { kind, id } = parseNodeId(update.id)
         const parentId = update.parentId === null ? null : parseNodeId(update.parentId).id
@@ -240,6 +242,7 @@ export function AccountMasterTab({
         }
       }
     }, t('accountTab.moveError'))
+  }
 
   const moveInto = (id: string, targetId: string) => {
     const result = resolveTreeMove(tree.nodes, [id], { id: targetId, zone: 'inside' })
