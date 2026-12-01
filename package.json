@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "schema:freeze": "node scripts/freeze-schema.mjs",
     "docs:check": "node scripts/check-docs.mjs",
+    "check:headers": "node scripts/check-headers.mjs",
     "generate:pwa-icons": "pwa-assets-generator"
   },
   "dependencies": {

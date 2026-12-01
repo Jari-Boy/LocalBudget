@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { securityHeadersPlugin } from './scripts/security-headers/securityHeaders.mjs'
 
 // Vite dev serverはCSSモジュールのHMRのため<style>タグをJSから動的に注入する。
 // index.htmlのCSP(script-src 'self'、計画Issue #30)にはstyle-srcを指定していないため
@@ -22,8 +23,19 @@ function relaxCspForDevServer(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  build: {
+    // 小さいアセットはVite既定でdata:のURLとしてCSSにインライン化されるが、CSP(default-src 'self')が
+    // data:を許さないため、本番で日本語フォントの小さいサブセット(64件)がブロックされていた
+    // (計画Issue #334で、ヘッダー付きの起動テストが検出)。CSPをdata:へ緩めず、ファイルとして出す。
+    // ファイルになったもののうちwoff2(現行のブラウザが使う形式)はService Workerがprecacheするので、
+    // 読み込みの回数は実質増えない(旧形式のwoffは下のglobPatternsに無く、precacheされない)。
+    assetsInlineLimit: 0,
+  },
   plugins: [
     react(),
+    // CSPの定数からmetaを差し込み、_headersを出す(計画Issue #334)。relaxCspForDevServerより前に置く
+    // (差し込んだmetaを、開発サーバー向けに緩める順にするため)
+    securityHeadersPlugin(),
     relaxCspForDevServer(),
     VitePWA({
       // docs/architecture.md 7章: ランタイムキャッシュ戦略は不要(precacheのみ)なため

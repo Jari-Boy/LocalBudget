@@ -242,3 +242,8 @@ Issue #187(`e2e/journal-entry.spec.ts`の「ランチ代」の`UNIQUE constraint
 **内容**: sql.jsのTEMPトリガー(`OperationHistory`、計画Issue #202)の本体では、`json_object('col', OLD.col, ...)`で前後の行をJSON文字列にでき、`(SELECT name FROM accounts WHERE id = NEW.account_id)`のようなサブクエリで関連行の名前も書き込みの瞬間に引ける。科目が後で削除・統合・取消されても、記録済みのJSONには当時の名前が残る。表示時にIDから引き直す方式は、削除・取消のあとで名前を引けないため使えない。同じ操作の中で同じ行を複数回書き換えると、行ごとの記録(`__undo_log`の`row_id`・`before_json`・`after_json`)が複数できる。「操作前」には最初の書き込みの前の値を使い、「操作後」にはDBの現在の内容を使う(途中経過の値は使わない)。このため、操作の要約(`buildOperationDetail`)は操作の確定直後に組み立てる必要があり、時間が空くと現在の内容が別の操作の結果になる。なお、`runInHistoryGroup`の第4引数`getMeta`が値でなく取得関数なのは、CSV取込の確定件数のような添える情報が、確定処理の結果が出てから初めて決まるため。
 
 **参考**: `src/infrastructure/history/OperationHistory.ts`・`operationDetail.ts`・`historyGroupRunner.ts`、`docs/decisions/2026-11-26-02.md`「操作履歴に操作の詳細(どの仕訳をどう変えたか)を持たせる」
+
+## 本番ビルドでは小さいアセットがdata:にインライン化され、CSPで落ちる(開発サーバーでは再現しない)ため、`assetsInlineLimit: 0`にしている(計画Issue #334)
+
+**内容**: Viteは、本番ビルドで小さいアセット(既定は4KiB未満)を`data:`のURLとしてCSSにインライン化する。日本語フォントのサブセットのうち小さい64件が`data:font/woff(2);base64`になっていたが、CSP(`default-src 'self'`)は`data:`を許さないので、ブロックされて一部の文字が代替フォントで表示されていた。開発サーバーではアセットがインライン化されないため再現せず、CSPのヘッダーを付けて本番ビルドを実ブラウザで起動する検証(`e2e/security-headers.pwa.spec.ts`)で初めて検出された。対処は、CSPを`data:`へ緩めず、`vite.config.ts`の`build.assetsInlineLimit: 0`でファイルとして出すこと。ファイルになったアセットのうちwoff2は`globPatterns`の対象でService Workerがprecacheするが、旧形式のwoffは対象外(現行のブラウザはwoff2を使うので実害は小さい)。CSPに関わる変更は、開発サーバーだけで確かめず、本番ビルド(dist)で確かめる。
+**参考**: `vite.config.ts`、`e2e/security-headers.pwa.spec.ts`、`docs/decisions/2026-11-30-09.md`、計画Issue #334
