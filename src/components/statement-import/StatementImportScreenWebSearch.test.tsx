@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
- * StatementImportScreen の摘要のウェブ検索リンク(計画Issue #283)のコンポーネントテスト。
- * 各行の摘要の右に虫眼鏡のリンクが出て、Googleの検索URLを新しいタブ(noopener noreferrer)で開くこと、
- * アイコンが全行(重複の行を含む)に出ること、支援技術から名前で取得できること、
- * 押しても行の選択が変わらないこと、画面が自動では検索(遷移・window.open)しないことを確認する。
- * 縦にそろった位置(摘要セルの右端)に置くことは、セルの構造(摘要の文字と同じ入れ物の中の、リンクが最後の要素)で確認する
+ * StatementImportScreen の摘要のウェブ検索ボタン(計画Issue #283・#334 項目4)のコンポーネントテスト。
+ * 各行の摘要の右に虫眼鏡のボタンが出て、初めて押すと「摘要をGoogleに送ります」の確認を経て、Googleの検索URLを
+ * 新しいタブ(noopener,noreferrer)で開くこと(確認の詳細はWebSearchButton.test.tsx)、アイコンが全行(重複の行を含む)に出ること、
+ * 支援技術から名前で取得できること、押しても行の選択が変わらないこと、画面が自動では検索(遷移・window.open)しないことを確認する。
+ * 縦にそろった位置(摘要セルの右端)に置くことは、セルの構造(摘要の文字と同じ入れ物の中の、ボタンが最後の要素)で確認する
  * (見た目そのものは実機で確認する)。
  * 外部依存: sql.js(ネットワークアクセスなし)。
  */
@@ -104,40 +104,45 @@ async function chooseCsv(content: string) {
 
 /** 補助行にも同じ摘要が入るため、先頭の行(明細の行)を使う */
 const rowOf = (text: string | RegExp) => within(screen.getAllByRole('row', { name: text })[0])
-const searchLink = (desc: string) => screen.getByRole('link', { name: `「${desc}」をウェブ検索(新しいタブ)` })
+const searchLink = (desc: string) => screen.getByRole('button', { name: `「${desc}」をGoogleで検索(摘要を Google に送ります)` })
 
-describe('StatementImportScreen 摘要のウェブ検索リンク(計画Issue #283)', () => {
-  it('各行の摘要の右に、その摘要をGoogleで検索するリンクが出る', async () => {
+describe('StatementImportScreen 摘要のウェブ検索ボタン(計画Issue #283・#334)', () => {
+  it('各行の摘要の右に、その摘要を検索するボタンが出て、確認に同意するとGoogleの検索を開く', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,FAMILY CLUB web,-3960,96040\n2026/10/06,フルーツパーラー フエルナ,-6754,89286\n`)
-    const link = searchLink('FAMILY CLUB web')
-    const url = new URL(link.getAttribute('href') ?? '')
+    await chooseCsv(`${HEADER}2026/10/05,FAMILY CLUB web,-3960,96040
+2026/10/06,フルーツパーラー フエルナ,-6754,89286
+`)
+    fireEvent.click(searchLink('FAMILY CLUB web'))
+    fireEvent.click(screen.getByRole('button', { name: 'Google で検索する' }))
+    const [href, target] = open.mock.calls[0] as [string, string]
+    const url = new URL(href)
     expect(url.origin + url.pathname).toBe('https://www.google.com/search')
     expect(url.searchParams.get('q')).toBe('FAMILY CLUB web')
-    expect(new URL(searchLink('フルーツパーラー フエルナ').getAttribute('href') ?? '').searchParams.get('q')).toBe('フルーツパーラー フエルナ')
-  })
-
-  it('リンクは新しいタブで開き、noopener と noreferrer を持つ', async () => {
-    renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
-    const link = searchLink('スーパー')
-    expect(link).toHaveAttribute('target', '_blank')
-    const rel = (link.getAttribute('rel') ?? '').split(/\s+/)
-    expect(rel).toContain('noopener')
-    expect(rel).toContain('noreferrer')
+    expect(target).toBe('_blank')
+    // 同意済みなので、別の行は確認なしで、その摘要を検索する
+    fireEvent.click(searchLink('フルーツパーラー フエルナ'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(new URL(open.mock.calls[1][0] as string).searchParams.get('q')).toBe('フルーツパーラー フエルナ')
   })
 
   it('記号や空白を含む摘要も、検索語が正しくエンコードされる', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    localStorage.setItem('localbudget:web-search-confirmed', 'yes')
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,"カ)マーチ & カンパニー=1",-4770,95230\n`)
-    const href = searchLink('カ)マーチ & カンパニー=1').getAttribute('href') ?? ''
+    await chooseCsv(`${HEADER}2026/10/05,"カ)マーチ & カンパニー=1",-4770,95230
+`)
+    fireEvent.click(searchLink('カ)マーチ & カンパニー=1'))
+    const href = open.mock.calls[0][0] as string
     expect(new URL(href).searchParams.get('q')).toBe('カ)マーチ & カンパニー=1')
     expect(href).not.toContain(' ')
   })
 
-  it('摘要のリンクは摘要セルの中の最後の要素で、摘要の文字と同じ入れ物に入る(全行で右端にそろう)', async () => {
+  it('摘要のボタンは摘要セルの中の最後の要素で、摘要の文字と同じ入れ物に入る(全行で右端にそろう)', async () => {
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n2026/10/06,ランチ,-800,96200\n`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
+2026/10/06,ランチ,-800,96200
+`)
     for (const desc of ['スーパー', 'ランチ']) {
       const cell = searchLink(desc).closest('td') as HTMLElement
       expect(cell).toHaveClass('import-desc')
@@ -148,34 +153,39 @@ describe('StatementImportScreen 摘要のウェブ検索リンク(計画Issue #2
     }
   })
 
-  it('重複の行にもリンクが出る', async () => {
+  it('重複の行にもボタンが出る', async () => {
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
+`)
     fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: /^相手科目/ }))
     fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '食費' }))
     fireEvent.click(screen.getByRole('button', { name: /^\d+ \/ 1 件を「普通預金」に確定$/ }))
     await screen.findByText(/確定しました/)
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
+`)
 
     fireEvent.click(await screen.findByRole('tab', { name: /^重複/ }))
     expect(await rowOf(/スーパー/).findByText('取り込み済みのため対象外です')).toBeInTheDocument()
-    expect(rowOf(/スーパー/).getByRole('link', { name: '「スーパー」をウェブ検索(新しいタブ)' })).toBeInTheDocument()
+    expect(rowOf(/スーパー/).getByRole('button', { name: '「スーパー」をGoogleで検索(摘要を Google に送ります)' })).toBeInTheDocument()
   })
 
-  it('リンクを(Ctrlを押しながら)押しても、その行のチェックは切り替わらない', async () => {
+  it('ボタンを押しても、その行のチェックは切り替わらない', async () => {
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
+`)
     const box = screen.getByLabelText('スーパーを選択') as HTMLInputElement
     fireEvent.click(searchLink('スーパー'), { ctrlKey: true })
     expect(box.checked).toBe(false)
   })
 
-  it('画面を表示しただけでは、検索も遷移もしない(window.open を呼ばない)', async () => {
+  it('画面を表示しただけでは、検索も遷移もせず、確認も出さない(window.open を呼ばない)', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
+`)
     await waitFor(() => expect(searchLink('スーパー')).toBeInTheDocument())
     expect(open).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: '摘要を Google に送ります' })).toBeNull()
     // 先読み(prefetch)を促すlinkタグも作らない
     expect(document.querySelector('link[rel~="prefetch"], link[rel~="preload"], link[rel~="prerender"]')).toBeNull()
   })

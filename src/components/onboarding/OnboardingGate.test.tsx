@@ -54,6 +54,19 @@ const nameInput = () => screen.getByRole('textbox', { name: 'あなたの名前'
 const startButton = () => screen.getByRole('button', { name: 'この設定で始める' })
 
 describe('OnboardingGate', () => {
+  it('ウェルカムの下のリンクから「このアプリについて」を開き、設定を開く行は出さず、「戻る」でウェルカムに戻る(計画Issue #334 項目4)', async () => {
+    setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'プライバシー・免責・ライセンスを読む' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'このアプリについて' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'データの扱い(プライバシー)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '設定を開く' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '初期設定へ進む' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '← 戻る' }))
+    expect(await screen.findByRole('button', { name: '初期設定へ進む' })).toBeInTheDocument()
+  })
+
   it('状態を確認している間は「読み込み中」を出し、アプリ本体もウェルカムも出さない', () => {
     setup()
 

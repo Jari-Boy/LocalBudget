@@ -28,6 +28,8 @@ export interface SettingsScreenProps {
   reload: () => void
   /** 読み込み後のお知らせの印を置く場所(本番はsessionStorage) */
   noticeStorage: NoticeStorage
+  /** 「このアプリについて」(プライバシー・免責・バックアップの案内、計画Issue #334 項目4)の画面を開く */
+  onOpenAbout: () => void
   /** 書き出しのファイル名に入れる日時 */
   now?: () => Date
 }
@@ -57,9 +59,11 @@ export function SettingsScreen({
   download,
   reload,
   noticeStorage,
+  onOpenAbout,
   now = () => new Date(),
 }: SettingsScreenProps) {
   const { t } = useTranslation('settings')
+  const { t: tAbout } = useTranslation('about')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importState, setImportState] = useState<ImportState>({ kind: 'idle' })
   const [exportFailed, setExportFailed] = useState(false)
@@ -201,6 +205,21 @@ export function SettingsScreen({
             aria-label={t('backup.import.fileInputLabel')}
             onChange={handleFileChosen}
           />
+        </div>
+      </section>
+
+      <section className="settings__card" aria-labelledby="settings-about-heading">
+        <h2 id="settings-about-heading" className="settings__card-title">
+          {tAbout('settingsCard.heading')}
+        </h2>
+        <div className="settings__row">
+          <div className="settings__row-text">
+            <div className="settings__strong">{tAbout('settingsCard.title')}</div>
+            <div className="settings__hint">{tAbout('settingsCard.description')}</div>
+          </div>
+          <button type="button" className="settings__button" onClick={onOpenAbout}>
+            {tAbout('settingsCard.open')}
+          </button>
         </div>
       </section>
 

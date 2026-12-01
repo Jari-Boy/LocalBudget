@@ -39,6 +39,11 @@ function renderShell(path: string, pendingProposalCount = 0) {
 const nav = () => screen.getByRole('navigation', { name: 'メインメニュー' })
 
 describe('AppShell', () => {
+  it('「このアプリについて」(/about)を開いている間も、サイドナビの「設定」が強調される(計画Issue #334 項目4)', () => {
+    renderShell('/about')
+    expect(within(nav()).getByRole('link', { name: '設定' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('サイドナビに仕訳・マスタ・割勘・精算・分析・操作履歴・用語集・設定の順で並び、明細取込は並ばない(計画Issue #214)', () => {
     renderShell('/journal/entries')
     const labels = within(nav())

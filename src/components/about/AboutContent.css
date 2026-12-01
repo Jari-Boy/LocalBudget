@@ -1,0 +1,27 @@
+/* 「このアプリについて」の本文(計画Issue #334 項目4、承認済みモックアップB)。カードの見た目は設定画面のsettings__cardを使う */
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* カード内の1項目。見出し(strong)と本文(hint)を縦に並べる */
+.about__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.about__sub {
+  margin-top: 8px;
+}
+
+/* 初回のウェルカムから開く画面は、カードの幅を枠いっぱいにする */
+.onboarding .about .settings__card {
+  max-width: none;
+}
+
+/* 本文中のリンク(連絡先のIssues)。アプリのアクセント色にそろえる */
+.about a {
+  color: var(--color-accent);
+}
