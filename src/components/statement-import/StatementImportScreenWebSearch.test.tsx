@@ -110,9 +110,7 @@ describe('StatementImportScreen 摘要のウェブ検索ボタン(計画Issue #2
   it('各行の摘要の右に、その摘要を検索するボタンが出て、確認に同意するとGoogleの検索を開く', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,FAMILY CLUB web,-3960,96040
-2026/10/06,フルーツパーラー フエルナ,-6754,89286
-`)
+    await chooseCsv(`${HEADER}2026/10/05,FAMILY CLUB web,-3960,96040\n2026/10/06,フルーツパーラー フエルナ,-6754,89286\n`)
     fireEvent.click(searchLink('FAMILY CLUB web'))
     fireEvent.click(screen.getByRole('button', { name: 'Google で検索する' }))
     const [href, target] = open.mock.calls[0] as [string, string]
@@ -130,8 +128,7 @@ describe('StatementImportScreen 摘要のウェブ検索ボタン(計画Issue #2
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     localStorage.setItem('localbudget:web-search-confirmed', 'yes')
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,"カ)マーチ & カンパニー=1",-4770,95230
-`)
+    await chooseCsv(`${HEADER}2026/10/05,"カ)マーチ & カンパニー=1",-4770,95230\n`)
     fireEvent.click(searchLink('カ)マーチ & カンパニー=1'))
     const href = open.mock.calls[0][0] as string
     expect(new URL(href).searchParams.get('q')).toBe('カ)マーチ & カンパニー=1')
@@ -140,9 +137,7 @@ describe('StatementImportScreen 摘要のウェブ検索ボタン(計画Issue #2
 
   it('摘要のボタンは摘要セルの中の最後の要素で、摘要の文字と同じ入れ物に入る(全行で右端にそろう)', async () => {
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
-2026/10/06,ランチ,-800,96200
-`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n2026/10/06,ランチ,-800,96200\n`)
     for (const desc of ['スーパー', 'ランチ']) {
       const cell = searchLink(desc).closest('td') as HTMLElement
       expect(cell).toHaveClass('import-desc')
@@ -155,14 +150,12 @@ describe('StatementImportScreen 摘要のウェブ検索ボタン(計画Issue #2
 
   it('重複の行にもボタンが出る', async () => {
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
-`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
     fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: /^相手科目/ }))
     fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '食費' }))
     fireEvent.click(screen.getByRole('button', { name: /^\d+ \/ 1 件を「普通預金」に確定$/ }))
     await screen.findByText(/確定しました/)
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
-`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
 
     fireEvent.click(await screen.findByRole('tab', { name: /^重複/ }))
     expect(await rowOf(/スーパー/).findByText('取り込み済みのため対象外です')).toBeInTheDocument()
@@ -171,18 +164,32 @@ describe('StatementImportScreen 摘要のウェブ検索ボタン(計画Issue #2
 
   it('ボタンを押しても、その行のチェックは切り替わらない', async () => {
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
-`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
     const box = screen.getByLabelText('スーパーを選択') as HTMLInputElement
     fireEvent.click(searchLink('スーパー'), { ctrlKey: true })
     expect(box.checked).toBe(false)
   })
 
+  it('行を選んだ状態で、確認ダイアログをEscapeで閉じても、その行の選択は解除されない(Escapeは画面の「選択の全解除」に渡さない)', async () => {
+    renderScreen()
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
+    const box = screen.getByLabelText('スーパーを選択') as HTMLInputElement
+    fireEvent.click(box)
+    expect(box.checked).toBe(true)
+
+    fireEvent.click(searchLink('スーパー'))
+    const dialog = screen.getByRole('dialog', { name: '摘要を Google に送ります' })
+    // Escapeは、フォーカスのある要素(ダイアログの中)に届く
+    fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' })
+
+    expect(screen.queryByRole('dialog', { name: '摘要を Google に送ります' })).toBeNull()
+    expect(box.checked).toBe(true)
+  })
+
   it('画面を表示しただけでは、検索も遷移もせず、確認も出さない(window.open を呼ばない)', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     renderScreen()
-    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
-`)
+    await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
     await waitFor(() => expect(searchLink('スーパー')).toBeInTheDocument())
     expect(open).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog', { name: '摘要を Google に送ります' })).toBeNull()

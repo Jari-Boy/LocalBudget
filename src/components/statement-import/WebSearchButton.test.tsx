@@ -4,6 +4,7 @@
  * 初めて押したときだけ「摘要を Google に送ります」の確認ダイアログを出し、同意すると新しいタブでGoogleの検索を開いて
  * 確認済みを記録すること、キャンセル(ボタン・Escape)では開かず記録もしないこと、確認済みなら直接開くことを確認する。
  * 画面を表示しただけでは何も送らないこと、支援技術から名前で取得できること(摘要をGoogleに送る旨を含む)も確認する。
+ * ダイアログは、開くとフォーカスが中(キャンセル)に移り、Tabは中を巡回し、Escapeは中で処理して他へ渡さず、閉じるとフォーカスが虫眼鏡に戻ること(計画Issue #334の評価の指摘)も確認する。
  * 外部依存: なし(window.openはモック)。
  */
 import '@testing-library/jest-dom/vitest'
@@ -94,11 +95,45 @@ describe('WebSearchButton', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('Escapeでもキャンセルになり、検索を開かない', () => {
+  it('Escape(ダイアログ内のフォーカスから)でもキャンセルになり、検索を開かず、確認済みにもしない。このEscapeは他の処理(選択の解除など)に渡さない', () => {
     fireEvent.click(renderButton())
-    fireEvent.keyDown(window, { key: 'Escape' })
+    const dialog = screen.getByRole('dialog')
+    const notPrevented = fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(notPrevented).toBe(false)
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(open).not.toHaveBeenCalled()
+    expect(localStorage.getItem('localbudget:web-search-confirmed')).toBeNull()
+  })
+
+  it('開くと、フォーカスがダイアログの中(安全側の「キャンセル」)に移る', () => {
+    fireEvent.click(renderButton())
+    expect(screen.getByRole('button', { name: 'キャンセル' })).toHaveFocus()
+  })
+
+  it('閉じる(キャンセル・Escape・同意のいずれでも)と、フォーカスが虫眼鏡のボタンへ戻る', () => {
+    const button = renderButton()
+    fireEvent.click(button)
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(button).toHaveFocus()
+
+    fireEvent.click(button)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(button).toHaveFocus()
+
+    fireEvent.click(button)
+    fireEvent.click(screen.getByRole('button', { name: 'Google で検索する' }))
+    expect(button).toHaveFocus()
+  })
+
+  it('Tabはダイアログの中を巡回し、背面(虫眼鏡のボタンなど)へ出ない', () => {
+    fireEvent.click(renderButton())
+    const cancel = screen.getByRole('button', { name: 'キャンセル' })
+    const submit = screen.getByRole('button', { name: 'Google で検索する' })
+    submit.focus()
+    expect(fireEvent.keyDown(submit, { key: 'Tab' })).toBe(false)
+    expect(cancel).toHaveFocus()
+    expect(fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(submit).toHaveFocus()
   })
 
   it('押しても、親(表の行)のクリックには伝わらない', () => {
