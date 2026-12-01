@@ -16,6 +16,7 @@ tags: [guide, deploy, security]
 
 1. **スキーマの凍結を済ませる**。初回の本番デプロイの直前に、[スキーマ変更ガイド](./schema-migration.md)の3の手順を行う。忘れると、以後の差分の書き忘れをCIが検出できない。
 2. **HSTSの値を確認する**。`Strict-Transport-Security`は、一度配信するとブラウザが期限まで覚えるので戻しにくい。現在は`max-age=31536000`(1年)だけで、`includeSubDomains`・`preload`は付けていない(`scripts/security-headers/securityHeaders.mjs`)。値を変えるならデプロイの前に直す。
+3. **「このアプリについて」の記述が配信元と合っているか確認する**。アプリ内の「このアプリについて」画面(`src/locales/ja/about.json`)には、配信元がCloudflare Pagesで通常のアクセス記録が残りうること、解析・広告・Cookieを使わないことを書いている。配信元や計測の設定を変えたら、この記述も直す(決定は[2026-12-01-01](../decisions/2026-12-01-01.md))。
 
 ## 2. プロジェクトの作成とビルド設定
 
