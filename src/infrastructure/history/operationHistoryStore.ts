@@ -1,5 +1,6 @@
 import type { Database } from 'sql.js'
 import type { OperationDetail, OperationMeta } from './operationDetail'
+import { isValidUndoRecord, readKnownTableColumns, type KnownTableColumns } from './undoSqlGrammar'
 
 /** 履歴の永続化に使う表(計画Issue #296)。記録トリガーの対象外にする */
 export const HISTORY_TABLE = 'operation_history'
@@ -117,7 +118,7 @@ function parseNotice(raw: unknown): HistoryNotice | null {
 }
 
 /** 履歴の表から1行を取り出して、操作に戻す。壊れていれば例外を投げる */
-function toOperation(row: unknown[]): PersistedOperation {
+function toOperation(row: unknown[], knownTables: KnownTableColumns): PersistedOperation {
   const [id, label, recordedAt, changesJson, detailJson, metaJson, undoJson] = row as [
     number,
     string,
@@ -130,8 +131,10 @@ function toOperation(row: unknown[]): PersistedOperation {
   const changes = JSON.parse(changesJson) as PersistedTableChange[]
   const undo = JSON.parse(undoJson) as PersistedUndoRecord[]
   if (!Array.isArray(changes) || !Array.isArray(undo)) throw new Error('操作履歴の内容が配列ではありません')
+  // 取消用SQLは取消のときにそのまま実行される。バックアップの履歴表は作者が自由に書けるので、
+  // 記録トリガーが作る形(rowid指定の1行)で、いまのDBにある表・列だけを指すものに限る(計画Issue #334)
   for (const record of undo) {
-    if (typeof record?.sql !== 'string' || typeof record.table !== 'string') throw new Error('操作履歴の取消用のSQLが不正です')
+    if (!isValidUndoRecord(record ?? {}, knownTables)) throw new Error('操作履歴の取消用のSQLが不正です')
   }
   return {
     id,
@@ -179,7 +182,8 @@ export function loadPersistedHistory(db: Database, signature: string): LoadedHis
     changed = true
   } else {
     try {
-      operations = rows.map(toOperation)
+      const knownTables = readKnownTableColumns(db, HISTORY_TABLES)
+      operations = rows.map((row) => toOperation(row, knownTables))
     } catch {
       operations = []
       notice = { reason: 'inconsistent' }
