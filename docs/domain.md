@@ -44,7 +44,7 @@ tags: [domain, entry-point]
 | 仕訳明細(JournalLine) | 仕訳を構成する各行。勘定科目・金額・借方/貸方(side)を持つ |
 | プロジェクト(Project) | 「何の目的で使ったお金か」を表す軸、`projects`の1レコード |
 | 世帯メンバー(HouseholdMember) | 「誰の口座/誰の取引か」を表す軸、`household_members`の1レコード。個人のほか、複数メンバーの集合(グループ)も同じ形式で登録できる([household-members.md 1.5](./domain/household-members.md#15-グループ複数メンバーの集合)参照) |
-| 精算バッチ(SettlementBatch) | 割勘の一時勘定(未収金(精算バッチ)・未払金(精算バッチ))の消込をまとめる単位、`settlement_batches`の1レコード。仕訳明細行の`settlement_batch_id`でタグ付けし、残高は同じタグの明細の集計で求める([settlement.md 1.7](./domain/settlement.md#17-タグ付き一時勘定の消込settlement_batch_idによるタグ付け)参照)。表示専用のグループ(`settlement_batch_groups`、入れ子可・単一所属)で整理でき、マスタの「精算バッチ」タブで管理する([settlement.md 2.3](./domain/settlement.md#23-精算バッチグループsettlement_batch_groups)参照) |
+| 精算バッチ(SettlementBatch) | 割勘の一時勘定(未収金(精算バッチ)・未払金(精算バッチ))の消込をまとめる単位、`settlement_batches`の1レコード。仕訳明細行の`settlement_batch_id`でタグ付けし、残高は同じタグの明細の集計で求める。バッチは必ず「世帯メンバー + 相手(世帯メンバーか取引先)」の組を持ち、金額は持たない(計画Issue #340。[settlement.md 2.1](./domain/settlement.md#21-フィールド定義))([settlement.md 1.7](./domain/settlement.md#17-タグ付き一時勘定の消込settlement_batch_idによるタグ付け)参照)。表示専用のグループ(`settlement_batch_groups`、入れ子可・単一所属)で整理でき、マスタの「精算バッチ」タブで管理する([settlement.md 2.3](./domain/settlement.md#23-精算バッチグループsettlement_batch_groups)参照) |
 | 関連仕訳グループ(JournalEntryLinkGroup) | 複数の仕訳を任意にまとめて関連づける多対多のグループ、`journal_entry_link_groups`([journal.md 1.8](./domain/journal.md#18-関連仕訳グループjournal_entry_link_groups)参照) |
 | 取引先(Counterparty) | 「どこで/誰に対しての取引か」を表す軸、`counterparties`の1レコード。外部明細取込時の相手勘定科目のデフォルト推定にも用いる([counterparties.md 1章](./domain/counterparties.md#1-取引先)参照) |
 
