@@ -30,7 +30,8 @@ async function setupBaseData(page: Page, settlementBatchName: string): Promise<B
   const result = await page.evaluate(async (name) => {
     const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
     const client = await createDbClient()
-    await client.householdMember.create({ name: '割勘相手Bさん' })
+    const [defaultMember] = await client.householdMember.findAll()
+    const memberB = await client.householdMember.create({ name: '割勘相手Bさん' })
     const friend = await client.counterparty.create({ name: '割勘相手の友人Cさん' })
     const expenseAccount = await client.account.create({
       category: 'expense',
@@ -42,7 +43,13 @@ async function setupBaseData(page: Page, settlementBatchName: string): Promise<B
       name: '割勘用現金',
       isReconcilable: false,
     })
-    const settlementBatch = await client.settlementBatch.create({ name, type: 'expense_splitting' })
+    // 精算バッチは(世帯メンバー + 相手)の組を必ず持つ。既定の世帯メンバーと割勘相手Bさんの組にする(計画Issue #340)
+    const settlementBatch = await client.settlementBatch.create({
+      name,
+      type: 'expense_splitting',
+      householdMemberId: defaultMember.id,
+      partner: { kind: 'householdMember', id: memberB.id },
+    })
     await client.autoSave.flush()
     return {
       friendId: friend.id,

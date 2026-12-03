@@ -100,13 +100,30 @@ test.describe('マスタ画面', () => {
     await expect(page.getByRole('region', { name: 'プロジェクトの編集' })).toBeVisible()
   })
 
-  test('精算バッチタブで、グループと精算バッチを追加できる(計画Issue #275)', async ({ page }) => {
+  test('精算バッチタブで、グループと精算バッチを追加できる(計画Issue #275・#340)', async ({ page }) => {
     await openMasterTab(page, '世帯メンバー')
+    // 相手になる取引先を先に作る(「+ 精算バッチ」は、世帯メンバーと相手を選ぶ)
+    await page.evaluate(async () => {
+      const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
+      const client = await createDbClient()
+      await client.counterparty.create({ name: 'e2eの相手' })
+      await client.autoSave.flush()
+    })
+    await page.reload()
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
 
     await page.getByRole('navigation', { name: '領域内のタブ' }).getByRole('link', { name: '精算バッチ', exact: true }).click()
     await page.getByRole('button', { name: 'グループを追加' }).click()
     await expect(page.getByRole('region', { name: 'グループの編集' })).toBeVisible()
+    // 精算バッチは、作る前に組(世帯メンバーと相手)を決める(計画Issue #340)
     await page.getByRole('button', { name: '精算バッチを追加' }).click()
+    const dialog = page.getByRole('dialog', { name: '精算バッチを追加' })
+    await dialog.getByLabel('バッチ名').fill('e2eの精算バッチ')
+    await dialog.getByRole('button', { name: /^世帯メンバー/ }).click()
+    await page.locator('.tree-select__item').first().click()
+    await dialog.getByRole('button', { name: /^相手/ }).click()
+    await page.getByRole('button', { name: 'e2eの相手' }).click()
+    await dialog.getByRole('button', { name: '追加' }).click()
     await expect(page.getByRole('region', { name: '精算バッチの編集' })).toBeVisible()
   })
 
