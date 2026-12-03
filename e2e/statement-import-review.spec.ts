@@ -211,6 +211,69 @@ test.describe('明細取込画面', () => {
     await expect(page.getByRole('row', { name: /スーパー/ })).toHaveCount(0)
   })
 
+  test('摘要の虫眼鏡は、初めて押すと「摘要を Google に送ります」の確認を出し、同意するとその摘要の検索を新しいタブで開く。2回目からは確認なしで開く(計画Issue #334 項目4)', async ({ page }) => {
+    // 実際にGoogleへは接続しない。window.openの呼び出しだけを記録する
+    await page.addInitScript(() => {
+      const calls: string[][] = []
+      ;(window as unknown as { __opened: string[][] }).__opened = calls
+      window.open = ((...args: string[]) => {
+        calls.push(args)
+        return null
+      }) as typeof window.open
+    })
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    await setupAccountsAndMapping(page, BANK_AND_EXPENSE, BANK_MAPPING)
+    await startImport(page, '普通預金', '日付,摘要,金額,残高\n2026/07/20,スーパー,-3000,97000\n2026/07/21,ランチ,-800,96200\n')
+
+    const opened = () => page.evaluate(() => (window as unknown as { __opened: string[][] }).__opened)
+    const searchButton = (desc: string) => page.getByRole('button', { name: `「${desc}」をGoogleで検索(摘要を Google に送ります)` })
+
+    await searchButton('スーパー').click()
+    const dialog = page.getByRole('dialog', { name: '摘要を Google に送ります' })
+    await expect(dialog).toContainText('「スーパー」を Google で検索します。')
+    expect(await opened()).toHaveLength(0)
+
+    await dialog.getByRole('button', { name: 'Google で検索する' }).click()
+    await expect(dialog).toBeHidden()
+    const calls = await opened()
+    expect(calls).toHaveLength(1)
+    expect(new URL(calls[0][0]).searchParams.get('q')).toBe('スーパー')
+    expect(calls[0][1]).toBe('_blank')
+
+    await searchButton('ランチ').click()
+    await expect(page.getByRole('dialog', { name: '摘要を Google に送ります' })).toBeHidden()
+    expect(new URL((await opened())[1][0]).searchParams.get('q')).toBe('ランチ')
+  })
+
+  test('虫眼鏡の確認ダイアログは、開くとフォーカスが中に移り、Escapeで閉じると虫眼鏡にフォーカスが戻り、選んでいた行の選択は解除されない(計画Issue #334 項目4)', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.open = (() => null) as typeof window.open
+    })
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    await setupAccountsAndMapping(page, BANK_AND_EXPENSE, BANK_MAPPING)
+    await startImport(page, '普通預金', '日付,摘要,金額,残高\n2026/07/20,スーパー,-3000,97000\n2026/07/21,ランチ,-800,96200\n')
+
+    const row = rowOf(page, /スーパー/)
+    await page.getByLabel('スーパーを選択').check()
+    const searchButton = row.getByRole('button', { name: '「スーパー」をGoogleで検索(摘要を Google に送ります)' })
+    await searchButton.click()
+
+    const dialog = page.getByRole('dialog', { name: '摘要を Google に送ります' })
+    await expect(dialog.getByRole('button', { name: 'キャンセル' })).toBeFocused()
+    // Tabは中を巡回し、背面へ出ない
+    await page.keyboard.press('Tab')
+    await expect(dialog.getByRole('button', { name: 'Google で検索する' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(dialog.getByRole('button', { name: 'キャンセル' })).toBeFocused()
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(searchButton).toBeFocused()
+    await expect(page.getByLabel('スーパーを選択')).toBeChecked()
+  })
+
   test('相手科目の選択ツリーは、表の枠で見切れず、画面の中に全体が表示される', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()

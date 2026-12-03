@@ -51,7 +51,8 @@ export const AREAS: Area[] = [
   { key: 'history', to: '/history', prefixes: ['/history'], tabs: [], separated: true },
   // 用語集(計画Issue #177)は、LocalBudget特有の言葉を調べる場所なので、操作履歴・設定と並べて区切り線の後ろに置く
   { key: 'glossary', to: '/glossary', prefixes: ['/glossary'], tabs: [] },
-  { key: 'settings', to: '/settings', prefixes: ['/settings'], tabs: [] },
+  // 「このアプリについて」(/about、計画Issue #334 項目4)は設定の一部として扱い、開いている間も「設定」を強調する
+  { key: 'settings', to: '/settings', prefixes: ['/settings', '/about'], tabs: [] },
 ]
 
 /** パスが接頭辞(セグメント境界で)に一致するか。 */

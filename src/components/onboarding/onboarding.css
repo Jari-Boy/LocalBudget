@@ -12,6 +12,7 @@
   text-align: left;
 }
 
+.onboarding h1,
 .onboarding h2,
 .onboarding h3,
 .onboarding p {
@@ -39,6 +40,23 @@
 .onboarding__card--wide {
   max-width: 860px;
   display: grid;
+}
+
+/* ウェルカムから開く「このアプリについて」(計画Issue #334 項目4)。本文のカードを縦に積む */
+.onboarding__card--about {
+  display: flex;
+}
+
+/* ウェルカムの下の、文章の中のリンクのようなボタン */
+.onboarding__link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 @media (max-width: 640px) {

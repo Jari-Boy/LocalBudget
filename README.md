@@ -1,32 +1,31 @@
-# React + TypeScript + Vite
+# LocalBudget
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+複式簿記で記帳する、サーバーを持たない家計簿(PWA)です。データはお使いのブラウザの中(または選んだフォルダ)にだけ保存され、サーバーには送りません。
 
-Currently, two official plugins are available:
+## できること
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- 複式簿記の仕訳の入力、勘定科目・取引先・世帯メンバー・プロジェクトのマスタ管理
+- 金融機関の明細(CSV)の取り込みと、仕訳との突合
+- 複数人での割勘と、精算バッチによる精算
+- 家賃・サブスクなど、繰り返し発生する仕訳の提案と承認
+- 分析(損益計算書・貸借対照表など)と、操作履歴からの取り消し
+- ホーム画面へのインストールと、オフラインでの利用
 
-## React Compiler
+## データの扱い
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- 家計データは、この端末のブラウザの中、または設定で選んだフォルダにだけ保存されます。開発者のサーバーにも第三者にも送りません。アクセス解析・広告・Cookie は使いません。
+- アプリの配信元(Cloudflare Pages)には、読み込むときの通常のアクセス記録が残ることがあります。家計データは含まれません。
+- 明細取込の摘要の横の虫眼鏡(Googleで検索)は、押して確認に同意したときだけ、その摘要を Google に送ります。
+- **ブラウザのデータ削除や端末の故障で、データは戻せなくなります。** バックアップは自分で取る必要があります。設定の「バックアップ」から、すべてのデータを1つのファイルとして書き出せます。端末の外にも保管してください。
 
-## Expanding the Oxlint configuration
+詳しくは、アプリ内の「設定」→「このアプリについて」にまとめています(プライバシー・免責・バックアップの取り方・ライセンス)。
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+## 開発に参加する
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+セットアップ・コマンド・依存関係の方針は [CONTRIBUTING.md](./CONTRIBUTING.md)、設計と決定の記録は [docs/](./docs/index.md) にあります。公開(Cloudflare Pages へのデプロイとヘッダーの検査)の手順は [docs/guides/deploy-cloudflare-pages.md](./docs/guides/deploy-cloudflare-pages.md) です。
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+不具合やご意見は、このリポジトリの Issues へお寄せください(個別の返信はお約束できません)。
+
+## ライセンス
+
+[MIT License](./LICENSE)。同梱しているフォント IBM Plex Sans JP は SIL Open Font License 1.1 です。

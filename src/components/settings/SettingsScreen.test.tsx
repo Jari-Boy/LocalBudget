@@ -43,6 +43,7 @@ function setup(options: { backup?: Partial<BackupApi>; noticeStorage?: NoticeSto
   }
   const download = vi.fn()
   const reload = vi.fn()
+  const onOpenAbout = vi.fn()
   const noticeStorage = options.noticeStorage ?? createMemoryStorage()
   const view = render(
     <I18nextProvider i18n={i18n}>
@@ -57,11 +58,12 @@ function setup(options: { backup?: Partial<BackupApi>; noticeStorage?: NoticeSto
         download={download}
         reload={reload}
         noticeStorage={noticeStorage}
+        onOpenAbout={onOpenAbout}
         now={() => new Date(2026, 10, 10, 9, 30)}
       />
     </I18nextProvider>,
   )
-  return { backup, download, reload, noticeStorage, container: view.container }
+  return { backup, download, reload, noticeStorage, onOpenAbout, container: view.container }
 }
 
 function backupFile(bytes = new Uint8Array(2048)) {
@@ -79,6 +81,16 @@ function chooseFile(container: HTMLElement, file: File) {
 const dialog = () => screen.getByRole('dialog')
 
 describe('SettingsScreen', () => {
+  it('一番下に「このアプリについて」のカードがあり、「開く」を押すと案内の画面を開く(計画Issue #334 項目4)', () => {
+    const { onOpenAbout } = setup()
+    const card = screen.getByRole('region', { name: 'このアプリについて' })
+    expect(card).toHaveTextContent('プライバシー・免責・バックアップの案内')
+    fireEvent.click(within(card).getByRole('button', { name: '開く' }))
+    expect(onOpenAbout).toHaveBeenCalledTimes(1)
+    const regions = screen.getAllByRole('region')
+    expect(regions[regions.length - 1]).toBe(card)
+  })
+
   it('見出し「設定」と、データの保存先が「このブラウザ内」であることを表示する', async () => {
     setup()
     expect(screen.getByRole('heading', { level: 1, name: '設定' })).toBeInTheDocument()

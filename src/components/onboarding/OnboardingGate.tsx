@@ -4,6 +4,7 @@ import type { OnboardingRpcApi, OnboardingStatus } from '../../infrastructure/rp
 import type { StorageRpcApi } from '../../infrastructure/rpc/createStorageApi'
 import type { FolderPicker } from '../../infrastructure/storage/browserFolderPicker'
 import { SetupScreen, type FolderChoice, type SetupValues } from './SetupScreen'
+import { AboutContent } from '../about/AboutContent'
 import { WelcomeScreen } from './WelcomeScreen'
 import './onboarding.css'
 
@@ -23,7 +24,7 @@ export interface OnboardingGateProps {
   children: ReactNode
 }
 
-type View = 'checking' | 'welcome' | 'setup' | 'folderFailed' | 'ready'
+type View = 'checking' | 'welcome' | 'about' | 'setup' | 'folderFailed' | 'ready'
 
 /**
  * 初回セットアップのゲート(計画Issue #177)。Workerの完了済みの印(DBの状態。保存先を切り替えても食い違わない)を見て、
@@ -40,6 +41,7 @@ type View = 'checking' | 'welcome' | 'setup' | 'folderFailed' | 'ready'
 export function OnboardingGate({ onboarding, storage, folderPicker, reload, children }: OnboardingGateProps) {
   const { t } = useTranslation('onboarding')
   const { t: tc } = useTranslation()
+  const { t: tAbout } = useTranslation('about')
   const [view, setView] = useState<View>('checking')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -169,8 +171,25 @@ export function OnboardingGate({ onboarding, storage, folderPicker, reload, chil
       </div>
     )
   }
+  if (view === 'about') {
+    // ウェルカムから開く「このアプリについて」(計画Issue #334 項目4)。設定はまだ使えないので、設定を開く行は出さない
+    return (
+      <div className="onboarding">
+        <section className="onboarding__card onboarding__card--wide onboarding__card--about">
+          <h1 className="onboarding__brand">{tAbout('title')}</h1>
+          <div className="onboarding__actions">
+            <button type="button" className="onboarding__button" onClick={() => setView('welcome')}>
+              {tAbout('backToWelcome')}
+            </button>
+          </div>
+          <AboutContent />
+        </section>
+      </div>
+    )
+  }
   return (
     <WelcomeScreen
+      onOpenAbout={() => setView('about')}
       onNext={() => setView('setup')}
       onOpenExisting={() => void handleOpenExisting()}
       folderSupported={folderPicker.isSupported}

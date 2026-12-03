@@ -2,6 +2,10 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-12-01
+
+* **Creation**: [decisions/2026-12-01-01.md](./decisions/2026-12-01-01.md) を追加した(計画Issue #334 項目4、公開前の文書整備と「このアプリについて」、摘要の虫眼鏡を初回確認つきのボタンへ)。2026-11-25-01 を一部置き換える。[domain/statement-import.md](./domain/statement-import.md)・[architecture.md](./architecture.md)・[guides/deploy-cloudflare-pages.md](./guides/deploy-cloudflare-pages.md) に反映した。
+
 ## 2026-11-30
 
 * **Creation**: [decisions/2026-11-30-09.md](./decisions/2026-11-30-09.md) と [guides/deploy-cloudflare-pages.md](./guides/deploy-cloudflare-pages.md) を追加した(計画Issue #334、セキュリティヘッダーのHTTP配信とデプロイ手順)。2026-08-03-11 を一部置き換える。[architecture.md](./architecture.md) の7章・11章と [guides/knowledge.md](./guides/knowledge.md) に反映した。

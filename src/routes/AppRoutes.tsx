@@ -45,6 +45,7 @@ import { RuleMasterTab } from '../components/master/RuleMasterTab'
 import { JournalTemplateTab } from '../components/journal-template/JournalTemplateTab'
 import { HistoryScreen } from '../components/history/HistoryScreen'
 import { GlossaryScreen } from '../components/help/GlossaryScreen'
+import { AboutScreen } from '../components/about/AboutScreen'
 import { OnboardingChecklist } from '../components/onboarding/OnboardingChecklist'
 import type { OnboardingRpcApi } from '../infrastructure/rpc/createOnboardingApi'
 import { SettingsScreen, type BackupApi } from '../components/settings/SettingsScreen'
@@ -501,9 +502,13 @@ export function AppRoutes() {
             download={downloadDatabaseBackup}
             reload={() => window.location.reload()}
             noticeStorage={sessionNoticeStorage}
+            onOpenAbout={() => navigate('/about')}
           />
         }
       />
+
+      {/* 「このアプリについて」(計画Issue #334 項目4)。サイドナビの「設定」を強調したまま開く */}
+      <Route path="/about" element={<AboutScreen onOpenSettings={() => navigate('/settings')} />} />
 
       </Route>
 

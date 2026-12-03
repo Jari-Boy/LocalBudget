@@ -11,6 +11,7 @@ import settings from '../../locales/ja/settings.json'
 import history from '../../locales/ja/history.json'
 import help from '../../locales/ja/help.json'
 import onboarding from '../../locales/ja/onboarding.json'
+import about from '../../locales/ja/about.json'
 
 /**
  * ドメイン別の名前空間(account.json等)は、それぞれのUI実装Issue(D1〜D10、
@@ -28,6 +29,7 @@ import onboarding from '../../locales/ja/onboarding.json'
  * settings名前空間は計画Issue #173(設定画面とバックアップの書き出し・読み込み)で追加した。
  * history名前空間は計画Issue #202(操作履歴・ロールバック)で追加した。
  * help名前空間は計画Issue #177(用語集)で、onboarding名前空間は同(初回セットアップ)で追加した。
+ * about名前空間は計画Issue #334 項目4(「このアプリについて」: プライバシー・免責・バックアップの案内・ライセンス)で追加した。
  */
 void i18n.use(initReactI18next).init({
   lng: 'ja',
@@ -46,6 +48,7 @@ void i18n.use(initReactI18next).init({
       history,
       help,
       onboarding,
+      about,
     },
   },
   interpolation: {
