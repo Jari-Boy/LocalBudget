@@ -60,6 +60,7 @@ function makeRepositories() {
         { id: 2, name: '妻' },
       ]),
     },
+    settlementBatchGroupRepository: { create: vi.fn(async (input: { name: string }) => ({ id: 300, name: input.name })) },
     settlementBatchRepository: {
       findAll: vi.fn(async () => []),
       create: vi.fn(async (input: { name: string }) => ({ id: 77, name: input.name })),

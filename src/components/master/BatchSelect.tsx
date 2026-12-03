@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
-import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import { buildBatchCategories } from './buildBatchCategories'
+import { NewSettlementBatchDialog } from './NewSettlementBatchDialog'
 import { useSettlementBatchGroups } from './SettlementBatchGroupsContext'
 
 export interface BatchSelectProps {
@@ -33,11 +33,12 @@ export interface BatchSelectProps {
   createLabel?: string
   disabled?: boolean
   /**
-   * 渡すと、検索欄の直下に「+ 新しいバッチ」を出し、押すと名前だけの「精算バッチを追加」ダイアログを開く。
+   * 渡すと、検索欄の直下に「+ 新しいバッチ」を出し、押すとバッチ名・世帯メンバー・相手を必須で入れる「精算バッチを追加」ダイアログを開く
+   * (計画Issue #340。組は作成後に変更できないため、作るときに決める)。
    * 作れたら、そのバッチを選ぶ(onChangeを呼ぶ)。やめたり失敗したりしたら選択は変えない(計画Issue #269)。
    * 呼び出し側は、作ったバッチをbatchesに反映する。onCreateと同時には使わない(onCreateが優先)
    */
-  onCreateBatch?: (name: string) => Promise<SettlementBatch>
+  onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
 }
 
 /**
@@ -87,13 +88,10 @@ export function BatchSelect({
         disabled={disabled}
       />
       {creating && onCreateBatch !== undefined && (
-        <QuickCreateDialog
-          title="精算バッチを追加"
-          nameLabel="バッチ名"
+        <NewSettlementBatchDialog
           nameNotice={sameNameNotice}
-          failedMessage="精算バッチの追加に失敗しました"
-          onSubmit={async (name) => {
-            const created = await onCreateBatch(name)
+          onSubmit={async (input) => {
+            const created = await onCreateBatch(input)
             onChange(String(created.id))
             setCreating(false)
           }}

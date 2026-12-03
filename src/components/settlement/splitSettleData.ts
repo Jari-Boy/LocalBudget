@@ -21,6 +21,7 @@ import type { ProjectGroup } from '../../domain/project-group/ProjectGroup'
 import type { ProjectGroupRepository } from '../../domain/project-group/ProjectGroupRepository'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
+import type { SettlementBatchGroupRepository } from '../../domain/settlement-batch-group/SettlementBatchGroupRepository'
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import type { JournalFilterOptions } from '../common/journal-filter/JournalFilterPanel'
 import { buildEntryRangeOptions, buildSourceFilterChoices } from '../common/journal-filter/journalFilterModel'
@@ -46,6 +47,8 @@ export interface SplitSettleRepositories {
   projectRepository: MaybeAsync<Pick<ProjectRepository, 'findAll'>>
   projectGroupRepository: MaybeAsync<Pick<ProjectGroupRepository, 'findAll'>>
   householdMemberRepository: MaybeAsync<Pick<HouseholdMemberRepository, 'findAll'>>
+  /** 割勘の案件(精算バッチのグループ)を作る(計画Issue #340) */
+  settlementBatchGroupRepository: MaybeAsync<Pick<SettlementBatchGroupRepository, 'create'>>
   settlementBatchRepository: MaybeAsync<
     Pick<
       SettlementBatchRepository,

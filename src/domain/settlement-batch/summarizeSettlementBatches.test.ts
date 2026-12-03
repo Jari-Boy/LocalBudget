@@ -23,7 +23,7 @@ const accounts = [
 ] as Account[]
 
 function batchOf(id: number, isActive = true): SettlementBatch {
-  return { id, name: `バッチ${id}`, type: 'expense_splitting', counterpartyId: null, isActive, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }
+  return { id, name: `バッチ${id}`, type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }
 }
 
 let nextId = 1

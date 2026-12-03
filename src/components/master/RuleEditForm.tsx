@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { Account } from '../../domain/account/Account'
 import type { HouseholdMember } from '../../domain/household-member/HouseholdMember'
 import { previewUpcomingDueDates } from '../../domain/recurring-transaction/previewUpcomingDueDates'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import { JournalLinesEditor } from '../journal-entry/JournalLinesEditor'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import { isRuleFormValid, isScheduleFormValid, ruleFromForm, type RuleForm } from './recurringRuleForm'
@@ -34,7 +34,7 @@ const slashDate = (date: string) => date.replaceAll('-', '/')
 export interface RuleEditFormProps {
   initial: RuleForm
   /** 渡すと、行の精算バッチの選択肢に「+ 新しいバッチ」を出す(計画Issue #180) */
-  onCreateBatch?: (name: string) => Promise<SettlementBatch>
+  onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
   /** 渡すと、行の取引先の選択ツリーに「+ 新規追加」を出す */
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
   /** 渡すと、行のプロジェクトの選択ツリーに「+ 新規追加」を出す */

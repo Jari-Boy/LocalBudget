@@ -41,7 +41,7 @@ export function buildSplitPreviews(params: {
   participants: readonly ExpenseSplittingParticipantRow[]
   allocationMode: ExpenseSplittingAllocationMode
   today: string
-  /** 精算バッチの名前(新しく作るときは摘要、既存なら既存の名前) */
+  /** 案件の名前(摘要)。精算バッチの名前は、相手ごとに「案件名 / 相手名」になる(計画Issue #340)。空なら相手名だけ */
   batchLabel: string
   accountName: (accountId: number) => string
   memberName: (memberId: number) => string
@@ -61,14 +61,15 @@ export function buildSplitPreviews(params: {
   const advanceLiabilityAccountId = accounts.find((a) => a.category === 'liability' && a.isSystemManaged)?.id ?? null
   if (advanceAssetAccountId === undefined) return []
 
-  const view = (l: JournalLineInput): SplitPreviewLine => ({
+  /** 精算バッチの行の「相手」の欄には、相手ごとに分かれるバッチの名前(「摘要 / 相手名」、計画Issue #340)を出す */
+  const makeView = (batchName: string) => (l: JournalLineInput): SplitPreviewLine => ({
     accountName: params.accountName(l.accountId),
     memberName: params.memberName(l.householdMemberId),
     partner:
       l.counterpartyId != null
         ? params.counterpartyName(l.counterpartyId)
         : l.settlementBatchId != null
-          ? params.batchLabel
+          ? batchName
           : '',
     project: l.projectId == null ? '' : params.projectName(l.projectId),
     amount: l.amount,
@@ -76,6 +77,8 @@ export function buildSplitPreviews(params: {
 
   return plan.recipients.flatMap(({ row, signedShares }) => {
     if (row.targetId === null) return []
+    const recipientName = row.kind === 'householdMember' ? params.memberName(row.targetId) : params.counterpartyName(row.targetId)
+    const view = makeView(params.batchLabel === '' ? recipientName : `${params.batchLabel} / ${recipientName}`)
     const nonZero = selectedLines.filter((_, i) => signedShares[i] !== 0)
     const input = buildLineExpenseSplittingJournalEntryInput({
       advanceAssetAccountId,

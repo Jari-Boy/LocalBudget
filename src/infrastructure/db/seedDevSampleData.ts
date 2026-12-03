@@ -127,7 +127,10 @@ export function seedDevSampleData(db: Database, today: Date = new Date()): void 
     settlementBatchRepository.create({
       name: seed.name,
       type: seed.type,
-      counterpartyId: seed.counterpartyName ? counterpartyIdByName.get(seed.counterpartyName)! : null,
+      householdMemberId: householdMemberIdByName.get(seed.memberName)!,
+      partner: seed.partnerMemberName
+        ? { kind: 'householdMember', id: householdMemberIdByName.get(seed.partnerMemberName)! }
+        : { kind: 'counterparty', id: counterpartyIdByName.get(seed.counterpartyName!)! },
     })
   }
   const settlementBatchIdByName = new Map(

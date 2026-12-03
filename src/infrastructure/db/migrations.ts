@@ -31,6 +31,7 @@ import { MIGRATION_V12_FINANCIAL_INSTITUTION_NAME } from './migrationV12Financia
 import { MIGRATION_V13_ALLOW_USER_EQUITY_ACCOUNTS } from './migrationV13AllowUserEquityAccounts'
 import { MIGRATION_V14_SETTLEMENT_BATCH_GROUPS } from './migrationV14SettlementBatchGroups'
 import { MIGRATION_V15_OPERATION_HISTORY } from './migrationV15OperationHistory'
+import { MIGRATION_V16_SETTLEMENT_BATCH_PAIR } from './migrationV16SettlementBatchPair'
 
 /**
  * 最新スキーマと差分の2本立て(計画Issue #42、docs/decisions/2026-11-15-06.md。
@@ -50,7 +51,7 @@ export interface MigrationPlan {
   diffs: Readonly<Record<number, readonly MigrationStep[]>>
 }
 
-export const LATEST_SCHEMA_VERSION = 15
+export const LATEST_SCHEMA_VERSION = 16
 
 // household_members → accounts(household_membersを参照) → projects/counterparties
 // → settlement_batches(counterpartiesを参照) → journal(accounts/projects/counterparties/
@@ -113,6 +114,8 @@ export const SCHEMA_PLAN: MigrationPlan = {
     14: MIGRATION_V14_SETTLEMENT_BATCH_GROUPS,
     // v15(計画Issue #296): 操作履歴の永続化の表(operation_history・operation_history_state)の追加
     15: MIGRATION_V15_OPERATION_HISTORY,
+    // v16(計画Issue #340): 精算バッチを「世帯メンバー + 相手(世帯メンバーまたは取引先)」の組にする。既存の精算バッチと、属する仕訳は削除する
+    16: MIGRATION_V16_SETTLEMENT_BATCH_PAIR,
   },
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Counterparty } from '../../domain/counterparty/Counterparty'
 import type { CounterpartyRepository } from '../../domain/counterparty/CounterpartyRepository'
@@ -10,11 +10,13 @@ import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBa
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import type { SettlementBatchGroupRepository } from '../../domain/settlement-batch-group/SettlementBatchGroupRepository'
+import { describeSettlementBatchPair } from '../../domain/settlement-batch/describeSettlementBatchPair'
 import { describeDeletionBlocks } from './describeDeletionBlocks'
-import { CounterpartySelect } from './CounterpartySelect'
-import { GroupedMasterTab, type GroupedMasterActions, type LeafFormState } from './GroupedMasterTab'
+import { GroupedMasterTab, type GroupedMasterActions } from './GroupedMasterTab'
 import { buildSettlementBatchTree, parseNodeId } from './masterTreeNodes'
 import type { MaybeAsync } from './maybeAsync'
+import { NewSettlementBatchDialog } from './NewSettlementBatchDialog'
+import { useSettlementBatchPartners } from './SettlementBatchPartnersContext'
 import { uniqueName } from './uniqueName'
 
 export interface SettlementBatchMasterTabProps {
@@ -39,7 +41,7 @@ const LEAF_LABEL = '精算バッチ'
 
 /**
  * マスタ画面の「精算バッチ」タブ(計画Issue #275)。グループと精算バッチをツリー表で表示し、右パネルで
- * 名称・所属グループ・相手(取引先)・並び順を編集する(共通の画面はGroupedMasterTab)。グループは表示専用の整理で、
+ * 名称・所属グループ・並び順を編集する(世帯メンバーと相手の組は作成後に変更できず、読み取り専用で出す。計画Issue #340)(共通の画面はGroupedMasterTab)。グループは表示専用の整理で、
  * 精算の残高・クローズの判定には関与しない。クローズ・再オープン(有効/無効)は振替仕訳を伴うので精算タブで行い、
  * このタブには出さない。仕訳の明細が紐づく精算バッチは削除できず、理由を表示する。
  */
@@ -53,6 +55,12 @@ export function SettlementBatchMasterTab({
   const { t } = useTranslation('master')
   const { t: tCommon } = useTranslation('common')
   const [data, setData] = useState<LoadedData | null>(null)
+  const { members } = useSettlementBatchPartners()
+  /** 追加ダイアログを開いているあいだの、追加先のグループと、結果(作ったバッチのid、やめたらnull)を返す関数 */
+  const [pendingCreate, setPendingCreate] = useState<{
+    settlementBatchGroupId: number | null
+    resolve: (id: number | null) => void
+  } | null>(null)
 
   const load = useCallback(async () => {
     const [batches, groups, counterparties, counterpartyGroups, entries] = await Promise.all([
@@ -81,10 +89,11 @@ export function SettlementBatchMasterTab({
         ? buildSettlementBatchTree({
             groups: data.groups,
             batches: data.batches,
+            memberNameById: new Map(members.map((m) => [m.id, m.name])),
             counterpartyNameById: new Map(data.counterparties.map((c) => [c.id, c.name])),
           })
         : null,
-    [data],
+    [data, members],
   )
   /** 精算バッチごとの、紐づく仕訳明細の行数 */
   const lineCountByBatchId = useMemo(() => {
@@ -120,14 +129,9 @@ export function SettlementBatchMasterTab({
           parentGroupId,
         })
       ).id,
-    createLeaf: async (settlementBatchGroupId) =>
-      (
-        await settlementBatchRepository.create({
-          name: uniqueName(t('groupedTab.newLeafName', { leaf: LEAF_LABEL }), data.batches.map((b) => b.name)),
-          type: 'expense_splitting',
-          settlementBatchGroupId,
-        })
-      ).id,
+    // 組(世帯メンバー・相手)は作成後に変更できないため、作る前にダイアログで決める(計画Issue #340)。やめたらnull
+    createLeaf: (settlementBatchGroupId) =>
+      new Promise<number | null>((resolve) => setPendingCreate({ settlementBatchGroupId, resolve })),
     rename: async (nodeId, name) => {
       const { kind, id } = parseNodeId(nodeId)
       if (kind === 'group') await settlementBatchGroupRepository.update(id, { name })
@@ -143,9 +147,10 @@ export function SettlementBatchMasterTab({
   }
 
   return (
+    <>
     <GroupedMasterTab
       tree={tree}
-      columns={['相手', '精算']}
+      columns={['組', '精算']}
       leafLabel={LEAF_LABEL}
       actions={actions}
       hideActiveToggle
@@ -155,69 +160,52 @@ export function SettlementBatchMasterTab({
         return describeDeletionBlocks(count > 0 ? [{ source: 'journalLines', count }] : [], t)
       }}
       onChanged={load}
-      renderLeafExtra={(id, { setFormState, busy }) => {
+      renderLeafExtra={(id) => {
         const batch = data.batches.find((b) => b.id === id)
         if (!batch) return null
-        return (
-          <CounterpartyField
-            batch={batch}
-            counterparties={data.counterparties}
-            counterpartyGroups={data.counterpartyGroups}
-            busy={busy}
-            setFormState={setFormState}
-            save={async (counterpartyId) => {
-              await settlementBatchRepository.update(id, { counterpartyId })
-            }}
-          />
-        )
+        return <BatchPairField batch={batch} memberNameById={new Map(members.map((m) => [m.id, m.name]))} counterpartyNameById={new Map(data.counterparties.map((c) => [c.id, c.name]))} />
       }}
     />
+    {pendingCreate !== null && (
+      <NewSettlementBatchDialog
+        nameNotice={(name) => (name !== '' && data.batches.some((b) => b.name === name) ? '同じ名前のバッチがあります(クローズ済みを含む)。このまま追加もできます。' : null)}
+        onSubmit={async (input) => {
+          const created = await settlementBatchRepository.create({
+            ...input,
+            type: 'expense_splitting',
+            settlementBatchGroupId: pendingCreate.settlementBatchGroupId,
+          })
+          pendingCreate.resolve(created.id)
+          setPendingCreate(null)
+        }}
+        onCancel={() => {
+          pendingCreate.resolve(null)
+          setPendingCreate(null)
+        }}
+      />
+    )}
+    </>
   )
 }
 
-interface CounterpartyFieldProps {
+interface BatchPairFieldProps {
   batch: SettlementBatch
-  counterparties: readonly Counterparty[]
-  counterpartyGroups: readonly CounterpartyGroup[]
-  busy: boolean
-  /** 右パネルの「保存」「キャンセル」「未保存の警告」と連動するため、フォームの状態を親へ渡す */
-  setFormState: (state: LeafFormState | null) => void
-  save: (counterpartyId: number | null) => Promise<void>
+  memberNameById: ReadonlyMap<number, string>
+  counterpartyNameById: ReadonlyMap<number, string>
 }
 
 /**
- * 精算バッチの相手(取引先)の選択欄。選んだ内容は下書きとして持ち、右パネルの「保存」で名称と一緒に保存する
- * (「キャンセル」で保存済みの値に戻り、未保存のまま別の行へ移ろうとすると確認が出る)。所属グループ・並び順は、
- * ほかのマスタタブと同じく選んだ時点で保存済みなので、ここでは扱わない。
+ * 精算バッチの組(世帯メンバー × 相手)の表示。組は作成後に変更できないため、読み取り専用で出す(計画Issue #340)。
+ * 間違えたときは、割勘履歴で割勘を取り消し(精算の仕訳があれば削除し)、このバッチを削除して作り直す。
  */
-function CounterpartyField({ batch, counterparties, counterpartyGroups, busy, setFormState, save }: CounterpartyFieldProps) {
-  const [value, setValue] = useState(batch.counterpartyId === null ? '' : String(batch.counterpartyId))
-  const saveRef = useRef(save)
-  saveRef.current = save
-  const valueRef = useRef(value)
-  valueRef.current = value
-  const dirty = value !== (batch.counterpartyId === null ? '' : String(batch.counterpartyId))
-
-  useEffect(() => {
-    setFormState({
-      dirty,
-      valid: true,
-      save: () => saveRef.current(valueRef.current === '' ? null : Number(valueRef.current)),
-    })
-  }, [dirty, setFormState])
-
+function BatchPairField({ batch, memberNameById, counterpartyNameById }: BatchPairFieldProps) {
   return (
     <div className="master-field">
-      <span className="master-field__label">相手</span>
-      <CounterpartySelect
-        label="相手"
-        counterparties={counterparties}
-        counterpartyGroups={counterpartyGroups}
-        emptyLabel="(なし)"
-        value={value}
-        disabled={busy}
-        onChange={setValue}
-      />
+      <span className="master-field__label">世帯メンバー × 相手</span>
+      <span className="master-field__value">{describeSettlementBatchPair(batch, memberNameById, counterpartyNameById)}</span>
+      <span className="master-field__note">
+        組は作成後に変更できません。間違えたときは、割勘履歴で割勘を取り消し(精算の仕訳があれば削除し)、このバッチを削除して作り直します。
+      </span>
     </div>
   )
 }

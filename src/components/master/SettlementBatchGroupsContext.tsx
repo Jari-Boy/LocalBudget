@@ -5,7 +5,7 @@ import type { MaybeAsync } from './maybeAsync'
 
 const NO_GROUPS: readonly SettlementBatchGroup[] = []
 
-const SettlementBatchGroupsContext = createContext<readonly SettlementBatchGroup[]>(NO_GROUPS)
+export const SettlementBatchGroupsContext = createContext<readonly SettlementBatchGroup[]>(NO_GROUPS)
 
 export interface SettlementBatchGroupsProviderProps {
   repository: MaybeAsync<Pick<SettlementBatchGroupRepository, 'findAll'>>

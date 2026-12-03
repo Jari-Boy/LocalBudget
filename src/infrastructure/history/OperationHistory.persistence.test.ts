@@ -10,7 +10,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Database } from 'sql.js'
 import { createTestDatabase } from '../db/createTestDatabase'
-import { runMigrations } from '../db/migrations'
+import { LATEST_SCHEMA_SQL, runMigrations } from '../db/migrations'
+import { toSchemaV14 } from '../db/schemaV5ForTests'
 import { SqlJsAccountRepository } from '../db/SqlJsAccountRepository'
 import { SqlJsJournalEntryRepository } from '../db/SqlJsJournalEntryRepository'
 import {
@@ -334,10 +335,9 @@ describe('バックアップとの関係', () => {
   })
 
   it('履歴の表の無い旧バックアップをマイグレーションで取り込んでも、履歴が空のまま普通に動く', async () => {
+    // v14のDB(履歴の表が無い。v15で足した)を、最新のDDLから該当の記述を取り除いて作る
     const old = await createTestDatabase()
-    runMigrations(old)
-    old.run('DROP TABLE operation_history')
-    old.run('DROP TABLE operation_history_state')
+    for (const sql of LATEST_SCHEMA_SQL) old.run(toSchemaV14(sql))
     old.run('PRAGMA user_version = 14')
     runMigrations(old)
 

@@ -25,7 +25,8 @@ import {
 import { planLineExpenseSplit, type SelectedSplitLine } from '../expense-splitting/planLineExpenseSplit'
 import { runInHistoryGroup } from '../../infrastructure/history/historyGroupRunner'
 import { submitExpenseSplit, type SubmitExpenseSplitError } from '../expense-splitting/submitExpenseSplit'
-import { BatchSelect } from '../master/BatchSelect'
+import { planSplitBatches } from '../expense-splitting/planSplitBatches'
+import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
 import { useEscapeToClear } from '../common/range-selection/useEscapeToClear'
 import { useRangeSelection } from '../common/range-selection/useRangeSelection'
 import type { SplitSettleData, SplitSettleDerived, SplitSettleRepositories } from './splitSettleData'
@@ -72,7 +73,6 @@ const ERROR_TEXT: Record<SubmitExpenseSplitError, string> = {
 }
 
 /** 割勘タブのバッチの先頭に固定する「新しいバッチを作成」(記録するときにバッチを作る既定の選択状態)。参照を安定させるため定数にする */
-const NEW_BATCH_OPTIONS = [{ value: 'new', label: '新しいバッチを作成' }]
 
 const MODE_LABEL: Record<ExpenseSplittingAllocationMode, string> = {
   ratio: '割合で分ける',
@@ -180,7 +180,7 @@ export function SplitTab({
   const [ratiosTouched, setRatiosTouched] = useState(false)
   const [amountsTouched, setAmountsTouched] = useState(false)
   const [mode, setMode] = useState<ExpenseSplittingAllocationMode>('ratio')
-  const [batchId, setBatchId] = useState<number | 'new'>('new')
+  const batchGroups = useSettlementBatchGroups()
   const [memoInput, setMemoInput] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [flash, setFlash] = useState('')
@@ -293,8 +293,24 @@ export function SplitTab({
       ? plan.error
       : null
 
-  const batchLabel =
-    batchId === 'new' ? memoInput.trim() : (data.batches.find((b) => b.id === batchId)?.name ?? '')
+  /** 案件の名前(摘要)。精算バッチの名前は相手ごとに「案件名 / 相手名」になる(計画Issue #340) */
+  const batchLabel = memoInput.trim()
+  /** 記録すると作られる(再利用される)精算バッチ。相手ごと・立替者ごとの組で決まる(計画Issue #340) */
+  const planned = useMemo(
+    () =>
+      planSplitBatches({
+        selectedLines: chosen,
+        accounts: data.accounts,
+        participants: partners,
+        allocationMode: mode,
+        memo: memoInput,
+        settlementBatches: data.batches,
+        settlementBatchGroups: batchGroups,
+        memberName: (id) => data.members.find((m) => m.id === id)?.name ?? '',
+        counterpartyName: (id) => data.counterparties.find((c) => c.id === id)?.name ?? '',
+      }),
+    [chosen, data.accounts, data.batches, data.members, data.counterparties, batchGroups, partners, mode, memoInput],
+  )
   const previews = useMemo(
     () =>
       buildSplitPreviews({
@@ -415,7 +431,9 @@ export function SplitTab({
           participants: partners,
           allocationMode: mode,
           memo: memoInput.trim(),
-          settlementBatchId: batchId,
+          settlementBatchGroups: batchGroups,
+          partnerName: (partner) =>
+            (partner.kind === 'householdMember' ? data.members : data.counterparties).find((x) => x.id === partner.id)?.name ?? '',
           today,
           repositories,
         }),
@@ -427,7 +445,6 @@ export function SplitTab({
         return
       }
       setCheckedIds(new Set())
-      setBatchId('new')
       setMemoInput('')
       await onChanged()
       setFlash('割勘を記録しました')
@@ -829,17 +846,24 @@ export function SplitTab({
                 </div>
 
                 <div className="split-settle__field split-settle__field--batch">
-                  <span className="split-settle__label">精算バッチ</span>
-                  {/* 「新しいバッチを作成」は操作ではなく既定の選択状態(記録するときに作る)なので、先頭に固定した項目にする */}
-                  <BatchSelect
-                    label="精算バッチ"
-                    batches={data.batches}
-                    value={String(batchId)}
-                    leadingOptions={NEW_BATCH_OPTIONS}
-                    onChange={(value) => setBatchId(value === 'new' ? 'new' : Number(value))}
-                  />
-                  {/* 新しいバッチを作るときだけ、摘要がバッチの名前になる */}
-                  {batchId === 'new' && <span className="split-settle__note">摘要がバッチの名前になります。</span>}
+                  <span className="split-settle__label">記録すると作られる精算バッチ</span>
+                  {/* 精算バッチは(立替者, 相手)の組ごとに作る。案件(グループ)は摘要と同名で、同じ組の既存のバッチは再利用する(計画Issue #340) */}
+                  {planned.batches.length === 0 ? (
+                    <span className="split-settle__note">摘要と、分担相手を決めると、作られる精算バッチがここに出ます。</span>
+                  ) : (
+                    <ul className="split-settle__batch-list" aria-label="記録すると作られる精算バッチ">
+                      <li>
+                        <span className="split-settle__note">案件(グループ)</span> {batchLabel}{' '}
+                        <span className="split-settle__badge">{planned.groupExists ? '既存' : '新規'}</span>
+                      </li>
+                      {planned.batches.map((b) => (
+                        <li key={b.key} className="split-settle__batch-item">
+                          {b.name} <span className="split-settle__note">({b.pairLabel})</span>{' '}
+                          <span className="split-settle__badge">{b.exists ? '既存' : '新規'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </div>
             )}

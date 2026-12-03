@@ -36,6 +36,7 @@ import { AccountMasterTab } from '../components/master/AccountMasterTab'
 import { CounterpartyMasterTab } from '../components/master/CounterpartyMasterTab'
 import { MemberMasterTab } from '../components/master/MemberMasterTab'
 import { SettlementBatchGroupsProvider } from '../components/master/SettlementBatchGroupsContext'
+import { SettlementBatchPartnersProvider } from '../components/master/SettlementBatchPartnersContext'
 import { SettlementBatchMasterTab } from '../components/master/SettlementBatchMasterTab'
 import type { SettlementBatchGroupRepository } from '../domain/settlement-batch-group/SettlementBatchGroupRepository'
 import { ProjectMasterTab } from '../components/master/ProjectMasterTab'
@@ -256,6 +257,13 @@ export function AppRoutes() {
     <FavoritesProvider repositories={favoriteRepositories} refreshKey={location.pathname}>
     {/* 精算バッチグループ(計画Issue #275)。精算バッチの選択欄が階層で候補を出す。画面を移るたびに読み直す */}
     <SettlementBatchGroupsProvider repository={settlementBatchGroupRepository} refreshKey={location.pathname}>
+    {/* 「+ 新しいバッチ」の組(世帯メンバー・相手)の選択肢(計画Issue #340)。画面を移るたびに読み直す */}
+    <SettlementBatchPartnersProvider
+      householdMemberRepository={householdMemberRepository}
+      counterpartyRepository={counterpartyRepository}
+      counterpartyGroupRepository={counterpartyGroupRepository}
+      refreshKey={location.pathname}
+    >
     <Routes>
       {/* 中継(ハブ)画面とホーム画面は廃止した。旧URLは各領域の入口画面へリダイレクトする */}
       <Route path="/" element={<Navigate to="/journal/entries" replace />} />
@@ -460,6 +468,7 @@ export function AppRoutes() {
             projectRepository={projectRepository}
             projectGroupRepository={projectGroupRepository}
             householdMemberRepository={householdMemberRepository}
+            settlementBatchGroupRepository={settlementBatchGroupRepository}
             settlementBatchRepository={settlementBatchRepository}
           />
         }
@@ -514,6 +523,7 @@ export function AppRoutes() {
 
       <Route path="*" element={<Navigate to="/journal/entries" replace />} />
     </Routes>
+    </SettlementBatchPartnersProvider>
     </SettlementBatchGroupsProvider>
     </FavoritesProvider>
     </>

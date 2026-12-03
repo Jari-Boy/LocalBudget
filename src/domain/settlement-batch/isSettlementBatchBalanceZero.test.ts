@@ -20,6 +20,8 @@ function buildBatch(overrides: Partial<SettlementBatch> = {}): SettlementBatch {
     id: BATCH_ID,
     name: '6月生活費',
     type: 'expense_splitting',
+    householdMemberId: 1,
+    otherHouseholdMemberId: 2,
     counterpartyId: null,
     isActive: true,
     settlementBatchGroupId: null,

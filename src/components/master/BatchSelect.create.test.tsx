@@ -1,18 +1,22 @@
 // @vitest-environment jsdom
 /**
- * BatchSelect の「その場で精算バッチを追加」(計画Issue #269)のコンポーネントテスト。
- * onCreateBatch を渡すと、検索欄の直下に「+ 新しいバッチ」が出て、押すと名前だけの「精算バッチを追加」ダイアログが開き、
+ * BatchSelect の「その場で精算バッチを追加」(計画Issue #269。計画Issue #340で、組を必須にした)のコンポーネントテスト。
+ * onCreateBatch を渡すと、検索欄の直下に「+ 新しいバッチ」が出て、押すと「精算バッチを追加」ダイアログが開く。
+ * ダイアログは、バッチ名・世帯メンバー・相手(世帯メンバーまたは取引先)を必須で入れ、そろうまで追加できない。
  * 追加すると作ったバッチがそのまま選ばれること、キャンセル・失敗では選択が変わらないこと、
  * 同名のバッチ(クローズ済みを含む)があるときは警告を出すが追加は止めないことを検証する。
  * 外部依存なし(作成はコールバックをvi.fnで置き換える)。
  */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../../infrastructure/i18n/i18n'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { HouseholdMember } from '../../domain/household-member/HouseholdMember'
+import type { Counterparty } from '../../domain/counterparty/Counterparty'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import { BatchSelect } from './BatchSelect'
+import { SettlementBatchPartnersContext } from './SettlementBatchPartnersContext'
 
 afterEach(cleanup)
 
@@ -20,6 +24,8 @@ const batch = (id: number, name: string, isActive = true): SettlementBatch => ({
   id,
   name,
   type: 'expense_splitting',
+  householdMemberId: 1,
+  otherHouseholdMemberId: 2,
   counterpartyId: null,
   isActive,
   settlementBatchGroupId: null,
@@ -30,13 +36,30 @@ const batch = (id: number, name: string, isActive = true): SettlementBatch => ({
 
 const batches = [batch(1, '6月の割勘'), batch(2, '家賃の割勘', false)]
 
-function renderSelect(onCreateBatch?: (name: string) => Promise<SettlementBatch>, onChange = vi.fn()) {
+const member = (id: number, name: string) => ({ id, name, isGroup: false, isActive: true, createdAt: '', updatedAt: '' }) as HouseholdMember
+const counterparty = (id: number, name: string) =>
+  ({ id, name, counterpartyGroupId: null, sortOrder: id, isActive: true, isFavorite: false }) as unknown as Counterparty
+const partners = {
+  members: [member(1, '自分'), member(2, '妻')],
+  counterparties: [counterparty(9, '友達A')],
+  counterpartyGroups: [],
+}
+
+function renderSelect(onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>, onChange = vi.fn()) {
   render(
     <I18nextProvider i18n={i18n}>
-      <BatchSelect label="精算バッチ" batches={batches} value="1" emptyLabel="精算バッチなし" onChange={onChange} onCreateBatch={onCreateBatch} />
+      <SettlementBatchPartnersContext.Provider value={partners}>
+        <BatchSelect label="精算バッチ" batches={batches} value="1" emptyLabel="精算バッチなし" onChange={onChange} onCreateBatch={onCreateBatch} />
+      </SettlementBatchPartnersContext.Provider>
     </I18nextProvider>,
   )
   return { onChange }
+}
+
+/** ダイアログの選択欄(世帯メンバー・相手)を開いて項目を選ぶ */
+const choose = (label: '世帯メンバー' | '相手', name: string) => {
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: new RegExp(`^${label}`) }))
+  fireEvent.click(screen.getByRole('button', { name }))
 }
 
 const openSelect = () => fireEvent.click(screen.getByRole('button', { name: /^精算バッチ/ }))
@@ -58,27 +81,61 @@ describe('BatchSelect のその場追加', () => {
     expect(screen.queryByRole('button', { name: '+ 新しいバッチ' })).toBeNull()
   })
 
-  it('「+ 新しいバッチ」を押すと、名前だけを入れる「精算バッチを追加」ダイアログが開く', () => {
+  it('「+ 新しいバッチ」を押すと、バッチ名・世帯メンバー・相手を入れる「精算バッチを追加」ダイアログが開く', () => {
     renderSelect(vi.fn())
     openDialog()
     expect(screen.getByRole('dialog', { name: '精算バッチを追加' })).toBeInTheDocument()
     expect(screen.getByLabelText('バッチ名')).toBeInTheDocument()
-    expect(screen.queryByText('相手')).toBeNull()
+    expect(screen.getByRole('button', { name: /^世帯メンバー/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^相手/ })).toBeInTheDocument()
   })
 
-  it('名前を入れて追加すると、作ったバッチのidで選択が変わる', async () => {
-    const onCreateBatch = vi.fn(async (name: string) => batch(9, name))
+  it('世帯メンバーと相手(取引先)を選んで追加すると、作ったバッチのidで選択が変わる', async () => {
+    const onCreateBatch = vi.fn(async (input: NewSettlementBatchInput) => batch(9, input.name))
     const { onChange } = renderSelect(onCreateBatch)
     openDialog()
     fireEvent.change(screen.getByLabelText('バッチ名'), { target: { value: '12月の忘年会' } })
+    choose('世帯メンバー', '自分')
+    choose('相手', '友達A')
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('9'))
-    expect(onCreateBatch).toHaveBeenCalledWith('12月の忘年会')
+    expect(onCreateBatch).toHaveBeenCalledWith({ name: '12月の忘年会', householdMemberId: 1, partner: { kind: 'counterparty', id: 9 } })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('相手に世帯メンバーを選ぶこともできる', async () => {
+    const onCreateBatch = vi.fn(async (input: NewSettlementBatchInput) => batch(9, input.name))
+    renderSelect(onCreateBatch)
+    openDialog()
+    fireEvent.change(screen.getByLabelText('バッチ名'), { target: { value: '外食' } })
+    choose('世帯メンバー', '自分')
+    choose('相手', '妻')
+    fireEvent.click(screen.getByRole('button', { name: '追加' }))
+    await waitFor(() => expect(onCreateBatch).toHaveBeenCalledWith({ name: '外食', householdMemberId: 1, partner: { kind: 'householdMember', id: 2 } }))
+  })
+
+  it('世帯メンバーか相手が未選択のあいだは、追加できない', () => {
+    renderSelect(vi.fn())
+    openDialog()
+    fireEvent.change(screen.getByLabelText('バッチ名'), { target: { value: '外食' } })
+    expect(screen.getByRole('button', { name: '追加' })).toBeDisabled()
+    choose('世帯メンバー', '自分')
+    expect(screen.getByRole('button', { name: '追加' })).toBeDisabled()
+    choose('相手', '妻')
+    expect(screen.getByRole('button', { name: '追加' })).toBeEnabled()
+  })
+
+  it('相手の候補には、選んだ世帯メンバー自身は出ない(同じ人どうしの組は作れない)', () => {
+    renderSelect(vi.fn())
+    openDialog()
+    choose('世帯メンバー', '自分')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^相手/ }))
+    expect(screen.queryByRole('button', { name: '自分' })).toBeNull()
+    expect(screen.getByRole('button', { name: '妻' })).toBeInTheDocument()
+  })
+
   it('キャンセルすると、何も作らず選択も変わらない', () => {
-    const onCreateBatch = vi.fn(async (name: string) => batch(9, name))
+    const onCreateBatch = vi.fn(async (input: NewSettlementBatchInput) => batch(9, input.name))
     const { onChange } = renderSelect(onCreateBatch)
     openDialog()
     fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
@@ -94,6 +151,8 @@ describe('BatchSelect のその場追加', () => {
     const { onChange } = renderSelect(onCreateBatch)
     openDialog()
     fireEvent.change(screen.getByLabelText('バッチ名'), { target: { value: '新規' } })
+    choose('世帯メンバー', '自分')
+    choose('相手', '妻')
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
     expect(onChange).not.toHaveBeenCalled()
@@ -101,11 +160,13 @@ describe('BatchSelect のその場追加', () => {
   })
 
   it('同じ名前のバッチ(クローズ済みを含む)があるときは警告を出すが、追加はできる', async () => {
-    const onCreateBatch = vi.fn(async (name: string) => batch(9, name))
+    const onCreateBatch = vi.fn(async (input: NewSettlementBatchInput) => batch(9, input.name))
     const { onChange } = renderSelect(onCreateBatch)
     openDialog()
     fireEvent.change(screen.getByLabelText('バッチ名'), { target: { value: '家賃の割勘' } })
     expect(screen.getByRole('status')).toHaveTextContent('同じ名前のバッチがあります')
+    choose('世帯メンバー', '自分')
+    choose('相手', '妻')
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('9'))
   })

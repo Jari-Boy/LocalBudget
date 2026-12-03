@@ -36,6 +36,7 @@ import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjec
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
 import { SqlJsStatementImportDraftRepository } from '../../infrastructure/db/SqlJsStatementImportDraftRepository'
+import { SettlementBatchPartnersContext } from '../master/SettlementBatchPartnersContext'
 import { UnsavedGuardHarness } from '../master/UnsavedGuardHarness'
 import { chooseBatch, expectBatch, findBatchButton, queryBatchButton } from '../master/batchSelectTestHelpers'
 import { chooseMember, expectMember, findMemberButton, listMemberOptions } from '../master/memberSelectTestHelpers'
@@ -88,6 +89,13 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
+/** 精算バッチ(世帯メンバー + 立替先の取引先の組。計画Issue #340)を作る */
+function createBatch(name: string) {
+  db.run("INSERT OR IGNORE INTO counterparties (name) VALUES ('立替先')")
+  const counterpartyId = db.exec("SELECT id FROM counterparties WHERE name = '立替先'")[0].values[0][0] as number
+  return batches.create({ name, type: 'expense_splitting', householdMemberId: memberId, partner: { kind: 'counterparty', id: counterpartyId } })
+}
+
 function renderScreen(
   householdMemberRepository: Pick<SqlJsHouseholdMemberRepository, 'findAll'> = new SqlJsHouseholdMemberRepository(db),
   counterpartyRepository: SqlJsCounterpartyRepository = counterparties,
@@ -95,6 +103,13 @@ function renderScreen(
 ) {
   render(
     <I18nextProvider i18n={i18n}>
+      <SettlementBatchPartnersContext.Provider
+        value={{
+          members: new SqlJsHouseholdMemberRepository(db).findAll(),
+          counterparties: counterparties.findAll(),
+          counterpartyGroups: new SqlJsCounterpartyGroupRepository(db).findAll(),
+        }}
+      >
       <UnsavedGuardHarness>
       <StatementImportScreen
         accountRepository={accounts}
@@ -114,6 +129,7 @@ function renderScreen(
         history={historyStub}
       />
       </UnsavedGuardHarness>
+      </SettlementBatchPartnersContext.Provider>
     </I18nextProvider>,
   )
 }
@@ -477,7 +493,7 @@ describe('StatementImportScreen', () => {
 
   it('選んだ行に精算バッチを付けられない科目の行が混ざると、精算バッチの欄は先に無効になり、理由が項目の下に出る', async () => {
     makeMapping()
-    batches.create({ name: '10月の立替', type: 'expense_splitting' })
+    createBatch('10月の立替')
     renderScreen()
     await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n2026/10/06,ランチ,-800,96200\n`)
     pick(rowOf(/スーパー/), '相手科目', '食費')
@@ -493,7 +509,7 @@ describe('StatementImportScreen', () => {
 
   it('選んでいた項目が、選択の変更で選べなくなると「変更しない」に戻り、適用の対象から外れる', async () => {
     makeMapping()
-    batches.create({ name: '10月の立替', type: 'expense_splitting' })
+    createBatch('10月の立替')
     renderScreen()
     await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n2026/10/06,ランチ,-800,96200\n`)
     pick(rowOf(/スーパー/), '相手科目', '食費')
@@ -789,7 +805,7 @@ describe('StatementImportScreen', () => {
 
     it('一括編集で精算バッチを選んで適用すると選択した行に付き、「なし(外す)」を適用すると外れる', async () => {
       makeMapping()
-      batches.create({ name: '10月の立替', type: 'expense_splitting' })
+      createBatch('10月の立替')
       renderScreen()
       await chooseCsv(TWO_ROWS)
       pick(rowOf(/スーパー/), '相手科目', '立替金')
@@ -810,7 +826,7 @@ describe('StatementImportScreen', () => {
 
     it('行ごとに精算バッチを選ぶと、その行だけが変わる', async () => {
       makeMapping()
-      batches.create({ name: '10月の立替', type: 'expense_splitting' })
+      createBatch('10月の立替')
       renderScreen()
       await chooseCsv(TWO_ROWS)
       pick(rowOf(/スーパー/), '相手科目', '立替金')
@@ -822,8 +838,9 @@ describe('StatementImportScreen', () => {
       expectBatch('スーパーの精算バッチ', '精算バッチなし', rowOf(/スーパー/))
     })
 
-    it('行の選択欄の「+ 新しいバッチ」で名前を入れて追加すると、バッチが作られてその行に選ばれる(計画Issue #269)', async () => {
+    it('行の選択欄の「+ 新しいバッチ」で名前と組を入れて追加すると、バッチが作られてその行に選ばれる(計画Issue #269・#340)', async () => {
       makeMapping()
+      counterparties.create({ name: '友達A' })
       renderScreen()
       await chooseCsv(TWO_ROWS)
       pick(rowOf(/スーパー/), '相手科目', '立替金')
@@ -832,7 +849,13 @@ describe('StatementImportScreen', () => {
       fireEvent.click(findBatchButton('ランチの精算バッチ', rowOf(/ランチ/)))
       fireEvent.click(screen.getByRole('button', { name: '+ 新しいバッチ' }))
       fireEvent.change(screen.getByLabelText('バッチ名'), { target: { value: '12月の忘年会' } })
-      fireEvent.click(screen.getByRole('button', { name: '追加' }))
+      // 組(世帯メンバーと相手)を選ぶ(計画Issue #340)
+      const dialog = within(screen.getByRole('dialog', { name: '精算バッチを追加' }))
+      fireEvent.click(dialog.getByRole('button', { name: /^世帯メンバー/ }))
+      fireEvent.click(screen.getByRole('button', { name: '自分' }))
+      fireEvent.click(dialog.getByRole('button', { name: /^相手/ }))
+      fireEvent.click(screen.getByRole('button', { name: '友達A' }))
+      fireEvent.click(dialog.getByRole('button', { name: '追加' }))
 
       await waitFor(() => expectBatch('ランチの精算バッチ', '12月の忘年会', rowOf(/ランチ/)))
       expect(batches.findAll().map((b) => b.name)).toEqual(['12月の忘年会'])

@@ -17,6 +17,7 @@ async function createV13Database(): Promise<Database> {
   const db = await createTestDatabase()
   for (const sql of LATEST_SCHEMA_SQL) db.run(toSchemaV13(sql))
   db.run('PRAGMA user_version = 13')
+  db.run("INSERT INTO household_members (id, name) VALUES (1, '自分'), (2, '妻')")
   db.run("INSERT INTO settlement_batches (id, name, type) VALUES (1, '10月の割勘', 'expense_splitting')")
   return db
 }
@@ -36,11 +37,12 @@ describe('スキーマ v13 → v14(精算バッチのグループ)', () => {
     expect(findSchemaDifferences(migrated, fresh)).toEqual([])
   })
 
-  it('既存の精算バッチは、未分類(グループなし)で並び順0のまま保たれる', async () => {
+  it('差分のあとに作った精算バッチは、未分類(グループなし)で並び順0として作られる', async () => {
     const db = await createV13Database()
     runMigrations(db)
+    db.run("INSERT INTO settlement_batches (id, name, type, household_member_id, other_household_member_id) VALUES (2, '11月', 'expense_splitting', 1, 2)")
 
-    expect(db.exec('SELECT settlement_batch_group_id, sort_order FROM settlement_batches WHERE id = 1')[0].values[0]).toEqual([
+    expect(db.exec('SELECT settlement_batch_group_id, sort_order FROM settlement_batches WHERE id = 2')[0].values[0]).toEqual([
       null,
       0,
     ])
@@ -50,7 +52,7 @@ describe('スキーマ v13 → v14(精算バッチのグループ)', () => {
     const db = await createV13Database()
     runMigrations(db)
     db.run("INSERT INTO settlement_batch_groups (id, name) VALUES (1, '2026年')")
-    db.run('UPDATE settlement_batches SET settlement_batch_group_id = 1 WHERE id = 1')
+    db.run("INSERT INTO settlement_batches (id, name, type, household_member_id, other_household_member_id, settlement_batch_group_id) VALUES (2, '11月', 'expense_splitting', 1, 2, 1)")
 
     expect(() => db.run('DELETE FROM settlement_batch_groups WHERE id = 1')).toThrow(/settlement batch group/)
   })

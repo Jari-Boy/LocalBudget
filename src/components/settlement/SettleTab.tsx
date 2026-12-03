@@ -7,6 +7,7 @@ import {
 import { buildJournalEntryUpdateWithAssignedSettlementBatch } from '../../domain/settlement/buildJournalEntryUpdateWithAssignedSettlementBatch'
 import { resolveSettlementAdjustment } from '../../domain/settlement/resolveSettlementAdjustment'
 import { buildSettlementCloseEntries } from '../../domain/settlement-batch/buildSettlementCloseEntries'
+import { describeSettlementBatchPair } from '../../domain/settlement-batch/describeSettlementBatchPair'
 import { planSettlementBatchDeletion } from '../../domain/settlement-batch/planSettlementBatchDeletion'
 import { resolveSettlementTarget } from '../../domain/settlement-batch/resolveSettlementTarget'
 import { isClosedWithBalance, isWaitingToClose, sortClosedWithBalanceFirst } from '../../domain/settlement-batch/settlementBatchStatus'
@@ -481,22 +482,15 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
             }
           />
           <div className="split-settle__field split-settle__field--grow">
-            <span className="split-settle__label">世帯外の相手</span>
-            <TreeSelect
-              label="世帯外の相手"
-              categories={derived.counterpartyCategories}
-              favoriteKind="counterparty"
-              value={batch.counterpartyId === null ? '' : String(batch.counterpartyId)}
-              emptyLabel="なし(世帯内)"
-              placeholder="なし(世帯内)"
-              onChange={(value) =>
-                void run(async () => {
-                  await repositories.settlementBatchRepository.update(batch.id, {
-                    counterpartyId: value === '' ? null : Number(value),
-                  })
-                }, '世帯外の相手を変更しました')
-              }
-            />
+            <span className="split-settle__label">世帯メンバー × 相手</span>
+            {/* 組は作成後に変更できない(計画Issue #340)。読み取り専用で出す */}
+            <span className="split-settle__control split-settle__control--readonly">
+              {describeSettlementBatchPair(
+                batch,
+                new Map(data.members.map((m) => [m.id, m.name])),
+                new Map(data.counterparties.map((c) => [c.id, c.name])),
+              )}
+            </span>
           </div>
         </div>
 

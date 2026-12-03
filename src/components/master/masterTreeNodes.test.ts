@@ -304,7 +304,9 @@ describe('buildSettlementBatchTree(計画Issue #275)', () => {
   const group: SettlementBatchGroup = { id: 1, name: '2026年', parentGroupId: null, sortOrder: 0, isActive: true, ...stamp }
   const batch = (overrides: Partial<SettlementBatch> & Pick<SettlementBatch, 'id' | 'name'>): SettlementBatch => ({
     type: 'expense_splitting',
-    counterpartyId: null,
+    householdMemberId: 1,
+    otherHouseholdMemberId: null,
+    counterpartyId: 5,
     isActive: true,
     settlementBatchGroupId: null,
     sortOrder: 0,
@@ -312,34 +314,42 @@ describe('buildSettlementBatchTree(計画Issue #275)', () => {
     ...overrides,
   })
 
-  it('区分は「すべての精算バッチ」の1つだけで、相手と状態を列に出す', () => {
+  const memberNameById = new Map([
+    [1, '自分'],
+    [2, '妻'],
+  ])
+
+  it('区分は「すべての精算バッチ」の1つだけで、組(世帯メンバー × 相手)と状態を列に出す', () => {
     const { categories, nodes } = buildSettlementBatchTree({
       groups: [group],
       batches: [batch({ id: 2, name: '沖縄旅行', settlementBatchGroupId: 1, counterpartyId: 5 })],
+      memberNameById,
       counterpartyNameById: new Map([[5, '田中さん']]),
     })
 
     expect(categories).toEqual([{ key: 'settlementBatch', name: 'すべての精算バッチ' }])
     expect(nodes.find((n) => n.id === leafNodeId(2))).toMatchObject({
       parentId: groupNodeId(1),
-      cells: ['田中さん', '未精算'],
+      cells: ['自分 × 田中さん', '未精算'],
     })
   })
 
-  it('世帯メンバー間のバッチ(相手なし)は相手の列が空で、クローズ済みは「精算済み」と出る', () => {
+  it('世帯メンバー間のバッチは「自分 × 妻」と出て、クローズ済みは「精算済み」と出る', () => {
     const { nodes } = buildSettlementBatchTree({
       groups: [],
-      batches: [batch({ id: 3, name: '忘年会', isActive: false })],
+      batches: [batch({ id: 3, name: '忘年会', isActive: false, otherHouseholdMemberId: 2, counterpartyId: null })],
+      memberNameById,
       counterpartyNameById: new Map(),
     })
 
-    expect(nodes.find((n) => n.id === leafNodeId(3))).toMatchObject({ parentId: null, cells: ['', '精算済み'] })
+    expect(nodes.find((n) => n.id === leafNodeId(3))).toMatchObject({ parentId: null, cells: ['自分 × 妻', '精算済み'] })
   })
 
   it('グループは列が空で、グループと項目を並び順で混在させて並べる', () => {
     const { nodes, sortOrders } = buildSettlementBatchTree({
       groups: [{ ...group, sortOrder: 1 }],
       batches: [batch({ id: 2, name: 'A', sortOrder: 0 })],
+      memberNameById,
       counterpartyNameById: new Map(),
     })
 

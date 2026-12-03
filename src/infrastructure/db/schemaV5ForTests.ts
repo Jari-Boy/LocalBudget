@@ -92,8 +92,32 @@ export function toSchemaV13(sql: string): string {
  * v15 の差分と重ならないようにするために使う。該当の記述が無いDDLには何もしない。
  */
 export function toSchemaV14(sql: string): string {
-  if (!sql.includes('operation_history')) return sql
-  const v14 = sql.replace(/-- operation_history: [\s\S]*$/, '')
+  const base = toSchemaV15(sql)
+  if (!base.includes('operation_history')) return base
+  const v14 = base.replace(/-- operation_history: [\s\S]*$/, '')
   if (v14.includes('operation_history')) throw new Error('v14のDDLに操作履歴の記述が残っている')
   return v14
+}
+
+/**
+ * テスト専用: 最新のDDLから、スキーマ v16(計画Issue #340)で変えた精算バッチの組(世帯メンバー + 相手)を取り除いて、
+ * v15 のDDLにする。具体的には、settlement_batches の household_member_id・other_household_member_id の列と2つのCHECK、
+ * 世帯メンバーの変更を拒否するトリガー、バッチを持つ仕訳行の世帯メンバーを検証する2つのトリガーを外し、
+ * counterparty_id を元の(NULL可の)1列に戻す。v15 以前のDBを最新のDDLから作って差分を流すテストが、
+ * v16 の差分と重ならないようにするために使う。該当の記述が無いDDLには何もしない。
+ */
+export function toSchemaV15(sql: string): string {
+  if (!sql.includes('other_household_member_id') && !sql.includes('restrict_settlement_batch_line_member')) return sql
+  const v15 = sql
+    .replace(
+      / {2}-- 組\(計画Issue #340\)[\s\S]*?counterparty_id {12}INTEGER REFERENCES counterparties\(id\),\n/,
+      '  counterparty_id  INTEGER REFERENCES counterparties(id),\n',
+    )
+    .replace(/,\n {2}-- 相手は、世帯メンバーか取引先のどちらか1つ[\s\S]*?\n\);/, '\n);')
+    .replace(/\n-- 組の世帯メンバーは、作成後[\s\S]*?END;\n/, '')
+    .replace(/-- 精算バッチを持つ明細行の世帯メンバーは[\s\S]*?(?=-- 科目\(accounts\)に既定)/, '')
+  if (v15.includes('other_household_member_id') || v15.includes('restrict_settlement_batch_line_member')) {
+    throw new Error('v15のDDLに精算バッチの組の記述が残っている')
+  }
+  return v15
 }

@@ -100,7 +100,7 @@ function entry(id: number, date: string, memo: string, lines: JournalLine[], sou
 }
 
 function batch(id: number, name: string, counterpartyId: number | null = null, isActive = true): SettlementBatch {
-  return { id, name, type: 'expense_splitting', counterpartyId, isActive, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }
+  return { id, name, type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: counterpartyId === null ? 2 : null, counterpartyId, isActive, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }
 }
 
 /** 10月分(未精算: 夫の立替金6000・妻の未払金6000)、9月分(残高0でクローズ済み=精算済み)、空のバッチ */
@@ -426,15 +426,11 @@ describe('SettleTab: 選んだバッチ', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
 
-  it('世帯外の相手を選ぶと、バッチの取引先を更新する', async () => {
-    const { repositories } = setup()
+  it('選んだバッチの組(世帯メンバー × 相手)は読み取り専用で出て、相手を変える選択欄はない(計画Issue #340)', () => {
+    setup()
 
-    fireEvent.click(within(selected()).getByRole('button', { name: /^世帯外の相手/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '世帯外の相手' })).getByRole('button', { name: '友人A' }))
-
-    await waitFor(() =>
-      expect(repositories.settlementBatchRepository.update).toHaveBeenCalledWith(1, { counterpartyId: 9 }),
-    )
+    expect(within(selected()).getByText('世帯メンバー × 相手')).toBeInTheDocument()
+    expect(within(selected()).queryByRole('button', { name: /^世帯外の相手/ })).toBeNull()
   })
 })
 

@@ -52,17 +52,20 @@ export const DEV_SAMPLE_HOUSEHOLD_MEMBERS: readonly { name: string }[] = [{ name
 
 /**
  * seedDevSampleData(計画Issue #139)が投入する開発専用ダミー精算バッチの確定リスト。
- * counterpartyNameを指定したバッチは、対応するDEV_SAMPLE_COUNTERPARTIESの取引先に紐づく
- * (docs/domain/settlement.md 2.1、世帯外の相手との精算バッチ)。
+ * 精算バッチは「世帯メンバー(memberName) + 相手(partnerMemberName=世帯メンバー、または
+ * counterpartyName=DEV_SAMPLE_COUNTERPARTIESの取引先のどちらか1つ)」の組を必ず持つ(計画Issue #340、
+ * docs/domain/settlement.md 2.1)。バッチを持つ仕訳行の世帯メンバーは、この組に属する人に限る。
  */
 export const DEV_SAMPLE_SETTLEMENT_BATCHES: readonly {
   name: string
   type: 'expense_splitting'
+  memberName: string
+  partnerMemberName?: string
   counterpartyName?: string
 }[] = [
-  { name: '6月飲み会の割勘', type: 'expense_splitting' },
-  { name: '7月生活費の割勘', type: 'expense_splitting' },
-  { name: 'イオンの後払い分', type: 'expense_splitting', counterpartyName: 'イオン' },
+  { name: '6月飲み会の割勘', type: 'expense_splitting', memberName: '自分', partnerMemberName: '配偶者' },
+  { name: '7月生活費の割勘', type: 'expense_splitting', memberName: '自分', partnerMemberName: '配偶者' },
+  { name: 'イオンの後払い分', type: 'expense_splitting', memberName: '自分', counterpartyName: 'イオン' },
 ] as const
 
 /**

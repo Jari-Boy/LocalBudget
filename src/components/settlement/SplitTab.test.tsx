@@ -17,7 +17,8 @@ import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter
 import type { JournalEntry, JournalLine } from '../../domain/journal/JournalEntry'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { formatDate } from '../../infrastructure/i18n/formatDate'
-import { chooseBatchFrom } from '../master/batchSelectTestHelpers'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
+import { SettlementBatchGroupsContext } from '../master/SettlementBatchGroupsContext'
 import { SplitTab } from './SplitTab'
 import { deriveSplitSettle, type SplitSettleData, type SplitSettleRepositories } from './splitSettleData'
 
@@ -114,7 +115,11 @@ function makeData(extraEntries: JournalEntry[] = []): SplitSettleData {
   }
 }
 
-function setup(data: SplitSettleData = makeData(), extraProps: { initialCheckedEntryIds?: readonly number[] } = {}) {
+function setup(
+  data: SplitSettleData = makeData(),
+  extraProps: { initialCheckedEntryIds?: readonly number[] } = {},
+  groups: readonly SettlementBatchGroup[] = [],
+) {
   const repositories = {
     journalEntryRepository: {
       create: vi.fn(async () => ({ id: 500 }) as JournalEntry),
@@ -126,21 +131,24 @@ function setup(data: SplitSettleData = makeData(), extraProps: { initialCheckedE
       update: vi.fn(async () => ({})),
       delete: vi.fn(async () => {}),
     },
+    settlementBatchGroupRepository: { create: vi.fn(async (input: { name: string }) => ({ id: 300, name: input.name })) },
     counterpartyRepository: { create: vi.fn(async () => ({ id: 20, name: '新しい人' })) },
   }
   const onChanged = vi.fn(async () => {})
   render(
-    <SplitTab
-      data={data}
-      derived={deriveSplitSettle(data)}
-      repositories={repositories as unknown as SplitSettleRepositories}
-      today="2026-10-31"
-      onChanged={onChanged}
-      filter={{}}
-      onFilterChange={() => {}}
-      filterOpen={false}
-      {...extraProps}
-    />,
+    <SettlementBatchGroupsContext.Provider value={groups}>
+      <SplitTab
+        data={data}
+        derived={deriveSplitSettle(data)}
+        repositories={repositories as unknown as SplitSettleRepositories}
+        today="2026-10-31"
+        onChanged={onChanged}
+        filter={{}}
+        onFilterChange={() => {}}
+        filterOpen={false}
+        {...extraProps}
+      />
+    </SettlementBatchGroupsContext.Provider>,
   )
   return { repositories, onChanged }
 }
@@ -470,8 +478,9 @@ describe('SplitTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(repositories.settlementBatchGroupRepository.create).toHaveBeenCalledWith({ name: 'ランチの割勘' })
     expect(repositories.settlementBatchRepository.create).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'ランチの割勘' }),
+      expect.objectContaining({ name: 'ランチの割勘 / 妻', householdMemberId: 1, partner: { kind: 'householdMember', id: 2 } }),
     )
     expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1)
     const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ expenseSplitSourceLineIds: number[] }][])[0][0]
@@ -480,7 +489,7 @@ describe('SplitTab', () => {
     expect(screen.getByText('割勘を記録しました')).toBeInTheDocument()
   })
 
-  it('摘要を入力して割勘すると、その摘要が割勘仕訳の摘要と、新しく作る精算バッチの名前になる', async () => {
+  it('摘要を入力して割勘すると、その摘要が割勘仕訳の摘要と、案件のグループ・相手ごとの精算バッチの名前の元になる', async () => {
     const { repositories } = setup()
 
     fireEvent.click(debitBox('ランチ'))
@@ -490,9 +499,10 @@ describe('SplitTab', () => {
 
     await waitFor(() =>
       expect(repositories.settlementBatchRepository.create).toHaveBeenCalledWith(
-        expect.objectContaining({ name: '10月の外食まとめ' }),
+        expect.objectContaining({ name: '10月の外食まとめ / 妻' }),
       ),
     )
+    expect(repositories.settlementBatchGroupRepository.create).toHaveBeenCalledWith({ name: '10月の外食まとめ' })
     const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ memo: string }][])[0][0]
     expect(created.memo).toBe('10月の外食まとめ')
   })
@@ -527,39 +537,53 @@ describe('SplitTab', () => {
     expect(screen.getByLabelText('摘要')).toHaveAttribute('placeholder', '')
   })
 
-  it('精算バッチは、既定で「新しいバッチを作成」が選ばれ、既存のバッチも候補に出て、選び直して戻せる', () => {
-    const data = makeData()
-    data.batches = [{ id: 7, name: '9月の精算', type: 'expense_splitting', counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }]
-    setup(data)
+  it('精算バッチの欄は選択欄ではなく、記録すると作られる案件のグループと精算バッチの確認表示で、相手ごとに「摘要 / 相手名」が出る(計画Issue #340)', () => {
+    setup()
+    fireEvent.click(debitBox('ランチ'))
+    chooseBothPartners()
+    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
 
-    const batchButton = () => screen.getByRole('button', { name: /^精算バッチ: (新しいバッチを作成|9月の精算)$/ })
-    expect(batchButton()).toHaveAccessibleName('精算バッチ: 新しいバッチを作成')
-    fireEvent.click(batchButton())
-    const dialog = within(screen.getByRole('dialog', { name: '精算バッチ' }))
-    expect(dialog.getByRole('button', { name: '新しいバッチを作成' })).toBeInTheDocument()
-    fireEvent.click(dialog.getByRole('button', { name: '9月の精算' }))
-    expect(batchButton()).toHaveAccessibleName('精算バッチ: 9月の精算')
-
-    chooseBatchFrom(batchButton(), '新しいバッチを作成')
-    expect(batchButton()).toHaveAccessibleName('精算バッチ: 新しいバッチを作成')
+    const list = screen.getByRole('list', { name: '記録すると作られる精算バッチ' })
+    const items = within(list).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('案件(グループ)')
+    expect(items[0]).toHaveTextContent('新規')
+    expect(items[1]).toHaveTextContent('ランチの割勘 / 妻')
+    expect(items[1]).toHaveTextContent('夫 × 妻')
+    expect(items[1]).toHaveTextContent('新規')
+    // 以前の選択欄(新しいバッチを作成)と、「摘要がバッチの名前になります。」の注記は無い
+    expect(screen.queryByText('摘要がバッチの名前になります。')).toBeNull()
   })
 
-  it('「新しいバッチを作成」を選んでいるときだけ、精算バッチの下に「摘要がバッチの名前になります。」を出す(摘要の欄の下には出さない)', () => {
+  it('摘要がまだのあいだは、作られる精算バッチの案内の文だけを出す', () => {
+    setup()
+    fireEvent.click(debitBox('ランチ'))
+    chooseBothPartners()
+
+    expect(screen.getByText('摘要と、分担相手を決めると、作られる精算バッチがここに出ます。')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: '記録すると作られる精算バッチ' })).toBeNull()
+  })
+
+  it('同じ案件のグループ・同じ組のバッチが既にあるときは「既存」と出て、記録しても新しく作らず、そのバッチを使う', async () => {
     const data = makeData()
-    data.batches = [{ id: 7, name: '9月の精算', type: 'expense_splitting', counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }]
-    setup(data)
-    const note = () => screen.queryByText('摘要がバッチの名前になります。')
+    data.batches = [{ id: 7, name: 'ランチの割勘 / 妻', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: 300, sortOrder: 0, createdAt: '', updatedAt: '' }]
+    const group: SettlementBatchGroup = { id: 300, name: 'ランチの割勘', parentGroupId: null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
+    const { repositories } = setup(data, {}, [group])
+    fireEvent.click(debitBox('ランチ'))
+    chooseBothPartners()
+    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
 
-    expect(note()).toBeInTheDocument()
-    // 摘要の欄の下ではなく、精算バッチの欄の中にある
-    expect(screen.getByLabelText('摘要').parentElement).not.toContainElement(note())
-    expect(screen.getByText('精算バッチ', { selector: 'span' }).parentElement).toContainElement(note())
+    const items = within(screen.getByRole('list', { name: '記録すると作られる精算バッチ' })).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('既存')
+    expect(items[1]).toHaveTextContent('既存')
 
-    chooseBatchFrom(screen.getByRole('button', { name: '精算バッチ: 新しいバッチを作成' }), '9月の精算')
-    expect(note()).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
-    chooseBatchFrom(screen.getByRole('button', { name: '精算バッチ: 9月の精算' }), '新しいバッチを作成')
-    expect(note()).toBeInTheDocument()
+    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalled())
+    expect(repositories.settlementBatchGroupRepository.create).not.toHaveBeenCalled()
+    expect(repositories.settlementBatchRepository.create).not.toHaveBeenCalled()
+    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ lines: { settlementBatchId?: number }[] }][])[0][0]
+    expect(created.lines.some((l) => l.settlementBatchId === 7)).toBe(true)
   })
 
   it('割勘仕訳のプレビューの表は、列幅を固定した同じ列の構成にする(分担相手ごとの表で、金額などの縦線がそろう)', () => {
@@ -582,24 +606,6 @@ describe('SplitTab', () => {
     const preview = screen.getByRole('region', { name: '割勘仕訳のプレビュー' })
     expect(within(preview).getByText(/摘要は未入力です/)).toBeInTheDocument()
     expect(within(preview).queryByText(/摘要「」/)).not.toBeInTheDocument()
-  })
-
-  it('既存の精算バッチを選んだときも、入力した摘要は割勘仕訳の摘要になり、バッチは作らない', async () => {
-    const data = makeData()
-    data.batches = [{ id: 7, name: '9月の精算', type: 'expense_splitting', counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }]
-    const { repositories } = setup(data)
-
-    fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
-    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: '追加分' } })
-    // 画面の上の絞り込みにも「精算バッチ」の欄があるので、既定で「新しいバッチを作成」が選ばれているほうのボタンを渡す
-    chooseBatchFrom(screen.getByRole('button', { name: '精算バッチ: 新しいバッチを作成' }), '9月の精算')
-    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
-
-    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalled())
-    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ memo: string }][])[0][0]
-    expect(created.memo).toBe('追加分')
-    expect(repositories.settlementBatchRepository.create).not.toHaveBeenCalled()
   })
 
   it('仕訳画面の「この仕訳を割勘」から来たときは、その仕訳の選べる行を最初から選んだ状態にする', () => {

@@ -16,7 +16,7 @@ async function createV8Database(): Promise<Database> {
   const db = await createTestDatabase()
   for (const sql of LATEST_SCHEMA_SQL) db.run(toSchemaV8(sql))
   db.run('PRAGMA user_version = 8')
-  db.run("INSERT INTO household_members (id, name) VALUES (1, '自分')")
+  db.run("INSERT INTO household_members (id, name) VALUES (1, '自分'), (2, '妻')")
   db.run("INSERT INTO settlement_batches (id, name, type) VALUES (1, '10月の割勘', 'expense_splitting')")
   db.run("INSERT INTO journal_entries (id, entry_date, household_member_id) VALUES (1, '2026-11-01', 1)")
   return db
@@ -37,17 +37,19 @@ describe('スキーマ v8 → v9(精算バッチのクローズ)', () => {
     expect(findSchemaDifferences(migrated, fresh)).toEqual([])
   })
 
-  it('既存の精算バッチは、クローズされていない(is_active = 1)として保たれる', async () => {
+  it('差分のあとに作った精算バッチは、クローズされていない(is_active = 1)として作られる', async () => {
     const db = await createV8Database()
     runMigrations(db)
+    db.run("INSERT INTO settlement_batches (id, name, type, household_member_id, other_household_member_id) VALUES (2, '11月', 'expense_splitting', 1, 2)")
 
-    expect(db.exec('SELECT is_active FROM settlement_batches WHERE id = 1')[0].values[0][0]).toBe(1)
+    expect(db.exec('SELECT is_active FROM settlement_batches WHERE id = 2')[0].values[0][0]).toBe(1)
   })
 
   it('振替仕訳の記録は、その仕訳を削除すると一緒に消える', async () => {
     const db = await createV8Database()
     runMigrations(db)
-    db.run('INSERT INTO settlement_batch_close_entries (settlement_batch_id, journal_entry_id) VALUES (1, 1)')
+    db.run("INSERT INTO settlement_batches (id, name, type, household_member_id, other_household_member_id) VALUES (2, '11月', 'expense_splitting', 1, 2)")
+    db.run('INSERT INTO settlement_batch_close_entries (settlement_batch_id, journal_entry_id) VALUES (2, 1)')
 
     db.run('DELETE FROM journal_entries WHERE id = 1')
 

@@ -1,7 +1,7 @@
 import type { Account } from '../../domain/account/Account'
 import { useMemo, useState } from 'react'
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { CreateRecurringTransactionRuleInput } from '../../domain/recurring-transaction/RecurringTransactionRule'
 import { buildRuleInput, ruleFormFromEntry } from '../master/recurringRuleForm'
 import { RuleEditForm } from '../master/RuleEditForm'
@@ -18,7 +18,7 @@ export interface CreateRuleFromEntryDialogProps {
   onCreate: (input: CreateRecurringTransactionRuleInput) => Promise<unknown>
   onCancel: () => void
   /** 行の精算バッチ・取引先・プロジェクトをその場で新しく作る(渡すと選択肢に「+ 新規追加」を出す) */
-  onCreateBatch?: (name: string) => Promise<SettlementBatch>
+  onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
   onRequestCreateProject?: (apply: (id: number) => void) => void
   onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void

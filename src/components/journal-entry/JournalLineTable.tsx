@@ -20,7 +20,7 @@ import { useJournalLineTableColumns, type JournalLineTableColumns } from './useJ
 import { JournalLineTableResizeHandle } from './JournalLineTableResizeHandle'
 import { pairLinesBySide } from './journalLineTableModel'
 import { summarizeBalance } from './journalScreenModel'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import './JournalLineTable.css'
 
 /** 表に出す名前の解決(ID → 表示名)。該当がなければ空文字を返す(科目だけは「不明」を返してよい) */
@@ -57,7 +57,7 @@ export interface JournalLineTableEditing {
   /** 渡すと、科目の選択ツリーに「+ 新規追加」を出す */
   onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void
   /** 渡すと、精算バッチの選択欄に「+ 新しいバッチ」を出す(計画Issue #269) */
-  onCreateBatch?: (name: string) => Promise<SettlementBatch>
+  onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
 }
 
 /**
