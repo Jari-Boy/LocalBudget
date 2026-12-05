@@ -39,6 +39,7 @@ export type SubmitExpenseSplitError =
   | 'settlementBatchInvalid'
 
 export type SubmitExpenseSplitResult =
+  /** 割勘1回につき仕訳は1件。createdEntriesは、その1件だけを持つ */
   | { ok: true; createdEntries: JournalEntry[] }
   | { ok: false; error: SubmitExpenseSplitError }
 
@@ -72,9 +73,9 @@ export interface SubmitExpenseSplitParams {
  * buildLineExpenseSplittingJournalEntryInput)。
  *
  * 検証に通らない入力は、精算バッチも仕訳も作らずにエラーを返す(バッチだけ作られて残るのを防ぐ)。
- * 精算バッチは(立替者, 相手)の組ごとに持つ(計画Issue #340)。分担相手(recipient)ごと・立替者ごとに、選んだ行の分を
- * 1件の複合仕訳にまとめる。異なる相手・異なる立替者の立替金・未払金の行を同じ仕訳(同じバッチ)に混ぜないのは、
- * 精算がタグごとの残高で行われ、別の相手の残高まで消し込んでしまうのを防ぐため。使うバッチは組ごとに selections で選べ、
+ * 精算バッチは(立替者, 相手)の組ごとに持つ(計画Issue #340)。割勘1回につき仕訳は1件で、相手・立替者の組ごとの行を
+ * 1件の複合仕訳にまとめる。立替金・未払金の行は組ごとのバッチのタグを持ち、精算はタグごとの残高で行うため、
+ * 別の相手の残高まで消し込むことはない(以前の「分担相手ごとに1件の仕訳」は、バッチが相手ごとに分かれる前の理由によるもの)。使うバッチは組ごとに selections で選べ、
  * 選ばなければ、選んだ案件(精算バッチのグループ)に同じ組の有効なバッチがあればそれ、なければ「案件 | 世帯メンバー × 相手」
  * の名前で案件の中に新しく作る(世帯メンバー2人の組は順序なし)。割勘仕訳は、選んだ行を持つ元の仕訳と同じ関連仕訳グループへ
  * 合流させ(joinOrCreateGroups)、元の行のidを割勘対象行の記録として仕訳に持たせる(割勘済みの判定に使う)。
@@ -154,7 +155,9 @@ export async function submitExpenseSplit(params: SubmitExpenseSplitParams): Prom
 
   const entryMemo = params.memo.trim() === '' ? caseGroup.name : params.memo.trim()
   const originalEntryIds = [...new Set(selectedLines.map(({ entry }) => entry.id))]
-  const createdEntries: JournalEntry[] = []
+  // 割勘1回につき仕訳は1件。(立替者, 相手)ごとの仕訳の行を組み立て、1件にまとめる。各ブロックの立替金・未払金の行は、
+  // その組のバッチのタグを持ち、ブロックごとに貸借が一致する(精算はタグごとの残高で行うので、相手の残高が混ざらない)
+  const blocks: CreateJournalEntryInput[] = []
   for (const { row, signedShares } of plan.recipients) {
     const partner: SettlementBatchPartner =
       row.kind === 'householdMember' ? { kind: 'householdMember', id: row.targetId as number } : { kind: 'counterparty', id: row.targetId as number }
@@ -163,7 +166,6 @@ export async function submitExpenseSplit(params: SubmitExpenseSplitParams): Prom
         ? { kind: 'householdMember', toMemberId: row.targetId as number }
         : { kind: 'counterparty', counterpartyId: row.targetId as number }
 
-    // 立替者ごとに1件の仕訳・1つのバッチにする(自分が立て替えた分は0で、含めない)
     for (const payerMemberId of payersOf(selectedLines, signedShares)) {
       const shares: LineExpenseSplitShare[] = []
       selectedLines.forEach(({ entry, line }, i) => {
@@ -177,20 +179,30 @@ export async function submitExpenseSplit(params: SubmitExpenseSplitParams): Prom
         })
       })
       const settlementBatchId = await resolveBatchId(payerMemberId, partner)
-      const input = buildLineExpenseSplittingJournalEntryInput({
-        advanceAssetAccountId,
-        advanceLiabilityAccountId,
-        settlementBatchId,
-        entryDate: today,
-        memo: entryMemo,
-        recipient,
-        shares,
-      })
-      const createdEntry = await repositories.journalEntryRepository.create({ ...input, householdMemberId: payerMemberId })
-      createdEntries.push(createdEntry)
-      await repositories.journalEntryLinkGroupRepository.joinOrCreateGroups(originalEntryIds, [createdEntry.id])
+      blocks.push(
+        buildLineExpenseSplittingJournalEntryInput({
+          advanceAssetAccountId,
+          advanceLiabilityAccountId,
+          settlementBatchId,
+          entryDate: today,
+          memo: entryMemo,
+          recipient,
+          shares,
+        }),
+      )
     }
   }
+  const merged: CreateJournalEntryInput = {
+    ...blocks[0],
+    // 仕訳全体の起票者は、先頭の立替者。行ごとの世帯メンバーは、各行が持つ
+    householdMemberId: blocks[0].householdMemberId,
+    lines: blocks.flatMap((block) => block.lines),
+    // 同じ元の行を複数の相手で割ることがあるので、重複なく持たせる(割勘対象行の記録は、仕訳と元の行の組で1件)
+    expenseSplitSourceLineIds: [...new Set(blocks.flatMap((block) => block.expenseSplitSourceLineIds ?? []))],
+  }
+  const createdEntry = await repositories.journalEntryRepository.create(merged)
+  await repositories.journalEntryLinkGroupRepository.joinOrCreateGroups(originalEntryIds, [createdEntry.id])
+  const createdEntries: JournalEntry[] = [createdEntry]
   return { ok: true, createdEntries }
 }
 

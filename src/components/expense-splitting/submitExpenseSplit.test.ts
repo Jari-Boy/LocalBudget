@@ -213,7 +213,7 @@ describe('submitExpenseSplit', () => {
     expect(created[0].lines.find((l) => l.accountId === ADVANCE_ASSET)?.amount).toBe(200)
   })
 
-  it('分担相手が2人なら、相手ごとに1件ずつ仕訳を作る', async () => {
+  it('分担相手が2人でも、仕訳は1件(割勘1回につき1件)で、元の行idは重複なく持つ', async () => {
     const { repos, created } = fakeRepos()
 
     await submitExpenseSplit({
@@ -227,10 +227,11 @@ describe('submitExpenseSplit', () => {
       repositories: repos,
     })
 
-    expect(created).toHaveLength(2)
+    expect(created).toHaveLength(1)
+    expect(created[0].expenseSplitSourceLineIds).toEqual([10])
   })
 
-  it('分担相手が2人なら、相手ごとに別の精算バッチを作り、仕訳の精算バッチの行はそれぞれのバッチを持つ', async () => {
+  it('分担相手が2人なら、相手ごとに別の精算バッチを作り、1件の仕訳の中で、精算バッチの行はそれぞれのバッチを持つ', async () => {
     const { repos, created } = fakeRepos()
 
     await submitExpenseSplit({
@@ -247,8 +248,8 @@ describe('submitExpenseSplit', () => {
     expect(repos.settlementBatchRepository.create).toHaveBeenCalledTimes(2)
     const batchIdsOf = (entry: CreateJournalEntryInput) =>
       [...new Set(entry.lines.filter((l) => l.settlementBatchId != null).map((l) => l.settlementBatchId))]
-    expect(batchIdsOf(created[0])).toEqual([77])
-    expect(batchIdsOf(created[1])).toEqual([78])
+    expect(created).toHaveLength(1)
+    expect(batchIdsOf(created[0])).toEqual([77, 78])
   })
 
   it('世帯外の相手の割勘では、バッチの組は(立替者, その取引先)になる', async () => {
@@ -316,7 +317,7 @@ describe('submitExpenseSplit', () => {
     expect(repos.settlementBatchRepository.create).toHaveBeenCalledTimes(1)
   })
 
-  it('立替者が違う行を一緒に選ぶと、立替者ごとに別のバッチ・別の仕訳になる', async () => {
+  it('立替者が違う行を一緒に選ぶと、立替者ごとに別のバッチになり、仕訳は1件のまま、立替金の行は立替者ごとに持つ', async () => {
     const { repos, created } = fakeRepos()
     const byMember3 = {
       ...entryOf(2, [{ ...line(FOOD, 'debit', 600, 20), householdMemberId: 3 }, line(CASH, 'credit', 600, 21)]),
@@ -333,7 +334,12 @@ describe('submitExpenseSplit', () => {
     expect(repos.settlementBatchRepository.create).toHaveBeenCalledTimes(2)
     expect(repos.settlementBatchRepository.create).toHaveBeenCalledWith(expect.objectContaining({ householdMemberId: 1 }))
     expect(repos.settlementBatchRepository.create).toHaveBeenCalledWith(expect.objectContaining({ householdMemberId: 3 }))
-    expect(created).toHaveLength(2)
+    expect(created).toHaveLength(1)
+    const advance = created[0].lines.filter((l) => l.accountId === ADVANCE_ASSET)
+    expect(advance.map((l) => [l.householdMemberId, l.settlementBatchId])).toEqual([
+      [1, 77],
+      [3, 78],
+    ])
   })
 
   it('借方の行と貸方の行(返金・収益)を一緒に選ぶと、貸方は逆向きで、立替金は純額になる', async () => {
@@ -552,7 +558,7 @@ describe('submitExpenseSplit', () => {
     expect(repos.journalEntryRepository.create).not.toHaveBeenCalled()
   })
 
-  it('複数の仕訳の行をまとめて割勘すると、分担相手ごとに1件の仕訳にまとめ、すべての元の仕訳と同じグループに合流する', async () => {
+  it('複数の仕訳の行をまとめて割勘すると、1件の仕訳にまとめ、すべての元の仕訳と同じグループに合流する', async () => {
     const { repos, created } = fakeRepos()
 
     await submitExpenseSplit({
@@ -565,5 +571,6 @@ describe('submitExpenseSplit', () => {
     expect(created).toHaveLength(1)
     expect(created[0].expenseSplitSourceLineIds).toEqual([10, 20])
     expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([1, 2], [500])
+    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledTimes(1)
   })
 })

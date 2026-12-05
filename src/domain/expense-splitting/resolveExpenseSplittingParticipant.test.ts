@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Account } from '../account/Account'
 import type { JournalEntry, JournalLine } from '../journal/JournalEntry'
-import { resolveExpenseSplittingParticipant } from './resolveExpenseSplittingParticipant'
+import { listExpenseSplittingParticipants, resolveExpenseSplittingParticipant } from './resolveExpenseSplittingParticipant'
 
 const EXPENSE_ACCOUNT_ID = 1
 const ADVANCE_ASSET_ACCOUNT_ID = 2
@@ -158,5 +158,28 @@ describe('resolveExpenseSplittingParticipant', () => {
     const result = resolveExpenseSplittingParticipant(splitEntry, ACCOUNTS)
 
     expect(result).toBeUndefined()
+  })
+})
+
+describe('listExpenseSplittingParticipants(1件の割勘仕訳に複数の分担者がいるとき、計画Issue #340)', () => {
+  it('世帯メンバーと世帯外の相手を混ぜた1件の仕訳から、分担者を全員、重複なく、行に出てくる順で返す', () => {
+    const splitEntry = buildEntry([
+      buildLine({ id: 1, accountId: ADVANCE_ASSET_ACCOUNT_ID, householdMemberId: 10, side: 'debit', settlementBatchId: 7 }),
+      buildLine({ id: 2, accountId: ADVANCE_LIABILITY_ACCOUNT_ID, householdMemberId: 20, side: 'credit', settlementBatchId: 7 }),
+      buildLine({ id: 3, accountId: ADVANCE_ASSET_ACCOUNT_ID, householdMemberId: 10, side: 'debit', settlementBatchId: 8 }),
+      buildLine({ id: 4, accountId: EXPENSE_ACCOUNT_ID, householdMemberId: 10, counterpartyId: 90, side: 'credit' }),
+      buildLine({ id: 5, accountId: ADVANCE_LIABILITY_ACCOUNT_ID, householdMemberId: 20, side: 'credit', settlementBatchId: 7 }),
+    ])
+
+    expect(listExpenseSplittingParticipants(splitEntry, ACCOUNTS)).toEqual([
+      { householdMemberId: 20, counterpartyId: null },
+      { householdMemberId: null, counterpartyId: 90 },
+    ])
+  })
+
+  it('1人の割勘仕訳なら、resolveExpenseSplittingParticipant と同じ1人を返す。分担者が見つからなければ空', () => {
+    const one = buildEntry([buildLine({ id: 2, accountId: ADVANCE_LIABILITY_ACCOUNT_ID, householdMemberId: 20, side: 'credit' })])
+    expect(listExpenseSplittingParticipants(one, ACCOUNTS)).toEqual([resolveExpenseSplittingParticipant(one, ACCOUNTS)])
+    expect(listExpenseSplittingParticipants(buildEntry([buildLine({ id: 1 })]), ACCOUNTS)).toEqual([])
   })
 })

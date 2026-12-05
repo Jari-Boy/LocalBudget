@@ -3,7 +3,7 @@ import { hasAnySettlementActivity } from '../../domain/expense-splitting/hasAnyS
 import { isExpenseSplittingEntrySettled } from '../../domain/expense-splitting/isExpenseSplittingEntrySettled'
 import type { ExpenseSplitSourceLink } from '../../domain/expense-splitting/listSplittableLineEntries'
 import { listExpenseSplittingHistory } from '../../domain/expense-splitting/listExpenseSplittingHistory'
-import { resolveExpenseSplittingParticipant } from '../../domain/expense-splitting/resolveExpenseSplittingParticipant'
+import { listExpenseSplittingParticipants } from '../../domain/expense-splitting/resolveExpenseSplittingParticipant'
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import type { TreeSelectCategory, TreeSelectNode } from '../common/tree-select/treeSelectModel'
 
@@ -91,9 +91,9 @@ export interface SplitHistoryRow {
   date: string
   /** 割勘仕訳の摘要。無ければ元の支出の摘要(複数をまとめた割勘は「N件の支出」) */
   memo: string
-  /** 分担相手の名前。特定できなければ空文字 */
+  /** 分担相手の名前。複数いれば「、」でつなぐ。特定できなければ空文字 */
   partner: string
-  /** 相手の負担額(立替金・未払金の行の金額。相手へ返す向きの割勘は負) */
+  /** 相手の負担額(立替金・未払金の行の金額。相手が複数なら合計。相手へ返す向きの割勘は負) */
   amount: number
   /** 立替金・未払金の残高がすべて0 */
   isSettled: boolean
@@ -127,13 +127,15 @@ export function buildSplitHistoryRows(
       const assetLines = advanceLines(splitEntry, 'asset')
       const amountLines = assetLines.length > 0 ? assetLines : advanceLines(splitEntry, 'liability')
       const increasingSide = assetLines.length > 0 ? 'debit' : 'credit'
-      const participant = resolveExpenseSplittingParticipant(splitEntry, accounts)
-      const partner =
-        participant === undefined
-          ? ''
-          : participant.householdMemberId !== null
-            ? (members.find((m) => m.id === participant.householdMemberId)?.name ?? '')
-            : (counterparties.find((c) => c.id === participant.counterpartyId)?.name ?? '')
+      // 1件の割勘仕訳に複数の相手が入ることがある(計画Issue #340)。名前を「、」でつなぐ
+      const partner = listExpenseSplittingParticipants(splitEntry, accounts)
+        .map((p) =>
+          p.householdMemberId !== null
+            ? (members.find((m) => m.id === p.householdMemberId)?.name ?? '')
+            : (counterparties.find((c) => c.id === p.counterpartyId)?.name ?? ''),
+        )
+        .filter((name) => name !== '')
+        .join('、')
       return {
         splitEntryId: splitEntry.id,
         splitEntryDate: splitEntry.entryDate,

@@ -539,6 +539,20 @@ describe('SettleTab: 精算バッチの削除', () => {
     expect(within(selected()).getByText(/割勘仕訳以外の仕訳.*紐づいているため、削除できません/)).toBeInTheDocument()
   })
 
+  it('割勘仕訳が他のバッチ(別の相手)にもまたがっているバッチは、削除ボタンを押せず、履歴から取り消す案内を出す(計画Issue #340)', () => {
+    const data = makeData()
+    data.entries = data.entries.filter((e) => e.id !== 101 && e.id !== 102 && e.id !== 103)
+    // 割勘仕訳(100)が、このバッチ(1)と別のバッチ(4)の両方の行を持つ
+    data.entries = data.entries.map((e) =>
+      e.id === 100 ? { ...e, lines: e.lines.map((l, i) => (i === e.lines.length - 1 ? { ...l, settlementBatchId: 4 } : l)) } : e,
+    )
+    setup(data)
+
+    expect(removeButton()).toBeDisabled()
+    expect(within(selected()).getByText(/他の精算バッチ.*にもまたがる/)).toBeInTheDocument()
+    expect(within(selected()).getByText(/履歴.*この割勘を取り消す/)).toBeInTheDocument()
+  })
+
   it('精算済みのバッチには削除ボタンを出さない', () => {
     setup()
 

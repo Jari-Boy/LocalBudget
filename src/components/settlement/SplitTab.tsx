@@ -995,7 +995,7 @@ export function SplitTab({
             <div className="split-settle__preview-head">
               <h2 className="split-settle__h2">割勘仕訳のプレビュー</h2>
               <span className="split-settle__note">
-                {`取引日 ${today}・${effectiveMemo === '' ? '案件が未選択です' : `摘要「${effectiveMemo}」`}。分担相手ごとに1件の仕訳になります。`}
+                {`取引日 ${today}・${effectiveMemo === '' ? '案件が未選択です' : `摘要「${effectiveMemo}」`}。1件の仕訳として記録します(相手ごとの内訳を並べています)。`}
               </span>
             </div>
             {previews.map((preview) => (
