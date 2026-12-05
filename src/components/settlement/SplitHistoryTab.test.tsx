@@ -2,7 +2,7 @@
 /**
  * 履歴タブ(SplitHistoryTab、計画Issue #268)のコンポーネントテスト。割勘タブの最下部にあった「過去の割勘」を、
  * 画面最上位の「履歴」タブに移したもの。
- * これまでの割勘が相手・負担額・状態つきで出ること、「未精算」「精算済み」で分かれること、摘要から詳細ダイアログが開くこと、
+ * これまでの割勘が参加者・割勘の総額・状態つきで出ること、「未精算」「精算済み」で分かれること、摘要から詳細ダイアログが開くこと、
  * 取り消し(2回押し)で仕訳を削除し、紐づく仕訳が0件になった精算バッチも削除すること、
  * 件数が150件を超えるときは150件ずつのページ送り(表の上下に置く)で出すことを、インメモリの偽Repository(vi.fn)で検証する。
  */
@@ -193,13 +193,13 @@ describe('SplitHistoryTab: 表示', () => {
     expect(within(history).getByRole('heading', { name: '過去の割勘' })).toBeInTheDocument()
   })
 
-  it('これまでの割勘を、相手・負担額・状態つきで表示する', () => {
+  it('これまでの割勘を、参加者・割勘の総額・状態つきで表示する', () => {
     setup(historyData(false))
 
     const history = screen.getByRole('region', { name: '割勘履歴' })
     const row = within(history).getByText('ランチの割勘').closest('tr')!
-    expect(within(row).getByText('妻')).toBeInTheDocument()
-    expect(within(row).getByText(formatCurrency(600, 'JPY'))).toBeInTheDocument()
+    expect(within(row).getByText('夫、妻')).toBeInTheDocument()
+    expect(within(row).getByText(formatCurrency(1200, 'JPY'))).toBeInTheDocument()
     expect(within(row).getByText('未精算')).toBeInTheDocument()
   })
 

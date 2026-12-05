@@ -110,6 +110,7 @@ async function waitForJournalEntryCount(page: Page, expectedCount: number) {
 }
 
 const MONEY_500 = /[¥￥]500/
+const MONEY_1000 = /[¥￥]1,000/
 
 /** 起動時に自動作成される既定の世帯メンバーの名前(seedDefaultHouseholdMember) */
 const DEFAULT_MEMBER_NAME = '自分'
@@ -221,7 +222,7 @@ test.describe('割勘タブ', () => {
     expect((await button.boundingBox())!.width).toBeLessThanOrEqual(after)
   })
 
-  test('世帯メンバーとの割勘を記録すると、履歴タブに相手・負担額・未精算で出る', async ({ page }) => {
+  test('世帯メンバーとの割勘を記録すると、履歴タブに参加者・割勘の総額・未精算で出る', async ({ page }) => {
     await page.goto('/')
     const data = await setupBaseData(page, '履歴テスト')
     await createOriginalExpenseEntry(page, data, '履歴テストの食事代', 1000)
@@ -236,8 +237,9 @@ test.describe('割勘タブ', () => {
     const history = page.getByRole('region', { name: '割勘履歴' })
     await expect(history.getByRole('heading', { name: '過去の割勘' })).toBeVisible()
     const row = history.getByRole('row').filter({ hasText: '履歴テストの食事代' })
-    await expect(row).toContainText('割勘相手Bさん')
-    await expect(row).toContainText(MONEY_500)
+    await expect(row).toContainText(`${DEFAULT_MEMBER_NAME}、割勘相手Bさん`)
+    await expect(row).toContainText(MONEY_1000)
+    await expect(row).toContainText('e2eの案件')
     await expect(row).toContainText('未精算')
 
     // 履歴の摘要を押すと、仕訳画面へ移動せずダイアログで仕訳の詳細を見られる

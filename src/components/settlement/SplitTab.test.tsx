@@ -122,7 +122,7 @@ const CASE_GROUP: SettlementBatchGroup = { id: 300, name: '10月の飲み会', p
 
 function setup(
   data: SplitSettleData = makeData(),
-  extraProps: { initialCheckedEntryIds?: readonly number[] } = {},
+  extraProps: { initialCheckedEntryIds?: readonly number[]; onCaseCreated?: (group: SettlementBatchGroup) => void } = {},
   groups: readonly SettlementBatchGroup[] = [CASE_GROUP],
 ) {
   const repositories = {
@@ -649,6 +649,20 @@ describe('SplitTab', () => {
     await waitFor(() => expect(repositories.settlementBatchGroupRepository.create).toHaveBeenCalledWith({ name: '11月の旅行', parentGroupId: null }))
     expect(await screen.findByRole('button', { name: '案件: 11月の旅行' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '割勘を記録' })).toBeEnabled()
+  })
+
+  it('「+ 案件を追加」で案件を作ったら、画面全体の案件の一覧に足せるよう、作った案件を親へ知らせる', async () => {
+    const onCaseCreated = vi.fn()
+    setup(makeData(), { onCaseCreated }, [])
+    fireEvent.click(debitBox('ランチ'))
+    chooseBothPartners()
+
+    fireEvent.click(screen.getByRole('button', { name: /^案件/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '案件' })).getByRole('button', { name: '+ 案件を追加' }))
+    fireEvent.change(screen.getByLabelText('案件名'), { target: { value: '11月の旅行' } })
+    fireEvent.click(screen.getByRole('button', { name: '追加' }))
+
+    await waitFor(() => expect(onCaseCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 300, name: '11月の旅行' })))
   })
 
   it('割勘仕訳のプレビューの表は、列幅を固定した同じ列の構成にする(分担相手ごとの表で、金額などの縦線がそろう)', () => {

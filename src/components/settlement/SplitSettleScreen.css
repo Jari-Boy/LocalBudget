@@ -189,6 +189,10 @@
   white-space: nowrap;
 }
 
+.split-settle__table th.split-settle__num {
+  text-align: right;
+}
+
 .split-settle__table td {
   padding: 9px 12px;
   border-bottom: 1px solid var(--color-border-soft);

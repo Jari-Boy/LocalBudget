@@ -20,7 +20,7 @@ export interface SplitHistoryTabProps {
 
 /**
  * 履歴タブ(計画Issue #268)。割勘タブの最下部にあった「過去の割勘」を、画面最上位のタブに移したもの。
- * これまでの割勘を相手・負担額・状態つきで出し、「未精算」「精算済み」で分ける。精算が進んでいない割勘は
+ * これまでの割勘を参加者・割勘の総額・状態つきで出し、「未精算」「精算済み」で分ける。精算が進んでいない割勘は
  * 2回押して取り消せる(取り消した結果、紐づく仕訳が0件になった精算バッチは残さずに削除する)。
  * 摘要を押すと、仕訳画面へ移動せず詳細をダイアログで見られる。件数が多いときは150件ずつのページ送り(表の上下)で出す。
  * 取り消しの確認と詳細ダイアログの状態は、このタブが持つ(割勘タブと行き来すると、確認中の状態は戻る)。
@@ -108,8 +108,8 @@ export function SplitHistoryTab({ data, repositories, onChanged }: SplitHistoryT
                 <th>日付</th>
                 <th>案件</th>
                 <th>摘要</th>
-                <th>相手</th>
-                <th className="split-settle__num">相手の負担額</th>
+                <th>参加者</th>
+                <th className="split-settle__num">割勘の総額</th>
                 <th>状態</th>
                 <th>取り消し</th>
               </tr>
@@ -126,8 +126,8 @@ export function SplitHistoryTab({ data, repositories, onChanged }: SplitHistoryT
                     {row.memo === '' ? '(摘要なし)' : row.memo}
                   </button>
                 </td>
-                <td>{row.partner}</td>
-                <td className="split-settle__num">{formatCurrency(row.amount, 'JPY')}</td>
+                <td>{row.participants}</td>
+                <td className="split-settle__num">{formatCurrency(row.totalAmount, 'JPY')}</td>
                 <td>{row.isSettled ? '精算済み' : '未精算'}</td>
                 <td>
                   {!row.canCancel ? (

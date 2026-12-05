@@ -173,7 +173,7 @@ describe('buildSplitHistoryRows', () => {
     { id: 2, name: '妻' },
   ]
 
-  it('割勘仕訳ごとに、元の支出の日付、割勘仕訳の摘要、相手、相手の負担額を1行にする', () => {
+  it('割勘仕訳ごとに、元の支出の日付、割勘仕訳の摘要、参加者(立て替えた人を含む全員)、割勘の総額を1行にする', () => {
     const rows = buildSplitHistoryRows([original, split], accounts, related, members, [])
 
     expect(rows).toEqual([
@@ -181,15 +181,15 @@ describe('buildSplitHistoryRows', () => {
         splitEntryId: 2,
         date: '2026-10-05',
         memo: 'ランチの割勘',
-        partner: '妻',
-        amount: 600,
+        participants: '夫、妻',
+        totalAmount: 1200,
         isSettled: false,
         canCancel: true,
       }),
     ])
   })
 
-  it('1件の割勘仕訳に複数の相手がいるときは、相手の名前を「、」でつなぎ、負担額は合計にする(計画Issue #340)', () => {
+  it('1件の割勘仕訳に複数の相手がいるときは、立て替えた人から順に全員の名前を「、」でつなぎ、総額は元の支出の金額のままにする(計画Issue #340)', () => {
     const multi = entry(6, '2026-10-31', 'まとめて割勘', 'expense_splitting', [
       line(61, 6, FOOD, 'debit', 600, { householdMemberId: 2 }),
       line(62, 6, FOOD, 'credit', 600, { householdMemberId: 1 }),
@@ -205,7 +205,7 @@ describe('buildSplitHistoryRows', () => {
 
     const [row] = buildSplitHistoryRows([original, multi], accounts, rel, members, [{ id: 90, name: '田中' }])
 
-    expect(row).toMatchObject({ splitEntryId: 6, partner: '妻、田中', amount: 1000 })
+    expect(row).toMatchObject({ splitEntryId: 6, participants: '夫、妻、田中', totalAmount: 1200 })
   })
 
   it('履歴の行は、仕訳が持つ精算バッチの案件(精算バッチのグループ)の名前を持つ。複数のバッチにまたがり案件が違うときは「、」でつなぎ、案件に入っていなければ空(計画Issue #340)', () => {
@@ -241,7 +241,7 @@ describe('buildSplitHistoryRows', () => {
     expect(noGroup.caseName).toBe('')
   })
 
-  it('相手へ返す向きの割勘(貸方の行だけを割った)の負担額は、負の金額で表す(計画Issue #271)', () => {
+  it('相手へ返す向きの割勘(貸方の行だけを割った)の総額は、負の金額で表す(計画Issue #271)', () => {
     const refund = entry(5, '2026-10-31', '返品の割勘', 'expense_splitting', [
       line(51, 5, FOOD, 'debit', 300, { householdMemberId: 1 }),
       line(52, 5, FOOD, 'credit', 300, { householdMemberId: 2 }),
@@ -253,9 +253,11 @@ describe('buildSplitHistoryRows', () => {
       [5, new Set([1])],
     ])
 
-    const [row] = buildSplitHistoryRows([original, refund], accounts, rel, members, [])
+    const returned = entry(1, '2026-10-05', '返品', 'manual', [line(11, 1, FOOD, 'credit', 300), line(12, 1, CASH, 'debit', 300)])
 
-    expect(row.amount).toBe(-300)
+    const [row] = buildSplitHistoryRows([returned, refund], accounts, rel, members, [])
+
+    expect(row.totalAmount).toBe(-300)
   })
 
   it('割勘対象行の記録を持つ割勘は、割った行を持つ仕訳だけを元の支出の日付に使う(計画Issue #271)', () => {

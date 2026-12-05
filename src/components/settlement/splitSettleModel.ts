@@ -91,10 +91,10 @@ export interface SplitHistoryRow {
   date: string
   /** 割勘仕訳の摘要。無ければ元の支出の摘要(複数をまとめた割勘は「N件の支出」) */
   memo: string
-  /** 分担相手の名前。複数いれば「、」でつなぐ。特定できなければ空文字 */
-  partner: string
-  /** 相手の負担額(立替金・未払金の行の金額。相手が複数なら合計。相手へ返す向きの割勘は負) */
-  amount: number
+  /** 割勘の参加者の名前。立て替えた人から順に、全員を「、」でつなぐ。特定できなければ空文字 */
+  participants: string
+  /** 割勘の総額(割った元の行の金額。立て替えた人の分も含む。相手へ返す向きの割勘は負) */
+  totalAmount: number
   /** 立替金・未払金の残高がすべて0 */
   isSettled: boolean
   /** 精算が1件も進んでいない(進んだ割勘は取り消せない) */
@@ -105,7 +105,8 @@ export interface SplitHistoryRow {
 
 /**
  * 割勘履歴の表の行を組み立てる(計画Issue #153、旧割勘履歴画面の表示と同じ判定)。
- * 相手の負担額は、立替金(資産)の行の合計を代表にし、無ければ未払金(負債)の行の合計とする。
+ * 割勘の総額は、割った元の行(割勘対象行の記録があればその行、無ければ元の仕訳の費用の行)の、借方から貸方を引いた金額。
+ * 参加者は、立て替えた人(立替金の行の世帯メンバー)、分担した世帯メンバー、世帯外の相手の順に並べる。
  * 新しい割勘が上に来るよう、割勘仕訳の取引日の降順に並べる。
  */
 export function buildSplitHistoryRows(
@@ -120,6 +121,13 @@ export function buildSplitHistoryRows(
 ): SplitHistoryRow[] {
   const accountsById = new Map(accounts.map((a) => [a.id, a]))
   const allLines = entries.flatMap((e) => e.lines)
+  const memberName = (id: number | null) => members.find((m) => m.id === id)?.name ?? ''
+  const sourceLineIdsBySplitEntryId = new Map<number, Set<number>>()
+  for (const link of sourceLinks) {
+    const ids = sourceLineIdsBySplitEntryId.get(link.splitEntryId) ?? new Set<number>()
+    ids.add(link.sourceLineId)
+    sourceLineIdsBySplitEntryId.set(link.splitEntryId, ids)
+  }
   const advanceLines = (split: JournalEntry, category: 'asset' | 'liability') =>
     split.lines.filter((l) => {
       const account = accountsById.get(l.accountId)
@@ -128,18 +136,22 @@ export function buildSplitHistoryRows(
 
   return listExpenseSplittingHistory(entries, accounts, relatedEntryIdsByEntryId, sourceLinks)
     .map(({ splitEntry, originalEntries }) => {
-      const assetLines = advanceLines(splitEntry, 'asset')
-      const amountLines = assetLines.length > 0 ? assetLines : advanceLines(splitEntry, 'liability')
-      const increasingSide = assetLines.length > 0 ? 'debit' : 'credit'
-      // 1件の割勘仕訳に複数の相手が入ることがある(計画Issue #340)。名前を「、」でつなぐ
-      const partner = listExpenseSplittingParticipants(splitEntry, accounts)
-        .map((p) =>
+      const names = [
+        ...advanceLines(splitEntry, 'asset').map((l) => memberName(l.householdMemberId)),
+        ...listExpenseSplittingParticipants(splitEntry, accounts).map((p) =>
           p.householdMemberId !== null
-            ? (members.find((m) => m.id === p.householdMemberId)?.name ?? '')
+            ? memberName(p.householdMemberId)
             : (counterparties.find((c) => c.id === p.counterpartyId)?.name ?? ''),
+        ),
+      ]
+      const participants = [...new Set(names.filter((name) => name !== ''))].join('、')
+      const sourceLineIds = sourceLineIdsBySplitEntryId.get(splitEntry.id)
+      const totalAmount = originalEntries
+        .flatMap((e) => e.lines)
+        .filter((l) =>
+          sourceLineIds !== undefined ? sourceLineIds.has(l.id) : accountsById.get(l.accountId)?.category === 'expense',
         )
-        .filter((name) => name !== '')
-        .join('、')
+        .reduce((sum, l) => sum + (l.side === 'debit' ? l.amount : -l.amount), 0)
       return {
         splitEntryId: splitEntry.id,
         splitEntryDate: splitEntry.entryDate,
@@ -150,9 +162,8 @@ export function buildSplitHistoryRows(
             : originalEntries.length === 1
               ? (originalEntries[0].memo ?? '')
               : `${originalEntries.length}件の支出`,
-        partner,
-        // 立替金(資産)は借方、未払金(負債)は貸方が増える向き。相手へ返す向きの割勘(貸方の行を割った)は負になる
-        amount: amountLines.reduce((sum, l) => sum + (l.side === increasingSide ? l.amount : -l.amount), 0),
+        participants,
+        totalAmount,
         isSettled: isExpenseSplittingEntrySettled(splitEntry, accounts, allLines),
         canCancel: !hasAnySettlementActivity(splitEntry, accounts, allLines),
         caseName: caseNameOf(splitEntry, accounts, batches, groups),

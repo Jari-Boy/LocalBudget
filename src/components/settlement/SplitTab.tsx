@@ -55,6 +55,8 @@ export interface SplitTabProps {
   today: string
   /** 書き込みのあとにデータを読み直す */
   onChanged: () => Promise<void>
+  /** 「+ 案件を追加」で案件を作ったとき、作った案件を知らせる(履歴・精算タブの案件の表示に使う) */
+  onCaseCreated?: (group: SettlementBatchGroup) => void
   /** 最初から選んだ状態にする仕訳(仕訳画面の「この仕訳を割勘」から来たとき)。その仕訳の選べる行をすべて選ぶ */
   initialCheckedEntryIds?: readonly number[]
   /** 絞り込み条件。開閉ボタンがタブの行にあるため、親が持つ(計画Issue #266) */
@@ -132,6 +134,7 @@ export function SplitTab({
   repositories,
   today,
   onChanged,
+  onCaseCreated,
   initialCheckedEntryIds = [],
   filter,
   onFilterChange,
@@ -1098,6 +1101,7 @@ export function SplitTab({
           onSubmit={async (name, parentGroupId) => {
             const created = await repositories.settlementBatchGroupRepository.create({ name, parentGroupId })
             setCreatedGroups((prev) => [...prev, created])
+            onCaseCreated?.(created)
             setCaseGroupId(created.id)
             setBatchPicks({})
             setCreateCaseOpen(false)
