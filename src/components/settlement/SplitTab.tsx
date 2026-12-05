@@ -877,18 +877,15 @@ export function SplitTab({
                   {planned.batches.length === 0 ? (
                     <p className="split-settle__note split-settle__note--keep">案件と分担相手を決めると表示されます。</p>
                   ) : (
-                    <>
-                      <ul className="split-settle__batches" aria-label="精算バッチ">
-                        {planned.batches.map((b) => (
-                          <li key={b.key} className="split-settle__batches-item">
-                            <span className="split-settle__batches-flow">
-                              {b.flow.amount === 0 ? (
-                                <span className="split-settle__batches-even">{`${b.flow.from} と ${b.flow.to}`}</span>
-                              ) : (
-                                <span>{`${b.flow.from} → ${b.flow.to}`}</span>
-                              )}
-                              <span className="split-settle__num">{b.flow.amount === 0 ? '差し引き0円' : formatCurrency(b.flow.amount, 'JPY')}</span>
-                            </span>
+                    <ul className="split-settle__batches" aria-label="精算バッチ">
+                      {planned.batches.map((b) => (
+                        <li key={b.key} className={`split-settle__batches-item${b.flow.amount === 0 ? ' split-settle__batches-item--even' : ''}`}>
+                          {/* 支払う人・矢印・受け取る人・金額は、行が違っても開始位置が縦にそろう列にする(計画Issue #340) */}
+                          <span>{b.flow.from}</span>{' '}
+                          <span aria-hidden="true">{b.flow.amount === 0 ? 'と' : '→'}</span>{' '}
+                          <span>{b.flow.to}</span>{' '}
+                          <span className="split-settle__batches-amount">{b.flow.amount === 0 ? '差し引き0円' : formatCurrency(b.flow.amount, 'JPY')}</span>
+                          <span className="split-settle__batches-select">
                             <BatchSelect
                               label={`精算バッチ(${b.flow.from}と${b.flow.to})`}
                               batches={data.batches}
@@ -900,11 +897,10 @@ export function SplitTab({
                               selectedBadgeFirst
                               onChange={(value) => setBatchPicks((prev) => ({ ...prev, [b.key]: value }))}
                             />
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="split-settle__note split-settle__note--keep">「→」は支払う向きです(支払う人 → 受け取る人)。</p>
-                    </>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               </div>

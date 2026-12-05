@@ -289,6 +289,8 @@
 .split-settle__share {
   flex: 0 0 72px;
   font-size: var(--font-size-sm);
+  /* ×ボタンのすぐ右から始める(右寄せだと、桁の少ない金額で×との隙間が広がる) */
+  text-align: left;
 }
 
 /* 負担額が無いとき(行を選んでいないとき)は、空の欄で分担相手と摘要の間を空けない */
@@ -300,7 +302,7 @@
   font: inherit;
   font-size: 15px;
   flex: 0 0 auto;
-  width: 30px;
+  width: 24px;
   height: 30px;
   padding: 0;
   border: 0;
@@ -861,12 +863,14 @@
 }
 
 .split-settle__field--memo {
-  flex: 1 1 260px;
-  max-width: 420px;
+  /* 案件・摘要の入力欄。精算バッチ(誰から誰へ・金額・選択欄を1行)が同じ段に収まる幅にする(計画Issue #340) */
+  flex: 1 1 240px;
+  max-width: 300px;
 }
 
 .split-settle__field--batch {
-  flex: 0 1 380px;
+  /* 精算バッチは、「誰から誰へ・金額」と選択欄を1行に並べる。幅は中身で決め、選択欄を狭めて摘要に幅を残す(計画Issue #340) */
+  flex: 0 1 auto;
 }
 
 .split-settle__panel-grid .split-settle__partners {
@@ -1065,28 +1069,39 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  /* 支払う人・矢印・受け取る人・金額・選択欄の5列。行が違っても、各列の開始位置が縦にそろう */
+  display: grid;
+  grid-template-columns: repeat(4, max-content) minmax(0, 240px);
+  gap: 10px 6px;
+  align-items: center;
+  font-size: var(--font-size-base);
 }
 
 .split-settle__batches-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
   min-width: 0;
-}
-
-.split-settle__batches-flow {
-  font-size: var(--font-size-base);
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 10px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.split-settle__batches-even {
+/* 金額は、矢印や名前と同じ太さで、受け取る人の右に少し空けて出す */
+.split-settle__batches-amount {
+  margin: 0 6px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 差し引きで精算なしの行は、控えめに出す */
+.split-settle__batches-item--even {
   font-weight: 500;
   color: var(--color-text-muted);
+}
+
+/* 選択欄は、金額の右の幅(上限あり)に出す。行の太字は引き継がない */
+.split-settle__batches-select {
+  min-width: 0;
+  font-weight: 400;
+  white-space: normal;
 }
