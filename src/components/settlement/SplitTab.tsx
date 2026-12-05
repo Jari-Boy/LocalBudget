@@ -325,7 +325,7 @@ export function SplitTab({
   const pickOf = (b: (typeof planned.batches)[number]) => batchPicks[b.key] ?? (b.defaultBatchId === null ? 'new' : String(b.defaultBatchId))
   /** 組ごとの選択欄の先頭の「新しく作る」(参照を安定させるため、予告ごとにまとめて作る) */
   const newBatchOptions = useMemo(
-    () => new Map(planned.batches.map((b) => [b.key, [{ value: 'new', label: `＋ 新しく作る　${b.name}` }]])),
+    () => new Map(planned.batches.map((b) => [b.key, [{ value: 'new', label: `＋ 新しく作る　${b.name}`, selectedLabel: b.name }]])),
     [planned],
   )
   const previews = useMemo(
@@ -888,7 +888,6 @@ export function SplitTab({
                                 <span>{`${b.flow.from} → ${b.flow.to}`}</span>
                               )}
                               <span className="split-settle__num">{b.flow.amount === 0 ? '差し引き0円' : formatCurrency(b.flow.amount, 'JPY')}</span>
-                              <span className="split-settle__badge">{pickOf(b) === 'new' ? '新規' : '既存'}</span>
                             </span>
                             <BatchSelect
                               label={`精算バッチ(${b.flow.from}と${b.flow.to})`}
@@ -897,6 +896,8 @@ export function SplitTab({
                               filter={(batch) => splitBatchPairKey(batch) === b.key}
                               value={pickOf(b)}
                               leadingOptions={newBatchOptions.get(b.key)}
+                              selectedBadge={pickOf(b) === 'new' ? '新規' : '既存'}
+                              selectedBadgeFirst
                               onChange={(value) => setBatchPicks((prev) => ({ ...prev, [b.key]: value }))}
                             />
                           </li>

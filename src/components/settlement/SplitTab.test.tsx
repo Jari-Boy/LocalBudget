@@ -563,7 +563,7 @@ describe('SplitTab', () => {
     expect(items[0]).toHaveTextContent('新規')
     // 既定は「新しく作る」。名前は「案件 | 世帯メンバー × 相手」で、金額は入れない
     expect(within(items[0]).getByRole('button', { name: /^精算バッチ\(妻と夫\)/ })).toHaveAccessibleName(
-      '精算バッチ(妻と夫): ＋ 新しく作る　10月の飲み会 | 夫 × 妻',
+      '精算バッチ(妻と夫): 10月の飲み会 | 夫 × 妻 (新規)',
     )
     // 「記録すると作られる」という長い見出しや、摘要を元にした注記は無い
     expect(screen.queryByText(/記録すると作られる/)).toBeNull()
@@ -603,7 +603,7 @@ describe('SplitTab', () => {
 
     const item = within(screen.getByRole('list', { name: '精算バッチ' })).getAllByRole('listitem')[0]
     expect(item).toHaveTextContent('既存')
-    expect(within(item).getByRole('button', { name: /^精算バッチ\(妻と夫\)/ })).toHaveAccessibleName('精算バッチ(妻と夫): 10月の飲み会 | 夫 × 妻')
+    expect(within(item).getByRole('button', { name: /^精算バッチ\(妻と夫\)/ })).toHaveAccessibleName('精算バッチ(妻と夫): 10月の飲み会 | 夫 × 妻 (既存)')
 
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
@@ -627,7 +627,7 @@ describe('SplitTab', () => {
     const popup = within(screen.getByRole('dialog', { name: /^精算バッチ\(妻と夫\)/ }))
     fireEvent.change(popup.getByRole('searchbox'), { target: { value: '旅行' } })
     fireEvent.click(popup.getByRole('button', { name: '旅行 | 夫 × 妻' }))
-    expect(batchButton()).toHaveAccessibleName('精算バッチ(妻と夫): 旅行 | 夫 × 妻')
+    expect(batchButton()).toHaveAccessibleName('精算バッチ(妻と夫): 旅行 | 夫 × 妻 (既存)')
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
     await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalled())

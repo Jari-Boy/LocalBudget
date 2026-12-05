@@ -25,7 +25,7 @@ export interface BatchSelectProps {
   /** 渡すと、先頭に未選択の項目(値は空文字)を出す(「精算バッチなし」「変更しない」など) */
   emptyLabel?: string
   /** 実体ではない特別な項目(「なし(外す)」「新しいバッチを作成」など)。先頭に固定し、検索中も消えない。値はバッチのidと重ならない文字列にする。安定した参照にする */
-  leadingOptions?: readonly { value: string; label: string }[]
+  leadingOptions?: readonly { value: string; label: string; selectedLabel?: string }[]
   placeholder?: string
   /** 渡すと、検索欄の直下に「+ 新規追加」の操作を出す。押すと選択欄を閉じてこれを呼ぶ(値は変えない) */
   onCreate?: () => void
@@ -39,6 +39,10 @@ export interface BatchSelectProps {
    * 呼び出し側は、作ったバッチをbatchesに反映する。onCreateと同時には使わない(onCreateが優先)
    */
   onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
+  /** ボタンに出す印(「新規」「既存」など)。省略時は、選んだバッチの印(クローズ済みなど)を出す。画面側で決める印のときに使う */
+  selectedBadge?: string
+  /** trueなら、ボタンの印を名前の前(左)に出す */
+  selectedBadgeFirst?: boolean
 }
 
 /**
@@ -61,6 +65,8 @@ export function BatchSelect({
   createLabel,
   disabled,
   onCreateBatch,
+  selectedBadge,
+  selectedBadgeFirst,
 }: BatchSelectProps) {
   const [creating, setCreating] = useState(false)
   const contextGroups = useSettlementBatchGroups()
@@ -86,6 +92,8 @@ export function BatchSelect({
         onCreate={openCreateDialog}
         createLabel={onCreateBatch !== undefined ? '新しいバッチ' : createLabel}
         disabled={disabled}
+        selectedBadge={selectedBadge}
+        selectedBadgeFirst={selectedBadgeFirst}
       />
       {creating && onCreateBatch !== undefined && (
         <NewSettlementBatchDialog

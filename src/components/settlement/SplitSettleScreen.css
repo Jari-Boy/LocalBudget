@@ -1078,6 +1078,7 @@
 }
 
 .split-settle__batches-flow {
+  font-size: var(--font-size-base);
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;

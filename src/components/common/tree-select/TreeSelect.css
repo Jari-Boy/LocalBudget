@@ -296,3 +296,12 @@
   background: var(--color-tag-blue-bg);
   color: var(--color-tag-blue-text);
 }
+
+/* ボタンの中で、印を文字の前(左)に出すとき。文字は印の直後から左に詰め、右の▾との間を空ける */
+.tree-select__badge--first {
+  margin: 0 8px 0 0;
+}
+
+.tree-select__badge--first + .tree-select__trigger-text {
+  margin-right: auto;
+}
