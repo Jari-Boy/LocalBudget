@@ -196,16 +196,13 @@ interface BatchPairFieldProps {
 
 /**
  * 精算バッチの組(世帯メンバー × 相手)の表示。組は作成後に変更できないため、読み取り専用で出す(計画Issue #340)。
- * 間違えたときは、割勘履歴で割勘を取り消し(精算の仕訳があれば削除し)、このバッチを削除して作り直す。
  */
 function BatchPairField({ batch, memberNameById, counterpartyNameById }: BatchPairFieldProps) {
   return (
     <div className="master-field">
       <span className="master-field__label">世帯メンバー × 相手</span>
       <span className="master-field__value">{describeSettlementBatchPair(batch, memberNameById, counterpartyNameById)}</span>
-      <span className="master-field__note">
-        組は作成後に変更できません。間違えたときは、割勘履歴で割勘を取り消し(精算の仕訳があれば削除し)、このバッチを削除して作り直します。
-      </span>
+      <span className="master-field__note">組は作成後に変更できません。</span>
     </div>
   )
 }
