@@ -108,18 +108,18 @@ describe('buildLineExpenseSplittingJournalEntryInput', () => {
     expect(balanced(input)).toBe(true)
   })
 
-  it('世帯外の相手には、立替金(資産)と費用・収益の行(取引先付き)だけの仕訳にする', () => {
+  it('世帯外の相手には、立替金(資産)と費用・収益の行だけの仕訳にする。費用・収益の行は相手の取引先ではなく、元の行の取引先(支払先)を引き継ぐ', () => {
     const input = buildLineExpenseSplittingJournalEntryInput({
       ...base,
       recipient: { kind: 'counterparty', counterpartyId: 7 },
       shares: [
-        { sourceLineId: 100, accountId: FOOD, projectId: 3, signedAmount: 500, payerMemberId: PAYER },
+        { sourceLineId: 100, accountId: FOOD, projectId: 3, signedAmount: 500, payerMemberId: PAYER, counterpartyId: 40 },
         { sourceLineId: 101, accountId: INCOME, projectId: null, signedAmount: -200, payerMemberId: PAYER },
       ],
     })
     expect(input.lines).toEqual([
-      { accountId: FOOD, householdMemberId: PAYER, counterpartyId: 7, projectId: 3, side: 'credit', amount: 500 },
-      { accountId: INCOME, householdMemberId: PAYER, counterpartyId: 7, projectId: null, side: 'debit', amount: 200 },
+      { accountId: FOOD, householdMemberId: PAYER, counterpartyId: 40, projectId: 3, side: 'credit', amount: 500 },
+      { accountId: INCOME, householdMemberId: PAYER, counterpartyId: null, projectId: null, side: 'debit', amount: 200 },
       { accountId: ASSET, householdMemberId: PAYER, settlementBatchId: 5, side: 'debit', amount: 300 },
     ])
     expect(balanced(input)).toBe(true)

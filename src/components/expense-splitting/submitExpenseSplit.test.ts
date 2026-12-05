@@ -342,6 +342,23 @@ describe('submitExpenseSplit', () => {
     ])
   })
 
+  it('世帯外の相手との割勘では、費用の行の取引先は相手(田中)ではなく元の行の取引先(支払先)のままにし、相手はバッチだけに持たせる', async () => {
+    const { repos, created } = fakeRepos()
+    const e = original(1, 1000)
+    const fromStore = { ...e, lines: e.lines.map((l, i) => (i === 0 ? { ...l, counterpartyId: 33 } : l)) }
+
+    await submitExpenseSplit({
+      ...base,
+      selectedLines: pick(fromStore, 0),
+      participants: [{ key: 1, kind: 'counterparty', targetId: 9, ratioInput: '50', amountInput: '' }, selfRow('50')],
+      repositories: repos,
+    })
+
+    const expense = created[0].lines.find((l) => l.accountId === FOOD)
+    expect(expense?.counterpartyId).toBe(33)
+    expect(created[0].lines.some((l) => l.counterpartyId === 9)).toBe(false)
+  })
+
   it('借方の行と貸方の行(返金・収益)を一緒に選ぶと、貸方は逆向きで、立替金は純額になる', async () => {
     const { repos, created } = fakeRepos()
     const e = withRefund(1, 1000, 400)

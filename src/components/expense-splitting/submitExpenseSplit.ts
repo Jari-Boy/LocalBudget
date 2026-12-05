@@ -174,6 +174,7 @@ export async function submitExpenseSplit(params: SubmitExpenseSplitParams): Prom
           sourceLineId: line.id,
           accountId: line.accountId,
           projectId: line.projectId,
+          counterpartyId: line.counterpartyId,
           signedAmount: signedShares[i],
           payerMemberId,
         })

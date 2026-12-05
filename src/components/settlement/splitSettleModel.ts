@@ -116,7 +116,7 @@ export function buildSplitHistoryRows(
   members: readonly { id: number; name: string }[],
   counterparties: readonly { id: number; name: string }[],
   sourceLinks: readonly ExpenseSplitSourceLink[] = [],
-  batches: readonly { id: number; settlementBatchGroupId: number | null }[] = [],
+  batches: readonly { id: number; settlementBatchGroupId: number | null; counterpartyId?: number | null }[] = [],
   groups: readonly { id: number; name: string }[] = [],
 ): SplitHistoryRow[] {
   const accountsById = new Map(accounts.map((a) => [a.id, a]))
@@ -138,7 +138,11 @@ export function buildSplitHistoryRows(
     .map(({ splitEntry, originalEntries }) => {
       const names = [
         ...advanceLines(splitEntry, 'asset').map((l) => memberName(l.householdMemberId)),
-        ...listExpenseSplittingParticipants(splitEntry, accounts).map((p) =>
+        ...listExpenseSplittingParticipants(
+          splitEntry,
+          accounts,
+          batches.map((b) => ({ id: b.id, counterpartyId: b.counterpartyId ?? null })),
+        ).map((p) =>
           p.householdMemberId !== null
             ? memberName(p.householdMemberId)
             : (counterparties.find((c) => c.id === p.counterpartyId)?.name ?? ''),

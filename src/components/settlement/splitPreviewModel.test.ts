@@ -126,7 +126,7 @@ describe('buildSplitPreviews', () => {
     expect(noProject.rows[0].debit?.project).toBe('')
   })
 
-  it('世帯外の相手には、取引先付きの費用・収益の行と立替金の行を返す', () => {
+  it('世帯外の相手には、費用・収益の行(取引先は元の行のまま。相手の友人は付けない)と立替金の行を返す', () => {
     const [preview] = buildSplitPreviews({
       ...common,
       selectedLines: [food],
@@ -137,7 +137,7 @@ describe('buildSplitPreviews', () => {
       [null, '食費'],
       ['未収金', null],
     ])
-    expect(preview.rows[0].credit?.partner).toBe('友人')
+    expect(preview.rows[0].credit?.partner).toBe('')
   })
 
   it('分担相手が2人なら2件のプレビューを返す', () => {

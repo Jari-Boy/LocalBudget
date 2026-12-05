@@ -98,6 +98,7 @@ export function buildSplitPreviews(params: {
         sourceLineId: line.id,
         accountId: line.accountId,
         projectId: line.projectId,
+        counterpartyId: line.counterpartyId,
         signedAmount: signedShares[i],
         payerMemberId: entry.householdMemberId,
       })),

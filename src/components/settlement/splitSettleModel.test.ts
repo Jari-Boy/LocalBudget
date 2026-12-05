@@ -195,7 +195,7 @@ describe('buildSplitHistoryRows', () => {
       line(62, 6, FOOD, 'credit', 600, { householdMemberId: 1 }),
       line(63, 6, ADVANCE_ASSET, 'debit', 600, { householdMemberId: 1, settlementBatchId: 7 }),
       line(64, 6, ADVANCE_LIABILITY, 'credit', 600, { householdMemberId: 2, settlementBatchId: 7 }),
-      line(65, 6, FOOD, 'credit', 400, { householdMemberId: 1, counterpartyId: 90 }),
+      line(65, 6, FOOD, 'credit', 400, { householdMemberId: 1, counterpartyId: 55 }),
       line(66, 6, ADVANCE_ASSET, 'debit', 400, { householdMemberId: 1, settlementBatchId: 8 }),
     ])
     const rel = new Map([
@@ -203,7 +203,11 @@ describe('buildSplitHistoryRows', () => {
       [6, new Set([1])],
     ])
 
-    const [row] = buildSplitHistoryRows([original, multi], accounts, rel, members, [{ id: 90, name: '田中' }])
+    const batches = [
+      { id: 7, settlementBatchGroupId: null, counterpartyId: null },
+      { id: 8, settlementBatchGroupId: null, counterpartyId: 90 },
+    ]
+    const [row] = buildSplitHistoryRows([original, multi], accounts, rel, members, [{ id: 90, name: '田中' }, { id: 55, name: 'セブン' }], [], batches)
 
     expect(row).toMatchObject({ splitEntryId: 6, participants: '夫、妻、田中', totalAmount: 1200 })
   })
