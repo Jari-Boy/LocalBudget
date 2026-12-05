@@ -257,6 +257,12 @@
   color: var(--color-text);
 }
 
+.split-settle__control--readonly {
+  /* 読み取り専用の値(精算バッチの組)。入力欄と同じ高さの枠の中で、文字を縦の中央にそろえる */
+  display: flex;
+  align-items: center;
+}
+
 .split-settle__control--narrow {
   flex: 0 1 60px;
   min-width: 0;
