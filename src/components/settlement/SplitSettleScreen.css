@@ -1103,3 +1103,51 @@
   min-width: 0;
   white-space: normal;
 }
+
+/* 精算タブ・履歴タブの一覧の、案件(精算バッチのグループ)の見出しの行(計画Issue #340)。階層が浅いほど濃い背景にする */
+.split-settle__group-row td {
+  background: var(--color-surface-muted, #f3f5f7);
+  border-bottom: 1px solid var(--color-border-soft);
+  font-weight: 600;
+}
+
+.split-settle__group-row--depth1 td {
+  background: var(--color-surface-muted-soft, #f7f8fa);
+}
+
+.split-settle__group-row--depth2 td {
+  background: var(--color-surface-muted-softer, #fbfbfc);
+}
+
+.split-settle__group-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.split-settle__group-caret {
+  flex: none;
+  width: 12px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.split-settle__group-count {
+  flex: none;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.split-settle__group-row td.split-settle__num {
+  color: var(--color-text-muted);
+}

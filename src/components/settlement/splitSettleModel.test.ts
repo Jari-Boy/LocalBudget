@@ -189,6 +189,58 @@ describe('buildSplitHistoryRows', () => {
     ])
   })
 
+  it('1件の割勘仕訳に複数の相手がいるときは、相手の名前を「、」でつなぎ、負担額は合計にする(計画Issue #340)', () => {
+    const multi = entry(6, '2026-10-31', 'まとめて割勘', 'expense_splitting', [
+      line(61, 6, FOOD, 'debit', 600, { householdMemberId: 2 }),
+      line(62, 6, FOOD, 'credit', 600, { householdMemberId: 1 }),
+      line(63, 6, ADVANCE_ASSET, 'debit', 600, { householdMemberId: 1, settlementBatchId: 7 }),
+      line(64, 6, ADVANCE_LIABILITY, 'credit', 600, { householdMemberId: 2, settlementBatchId: 7 }),
+      line(65, 6, FOOD, 'credit', 400, { householdMemberId: 1, counterpartyId: 90 }),
+      line(66, 6, ADVANCE_ASSET, 'debit', 400, { householdMemberId: 1, settlementBatchId: 8 }),
+    ])
+    const rel = new Map([
+      [1, new Set([6])],
+      [6, new Set([1])],
+    ])
+
+    const [row] = buildSplitHistoryRows([original, multi], accounts, rel, members, [{ id: 90, name: '田中' }])
+
+    expect(row).toMatchObject({ splitEntryId: 6, partner: '妻、田中', amount: 1000 })
+  })
+
+  it('履歴の行は、仕訳が持つ精算バッチの案件(精算バッチのグループ)の名前を持つ。複数のバッチにまたがり案件が違うときは「、」でつなぎ、案件に入っていなければ空(計画Issue #340)', () => {
+    const batches = [
+      { id: 7, settlementBatchGroupId: 300 },
+      { id: 8, settlementBatchGroupId: 301 },
+      { id: 9, settlementBatchGroupId: null },
+    ]
+    const groups = [
+      { id: 300, name: '沖縄旅行' },
+      { id: 301, name: '生活費' },
+    ]
+    const multi = entry(6, '2026-10-31', 'まとめて割勘', 'expense_splitting', [
+      line(61, 6, ADVANCE_ASSET, 'debit', 600, { householdMemberId: 1, settlementBatchId: 7 }),
+      line(62, 6, ADVANCE_LIABILITY, 'credit', 600, { householdMemberId: 2, settlementBatchId: 7 }),
+      line(63, 6, ADVANCE_ASSET, 'debit', 400, { householdMemberId: 1, settlementBatchId: 8 }),
+      line(64, 6, ADVANCE_LIABILITY, 'credit', 400, { householdMemberId: 3, settlementBatchId: 8 }),
+      line(65, 6, ADVANCE_ASSET, 'debit', 100, { householdMemberId: 1, settlementBatchId: 9 }),
+    ])
+    const rel = new Map([
+      [1, new Set([6])],
+      [6, new Set([1])],
+    ])
+
+    const [inOneCase] = buildSplitHistoryRows([original, split], accounts, related, members, [], [], batches, groups)
+    const [spanning] = buildSplitHistoryRows([original, multi], accounts, rel, members, [], [], batches, groups)
+    const [noInfo] = buildSplitHistoryRows([original, split], accounts, related, members, [])
+    const [noGroup] = buildSplitHistoryRows([original, split], accounts, related, members, [], [], [{ id: 7, settlementBatchGroupId: null }], groups)
+
+    expect(inOneCase.caseName).toBe('沖縄旅行')
+    expect(spanning.caseName).toBe('沖縄旅行、生活費')
+    expect(noInfo.caseName).toBe('')
+    expect(noGroup.caseName).toBe('')
+  })
+
   it('相手へ返す向きの割勘(貸方の行だけを割った)の負担額は、負の金額で表す(計画Issue #271)', () => {
     const refund = entry(5, '2026-10-31', '返品の割勘', 'expense_splitting', [
       line(51, 5, FOOD, 'debit', 300, { householdMemberId: 1 }),

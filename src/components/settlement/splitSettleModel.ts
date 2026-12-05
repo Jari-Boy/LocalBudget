@@ -99,6 +99,8 @@ export interface SplitHistoryRow {
   isSettled: boolean
   /** 精算が1件も進んでいない(進んだ割勘は取り消せない) */
   canCancel: boolean
+  /** 仕訳が持つ精算バッチの案件(精算バッチのグループ)の名前。複数のバッチにまたがり案件が違えば「、」でつなぐ。案件に入っていなければ空文字(計画Issue #340) */
+  caseName: string
 }
 
 /**
@@ -113,6 +115,8 @@ export function buildSplitHistoryRows(
   members: readonly { id: number; name: string }[],
   counterparties: readonly { id: number; name: string }[],
   sourceLinks: readonly ExpenseSplitSourceLink[] = [],
+  batches: readonly { id: number; settlementBatchGroupId: number | null }[] = [],
+  groups: readonly { id: number; name: string }[] = [],
 ): SplitHistoryRow[] {
   const accountsById = new Map(accounts.map((a) => [a.id, a]))
   const allLines = entries.flatMap((e) => e.lines)
@@ -151,8 +155,27 @@ export function buildSplitHistoryRows(
         amount: amountLines.reduce((sum, l) => sum + (l.side === increasingSide ? l.amount : -l.amount), 0),
         isSettled: isExpenseSplittingEntrySettled(splitEntry, accounts, allLines),
         canCancel: !hasAnySettlementActivity(splitEntry, accounts, allLines),
+        caseName: caseNameOf(splitEntry, accounts, batches, groups),
       }
     })
     .sort((a, b) => b.splitEntryDate.localeCompare(a.splitEntryDate) || b.splitEntryId - a.splitEntryId)
     .map(({ splitEntryDate: _ignored, ...row }) => row)
+}
+
+/** 割勘仕訳の立替金・未払金の行のバッチの、案件(精算バッチのグループ)の名前。違う案件にまたがれば「、」でつなぐ。無ければ空文字 */
+function caseNameOf(
+  splitEntry: JournalEntry,
+  accounts: readonly Account[],
+  batches: readonly { id: number; settlementBatchGroupId: number | null }[],
+  groups: readonly { id: number; name: string }[],
+): string {
+  const accountsById = new Map(accounts.map((a) => [a.id, a]))
+  const names: string[] = []
+  for (const line of splitEntry.lines) {
+    if (line.settlementBatchId === null || accountsById.get(line.accountId)?.isSystemManaged !== true) continue
+    const groupId = batches.find((b) => b.id === line.settlementBatchId)?.settlementBatchGroupId ?? null
+    const name = groupId === null ? undefined : groups.find((g) => g.id === groupId)?.name
+    if (name !== undefined && !names.includes(name)) names.push(name)
+  }
+  return names.join('、')
 }

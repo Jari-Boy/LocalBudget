@@ -7,6 +7,9 @@ import {
 import { buildJournalEntryUpdateWithAssignedSettlementBatch } from '../../domain/settlement/buildJournalEntryUpdateWithAssignedSettlementBatch'
 import { resolveSettlementAdjustment } from '../../domain/settlement/resolveSettlementAdjustment'
 import { buildSettlementCloseEntries } from '../../domain/settlement-batch/buildSettlementCloseEntries'
+import { buildCaseGroupRows } from './buildCaseGroupRows'
+import { CaseGroupHeaderRow, caseIndent } from './CaseGroupHeaderRow'
+import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
 import { describeSettlementBatchPair } from '../../domain/settlement-batch/describeSettlementBatchPair'
 import { planSettlementBatchDeletion } from '../../domain/settlement-batch/planSettlementBatchDeletion'
 import { resolveSettlementTarget } from '../../domain/settlement-batch/resolveSettlementTarget'
@@ -114,6 +117,35 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
     [data.batches, allLines, data.accounts],
   )
   const listed = listFor(summaries, statusFilter)
+  // 一覧は、案件(精算バッチのグループ)ごとにまとめる(計画Issue #340)。閉じた見出しは、この画面の中だけで覚える
+  const batchGroups = useSettlementBatchGroups()
+  const [collapsedCases, setCollapsedCases] = useState<ReadonlySet<string>>(new Set())
+  const toggleCaseGroup = (key: string) =>
+    setCollapsedCases((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const listRows = useMemo(
+    () =>
+      buildCaseGroupRows({
+        groups: batchGroups,
+        items: listed,
+        groupIdOf: (s) => s.batch.settlementBatchGroupId,
+        sortOrderOf: (s) => s.batch.sortOrder,
+        summarize: (items) => {
+          // 見出しの未収金・未払金は、中の全バッチの残高の合計。残高の行を持つバッチが1つも無ければ「-」
+          const total = (pick: (s: SettlementBatchSummary) => { hasLines: boolean; balance: number } | null | undefined) => {
+            const parts = items.map(pick).filter((d): d is { hasLines: boolean; balance: number } => d?.hasLines === true)
+            return parts.length === 0 ? null : parts.reduce((sum, d) => sum + d.balance, 0)
+          }
+          return { advance: total((s) => s.advance), payable: total((s) => s.payable) }
+        },
+        collapsed: collapsedCases,
+      }),
+    [batchGroups, listed, collapsedCases],
+  )
   const summary = summaries.find((s) => s.batch.id === selectedId) ?? listed[0] ?? summaries[0] ?? null
 
   // 精算して残高が0になったバッチは、未精算のまま「クローズしますか?」と促す(精算済みへ移すのは利用者のクローズ)
@@ -438,34 +470,38 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
           }
         >
           <tbody>
-            {listed.map((s) => (
-              <tr key={s.batch.id} className={s.batch.id === batch.id ? 'split-settle__row--current' : undefined}>
-                <td>
-                  <button
-                    type="button"
-                    className="split-settle__link"
-                    aria-current={s.batch.id === batch.id}
-                    onClick={() => {
-                      setSelectedId(s.batch.id)
-                      resetWorking()
-                    }}
-                  >
-                    {s.batch.name}
-                  </button>
-                  {isWaitingToClose(s) && <span className="split-settle__badge split-settle__badge--warn">残高0 · クローズ待ち</span>}
-                  {isClosedWithBalance(s) && <span className="split-settle__badge split-settle__badge--warn">残高あり</span>}
-                  <div className="split-settle__note">
-                    {counterpartyName(s.batch.counterpartyId) || '世帯内'}
-                  </div>
-                </td>
-                <td className="split-settle__num">
-                  {s.advance?.hasLines ? formatCurrency(s.advance.balance, 'JPY') : '-'}
-                </td>
-                <td className="split-settle__num">
-                  {s.payable?.hasLines ? formatCurrency(s.payable.balance, 'JPY') : '-'}
-                </td>
-              </tr>
-            ))}
+            {listRows.map((row) =>
+              row.kind === 'group' ? (
+                <CaseGroupHeaderRow key={row.key} row={row} labelColSpan={1} onToggle={toggleCaseGroup}>
+                  <td className="split-settle__num">{row.summary.advance === null ? '-' : formatCurrency(row.summary.advance, 'JPY')}</td>
+                  <td className="split-settle__num">{row.summary.payable === null ? '-' : formatCurrency(row.summary.payable, 'JPY')}</td>
+                </CaseGroupHeaderRow>
+              ) : (
+                <tr key={row.item.batch.id} className={row.item.batch.id === batch.id ? 'split-settle__row--current' : undefined}>
+                  <td style={row.depth > 0 ? { paddingLeft: caseIndent(row.depth) } : undefined}>
+                    <button
+                      type="button"
+                      className="split-settle__link"
+                      aria-current={row.item.batch.id === batch.id}
+                      onClick={() => {
+                        setSelectedId(row.item.batch.id)
+                        resetWorking()
+                      }}
+                    >
+                      {row.item.batch.name}
+                    </button>
+                    {isWaitingToClose(row.item) && <span className="split-settle__badge split-settle__badge--warn">残高0 · クローズ待ち</span>}
+                    {isClosedWithBalance(row.item) && <span className="split-settle__badge split-settle__badge--warn">残高あり</span>}
+                  </td>
+                  <td className="split-settle__num">
+                    {row.item.advance?.hasLines ? formatCurrency(row.item.advance.balance, 'JPY') : '-'}
+                  </td>
+                  <td className="split-settle__num">
+                    {row.item.payable?.hasLines ? formatCurrency(row.item.payable.balance, 'JPY') : '-'}
+                  </td>
+                </tr>
+              ),
+            )}
           </tbody>
         </StickyHeaderTable>
       </section>

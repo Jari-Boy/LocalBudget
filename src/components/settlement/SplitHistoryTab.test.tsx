@@ -12,6 +12,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Account } from '../../domain/account/Account'
 import type { JournalEntry, JournalLine } from '../../domain/journal/JournalEntry'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
+import { SettlementBatchGroupsContext } from '../master/SettlementBatchGroupsContext'
 import { SplitHistoryTab } from './SplitHistoryTab'
 import type { SplitSettleData, SplitSettleRepositories } from './splitSettleData'
 
@@ -107,18 +109,20 @@ function makeData(extraEntries: JournalEntry[] = []): SplitSettleData {
   }
 }
 
-function setup(data: SplitSettleData) {
+function setup(data: SplitSettleData, groups: readonly SettlementBatchGroup[] = []) {
   const repositories = {
     journalEntryRepository: { delete: vi.fn(async () => {}) },
     settlementBatchRepository: { delete: vi.fn(async () => {}) },
   }
   const onChanged = vi.fn(async () => {})
   render(
-    <SplitHistoryTab
-      data={data}
-      repositories={repositories as unknown as SplitSettleRepositories}
-      onChanged={onChanged}
-    />,
+    <SettlementBatchGroupsContext.Provider value={groups}>
+      <SplitHistoryTab
+        data={data}
+        repositories={repositories as unknown as SplitSettleRepositories}
+        onChanged={onChanged}
+      />
+    </SettlementBatchGroupsContext.Provider>,
   )
   return { repositories, onChanged }
 }
@@ -333,5 +337,34 @@ describe('SplitHistoryTab: 150件ずつのページ送り(計画Issue #268・#31
 
     expect(rowCount()).toBe(150)
     expect(pager('bottom').getByRole('button', { name: '1ページ目' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('SplitHistoryTab: 案件の列(計画Issue #340)', () => {
+  const caseGroup: SettlementBatchGroup = { id: 10, name: '旅行', parentGroupId: null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
+  /** 割勘のバッチ7を、案件「旅行」に入れる */
+  function groupedHistory(): SplitSettleData {
+    const data = historyData(false)
+    data.batches = [
+      { id: 7, name: '旅行 | 夫 × 妻', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: 10, sortOrder: 0, createdAt: '', updatedAt: '' },
+    ]
+    return data
+  }
+
+  it('割勘の仕訳1件が1行で、日付・案件・摘要の列が並び、案件の列に精算バッチの案件の名前が出る(見出しの行は出さない)', () => {
+    setup(groupedHistory(), [caseGroup])
+
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers.slice(0, 3)).toEqual(['日付', '案件', '摘要'])
+    const row = screen.getByRole('button', { name: 'ランチの割勘' }).closest('tr') as HTMLElement
+    expect(within(row).getAllByRole('cell')[1]).toHaveTextContent('旅行')
+    expect(screen.queryByRole('button', { name: /を(閉じる|開く)$/ })).not.toBeInTheDocument()
+  })
+
+  it('案件に入っていない割勘は、案件の列に「-」を出す', () => {
+    setup(historyData(false), [caseGroup])
+
+    const row = screen.getByRole('button', { name: 'ランチの割勘' }).closest('tr') as HTMLElement
+    expect(within(row).getAllByRole('cell')[1]).toHaveTextContent('-')
   })
 })

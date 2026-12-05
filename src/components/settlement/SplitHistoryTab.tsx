@@ -7,6 +7,7 @@ import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
 import { EntryDetailDialog } from './EntryDetailDialog'
 import type { SplitSettleData, SplitSettleRepositories } from './splitSettleData'
 import { SPLIT_LIST_PAGE_SIZE } from './splitListPaging'
+import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
 import { buildSplitHistoryRows } from './splitSettleModel'
 import './SplitSettleScreen.css'
 
@@ -32,9 +33,11 @@ export function SplitHistoryTab({ data, repositories, onChanged }: SplitHistoryT
   const [detailEntryId, setDetailEntryId] = useState<number | null>(null)
 
   const relatedIds = useMemo(() => buildRelatedEntryIdsByEntryId(data.memberships), [data.memberships])
+  // 履歴の「案件」の列に出す、案件(精算バッチのグループ)の名前を引く(計画Issue #340)
+  const batchGroups = useSettlementBatchGroups()
   const historyRows = useMemo(
-    () => buildSplitHistoryRows(data.entries, data.accounts, relatedIds, data.members, data.counterparties, data.sourceLinks),
-    [data.entries, data.accounts, relatedIds, data.members, data.counterparties, data.sourceLinks],
+    () => buildSplitHistoryRows(data.entries, data.accounts, relatedIds, data.members, data.counterparties, data.sourceLinks, data.batches, batchGroups),
+    [data.entries, data.accounts, relatedIds, data.members, data.counterparties, data.sourceLinks, data.batches, batchGroups],
   )
 
   const openCount = historyRows.filter((r) => !r.isSettled).length
@@ -103,6 +106,7 @@ export function SplitHistoryTab({ data, repositories, onChanged }: SplitHistoryT
             <thead>
               <tr>
                 <th>日付</th>
+                <th>案件</th>
                 <th>摘要</th>
                 <th>相手</th>
                 <th className="split-settle__num">相手の負担額</th>
@@ -116,6 +120,7 @@ export function SplitHistoryTab({ data, repositories, onChanged }: SplitHistoryT
             {shownHistory.map((row) => (
               <tr key={row.splitEntryId}>
                 <td className="split-settle__nowrap">{row.date}</td>
+                <td>{row.caseName === '' ? '-' : row.caseName}</td>
                 <td>
                   <button type="button" className="split-settle__link" onClick={() => setDetailEntryId(row.splitEntryId)}>
                     {row.memo === '' ? '(摘要なし)' : row.memo}
