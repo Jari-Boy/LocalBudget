@@ -293,7 +293,7 @@ Bからの振込CSV(1:N):        (借) 資産・普通預金        50,000
 | `created_at` | 作成日時 | |
 | `updated_at` | 更新日時 | |
 
-**組(計画Issue #340)**: 精算バッチは、「世帯メンバー(必須) + 相手(世帯メンバーか取引先のどちらか1つ。必須)」の組を必ず持つ。取引先どうし・片方だけ・同じメンバーどうしの組は作れない(CHECK)。同じ組のバッチは案件ごとに複数作れ、組に一意制約は無い。組の世帯メンバー(`household_member_id`・`other_household_member_id`)は作成後に変更できず(トリガー)、`SettlementBatchRepository.update`が変えられるのは名前・所属グループ・並び順だけである。バッチを持つ仕訳行の`household_member_id`は、バッチの組に属する人に限る(トリガー`restrict_settlement_batch_line_member_insert/update`、[schema/journal.sql](../schema/journal.sql))。取引先は仕訳行に付けられないため、取引先側は検証しない。
+**組(計画Issue #340)**: 精算バッチは、「世帯メンバー(必須) + 相手(世帯メンバーか取引先のどちらか1つ。必須)」の組を必ず持つ。取引先どうし・片方だけ・同じメンバーどうしの組は作れない(CHECK)。同じ組のバッチは案件ごとに複数作れ、組に一意制約は無い。組の世帯メンバー(`household_member_id`・`other_household_member_id`)は作成後に変更できず(トリガー)、`SettlementBatchRepository.update`が変えられるのは名前・所属グループ・並び順だけである。バッチを持つ仕訳行の`household_member_id`は、バッチの組に属する人に限る(トリガー`restrict_settlement_batch_line_member_insert/update`、[schema/journal.sql](../schema/journal.sql))。取引先は仕訳行に付けられないため、取引先側は検証しない。割勘で新しく作るバッチの名前は「案件 | 世帯メンバー × 相手」(案件は割勘タブで必須で選ぶ精算バッチのグループ。[expense-splitting.md 1.3](./expense-splitting.md#13-世帯メンバー間の割勘))で、同じ組のクローズされていないバッチなら案件が別でも割勘の足し先に選べる。
 
 **金額はバッチに保存しない**。残高は従来どおり「科目×世帯メンバー×バッチ」で仕訳から計算し、人ごとの合計は相手でバッチを束ねて計算する。世帯外の人の資産・負債は帳簿にオンバランスしない(組の取引先は、誰との割勘かを示すラベルであり、残高は世帯メンバーの行が持つ)。判断は[決定](../decisions/2026-12-03-01.md)を参照。
 

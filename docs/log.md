@@ -2,6 +2,10 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-12-05
+
+* **Update**: [decisions/2026-12-03-01.md](./decisions/2026-12-03-01.md) の案件の扱いを、実機確認で変更した(計画Issue #340)。摘要と同名のグループの自動作成をやめ、案件を割勘タブで必須で選ぶ精算バッチのグループにし、摘要は任意に、新しいバッチ名は「案件 | 世帯メンバー × 相手」、バッチは組ごとに選べるようにした。[domain/expense-splitting.md](./domain/expense-splitting.md)・[domain/settlement.md](./domain/settlement.md)・[architecture.md](./architecture.md) に反映した。
+
 ## 2026-12-03
 
 * **Creation**: [decisions/2026-12-03-01.md](./decisions/2026-12-03-01.md) を追加した(計画Issue #340、精算バッチを「世帯メンバー + 相手」の組にし、割勘を相手・立替者ごとのバッチに分ける。スキーマv16)。[domain/settlement.md](./domain/settlement.md)・[domain/expense-splitting.md](./domain/expense-splitting.md)・[domain/counterparties.md](./domain/counterparties.md)・[domain/household-members.md](./domain/household-members.md)・[architecture.md](./architecture.md)・[guides/schema-migration.md](./guides/schema-migration.md) に反映した。
