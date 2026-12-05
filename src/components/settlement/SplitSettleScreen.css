@@ -1083,11 +1083,11 @@
   grid-column: 1 / -1;
   align-items: center;
   min-width: 0;
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
 }
 
-/* 金額は、矢印や名前と同じ太さで、受け取る人の右に少し空けて出す */
+/* 金額は、矢印や名前と同じ太さ(通常)で、受け取る人の右に少し空けて出す */
 .split-settle__batches-amount {
   margin: 0 6px 0 4px;
   font-variant-numeric: tabular-nums;
@@ -1095,13 +1095,11 @@
 
 /* 差し引きで精算なしの行は、控えめに出す */
 .split-settle__batches-item--even {
-  font-weight: 500;
   color: var(--color-text-muted);
 }
 
-/* 選択欄は、金額の右の幅(上限あり)に出す。行の太字は引き継がない */
+/* 選択欄は、金額の右の幅(上限あり)に出す */
 .split-settle__batches-select {
   min-width: 0;
-  font-weight: 400;
   white-space: normal;
 }
