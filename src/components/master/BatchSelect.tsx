@@ -25,7 +25,7 @@ export interface BatchSelectProps {
   /** 渡すと、先頭に未選択の項目(値は空文字)を出す(「精算バッチなし」「変更しない」など) */
   emptyLabel?: string
   /** 実体ではない特別な項目(「なし(外す)」「新しいバッチを作成」など)。先頭に固定し、検索中も消えない。値はバッチのidと重ならない文字列にする。安定した参照にする */
-  leadingOptions?: readonly { value: string; label: string; selectedLabel?: string }[]
+  leadingOptions?: readonly { value: string; label: string; selectedLabel?: string; detail?: string; action?: boolean }[]
   placeholder?: string
   /** 渡すと、検索欄の直下に「+ 新規追加」の操作を出す。押すと選択欄を閉じてこれを呼ぶ(値は変えない) */
   onCreate?: () => void

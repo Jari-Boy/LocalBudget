@@ -87,4 +87,19 @@ describe('TreeSelect の先頭固定の特別な項目', () => {
     const kids = Array.from(trigger.children).map((c) => c.textContent)
     expect(kids.indexOf('旅行')).toBeLessThan(kids.indexOf('Close'))
   })
+
+  it('action と detail を付けた特別な項目は、「+ 新規追加」と同じ操作の行の見た目になり、補足(detail)を小さく添える', () => {
+    const actionOption = [{ value: 'new', label: '+ 新しく作る', detail: '名前', action: true, selectedLabel: '名前' }]
+    render(<TreeSelect label="科目" categories={categories} value="" onChange={vi.fn()} leadingOptions={actionOption} />)
+    fireEvent.click(screen.getByRole('button', { name: /^科目/ }))
+    const row = screen.getByRole('button', { name: '+ 新しく作る 名前' })
+    expect(row).toHaveClass('tree-select__create')
+    expect(row.querySelector('.tree-select__item-detail')).toHaveTextContent('名前')
+  })
+
+  it('action を付けない特別な項目は、これまでどおりの見た目(操作の行にしない)', () => {
+    render(<TreeSelect label="科目" categories={categories} value="" onChange={vi.fn()} leadingOptions={leading} />)
+    fireEvent.click(screen.getByRole('button', { name: /^科目/ }))
+    expect(screen.getByRole('button', { name: '変更しない' })).not.toHaveClass('tree-select__create')
+  })
 })

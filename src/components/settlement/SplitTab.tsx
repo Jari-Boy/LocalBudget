@@ -325,7 +325,7 @@ export function SplitTab({
   const pickOf = (b: (typeof planned.batches)[number]) => batchPicks[b.key] ?? (b.defaultBatchId === null ? 'new' : String(b.defaultBatchId))
   /** 組ごとの選択欄の先頭の「新しく作る」(参照を安定させるため、予告ごとにまとめて作る) */
   const newBatchOptions = useMemo(
-    () => new Map(planned.batches.map((b) => [b.key, [{ value: 'new', label: `＋ 新しく作る　${b.name}`, selectedLabel: b.name }]])),
+    () => new Map(planned.batches.map((b) => [b.key, [{ value: 'new', label: '+ 新しく作る', detail: b.name, action: true, selectedLabel: b.name }]])),
     [planned],
   )
   const previews = useMemo(

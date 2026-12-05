@@ -26,8 +26,12 @@ interface TreeSelectBaseProps {
   leadingOptions?: readonly {
     value: string
     label: string
-    /** 選んだときにボタンに出す文字。省略時はlabel(一覧では「＋ 新しく作る　名前」、選んだ後のボタンには名前だけ、など) */
+    /** 選んだときにボタンに出す文字。省略時はlabel(一覧では「+ 新しく作る」、選んだ後のボタンには名前だけ、など) */
     selectedLabel?: string
+    /** labelの後ろに、小さく控えめに添える補足(作ろうとしているものの名前など) */
+    detail?: string
+    /** trueなら、「+ 新規追加」と同じ操作の行の見た目(緑の太字・下に区切り線)で出す */
+    action?: boolean
   }[]
   /**
    * ボタンに出す印(badge)。省略時は、選んだ項目の印(TreeSelectItemNode.badge)を出す。画面側で決める印
@@ -393,12 +397,18 @@ export function TreeSelect(props: TreeSelectProps) {
               <button
                 key={`l:${option.value}`}
                 type="button"
-                className={`tree-select__item${value === option.value ? ' tree-select__item--selected' : ''}`}
+                className={`tree-select__item${option.action === true ? ' tree-select__create' : ''}${value === option.value ? ' tree-select__item--selected' : ''}`}
                 style={{ paddingLeft: 8 }}
                 aria-current={value === option.value ? 'true' : undefined}
                 onClick={() => choose(option.value)}
               >
                 {option.label}
+                {option.detail !== undefined && (
+                  <>
+                    {' '}
+                    <span className="tree-select__item-detail">{option.detail}</span>
+                  </>
+                )}
               </button>
             ))}
             {emptyLabel !== undefined && query.trim() === '' && (

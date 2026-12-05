@@ -163,6 +163,14 @@
   font-weight: 600;
 }
 
+/* 操作の行(先頭の特別な項目)の補足。作ろうとしているものの名前などを、小さく控えめに添える */
+.tree-select__item-detail {
+  margin-left: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
 /* 複数選択(計画Issue #203): 選択中は薄い緑の背景と太字に、右端のチェックを足す */
 .tree-select__item--multi {
   display: flex;
