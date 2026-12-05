@@ -15,8 +15,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Account } from '../../domain/account/Account'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
 import type { JournalEntry, JournalLine } from '../../domain/journal/JournalEntry'
+import '../../infrastructure/i18n/i18n'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { formatDate } from '../../infrastructure/i18n/formatDate'
+import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { SettlementBatchGroupsContext } from '../master/SettlementBatchGroupsContext'
 import { SplitTab } from './SplitTab'
@@ -115,10 +117,13 @@ function makeData(extraEntries: JournalEntry[] = []): SplitSettleData {
   }
 }
 
+/** 案件(精算バッチのグループ)。割勘は案件を選んで記録する(計画Issue #340) */
+const CASE_GROUP: SettlementBatchGroup = { id: 300, name: '10月の飲み会', parentGroupId: null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
+
 function setup(
   data: SplitSettleData = makeData(),
   extraProps: { initialCheckedEntryIds?: readonly number[] } = {},
-  groups: readonly SettlementBatchGroup[] = [],
+  groups: readonly SettlementBatchGroup[] = [CASE_GROUP],
 ) {
   const repositories = {
     journalEntryRepository: {
@@ -158,10 +163,22 @@ const chooseOption = (triggerName: RegExp, optionName: string, index = 0) => {
   fireEvent.click(within(screen.getByRole('dialog', { name: /分担相手/ })).getByRole('button', { name: optionName }))
 }
 
+/** 案件を選ぶ(割勘は案件が必須。計画Issue #340) */
+const chooseCase = (name = CASE_GROUP.name) => {
+  fireEvent.click(screen.getByRole('button', { name: /^案件/ }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: '案件' })).getByRole('button', { name }))
+}
+
 /** 負担する人を、1行目に妻・2行目に夫(立て替えた本人)として選ぶ(割合は初期値の50%ずつで、合計100%) */
 const chooseBothPartners = () => {
   chooseOption(/^分担相手/, '妻', 0)
   chooseOption(/^分担相手/, '夫', 1)
+}
+
+/** 負担する人と案件を選ぶ。記録の手前までの、割勘の入力のひと通り */
+const choosePartnersAndCase = () => {
+  chooseBothPartners()
+  chooseCase()
 }
 
 const splitEntry = () =>
@@ -277,7 +294,7 @@ describe('SplitTab', () => {
     setup()
 
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
 
     const panel = screen.getByRole('region', { name: '分担' })
     expect(within(panel).getByText('選択した合計').nextElementSibling).toHaveTextContent(formatCurrency(1200, 'JPY'))
@@ -290,7 +307,7 @@ describe('SplitTab', () => {
 
     fireEvent.click(debitBox('ランチ'))
     fireEvent.click(creditBox('返品'))
-    chooseBothPartners()
+    choosePartnersAndCase()
 
     const panel = screen.getByRole('region', { name: '分担' })
     expect(within(panel).getByText('選択した合計').nextElementSibling).toHaveTextContent(formatCurrency(1000, 'JPY'))
@@ -304,7 +321,7 @@ describe('SplitTab', () => {
     expect(screen.queryByRole('region', { name: '割勘仕訳のプレビュー' })).not.toBeInTheDocument()
     fireEvent.click(debitBox('ランチ'))
     fireEvent.click(creditBox('返品'))
-    chooseBothPartners()
+    choosePartnersAndCase()
 
     const preview = screen.getByRole('region', { name: '割勘仕訳のプレビュー' })
     expect(within(preview).getByRole('table', { name: '妻さん分の割勘仕訳' })).toBeInTheDocument()
@@ -364,7 +381,7 @@ describe('SplitTab', () => {
   it('負担する人の見出しや注記に「立て替えた本人も入れる」の説明は出さない', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
     fireEvent.change(screen.getByLabelText('妻の負担割合(%)'), { target: { value: '40' } })
 
     expect(screen.queryByText(/立て替えた本人/)).not.toBeInTheDocument()
@@ -373,7 +390,7 @@ describe('SplitTab', () => {
   it('割合の合計が100%でないときは、合計と足りない旨を出し、「割勘を記録」を押せない。100%に直すと押せる', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
 
     expect(screen.getByRole('button', { name: '割勘を記録' })).toBeEnabled()
     fireEvent.change(screen.getByLabelText('妻の負担割合(%)'), { target: { value: '40' } })
@@ -435,7 +452,7 @@ describe('SplitTab', () => {
   it('金額指定では、負担額の合計が選んだ行の合計に合うまで「割勘を記録」を押せない', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
     fireEvent.change(screen.getByLabelText('按分の方法'), { target: { value: 'amount' } })
 
     fireEvent.change(screen.getByLabelText('妻の負担額を入力'), { target: { value: '500' } })
@@ -450,7 +467,7 @@ describe('SplitTab', () => {
   it('各人の負担額を、その人の行の右に出す(立て替えた本人の分も)', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
 
     const wife = screen.getByLabelText('妻の負担割合(%)').closest('.split-settle__partner') as HTMLElement
     const husband = screen.getByLabelText('夫の負担割合(%)').closest('.split-settle__partner') as HTMLElement
@@ -469,127 +486,175 @@ describe('SplitTab', () => {
     expect(within(panel).getByText('選択した合計').closest('.split-settle__totals')).not.toBeNull()
   })
 
-  it('「割勘を記録」で選んだ行だけの割勘仕訳を作り、元の仕訳と同じ関連仕訳グループへ合流して画面を更新する', async () => {
+  it('「割勘を記録」で選んだ行だけの割勘仕訳を作り、選んだ案件の中に精算バッチを作って、元の仕訳と同じ関連仕訳グループへ合流して画面を更新する', async () => {
     const { repositories, onChanged } = setup()
 
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
     fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(repositories.settlementBatchGroupRepository.create).toHaveBeenCalledWith({ name: 'ランチの割勘' })
     expect(repositories.settlementBatchRepository.create).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'ランチの割勘 / 妻', householdMemberId: 1, partner: { kind: 'householdMember', id: 2 } }),
+      expect.objectContaining({
+        name: '10月の飲み会 | 夫 × 妻',
+        householdMemberId: 1,
+        partner: { kind: 'householdMember', id: 2 },
+        settlementBatchGroupId: 300,
+      }),
     )
     expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1)
-    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ expenseSplitSourceLineIds: number[] }][])[0][0]
+    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ expenseSplitSourceLineIds: number[]; memo: string }][])[0][0]
     expect(created.expenseSplitSourceLineIds).toEqual([11])
+    expect(created.memo).toBe('ランチの割勘')
     expect(repositories.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([1], [500])
     expect(screen.getByText('割勘を記録しました')).toBeInTheDocument()
   })
 
-  it('摘要を入力して割勘すると、その摘要が割勘仕訳の摘要と、案件のグループ・相手ごとの精算バッチの名前の元になる', async () => {
+  it('摘要は割勘仕訳の摘要になり、精算バッチの名前には使わない(名前は「案件 | 世帯メンバー × 相手」)', async () => {
     const { repositories } = setup()
 
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
-    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: '10月の外食まとめ' } })
+    choosePartnersAndCase()
+    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: '二次会' } })
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
     await waitFor(() =>
-      expect(repositories.settlementBatchRepository.create).toHaveBeenCalledWith(
-        expect.objectContaining({ name: '10月の外食まとめ / 妻' }),
-      ),
+      expect(repositories.settlementBatchRepository.create).toHaveBeenCalledWith(expect.objectContaining({ name: '10月の飲み会 | 夫 × 妻' })),
     )
-    expect(repositories.settlementBatchGroupRepository.create).toHaveBeenCalledWith({ name: '10月の外食まとめ' })
     const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ memo: string }][])[0][0]
-    expect(created.memo).toBe('10月の外食まとめ')
+    expect(created.memo).toBe('二次会')
   })
 
-  it('摘要は必須。空のまま記録しようとすると、何も作らずエラーを表示する', async () => {
+  it('摘要は任意。空のまま記録すると、割勘仕訳の摘要は案件名になる', async () => {
     const { repositories } = setup()
 
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
+    expect(screen.getByLabelText('摘要')).not.toBeRequired()
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('摘要を入力してください')
-    expect(screen.getByLabelText('摘要')).toBeRequired()
-    expect(repositories.settlementBatchRepository.create).not.toHaveBeenCalled()
-    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalled())
+    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ memo: string }][])[0][0]
+    expect(created.memo).toBe('10月の飲み会')
   })
 
-  it('摘要の入力欄には、入力の例として既定の摘要(元の摘要+の割勘)を見せるだけで、空のままでは使わない', () => {
-    setup()
-
-    fireEvent.click(debitBox('ランチ'))
-
-    expect(screen.getByLabelText('摘要')).toHaveAttribute('placeholder', 'ランチの割勘')
-  })
-
-  it('複数の仕訳の行を選んだときは、摘要の入力例は出さない(空のまま入力させる)', () => {
+  it('摘要の入力欄には、入力の例(placeholder)の文字を出さない。1行だけ選んだときも、複数の仕訳の行を選んだときも', () => {
     setup(makeData([refundEntry()]))
 
     fireEvent.click(debitBox('ランチ'))
-    fireEvent.click(creditBox('返品'))
+    expect(screen.getByLabelText('摘要')).not.toHaveAttribute('placeholder', expect.stringMatching(/.+/))
 
-    expect(screen.getByLabelText('摘要')).toHaveAttribute('placeholder', '')
+    fireEvent.click(creditBox('返品'))
+    expect(screen.getByLabelText('摘要')).not.toHaveAttribute('placeholder', expect.stringMatching(/.+/))
   })
 
-  it('精算バッチの欄は選択欄ではなく、記録すると作られる案件のグループと精算バッチの確認表示で、相手ごとに「摘要 / 相手名」が出る(計画Issue #340)', () => {
+  it('精算バッチの欄には、相手・立替者の組ごとに、誰から誰へいくら支払うか(向きと金額)と、使う精算バッチの選択欄が出る(計画Issue #340)', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
-    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
+    choosePartnersAndCase()
 
-    const list = screen.getByRole('list', { name: '記録すると作られる精算バッチ' })
+    const list = screen.getByRole('list', { name: '精算バッチ' })
     const items = within(list).getAllByRole('listitem')
-    expect(items).toHaveLength(2)
-    expect(items[0]).toHaveTextContent('案件(グループ)')
+    expect(items).toHaveLength(1)
+    // 夫が立て替えた1,200円の半分を、妻が夫へ支払う
+    expect(items[0]).toHaveTextContent('妻 → 夫')
+    expect(items[0]).toHaveTextContent(formatCurrency(600, 'JPY'))
     expect(items[0]).toHaveTextContent('新規')
-    expect(items[1]).toHaveTextContent('ランチの割勘 / 妻')
-    expect(items[1]).toHaveTextContent('夫 × 妻')
-    expect(items[1]).toHaveTextContent('新規')
-    // 以前の選択欄(新しいバッチを作成)と、「摘要がバッチの名前になります。」の注記は無い
+    // 既定は「新しく作る」。名前は「案件 | 世帯メンバー × 相手」で、金額は入れない
+    expect(within(items[0]).getByRole('button', { name: /^精算バッチ\(妻と夫\)/ })).toHaveAccessibleName(
+      '精算バッチ(妻と夫): ＋ 新しく作る　10月の飲み会 | 夫 × 妻',
+    )
+    // 「記録すると作られる」という長い見出しや、摘要を元にした注記は無い
+    expect(screen.queryByText(/記録すると作られる/)).toBeNull()
     expect(screen.queryByText('摘要がバッチの名前になります。')).toBeNull()
   })
 
-  it('摘要がまだのあいだは、作られる精算バッチの案内の文だけを出す', () => {
+  it('案件が未選択のあいだは、精算バッチの欄は案内の文だけを出し、「割勘を記録」は押せない', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
     chooseBothPartners()
 
-    expect(screen.getByText('摘要と、分担相手を決めると、作られる精算バッチがここに出ます。')).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: '記録すると作られる精算バッチ' })).toBeNull()
+    expect(screen.getByText('案件と分担相手を決めると表示されます。')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: '精算バッチ' })).toBeNull()
+    expect(screen.getByRole('button', { name: '割勘を記録' })).toBeDisabled()
   })
 
-  it('同じ案件のグループ・同じ組のバッチが既にあるときは「既存」と出て、記録しても新しく作らず、そのバッチを使う', async () => {
-    const data = makeData()
-    data.batches = [{ id: 7, name: 'ランチの割勘 / 妻', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: 300, sortOrder: 0, createdAt: '', updatedAt: '' }]
-    const group: SettlementBatchGroup = { id: 300, name: 'ランチの割勘', parentGroupId: null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
-    const { repositories } = setup(data, {}, [group])
-    fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
-    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
+  const batchOf = (id: number, name: string, groupId: number | null): SettlementBatch => ({
+    id,
+    name,
+    type: 'expense_splitting',
+    householdMemberId: 1,
+    otherHouseholdMemberId: 2,
+    counterpartyId: null,
+    isActive: true,
+    settlementBatchGroupId: groupId,
+    sortOrder: 0,
+    createdAt: '',
+    updatedAt: '',
+  })
 
-    const items = within(screen.getByRole('list', { name: '記録すると作られる精算バッチ' })).getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent('既存')
-    expect(items[1]).toHaveTextContent('既存')
+  it('選んだ案件に同じ組のバッチが既にあるときは、既定でそのバッチが選ばれて「既存」と出て、記録しても新しく作らずそのバッチを使う', async () => {
+    const data = makeData()
+    data.batches = [batchOf(7, '10月の飲み会 | 夫 × 妻', 300)]
+    const { repositories } = setup(data)
+    fireEvent.click(debitBox('ランチ'))
+    choosePartnersAndCase()
+
+    const item = within(screen.getByRole('list', { name: '精算バッチ' })).getAllByRole('listitem')[0]
+    expect(item).toHaveTextContent('既存')
+    expect(within(item).getByRole('button', { name: /^精算バッチ\(妻と夫\)/ })).toHaveAccessibleName('精算バッチ(妻と夫): 10月の飲み会 | 夫 × 妻')
 
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
     await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalled())
-    expect(repositories.settlementBatchGroupRepository.create).not.toHaveBeenCalled()
     expect(repositories.settlementBatchRepository.create).not.toHaveBeenCalled()
     const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ lines: { settlementBatchId?: number }[] }][])[0][0]
     expect(created.lines.some((l) => l.settlementBatchId === 7)).toBe(true)
   })
 
+  it('組の選択欄で、同じ組の別の案件のバッチを選ぶと、そのバッチへ足される。「新しく作る」に戻すこともできる', async () => {
+    const data = makeData()
+    const otherCase: SettlementBatchGroup = { id: 301, name: '旅行', parentGroupId: null, sortOrder: 1, isActive: true, createdAt: '', updatedAt: '' }
+    data.batches = [batchOf(7, '10月の飲み会 | 夫 × 妻', 300), batchOf(8, '旅行 | 夫 × 妻', 301)]
+    const { repositories } = setup(data, {}, [CASE_GROUP, otherCase])
+    fireEvent.click(debitBox('ランチ'))
+    choosePartnersAndCase()
+    const batchButton = () => screen.getByRole('button', { name: /^精算バッチ\(妻と夫\)/ })
+
+    // 案件(グループ)ごとに並ぶので、検索で絞ってから選ぶ
+    fireEvent.click(batchButton())
+    const popup = within(screen.getByRole('dialog', { name: /^精算バッチ\(妻と夫\)/ }))
+    fireEvent.change(popup.getByRole('searchbox'), { target: { value: '旅行' } })
+    fireEvent.click(popup.getByRole('button', { name: '旅行 | 夫 × 妻' }))
+    expect(batchButton()).toHaveAccessibleName('精算バッチ(妻と夫): 旅行 | 夫 × 妻')
+    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
+
+    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalled())
+    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ lines: { settlementBatchId?: number }[] }][])[0][0]
+    expect(created.lines.some((l) => l.settlementBatchId === 8)).toBe(true)
+    expect(repositories.settlementBatchRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('「+ 案件を追加」で名前を入れて追加すると、その案件が選ばれる', async () => {
+    const { repositories } = setup(makeData(), {}, [])
+    fireEvent.click(debitBox('ランチ'))
+    chooseBothPartners()
+
+    fireEvent.click(screen.getByRole('button', { name: /^案件/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '案件' })).getByRole('button', { name: '+ 案件を追加' }))
+    fireEvent.change(screen.getByLabelText('案件名'), { target: { value: '11月の旅行' } })
+    fireEvent.click(screen.getByRole('button', { name: '追加' }))
+
+    await waitFor(() => expect(repositories.settlementBatchGroupRepository.create).toHaveBeenCalledWith({ name: '11月の旅行', parentGroupId: null }))
+    expect(await screen.findByRole('button', { name: '案件: 11月の旅行' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '割勘を記録' })).toBeEnabled()
+  })
+
   it('割勘仕訳のプレビューの表は、列幅を固定した同じ列の構成にする(分担相手ごとの表で、金額などの縦線がそろう)', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
 
     const table = screen.getByRole('table', { name: '妻さん分の割勘仕訳' })
     const cols = Array.from(table.querySelectorAll('colgroup col')) as HTMLElement[]
@@ -598,14 +663,15 @@ describe('SplitTab', () => {
     expect(cols.reduce((sum, c) => sum + Number.parseFloat(c.style.width), 0)).toBeCloseTo(100)
   })
 
-  it('摘要が空のときは、プレビューの見出しに「摘要「」」ではなく「摘要は未入力です」と出す', () => {
+  it('摘要が空のときは、プレビューの見出しに案件名を摘要として出す。入れたときはその摘要を出す', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
 
     const preview = screen.getByRole('region', { name: '割勘仕訳のプレビュー' })
-    expect(within(preview).getByText(/摘要は未入力です/)).toBeInTheDocument()
-    expect(within(preview).queryByText(/摘要「」/)).not.toBeInTheDocument()
+    expect(within(preview).getByText(/摘要「10月の飲み会」/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: '二次会' } })
+    expect(within(preview).getByText(/摘要「二次会」/)).toBeInTheDocument()
   })
 
   it('仕訳画面の「この仕訳を割勘」から来たときは、その仕訳の選べる行を最初から選んだ状態にする', () => {
@@ -622,21 +688,10 @@ describe('SplitTab', () => {
     expect(screen.getByRole('button', { name: '割勘を記録' })).toBeDisabled()
   })
 
-  it('摘要のエラーは、摘要の入力欄のすぐ下に出す', async () => {
-    setup()
-    fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
-    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
-
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('摘要を入力してください')
-    expect(screen.getByLabelText('摘要').parentElement).toContainElement(alert)
-  })
-
   it('分担相手のエラーは、分担相手の欄(+ 分担相手を追加のボタンのある欄)の中に出す', async () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
+    chooseCase()
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
     const alert = await screen.findByRole('alert')
@@ -647,7 +702,7 @@ describe('SplitTab', () => {
   it('負担の合計・相手の負担額が0円などの、特定の欄に属さない注記とエラーは、「割勘を記録」ボタンの隣に出す', async () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
     fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
     const button = screen.getByRole('button', { name: '割勘を記録' })
     const commit = button.parentElement as HTMLElement
@@ -669,6 +724,7 @@ describe('SplitTab', () => {
     const { repositories } = setup()
 
     fireEvent.click(debitBox('ランチ'))
+    chooseCase()
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('分担相手を選んでください')
@@ -1086,7 +1142,7 @@ describe('SplitTab 分担バー', () => {
   it('割勘仕訳のプレビューは、表の下のままにする', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
+    choosePartnersAndCase()
 
     const table = screen.getByRole('region', { name: '割勘する行' })
     const preview = screen.getByRole('region', { name: '割勘仕訳のプレビュー' })
@@ -1132,6 +1188,7 @@ describe('SplitTab 分担バー', () => {
   it('たたんでいる間も、選んだ行の数・合計と「割勘を記録」は見える', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
+    chooseCase()
     fireEvent.click(foldButton())
 
     const bar = screen.getByRole('region', { name: '分担' })
@@ -1139,7 +1196,7 @@ describe('SplitTab 分担バー', () => {
     expect(within(bar).getByRole('button', { name: '割勘を記録' })).toBeEnabled()
   })
 
-  it('たたんだときは、按分の方法・分担相手と割合・摘要を1行の要約で出す(摘要が空なら未入力と出す)', () => {
+  it('たたんだときは、按分の方法・分担相手と割合・案件を1行の要約で出す(案件が未選択なら未選択と出す)', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
     chooseBothPartners()
@@ -1149,26 +1206,12 @@ describe('SplitTab 分担バー', () => {
     expect(summary).toHaveTextContent('割合で分ける')
     expect(summary).toHaveTextContent('妻 50%')
     expect(summary).toHaveTextContent('夫 50%')
-    expect(summary).toHaveTextContent('摘要が未入力です')
+    expect(summary).toHaveTextContent('案件が未選択です')
 
     fireEvent.click(foldButton())
-    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
+    chooseCase()
     fireEvent.click(foldButton())
-    expect(screen.getByRole('region', { name: '分担' })).toHaveTextContent('摘要「ランチの割勘」')
-  })
-
-  it('たたんだまま記録して、摘要のエラーになったときは、自動で開いて摘要の欄の下にエラーを出す', async () => {
-    setup()
-    fireEvent.click(debitBox('ランチ'))
-    chooseBothPartners()
-    fireEvent.click(foldButton())
-
-    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
-
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('摘要を入力してください')
-    expect(foldButton()).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByLabelText('摘要').parentElement).toContainElement(alert)
+    expect(screen.getByRole('region', { name: '分担' })).toHaveTextContent('案件「10月の飲み会」')
   })
 
   it('たたんだまま記録して、分担相手のエラーになったときも、自動で開く', async () => {
@@ -1176,7 +1219,7 @@ describe('SplitTab 分担バー', () => {
     fireEvent.click(debitBox('ランチ'))
     fireEvent.click(foldButton())
     fireEvent.click(foldButton())
-    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
+    chooseCase()
     fireEvent.click(foldButton())
 
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
@@ -1281,7 +1324,7 @@ describe('SplitTab: 列の並びとプロジェクトの列(計画Issue #325)', 
   it('割勘仕訳のプレビューは、借方・貸方とも 科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額 の10列で、元の行のプロジェクトを出す', () => {
     setup(dataWithProject())
     fireEvent.click(debitBox('宿代'))
-    chooseBothPartners()
+    choosePartnersAndCase()
 
     const table = screen.getByRole('table', { name: '妻さん分の割勘仕訳' })
     const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent)

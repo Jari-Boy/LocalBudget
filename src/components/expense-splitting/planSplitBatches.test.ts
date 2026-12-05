@@ -1,15 +1,15 @@
 /**
- * planSplitBatches(割勘で作られる精算バッチの予告、計画Issue #340)のユニットテスト。
- * 割勘タブが「記録すると作られる精算バッチ」を出すための純粋関数が、相手ごと・立替者ごとにバッチを数えること、
- * 同じ案件(摘要と同名のグループ)に同じ組の有効なバッチがあれば「既存」とすること、世帯メンバー2人の組は
- * 立替者と相手が逆でも同じ組とみなすこと、入力が足りないときは空を返すことを検証する。起票処理(submitExpenseSplit)と
- * 同じ組の判定を共有する。外部依存なし。
+ * planSplitBatches(割勘で使う精算バッチの予告、計画Issue #340)のユニットテスト。
+ * 割勘タブが「精算バッチ」の欄に出す予告(相手・立替者の組ごとのバッチ)の純粋関数が、選んだ案件(精算バッチのグループ)の中で
+ * 組ごとにバッチを数えること、バッチ名が「案件 | 世帯メンバー × 相手」になること、誰から誰へいくら支払うか(向きと金額)を
+ * 出すこと、同じ案件に同じ組の有効なバッチがあれば既定でそれを選ぶこと、世帯メンバー2人の組は立替者と相手が逆でも
+ * 同じ組とみなして差し引くこと、案件が未選択などの入力が足りないときは空を返すことを検証する。
+ * 起票処理(submitExpenseSplit)と同じ組の判定を共有する。外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
 import type { Account } from '../../domain/account/Account'
 import type { JournalEntry, JournalLine } from '../../domain/journal/JournalEntry'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
-import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { planSplitBatches } from './planSplitBatches'
 
 const account = (id: number, category: Account['category'], isSystemManaged = false): Account => ({
@@ -65,15 +65,20 @@ const row = (key: number, kind: 'householdMember' | 'counterparty', targetId: nu
   ratioInput: ratio,
   amountInput: '',
 })
-const names = {
+const CASE = { id: 300, name: '10月の飲み会' }
+const base = {
+  accounts: ACCOUNTS,
+  allocationMode: 'ratio' as const,
+  caseGroup: CASE as { id: number; name: string } | null,
+  settlementBatches: [] as SettlementBatch[],
   memberName: (id: number) => `メンバー${id}`,
   counterpartyName: (id: number) => `取引先${id}`,
 }
-const base = { accounts: ACCOUNTS, allocationMode: 'ratio' as const, memo: 'ランチの割勘', settlementBatches: [] as SettlementBatch[], settlementBatchGroups: [] as SettlementBatchGroup[], ...names }
+const SPLIT_WITH_2 = [row(1, 'householdMember', 2, '50'), row(99, 'householdMember', 1, '50')]
 
 const batch = (overrides: Partial<SettlementBatch>): SettlementBatch => ({
   id: 5,
-  name: 'ランチの割勘 / メンバー2',
+  name: '10月の飲み会 | メンバー1 × メンバー2',
   type: 'expense_splitting',
   householdMemberId: 1,
   otherHouseholdMemberId: 2,
@@ -85,20 +90,20 @@ const batch = (overrides: Partial<SettlementBatch>): SettlementBatch => ({
   updatedAt: '',
   ...overrides,
 })
-const group = (id = 300): SettlementBatchGroup => ({ id, name: 'ランチの割勘', parentGroupId: null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' })
 
 describe('planSplitBatches', () => {
-  it('相手が1人なら、「摘要 / 相手名」のバッチが1つ、案件のグループとも新規になる', () => {
-    const plan = planSplitBatches({
-      ...base,
-      selectedLines: [pickFirst(entryBy(1, 1, 1000))],
-      participants: [row(1, 'householdMember', 2, '50'), row(99, 'householdMember', 1, '50')],
-    })
+  it('相手が1人なら、「案件 | 世帯メンバー × 相手」のバッチが1つで、既定は新規。支払う向きと金額が出る', () => {
+    const plan = planSplitBatches({ ...base, selectedLines: [pickFirst(entryBy(1, 1, 1000))], participants: SPLIT_WITH_2 })
 
-    expect(plan).toEqual({
-      groupExists: false,
-      batches: [{ key: '1:2:', name: 'ランチの割勘 / メンバー2', pairLabel: 'メンバー1 × メンバー2', exists: false }],
-    })
+    expect(plan.batches).toEqual([
+      {
+        key: '1:2:',
+        name: '10月の飲み会 | メンバー1 × メンバー2',
+        defaultBatchId: null,
+        // 立て替えたのはメンバー1。メンバー2は半分の500円をメンバー1へ支払う
+        flow: { from: 'メンバー2', to: 'メンバー1', amount: 500 },
+      },
+    ])
   })
 
   it('相手が世帯メンバーと取引先の2人なら、バッチは2つになる', () => {
@@ -108,43 +113,56 @@ describe('planSplitBatches', () => {
       participants: [row(1, 'householdMember', 2, '30'), row(2, 'counterparty', 9, '20'), row(99, 'householdMember', 1, '50')],
     })
 
-    expect(plan.batches.map((b) => b.name)).toEqual(['ランチの割勘 / メンバー2', 'ランチの割勘 / 取引先9'])
-    expect(plan.batches.map((b) => b.pairLabel)).toEqual(['メンバー1 × メンバー2', 'メンバー1 × 取引先9'])
+    expect(plan.batches.map((b) => b.name)).toEqual(['10月の飲み会 | メンバー1 × メンバー2', '10月の飲み会 | メンバー1 × 取引先9'])
+    expect(plan.batches.map((b) => b.flow)).toEqual([
+      { from: 'メンバー2', to: 'メンバー1', amount: 300 },
+      { from: '取引先9', to: 'メンバー1', amount: 200 },
+    ])
   })
 
-  it('同じ案件に同じ組の有効なバッチがあれば「既存」になり、グループも既存になる', () => {
+  it('選んだ案件に同じ組の有効なバッチがあれば、既定でそのバッチを選ぶ', () => {
     const plan = planSplitBatches({
       ...base,
-      settlementBatchGroups: [group()],
       settlementBatches: [batch({})],
       selectedLines: [pickFirst(entryBy(1, 1, 1000))],
-      participants: [row(1, 'householdMember', 2, '50'), row(99, 'householdMember', 1, '50')],
+      participants: SPLIT_WITH_2,
     })
 
-    expect(plan.groupExists).toBe(true)
-    expect(plan.batches[0].exists).toBe(true)
+    expect(plan.batches[0].defaultBatchId).toBe(5)
   })
 
-  it('クローズ済みのバッチ・別のグループのバッチは、既存にならない', () => {
+  it('クローズ済みのバッチ・別の案件のバッチ・別の組のバッチは、既定にならない', () => {
     const plan = planSplitBatches({
       ...base,
-      settlementBatchGroups: [group()],
-      settlementBatches: [batch({ isActive: false }), batch({ id: 6, settlementBatchGroupId: 301 })],
+      settlementBatches: [batch({ isActive: false }), batch({ id: 6, settlementBatchGroupId: 301 }), batch({ id: 7, otherHouseholdMemberId: 3 })],
       selectedLines: [pickFirst(entryBy(1, 1, 1000))],
-      participants: [row(1, 'householdMember', 2, '50'), row(99, 'householdMember', 1, '50')],
+      participants: SPLIT_WITH_2,
     })
 
-    expect(plan.batches[0].exists).toBe(false)
+    expect(plan.batches[0].defaultBatchId).toBeNull()
   })
 
-  it('立替者と相手が逆の世帯メンバー2人の組は、同じ組として1つにまとまる', () => {
+  it('立替者と相手が逆の世帯メンバー2人の組は、同じ組として1つにまとまり、支払いは差し引きで1つの向きになる', () => {
     const plan = planSplitBatches({
       ...base,
       selectedLines: [pickFirst(entryBy(1, 1, 1000)), pickFirst(entryBy(2, 2, 600))],
-      participants: [row(1, 'householdMember', 2, '50'), row(99, 'householdMember', 1, '50')],
+      participants: SPLIT_WITH_2,
     })
 
     expect(plan.batches).toHaveLength(1)
+    // メンバー2はメンバー1へ500円、メンバー1はメンバー2へ300円。差し引きでメンバー2が200円を支払う
+    expect(plan.batches[0].flow).toEqual({ from: 'メンバー2', to: 'メンバー1', amount: 200 })
+  })
+
+  it('返金などの貸方の行を選ぶと、支払う向きが逆になる', () => {
+    const refund = entryBy(1, 1, 1000)
+    const plan = planSplitBatches({
+      ...base,
+      selectedLines: [{ entry: refund, line: { ...refund.lines[0], side: 'credit' } }],
+      participants: SPLIT_WITH_2,
+    })
+
+    expect(plan.batches[0].flow).toEqual({ from: 'メンバー1', to: 'メンバー2', amount: 500 })
   })
 
   it('立替者が違う行を、取引先の相手と割ると、立替者ごとに別のバッチになる', () => {
@@ -154,17 +172,20 @@ describe('planSplitBatches', () => {
       participants: [row(1, 'counterparty', 9, '100')],
     })
 
-    expect(plan.batches.map((b) => b.pairLabel)).toEqual(['メンバー1 × 取引先9', 'メンバー3 × 取引先9'])
+    expect(plan.batches.map((b) => b.name)).toEqual(['10月の飲み会 | メンバー1 × 取引先9', '10月の飲み会 | メンバー3 × 取引先9'])
+    expect(plan.batches.map((b) => b.flow)).toEqual([
+      { from: '取引先9', to: 'メンバー1', amount: 1000 },
+      { from: '取引先9', to: 'メンバー3', amount: 600 },
+    ])
   })
 
-  it('摘要が空・行が未選択・相手が未選択・按分が成り立たないときは、バッチなし(空)を返す', () => {
+  it('案件が未選択・行が未選択・相手が未選択・按分が成り立たないときは、バッチなし(空)を返す', () => {
     const lines = [pickFirst(entryBy(1, 1, 1000))]
-    const participants = [row(1, 'householdMember', 2, '50'), row(99, 'householdMember', 1, '50')]
-    expect(planSplitBatches({ ...base, memo: '  ', selectedLines: lines, participants }).batches).toEqual([])
-    expect(planSplitBatches({ ...base, selectedLines: [], participants }).batches).toEqual([])
+    expect(planSplitBatches({ ...base, caseGroup: null, selectedLines: lines, participants: SPLIT_WITH_2 }).batches).toEqual([])
+    expect(planSplitBatches({ ...base, selectedLines: [], participants: SPLIT_WITH_2 }).batches).toEqual([])
     expect(
-      planSplitBatches({ ...base, selectedLines: lines, participants: [{ ...participants[0], targetId: null }, participants[1]] }).batches,
+      planSplitBatches({ ...base, selectedLines: lines, participants: [{ ...SPLIT_WITH_2[0], targetId: null }, SPLIT_WITH_2[1]] }).batches,
     ).toEqual([])
-    expect(planSplitBatches({ ...base, selectedLines: lines, participants: [row(1, 'householdMember', 2, '10'), participants[1]] }).batches).toEqual([])
+    expect(planSplitBatches({ ...base, selectedLines: lines, participants: [row(1, 'householdMember', 2, '10'), SPLIT_WITH_2[1]] }).batches).toEqual([])
   })
 })

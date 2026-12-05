@@ -22,3 +22,19 @@ export function splitBatchPair(payerMemberId: number, partner: SettlementBatchPa
 export function splitBatchPairKey(pair: SplitBatchPair | Pick<SettlementBatch, 'householdMemberId' | 'otherHouseholdMemberId' | 'counterpartyId'>): string {
   return `${pair.householdMemberId}:${pair.otherHouseholdMemberId ?? ''}:${pair.counterpartyId ?? ''}`
 }
+
+/** 組の表示名(「世帯メンバー × 相手」)。バッチ名と、割勘タブの表示で使う */
+export function splitBatchPairLabel(
+  pair: SplitBatchPair,
+  memberName: (id: number) => string,
+  counterpartyName: (id: number) => string,
+): string {
+  const other =
+    pair.otherHouseholdMemberId !== null ? memberName(pair.otherHouseholdMemberId) : counterpartyName(pair.counterpartyId as number)
+  return `${memberName(pair.householdMemberId)} × ${other}`
+}
+
+/** 割勘で作る精算バッチの名前。「案件 | 世帯メンバー × 相手」。金額は入れない(金額はバッチに保存しない) */
+export function splitBatchName(caseName: string, pairLabel: string): string {
+  return `${caseName} | ${pairLabel}`
+}

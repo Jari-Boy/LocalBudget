@@ -1,19 +1,24 @@
 import type { Account } from '../../domain/account/Account'
 import type { SettlementBatch, SettlementBatchPartner } from '../../domain/settlement-batch/SettlementBatch'
-import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import type { ExpenseSplittingAllocationMode, ExpenseSplittingParticipantRow } from './expenseSplittingFormParticipant'
 import { planLineExpenseSplit, type SelectedSplitLine } from './planLineExpenseSplit'
-import { splitBatchPair, splitBatchPairKey } from './splitBatchPairing'
+import { splitBatchName, splitBatchPair, splitBatchPairKey, splitBatchPairLabel, type SplitBatchPair } from './splitBatchPairing'
+
+/** 誰から誰へ、いくら支払うか。金額が0なら、差し引きで精算なし */
+export interface SplitBatchFlow {
+  from: string
+  to: string
+  amount: number
+}
 
 export interface PlannedSplitBatch {
-  /** 組のキー(同じ組は1つにまとまる) */
+  /** 組のキー(同じ組は1つにまとまる)。起票処理の選択(selections)のキーと同じ */
   key: string
-  /** 作る(再利用する)バッチの名前。「摘要 / 相手名」 */
+  /** 新しく作るときのバッチの名前。「案件 | 世帯メンバー × 相手」。金額は入れない(金額はバッチに保存しない) */
   name: string
-  /** 組の表示(「自分 × 友達A」) */
-  pairLabel: string
-  /** 同じ案件に同じ組の有効なバッチが既にあるか(あれば新しくは作らず再利用する) */
-  exists: boolean
+  /** 選んだ案件に、同じ組の有効なバッチが既にあれば、そのid。既定でそのバッチを使う。なければnull(新規) */
+  defaultBatchId: number | null
+  flow: SplitBatchFlow
 }
 
 export interface PlanSplitBatchesParams {
@@ -21,23 +26,22 @@ export interface PlanSplitBatchesParams {
   accounts: readonly Account[]
   participants: readonly ExpenseSplittingParticipantRow[]
   allocationMode: ExpenseSplittingAllocationMode
-  memo: string
+  /** 選んだ案件(精算バッチのグループ)。未選択はnull */
+  caseGroup: { id: number; name: string } | null
   settlementBatches: readonly SettlementBatch[]
-  settlementBatchGroups: readonly SettlementBatchGroup[]
   memberName: (id: number) => string
   counterpartyName: (id: number) => string
 }
 
 /**
- * 割勘を記録すると作られる(再利用される)精算バッチの予告(計画Issue #340)。割勘タブの「記録すると作られる精算バッチ」に出す。
- * submitExpenseSplit と同じ組の判定(splitBatchPair)で、相手ごと・立替者ごとにバッチを数える。案件は摘要と同名の最上位の
- * グループで、同じ案件に同じ組の有効なバッチがあれば既存とする。摘要が空・行が未選択・相手が未選択・按分が成り立たないときは空。
- * DOM・DB非依存の純粋関数。
+ * 割勘で使う精算バッチの予告(計画Issue #340)。割勘タブの「精算バッチ」の欄に出す。submitExpenseSplit と同じ組の判定
+ * (splitBatchPair)で、相手・立替者の組ごとにバッチを数え、組ごとの支払いの向きと金額(差し引き)を出す。
+ * 案件が未選択・行が未選択・相手が未選択・按分が成り立たないときは空。DOM・DB非依存の純粋関数。
  */
-export function planSplitBatches(params: PlanSplitBatchesParams): { groupExists: boolean; batches: PlannedSplitBatch[] } {
-  const caseName = params.memo.trim()
-  const none = { groupExists: false, batches: [] }
-  if (caseName === '' || params.selectedLines.length === 0) return none
+export function planSplitBatches(params: PlanSplitBatchesParams): { batches: PlannedSplitBatch[] } {
+  const none = { batches: [] }
+  const { caseGroup } = params
+  if (caseGroup === null || params.selectedLines.length === 0) return none
   if (params.participants.some((p) => p.targetId === null)) return none
   const plan = planLineExpenseSplit({
     selectedLines: params.selectedLines,
@@ -47,30 +51,39 @@ export function planSplitBatches(params: PlanSplitBatchesParams): { groupExists:
   })
   if (!plan.ok) return none
 
-  const group = params.settlementBatchGroups.find((g) => g.isActive && g.parentGroupId === null && g.name === caseName)
-  const existingKeys = new Set(
-    params.settlementBatches
-      .filter((b) => b.isActive && group !== undefined && b.settlementBatchGroupId === group.id)
-      .map((b) => splitBatchPairKey(b)),
-  )
+  const defaultByKey = new Map<string, number>()
+  for (const b of params.settlementBatches) {
+    if (b.isActive && b.settlementBatchGroupId === caseGroup.id && !defaultByKey.has(splitBatchPairKey(b))) defaultByKey.set(splitBatchPairKey(b), b.id)
+  }
 
-  const nameOf = (partner: SettlementBatchPartner) => (partner.kind === 'householdMember' ? params.memberName(partner.id) : params.counterpartyName(partner.id))
-  const batches = new Map<string, PlannedSplitBatch>()
+  // 組ごとに、「組の先頭(世帯メンバー)へ、相手が支払う額」を足していく。立替者が先頭ならその分だけ、相手側が立替者なら引く
+  const byKey = new Map<string, { pair: SplitBatchPair; toFirst: number }>()
   for (const { row, signedShares } of plan.recipients) {
     const partner: SettlementBatchPartner = { kind: row.kind, id: row.targetId as number }
-    const payers = new Set(params.selectedLines.flatMap(({ entry }, i) => (signedShares[i] === 0 ? [] : [entry.householdMemberId])))
-    for (const payerMemberId of payers) {
+    const sumByPayer = new Map<number, number>()
+    params.selectedLines.forEach(({ entry }, i) => {
+      if (signedShares[i] === 0) return
+      sumByPayer.set(entry.householdMemberId, (sumByPayer.get(entry.householdMemberId) ?? 0) + signedShares[i])
+    })
+    for (const [payerMemberId, sum] of sumByPayer) {
       const pair = splitBatchPair(payerMemberId, partner)
       const key = splitBatchPairKey(pair)
-      if (batches.has(key)) continue
-      const other = pair.otherHouseholdMemberId !== null ? params.memberName(pair.otherHouseholdMemberId) : params.counterpartyName(pair.counterpartyId as number)
-      batches.set(key, {
-        key,
-        name: `${caseName} / ${nameOf(partner)}`,
-        pairLabel: `${params.memberName(pair.householdMemberId)} × ${other}`,
-        exists: existingKeys.has(key),
-      })
+      const current = byKey.get(key) ?? { pair, toFirst: 0 }
+      current.toFirst += payerMemberId === pair.householdMemberId ? sum : -sum
+      byKey.set(key, current)
     }
   }
-  return { groupExists: group !== undefined, batches: [...batches.values()] }
+
+  const batches: PlannedSplitBatch[] = []
+  for (const [key, { pair, toFirst }] of byKey) {
+    const first = params.memberName(pair.householdMemberId)
+    const second = pair.otherHouseholdMemberId !== null ? params.memberName(pair.otherHouseholdMemberId) : params.counterpartyName(pair.counterpartyId as number)
+    batches.push({
+      key,
+      name: splitBatchName(caseGroup.name, splitBatchPairLabel(pair, params.memberName, params.counterpartyName)),
+      defaultBatchId: defaultByKey.get(key) ?? null,
+      flow: toFirst >= 0 ? { from: second, to: first, amount: toFirst } : { from: first, to: second, amount: -toFirst },
+    })
+  }
+  return { batches }
 }

@@ -866,7 +866,7 @@
 }
 
 .split-settle__field--batch {
-  flex: 0 1 260px;
+  flex: 0 1 380px;
 }
 
 .split-settle__panel-grid .split-settle__partners {
@@ -1044,3 +1044,48 @@
 }
 
 /* 候補・履歴の表の上下に置くページ送りの枠の中の余白は、ListPager が持つ。履歴・候補の表の枠(カード)の中に置く */
+
+/* 割勘バーの案件・精算バッチ(計画Issue #340)。精算バッチは相手・立替者の組ごとに、「誰から誰へ・いくら」と使うバッチの選択欄を縦に並べる */
+.split-settle__label--spaced {
+  margin-top: 8px;
+}
+
+.split-settle__label-note {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+/* 補助の文は、読点・句点のところで折り返し、語の途中で切らない */
+.split-settle__note--keep {
+  word-break: auto-phrase;
+  line-height: 1.5;
+}
+
+.split-settle__batches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.split-settle__batches-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.split-settle__batches-flow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-weight: 600;
+}
+
+.split-settle__batches-even {
+  font-weight: 500;
+  color: var(--color-text-muted);
+}

@@ -140,9 +140,19 @@ function debitCheckbox(page: Page, memo: string) {
     .getByRole('checkbox', { name: /^借方の.*の行を選択$/ })
 }
 
+/** 案件(精算バッチのグループ)を、その場で追加して選ぶ。割勘は案件が必須(計画Issue #340) */
+async function addAndChooseCase(page: Page, caseName = 'e2eの案件') {
+  await page.getByRole('button', { name: /^案件/ }).click()
+  await page.getByRole('dialog', { name: '案件' }).getByRole('button', { name: '+ 案件を追加' }).click()
+  await page.getByLabel('案件名').fill(caseName)
+  await page.getByRole('button', { name: '追加', exact: true }).click()
+  await expect(page.getByRole('button', { name: `案件: ${caseName}` })).toBeVisible()
+}
+
 async function splitWithMember(page: Page, memo: string) {
   await debitCheckbox(page, memo).check()
   await choosePayerAndPartner(page, '割勘相手Bさん')
+  await addAndChooseCase(page)
   await page.getByLabel('摘要', { exact: true }).fill(`${memo}の割勘`)
   await page.getByRole('button', { name: '割勘を記録' }).click()
   await expect(page.getByText('割勘を記録しました')).toBeVisible()
@@ -245,6 +255,7 @@ test.describe('割勘タブ', () => {
     await openSplitSettle(page)
     await debitCheckbox(page, '世帯外テストの食事代').check()
     await choosePayerAndPartner(page, '割勘相手の友人Cさん')
+    await addAndChooseCase(page)
     await page.getByLabel('摘要', { exact: true }).fill('世帯外テストの食事代の割勘')
     await page.getByRole('button', { name: '割勘を記録' }).click()
     await expect(page.getByText('割勘を記録しました')).toBeVisible()
@@ -262,6 +273,7 @@ test.describe('割勘タブ', () => {
 
     await openSplitSettle(page)
     await debitCheckbox(page, '未選択テストの食事代').check()
+    await addAndChooseCase(page)
     await page.getByRole('button', { name: '割勘を記録' }).click()
 
     await expect(page.getByRole('alert')).toContainText('分担相手を選んでください')
@@ -278,6 +290,7 @@ test.describe('割勘タブ', () => {
     await debitCheckbox(page, 'まとめ1').check()
     await debitCheckbox(page, 'まとめ2').check()
     await choosePayerAndPartner(page, '割勘相手Bさん')
+    await addAndChooseCase(page)
     await page.getByLabel('摘要', { exact: true }).fill('まとめの割勘')
     await page.getByRole('button', { name: '割勘を記録' }).click()
     await expect(page.getByText('割勘を記録しました')).toBeVisible()

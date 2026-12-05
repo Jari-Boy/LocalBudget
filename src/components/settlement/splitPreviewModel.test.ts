@@ -87,7 +87,8 @@ const common = {
   accounts: ACCOUNTS,
   allocationMode: 'ratio' as const,
   today: '2026-11-23',
-  batchLabel: '2行の割勘',
+  batchName: (payerMemberId: number, partner: { kind: 'householdMember' | 'counterparty'; id: number }) =>
+    `2行の割勘 | ${memberName(payerMemberId)} × ${partner.kind === 'householdMember' ? memberName(partner.id) : counterpartyName(partner.id)}`,
   accountName,
   memberName,
   counterpartyName,
@@ -109,8 +110,8 @@ describe('buildSplitPreviews', () => {
 
   it('立替金・未払金の行には精算バッチ名を出す(元の行の列は持たない)', () => {
     const [preview] = buildSplitPreviews({ ...common, selectedLines: [food, income], participants: [member, self] })
-    expect(preview.rows[2].debit?.partner).toBe('2行の割勘 / 花子')
-    expect(preview.rows[2].credit?.partner).toBe('2行の割勘 / 花子')
+    expect(preview.rows[2].debit?.partner).toBe('2行の割勘 | 太郎 × 花子')
+    expect(preview.rows[2].credit?.partner).toBe('2行の割勘 | 太郎 × 花子')
     expect(Object.keys(preview.rows[0])).toEqual(['debit', 'credit'])
   })
 
