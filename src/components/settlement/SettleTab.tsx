@@ -930,9 +930,11 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
                     </>
                   )}
                 </p>
-                <button type="button" className="split-settle__btn split-settle__btn--small split-settle__btn--danger" disabled>
-                  このバッチを削除
-                </button>
+                <div>
+                  <button type="button" className="split-settle__btn split-settle__btn--small split-settle__btn--danger" disabled>
+                    このバッチを削除
+                  </button>
+                </div>
               </>
             ) : confirmingDelete ? (
               <>
@@ -958,13 +960,15 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
                 </span>
               </>
             ) : (
-              <button
-                type="button"
-                className="split-settle__btn split-settle__btn--small split-settle__btn--danger-solid"
-                onClick={() => setConfirmingDelete(true)}
-              >
-                このバッチを削除
-              </button>
+              <div>
+                <button
+                  type="button"
+                  className="split-settle__btn split-settle__btn--small split-settle__btn--danger-solid"
+                  onClick={() => setConfirmingDelete(true)}
+                >
+                  このバッチを削除
+                </button>
+              </div>
             )}
           </div>
         )}
