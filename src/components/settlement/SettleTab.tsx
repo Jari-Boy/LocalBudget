@@ -894,7 +894,7 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
             <>
               <p className="split-settle__note">
                 クローズすると精算済みに移ります。
-                {summary.isSettled ? '' : '残高があるときは、残りを雑損失・雑収入に振り替える仕訳を自動で作ります(確認が出ます)。'}
+                {summary.isSettled ? '' : '残高があるときは、残りを雑損失・雑収入に振り替える仕訳を自動で作ります。'}
               </p>
               <div>
                 <button
@@ -916,9 +916,19 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
             {!deletion.deletable ? (
               <>
                 <p className="split-settle__note">
-                  {deletion.spansOtherBatches === true
-                    ? 'この割勘の仕訳は、他の精算バッチ(別の相手)の行にもまたがる1件の仕訳のため、バッチ単位では削除できません。履歴タブの「この割勘を取り消す」で、割勘ごと取り消してください。'
-                    : '割勘仕訳以外の仕訳(精算で紐づけた仕訳や、手入力の仕訳)が紐づいているため、削除できません。精算で紐づけた行は「紐づけを解除」で外せます。'}
+                  {deletion.spansOtherBatches === true ? (
+                    <>
+                      この割勘の仕訳は、他の精算バッチ(別の相手)の行にもまたがる1件の仕訳のため、バッチ単位では削除できません。
+                      <br />
+                      履歴タブの「この割勘を取り消す」で、割勘ごと取り消してください。
+                    </>
+                  ) : (
+                    <>
+                      割勘仕訳以外の仕訳(精算で紐づけた仕訳や、手入力の仕訳)が紐づいているため、削除できません。
+                      <br />
+                      精算で紐づけた行は「紐づけを解除」で外せます。
+                    </>
+                  )}
                 </p>
                 <button type="button" className="split-settle__btn split-settle__btn--small split-settle__btn--danger" disabled>
                   このバッチを削除

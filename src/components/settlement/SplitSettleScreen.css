@@ -543,8 +543,10 @@
   font-size: var(--font-size-sm);
 }
 
+/* 「借方 未収金(精算バッチ)」のような長い科目名が途中で折り返さないよう、1行で出す幅を確保する */
 .split-settle__tagged-account {
-  width: 130px;
+  width: 190px;
+  white-space: nowrap;
   text-align: right;
 }
 
