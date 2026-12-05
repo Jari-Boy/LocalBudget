@@ -32,6 +32,19 @@
   color: var(--color-text-muted);
 }
 
+.master-field__value {
+  /* 読み取り専用の値(精算バッチの組など)。入力欄と同じ文字の大きさにする */
+  font-size: var(--font-size-base);
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.master-field__note {
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
 .master-field__control {
   font: inherit;
   font-size: var(--font-size-base);
