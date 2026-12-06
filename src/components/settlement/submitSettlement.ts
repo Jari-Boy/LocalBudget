@@ -3,7 +3,7 @@ import type { LineHouseholdMemberResolver } from '../../domain/journal/resolveLi
 import type { SettlementDirection } from '../../domain/settlement-batch/summarizeSettlementBatch'
 import type { SettlementTarget } from '../../domain/settlement-batch/SettlementTarget'
 import type { UnassignedAdvanceEntryCandidate } from '../../domain/settlement/findUnassignedAdvanceEntriesForTarget'
-import { buildJournalEntryUpdateWithAssignedSettlementBatch } from '../../domain/settlement/buildJournalEntryUpdateWithAssignedSettlementBatch'
+import { buildJournalEntryUpdateWithAssignedSettlementBatchLines } from '../../domain/settlement/buildJournalEntryUpdateWithAssignedSettlementBatch'
 import { buildSettlementJournalEntryInput } from '../../domain/settlement/buildSettlementJournalEntryInput'
 import { resolveSettlementAdjustment } from '../../domain/settlement/resolveSettlementAdjustment'
 
@@ -44,8 +44,11 @@ const categoryOf = (direction: SettlementDirection, reversed = false) => {
   return category === 'asset' ? 'liability' : 'asset'
 }
 
+/** 紐づける行。convertがtrueなら、その行の科目を選んだ残高の科目(accountId)に変えて紐づける(計画Issue #342) */
+export type TagCandidate = UnassignedAdvanceEntryCandidate & { convert?: boolean }
+
 export interface TagCandidatesParams extends CommonParams {
-  candidates: readonly UnassignedAdvanceEntryCandidate[]
+  candidates: readonly TagCandidate[]
   /** 選んだ仕訳の合計 − 方向の残高 */
   diff: number
   /** trueなら差額を雑収入・雑損失に計上してバッチの残高を0にする。falseならタグを付けるだけ */
@@ -60,16 +63,27 @@ export interface TagCandidatesParams extends CommonParams {
  * 差額を雑収入・雑損失へ計上する調整仕訳も追加する(向きはresolveSettlementAdjustmentが決める)。
  * タグを付けた仕訳と調整仕訳は、バッチの既存の仕訳と同じ関連仕訳グループへ合流させる。
  * 旧精算画面のhandleAssignSelectedを画面から切り出したもの(計画Issue #153、docs/domain/settlement.md 1.9)。
+ * 同じ仕訳の行は1回の更新にまとめる(計画Issue #342。1行ずつ更新すると、古い仕訳の内容で前の割り当てが巻き戻るため)。
  */
 export async function tagCandidatesToBatch(params: TagCandidatesParams): Promise<void> {
   const { repositories, batchId, candidates } = params
   const newEntryIds: number[] = []
+  const byEntry = new Map<number, { entry: TagCandidate['entry']; items: TagCandidate[] }>()
   for (const candidate of candidates) {
+    const group = byEntry.get(candidate.entry.id)
+    if (group === undefined) byEntry.set(candidate.entry.id, { entry: candidate.entry, items: [candidate] })
+    else group.items.push(candidate)
+  }
+  for (const { entry, items } of byEntry.values()) {
     await repositories.journalEntryRepository.update(
-      candidate.entry.id,
-      buildJournalEntryUpdateWithAssignedSettlementBatch(candidate.entry, candidate.lineId, batchId),
+      entry.id,
+      buildJournalEntryUpdateWithAssignedSettlementBatchLines(
+        entry,
+        batchId,
+        items.map((c) => ({ lineId: c.lineId, convertToAccountId: c.convert === true ? params.accountId : undefined })),
+      ),
     )
-    newEntryIds.push(candidate.entry.id)
+    newEntryIds.push(entry.id)
   }
 
   if (params.createAdjustment && params.diff !== 0) {

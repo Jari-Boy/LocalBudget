@@ -6,7 +6,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { JournalEntry } from '../journal/JournalEntry'
-import { buildJournalEntryUpdateWithAssignedSettlementBatch } from './buildJournalEntryUpdateWithAssignedSettlementBatch'
+import {
+  buildJournalEntryUpdateWithAssignedSettlementBatch,
+  buildJournalEntryUpdateWithAssignedSettlementBatchLines,
+} from './buildJournalEntryUpdateWithAssignedSettlementBatch'
 
 function makeEntry(): JournalEntry {
   return {
@@ -95,6 +98,61 @@ describe('buildJournalEntryUpdateWithAssignedSettlementBatch', () => {
     } as unknown as JournalEntry
 
     const input = buildJournalEntryUpdateWithAssignedSettlementBatch(entry, 10, null)
+
+    expect(input.lines?.map((l) => [l.id, l.settlementBatchId])).toEqual([
+      [10, null],
+      [11, 5],
+    ])
+  })
+
+  it('変更先の科目(convertToAccountId)を渡すと、その行の科目を変え、取引先を外してバッチを割り当てる(計画Issue #342)', () => {
+    const entry = makeEntry()
+    entry.lines[0].counterpartyId = 7
+    entry.lines[0].projectId = 3
+
+    const input = buildJournalEntryUpdateWithAssignedSettlementBatch(entry, 10, 5, 99)
+
+    expect(input.lines?.[0]).toMatchObject({
+      id: 10,
+      accountId: 99,
+      counterpartyId: null,
+      settlementBatchId: 5,
+      projectId: 3,
+      householdMemberId: 200,
+      side: 'debit',
+      amount: 1500,
+    })
+  })
+
+  it('変更先の科目を渡しても、ほかの行の科目・取引先・バッチは変えない', () => {
+    const entry = makeEntry()
+    entry.lines[1].counterpartyId = 8
+
+    const input = buildJournalEntryUpdateWithAssignedSettlementBatch(entry, 10, 5, 99)
+
+    expect(input.lines?.[1]).toMatchObject({ id: 11, accountId: 30, counterpartyId: 8, settlementBatchId: null })
+  })
+})
+
+describe('buildJournalEntryUpdateWithAssignedSettlementBatchLines(同じ仕訳の複数の行をまとめて割り当てる、計画Issue #342)', () => {
+  it('1件の仕訳の2つの行を、1回の更新で割り当てる(1つ目の割り当てが2つ目で巻き戻らない)', () => {
+    const entry = makeEntry()
+
+    const input = buildJournalEntryUpdateWithAssignedSettlementBatchLines(entry, 5, [
+      { lineId: 10 },
+      { lineId: 11, convertToAccountId: 99 },
+    ])
+
+    expect(input.lines?.map((l) => [l.id, l.accountId, l.settlementBatchId])).toEqual([
+      [10, 20, 5],
+      [11, 99, 5],
+    ])
+  })
+
+  it('指定しなかった行は、そのまま保つ', () => {
+    const entry = makeEntry()
+
+    const input = buildJournalEntryUpdateWithAssignedSettlementBatchLines(entry, 5, [{ lineId: 11 }])
 
     expect(input.lines?.map((l) => [l.id, l.settlementBatchId])).toEqual([
       [10, null],
