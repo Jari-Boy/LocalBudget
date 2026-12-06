@@ -40,14 +40,13 @@ export interface SettlementLineSearch {
 }
 
 /**
- * 科目を精算バッチの一時勘定へ変えられる科目か。口座(残高照合の対象)、システム管理科目、純資産科目は変えない
- * (口座の行を変えると実際の入出金の記録が崩れ、システム管理科目・純資産は仕訳の意味が変わるため)。費用・収益・
- * 未分類の科目と、口座でない通常の資産・負債(カード未払金など)は変えられる。
+ * 科目を精算バッチの一時勘定へ変えられる科目か。費用・収益の科目(取込で相手科目が未分類の行を含む)だけを対象にする。
+ * 資産・負債・純資産の行は、口座(現金・預金)やカードの未払金などの実際の入出金・残高の記録で、変えると
+ * 残高が崩れるため対象にしない。システム管理科目(雑収入・残高調整など)も変えない。
  */
 function isConvertibleAccount(account: Account | undefined): boolean {
-  if (account === undefined) return false
-  if (account.isSystemManaged || account.isReconcilable === true) return false
-  return account.category !== 'equity'
+  if (account === undefined || account.isSystemManaged) return false
+  return account.category === 'expense' || account.category === 'revenue'
 }
 
 /**

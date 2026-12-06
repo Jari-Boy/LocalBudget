@@ -1,8 +1,8 @@
 /**
  * listSettlementLineEntries(精算タブの候補を、仕訳の明細行単位で分類して返す純粋関数。計画Issue #342)のユニットテスト。
  * 候補の行は3種類: 対象(選んだ残高の科目・貸借・世帯メンバーに合い、未割当の行。そのまま選べる)、
- * 変更して選べる(同じ貸借・世帯メンバーで、科目を変えればバッチに紐づけられる費用・収益・未分類などの行)、
- * 参考(選べない行)。口座科目・システム管理科目・割勘仕訳・自動調整仕訳の行、ほかのバッチが付いた行は変更の対象にしない。
+ * 変更して選べる(同じ貸借・世帯メンバーで、科目を変えればバッチに紐づけられる費用・収益の行。取込で未分類の行を含む)、
+ * 参考(選べない行)。資産・負債・純資産の行、システム管理科目・割勘仕訳・自動調整仕訳の行、ほかのバッチが付いた行は変更の対象にしない。
  * 検索条件(JournalEntryFilter)は仕訳全体で判定し、行の固定条件とは別に重ねる。DBアクセスなしの純粋関数。
  */
 import { describe, expect, it } from 'vitest'
@@ -95,20 +95,20 @@ describe('listSettlementLineEntries: 行の分類', () => {
     expect(kindsOf(result, 1)).toEqual({ 1: 'convertible', 2: 'reference' })
   })
 
-  it('負債・資産・純資産の通常の科目(カード未払金など)の行も、口座でなければ「変更して選べる」にする', () => {
+  it('負債・資産・純資産の科目(カード未払金・預金・元入金など)の行は、実際の残高の記録なので「変更して選べる」にしない', () => {
     const e = entry(1, '2026-12-03', [
       line({ id: 1, accountId: 33 }),
       line({ id: 2, accountId: 32 }),
-      line({ id: 3, accountId: 20, side: 'credit' }),
+      line({ id: 3, accountId: 20 }),
+      line({ id: 4, accountId: 30 }),
     ])
 
     const result = listSettlementLineEntries([e], ACCOUNTS, { accountId: PAYABLE_ID, side: 'debit', target: TARGET })
 
-    // 純資産(元入金)は変えない。カード未払金は口座ではない通常の負債なので変えられる
-    expect(kindsOf(result, 1)).toEqual({ 1: 'convertible', 2: 'reference', 3: 'reference' })
+    expect(kindsOf(result, 1)).toEqual({ 1: 'reference', 2: 'reference', 3: 'reference', 4: 'convertible' })
   })
 
-  it('口座科目(残高照合の対象)・システム管理科目の行は変更の対象にしない', () => {
+  it('システム管理科目(残高調整など)の行は変更の対象にしない', () => {
     const e = entry(1, '2026-12-03', [
       line({ id: 1 }),
       line({ id: 2, accountId: 20 }),
