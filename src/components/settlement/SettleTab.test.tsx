@@ -254,6 +254,18 @@ describe('SettleTab: 精算バッチの一覧', () => {
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
   })
 
+  it('精算の候補の摘要を押すと、どんな仕訳か分かるよう、仕訳の詳細をダイアログで開く。候補のチェックは変わらない', () => {
+    setup()
+
+    fireEvent.click(within(selected()).getByRole('button', { name: '妻から振込' }))
+
+    const dialog = screen.getByRole('dialog', { name: '仕訳の詳細' })
+    expect(dialog).toHaveTextContent('妻から振込')
+    expect(screen.getByRole('checkbox', { name: '妻から振込を選択' })).not.toBeChecked()
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+  })
+
   /** 10月分を、立替金の方向だけ6000が残る状態にしておき、立替金を精算し切ると全体が0になる */
   function dataSettledByTransfer() {
     const data = makeData()

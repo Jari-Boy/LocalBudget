@@ -654,7 +654,19 @@ export function SettleTab({ data, derived, repositories, today, onChanged }: Set
                             />
                           </td>
                           <td className="split-settle__nowrap">{c.entry.entryDate}</td>
-                          <td>{memo}</td>
+                          <td>
+                            {/* どんな仕訳か確かめられるよう、摘要から詳細をダイアログで開く。行の選択(チェック)は変えない */}
+                            <button
+                              type="button"
+                              className="split-settle__link"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setDetailEntryId(c.entry.id)
+                              }}
+                            >
+                              {memo === '' ? '(摘要なし)' : memo}
+                            </button>
+                          </td>
                           <td>{data.accounts.find((a) => a.id === counter?.accountId)?.name ?? ''}</td>
                           <td className="split-settle__num">{formatCurrency(c.amount, 'JPY')}</td>
                         </tr>
