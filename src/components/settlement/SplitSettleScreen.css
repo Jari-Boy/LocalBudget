@@ -670,6 +670,25 @@
   }
 }
 
+/* 仕訳の詳細の表。セルの途中では折り返さず、幅が足りなければ表を横スクロールにする。
+ * 1行表示なので、借方と貸方の別々の表でも、同じ位置の行の高さがそろい、横に並ぶ */
+.split-settle__table--detail {
+  width: max-content;
+  min-width: 100%;
+}
+
+.split-settle__table--detail th,
+.split-settle__table--detail td {
+  white-space: nowrap;
+  height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.split-settle__table--detail th {
+  height: 36px;
+}
+
 .split-settle__side-pane {
   min-width: 0;
 }

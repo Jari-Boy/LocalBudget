@@ -67,6 +67,16 @@ describe('EntryDetailDialog', () => {
     expect(within(credit).getByText('貸方の行はありません')).toBeInTheDocument()
   })
 
+  it('行の列は、科目・精算バッチ・取引先・世帯メンバー・金額の順に並べる', () => {
+    renderDialog()
+
+    const debit = screen.getByRole('region', { name: '借方' })
+    const headers = within(within(debit).getAllByRole('row')[0]).getAllByRole('columnheader')
+    expect(headers.map((h) => h.textContent)).toEqual(['科目', '精算バッチ', '取引先', '世帯メンバー', '金額'])
+    const cells = within(within(debit).getAllByRole('row')[2]).getAllByRole('cell')
+    expect(cells.map((c) => c.textContent)).toEqual(['立替金', 'ランチの割勘', '友人A', '', formatCurrency(600, 'JPY')])
+  })
+
   it('貸方の行は貸方の欄に出る', () => {
     render(
       <EntryDetailDialog
