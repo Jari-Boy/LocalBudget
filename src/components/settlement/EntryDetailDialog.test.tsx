@@ -38,7 +38,7 @@ function renderDialog(onClose = vi.fn()) {
     <EntryDetailDialog
       entry={entry}
       accounts={accounts}
-      members={[{ id: 2, name: '妻' }]}
+      members={[{ id: 1, name: '夫' }, { id: 2, name: '妻' }]}
       counterparties={[{ id: 9, name: '友人A' }]}
       batches={[{ id: 7, name: 'ランチの割勘' }]}
       onClose={onClose}
@@ -75,6 +75,29 @@ describe('EntryDetailDialog', () => {
     expect(headers.map((h) => h.textContent)).toEqual(['科目', '精算バッチ', '取引先', '世帯メンバー', '金額'])
     const cells = within(within(debit).getAllByRole('row')[2]).getAllByRole('cell')
     expect(cells.map((c) => c.textContent)).toEqual(['立替金', 'ランチの割勘', '友人A', '', formatCurrency(600, 'JPY')])
+  })
+
+  it('起票者(仕訳の世帯メンバー)とコメントを出す。コメントが空のときも欄は出し、「(なし)」と表示する', () => {
+    renderDialog()
+    const dialog = screen.getByRole('dialog', { name: '仕訳の詳細' })
+    expect(dialog).toHaveTextContent('起票者')
+    expect(dialog).toHaveTextContent('夫')
+    expect(dialog).toHaveTextContent('会社の同僚と')
+    cleanup()
+
+    render(
+      <EntryDetailDialog
+        entry={{ ...entry, comment: null } as unknown as JournalEntry}
+        accounts={accounts}
+        members={[{ id: 1, name: '夫' }]}
+        counterparties={[]}
+        batches={[]}
+        onClose={vi.fn()}
+      />,
+    )
+    const terms = screen.getAllByRole('term').map((t) => t.textContent)
+    expect(terms).toEqual(['日付', '摘要', '起票者', 'コメント'])
+    expect(screen.getByRole('dialog', { name: '仕訳の詳細' })).toHaveTextContent('(なし)')
   })
 
   it('貸方の行は貸方の欄に出る', () => {

@@ -689,6 +689,13 @@
   height: 36px;
 }
 
+/* 借方と貸方で横スクロールを共有する(別々にスクロールさせない)。それぞれの表は中身の幅で、横に並べる */
+.split-settle__sides--detail {
+  grid-template-columns: max-content max-content;
+  width: max-content;
+  min-width: 100%;
+}
+
 .split-settle__side-pane {
   min-width: 0;
 }
