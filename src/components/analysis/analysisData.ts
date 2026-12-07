@@ -7,6 +7,8 @@ import type { HouseholdMember } from '../../domain/household-member/HouseholdMem
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import type { Project } from '../../domain/project/Project'
 import type { ProjectGroup } from '../../domain/project-group/ProjectGroup'
+import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import type { MaybeAsync } from '../master/maybeAsync'
 
 /**
@@ -22,6 +24,8 @@ export interface AnalysisRepositories {
   projectGroupRepository: MaybeAsync<{ findAll(): ProjectGroup[] }>
   counterpartyRepository: MaybeAsync<{ findAll(): Counterparty[] }>
   counterpartyGroupRepository: MaybeAsync<{ findAll(): CounterpartyGroup[] }>
+  settlementBatchRepository: MaybeAsync<{ findAll(): SettlementBatch[] }>
+  settlementBatchGroupRepository: MaybeAsync<{ findAll(): SettlementBatchGroup[] }>
   budgetRepository: MaybeAsync<{
     findAll(): Budget[]
     create(input: CreateBudgetInput): Budget
@@ -39,21 +43,48 @@ export interface AnalysisData {
   projectGroups: ProjectGroup[]
   counterparties: Counterparty[]
   counterpartyGroups: CounterpartyGroup[]
+  settlementBatches: SettlementBatch[]
+  settlementBatchGroups: SettlementBatchGroup[]
   budgets: Budget[]
 }
 
 export async function loadAnalysisData(repositories: AnalysisRepositories): Promise<AnalysisData> {
-  const [accounts, accountGroups, entries, members, projects, projectGroups, counterparties, counterpartyGroups, budgets] =
-    await Promise.all([
-      repositories.accountRepository.findAll(),
-      repositories.accountGroupRepository.findAll(),
-      repositories.journalEntryRepository.findAll(),
-      repositories.householdMemberRepository.findAll(),
-      repositories.projectRepository.findAll(),
-      repositories.projectGroupRepository.findAll(),
-      repositories.counterpartyRepository.findAll(),
-      repositories.counterpartyGroupRepository.findAll(),
-      repositories.budgetRepository.findAll(),
-    ])
-  return { accounts, accountGroups, entries, members, projects, projectGroups, counterparties, counterpartyGroups, budgets }
+  const [
+    accounts,
+    accountGroups,
+    entries,
+    members,
+    projects,
+    projectGroups,
+    counterparties,
+    counterpartyGroups,
+    settlementBatches,
+    settlementBatchGroups,
+    budgets,
+  ] = await Promise.all([
+    repositories.accountRepository.findAll(),
+    repositories.accountGroupRepository.findAll(),
+    repositories.journalEntryRepository.findAll(),
+    repositories.householdMemberRepository.findAll(),
+    repositories.projectRepository.findAll(),
+    repositories.projectGroupRepository.findAll(),
+    repositories.counterpartyRepository.findAll(),
+    repositories.counterpartyGroupRepository.findAll(),
+    repositories.settlementBatchRepository.findAll(),
+    repositories.settlementBatchGroupRepository.findAll(),
+    repositories.budgetRepository.findAll(),
+  ])
+  return {
+    accounts,
+    accountGroups,
+    entries,
+    members,
+    projects,
+    projectGroups,
+    counterparties,
+    counterpartyGroups,
+    settlementBatches,
+    settlementBatchGroups,
+    budgets,
+  }
 }

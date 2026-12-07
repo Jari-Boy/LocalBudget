@@ -17,13 +17,123 @@
 /* ---- 条件バー ---- */
 .analysis__conditions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: flex-end;
+  flex-direction: column;
+  gap: 12px;
   padding: 10px 12px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+}
+
+/* 1行目は期間に関するもの、2行目は絞り込み(計画Issue #339) */
+.analysis__conditions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-end;
+}
+
+/* 「◀ 月 ▶」と「開始〜終了」は同じ幅の枠で入れ替え、他のボタンの位置を動かさない */
+.analysis__period-slot {
+  flex: 0 0 372px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.analysis__period-slot > * {
+  width: 100%;
+}
+
+.analysis__presets--nowrap {
+  flex-wrap: nowrap;
+}
+
+.analysis__range {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.analysis__range .analysis__control {
+  width: 116px;
+  padding: 0 4px;
+}
+
+.analysis__range .analysis__check {
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.analysis__picker {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.analysis__picker-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.analysis__picker-button::after {
+  content: '▾';
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.analysis__picker-button:hover {
+  background: var(--color-hover);
+}
+
+.analysis__picker-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 260px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popup);
+}
+
+.analysis__picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.analysis__picker-option:hover {
+  background: var(--color-hover);
+}
+
+.analysis__picker-option[aria-selected='true'] {
+  font-weight: 600;
+  background: var(--color-accent-soft);
+}
+
+.analysis__picker-option[aria-selected='true']::after {
+  content: '✓';
+  color: var(--color-accent);
+}
+
+.analysis__preset:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-hover);
+  cursor: default;
 }
 
 .analysis__presets,

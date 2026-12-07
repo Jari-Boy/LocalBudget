@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  comparisonModesFor,
   resolveComparisonPeriod,
-  resolvePresetPeriod,
+  resolveUnitPeriod,
+  shiftUnitAnchor,
+  type AnalysisAnchor,
+  type AnalysisComparisonBasis,
   type AnalysisComparisonMode,
-  type AnalysisPresetKey,
+  type AnalysisPeriodUnit,
 } from '../../domain/analysis/analysisPeriod'
 import type { Period } from '../../domain/financial-statement/Period'
 import { getFirstDayOfMonth } from '../../domain/financial-statement/getFirstDayOfMonth'
 import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOfMonth'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
+import { buildBatchCategories } from '../master/buildBatchCategories'
 import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
 import { buildCounterpartyTree, buildProjectTree } from '../master/masterTreeNodes'
 import { AnalysisConditionBar, type AnalysisPeriodInput } from './AnalysisConditionBar'
@@ -26,17 +31,16 @@ export type AnalysisTab = 'statements' | 'charts' | 'budget'
 
 export interface AnalysisScreenProps {
   repositories: AnalysisRepositories
-  /** テスト用に「今日」を注入できるようにする(期間プリセットの基準)。省略時は実際の今日の日付 */
+  /** テスト用に「今日」を注入できるようにする(最初に開く月の基準)。省略時は実際の今日の日付 */
   today?: string
   /** 仕訳一覧へ移動する。期間と選んだ条件を引き継いだ検索条件を渡す */
   onOpenJournal: (filter: JournalEntryFilter) => void
 }
 
 /** 絞り込みなし(予算タブから仕訳一覧へ移るとき、予算に適用していない条件を引き継がない) */
-const NO_CONDITIONS: AnalysisConditionValues = { member: '', project: '', counterparty: '' }
+const NO_CONDITIONS: AnalysisConditionValues = { member: '', project: '', counterparty: '', batch: '' }
 
 const TABS: AnalysisTab[] = ['statements', 'charts', 'budget']
-const DEFAULT_PRESET: AnalysisPresetKey = 'thisMonth'
 /** 月の選択肢の下限: 最も古い仕訳の月、なければこの月数だけ前まで */
 const MONTH_OPTIONS_BACK = 23
 
@@ -52,11 +56,20 @@ function monthFromIndex(index: number): string {
   return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`
 }
 
-function periodInputFor(preset: AnalysisPresetKey, today: string): AnalysisPeriodInput {
-  const period = resolvePresetPeriod(preset, today)
+/** 今日が属する年月 */
+function anchorOf(date: string): AnalysisAnchor {
+  return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) }
+}
+
+/** 最初の期間は、今日が属する月(月単位)。「期間を指定」の入力も、その月で埋めておく。 */
+function initialPeriodInput(today: string): AnalysisPeriodInput {
+  const anchor = anchorOf(today)
+  const period = resolveUnitPeriod('month', anchor)
   return {
+    unit: 'month',
+    anchor,
+    custom: false,
     mode: 'month',
-    preset,
     fromMonth: toMonth(period.from),
     toMonth: toMonth(period.to),
     fromDate: period.from,
@@ -64,8 +77,9 @@ function periodInputFor(preset: AnalysisPresetKey, today: string): AnalysisPerio
   }
 }
 
-/** 入力から期間(開始日・終了日)を決める。月で指定したときは月初〜月末。 */
+/** 入力から期間(開始日・終了日)を決める。単位(月・年)のときはその月・年、「期間を指定」したときは始点〜終点(月で指定したときは月初〜月末)。 */
 function resolvePeriod(input: AnalysisPeriodInput): Period {
+  if (!input.custom) return resolveUnitPeriod(input.unit, input.anchor)
   if (input.mode === 'date') return { from: input.fromDate, to: input.toDate }
   return {
     from: getFirstDayOfMonth(Number(input.fromMonth.slice(0, 4)), Number(input.fromMonth.slice(5, 7))),
@@ -73,11 +87,25 @@ function resolvePeriod(input: AnalysisPeriodInput): Period {
   }
 }
 
-/** 見出し用の期間の表記。同じ月は「2026年7月」、複数月は「2026年5月〜2026年7月」、日付指定は日付のまま。 */
-function labelPeriod(period: Period, mode: 'month' | 'date'): string {
-  if (mode === 'date') return period.from === period.to ? period.from : `${period.from}〜${period.to}`
+/** 期間の見出しの書き方: 日付のまま・月(「2026年7月」)・年(「2026年」) */
+type PeriodLabelStyle = 'date' | 'month' | 'year'
+
+/** 見出し用の期間の表記。同じ月は「2026年7月」、複数月は「2026年5月〜2026年7月」、日付は日付のまま、年は「2026年」。 */
+function labelPeriod(period: Period, style: PeriodLabelStyle): string {
+  if (style === 'date') return period.from === period.to ? period.from : `${period.from}〜${period.to}`
+  if (style === 'year') return `${period.from.slice(0, 4)}年`
   const month = (d: string) => `${d.slice(0, 4)}年${Number(d.slice(5, 7))}月`
   return toMonth(period.from) === toMonth(period.to) ? month(period.from) : `${month(period.from)}〜${month(period.to)}`
+}
+
+function labelStyleOf(input: AnalysisPeriodInput): PeriodLabelStyle {
+  if (input.custom) return input.mode === 'date' ? 'date' : 'month'
+  return input.unit === 'year' ? 'year' : 'month'
+}
+
+/** 比較期間の見出しの書き方。月・年の比較は期間と同じ書き方、期間を指定したときの比較は従来どおり日付 */
+function comparisonLabelStyleOf(basis: AnalysisComparisonBasis): PeriodLabelStyle {
+  return basis === 'custom' ? 'date' : basis
 }
 
 const memberCategories = (members: readonly { id: number; name: string; isActive: boolean }[]): TreeSelectCategory[] => [
@@ -90,7 +118,7 @@ const memberCategories = (members: readonly { id: number; name: string; isActive
 
 /**
  * 分析画面(計画Issue #155)。サイドナビの「分析」に置き、財務諸表・グラフ分析・予算の3つのタブを
- * 持つ。条件(期間のプリセットと開始・終了、比較、世帯メンバー・プロジェクト・取引先)は上に置き、
+ * 持つ。条件(期間の単位と前後移動・期間の指定、比較、世帯メンバー・プロジェクト・取引先・精算バッチ)は上に置き、
  * 全タブで共通にする。BSの基準は期間の終了日。仕訳一覧へ移動するときは、期間と選んだ条件を
  * 引き継ぐ。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
  */
@@ -100,9 +128,9 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
 
   const [data, setData] = useState<AnalysisData | null>(null)
   const [tab, setTab] = useState<AnalysisTab>('statements')
-  const [periodInput, setPeriodInput] = useState<AnalysisPeriodInput>(() => periodInputFor(DEFAULT_PRESET, todayDate))
+  const [periodInput, setPeriodInput] = useState<AnalysisPeriodInput>(() => initialPeriodInput(todayDate))
   const [comparison, setComparison] = useState<AnalysisComparisonMode>('none')
-  const [values, setValues] = useState<AnalysisConditionValues>({ member: '', project: '', counterparty: '' })
+  const [values, setValues] = useState<AnalysisConditionValues>(NO_CONDITIONS)
 
   useEffect(() => {
     let cancelled = false
@@ -118,7 +146,13 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
   const reload = async () => setData(await loadAnalysisData(repositories))
 
   const period = useMemo(() => resolvePeriod(periodInput), [periodInput])
-  const comparisonPeriod = useMemo(() => resolveComparisonPeriod(period, comparison), [period, comparison])
+  const comparisonBasis: AnalysisComparisonBasis = periodInput.custom ? 'custom' : periodInput.unit
+  // 単位を変えたとき、選べない比較(年単位の「前年同期」など)は「なし」に戻す
+  const effectiveComparison = comparisonModesFor(comparisonBasis).includes(comparison) ? comparison : 'none'
+  const comparisonPeriod = useMemo(
+    () => resolveComparisonPeriod(period, effectiveComparison, comparisonBasis),
+    [period, effectiveComparison, comparisonBasis],
+  )
 
   const monthOptions = useMemo(() => {
     const current = monthIndex(toMonth(todayDate))
@@ -127,11 +161,12 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
       null,
     )
     const start = Math.min(earliestEntry ? monthIndex(toMonth(earliestEntry)) : current, current - MONTH_OPTIONS_BACK)
-    const selected = [periodInput.fromMonth, periodInput.toMonth].map(monthIndex)
+    const anchorMonth = `${periodInput.anchor.year}-${String(periodInput.anchor.month).padStart(2, '0')}`
+    const selected = [periodInput.fromMonth, periodInput.toMonth, anchorMonth].map(monthIndex)
     const first = Math.min(start, ...selected)
     const last = Math.max(current, ...selected)
     return Array.from({ length: last - first + 1 }, (_, i) => monthFromIndex(first + i))
-  }, [data, todayDate, periodInput.fromMonth, periodInput.toMonth])
+  }, [data, todayDate, periodInput.fromMonth, periodInput.toMonth, periodInput.anchor])
 
   const statementFilter = useMemo(
     () =>
@@ -142,6 +177,8 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
             projectGroups: data.projectGroups,
             counterparties: data.counterparties,
             counterpartyGroups: data.counterpartyGroups,
+            settlementBatches: data.settlementBatches,
+            settlementBatchGroups: data.settlementBatchGroups,
           }),
     [data, values],
   )
@@ -164,12 +201,35 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
         }),
         inactive(data.counterparties),
       ),
+      // クローズ済みのバッチも、過去の集計を絞り込めるように出す(クローズ済みには「Close」の印が付く)
+      batch: buildBatchCategories({ batches: data.settlementBatches, groups: data.settlementBatchGroups, closedBadge: true }),
     }
   }, [data])
 
   if (data === null || categories === null) return <p role="status">{t('loading')}</p>
 
   const changePeriod = (next: Partial<AnalysisPeriodInput>) => setPeriodInput((prev) => ({ ...prev, ...next }))
+
+  const changeUnit = (unit: AnalysisPeriodUnit) => changePeriod({ unit })
+
+  const shift = (delta: number) =>
+    setPeriodInput((prev) => ({ ...prev, anchor: shiftUnitAnchor(prev.unit, prev.anchor, delta) }))
+
+  /** 「期間を指定」の開閉。開くときは、いま見ている期間を始点・終点に入れておく。閉じると単位・基準の期間に戻る。 */
+  const toggleCustom = () =>
+    setPeriodInput((prev) => {
+      if (prev.custom) return { ...prev, custom: false }
+      const current = resolvePeriod(prev)
+      return {
+        ...prev,
+        custom: true,
+        mode: 'month',
+        fromMonth: toMonth(current.from),
+        toMonth: toMonth(current.to),
+        fromDate: current.from,
+        toDate: current.to,
+      }
+    })
 
   const changeMode = (mode: 'month' | 'date') =>
     setPeriodInput((prev) => {
@@ -181,12 +241,21 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
       return { ...prev, mode, fromMonth: toMonth(prev.fromDate), toMonth: toMonth(prev.toDate) }
     })
 
-  /** 内訳の行から仕訳一覧へ。その日・その科目と、選んだ世帯メンバー・プロジェクト・取引先を引き継ぐ */
-  const openLine = (line: AnalysisLine) =>
-    onOpenJournal(toJournalFilter({ from: line.date, to: line.date }, values, { accountIds: [line.accountId] }))
+  const masters = {
+    projects: data.projects,
+    projectGroups: data.projectGroups,
+    counterparties: data.counterparties,
+    counterpartyGroups: data.counterpartyGroups,
+    settlementBatches: data.settlementBatches,
+    settlementBatchGroups: data.settlementBatchGroups,
+  }
 
-  const periodLabel = labelPeriod(period, periodInput.mode)
-  const comparisonLabel = comparisonPeriod ? labelPeriod(comparisonPeriod, 'date') : ''
+  /** 内訳の行から仕訳一覧へ。その日・その科目と、選んだ世帯メンバー・プロジェクト・取引先・精算バッチを引き継ぐ */
+  const openLine = (line: AnalysisLine) =>
+    onOpenJournal(toJournalFilter({ from: line.date, to: line.date }, values, { accountIds: [line.accountId], masters }))
+
+  const periodLabel = labelPeriod(period, labelStyleOf(periodInput))
+  const comparisonLabel = comparisonPeriod ? labelPeriod(comparisonPeriod, comparisonLabelStyleOf(comparisonBasis)) : ''
 
   return (
     <div className="analysis">
@@ -194,17 +263,24 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
 
       <AnalysisConditionBar
         period={periodInput}
+        onUnitChange={changeUnit}
+        onShift={shift}
+        onAnchorPick={(anchor) => changePeriod({ anchor })}
+        onToday={() => changePeriod({ anchor: anchorOf(todayDate) })}
+        todayAnchor={anchorOf(todayDate)}
+        onCustomToggle={toggleCustom}
         onPeriodChange={changePeriod}
-        onPresetPick={(key) => setPeriodInput(periodInputFor(key, todayDate))}
         onModeChange={changeMode}
         monthOptions={monthOptions}
-        comparison={comparison}
+        comparison={effectiveComparison}
+        comparisonBasis={comparisonBasis}
         onComparisonChange={setComparison}
         values={values}
         onValuesChange={setValues}
         memberCategories={categories.member}
         projectCategories={categories.project}
         counterpartyCategories={categories.counterparty}
+        batchCategories={categories.batch}
       />
 
       <div role="tablist" aria-label={t('tabsLabel')} className="analysis__tabs">
@@ -230,7 +306,7 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
           filter={statementFilter}
           periodLabel={periodLabel}
           comparisonLabel={comparisonLabel}
-          onOpenAccount={(accountId) => onOpenJournal(toJournalFilter(period, values, { accountIds: [accountId] }))}
+          onOpenAccount={(accountId) => onOpenJournal(toJournalFilter(period, values, { accountIds: [accountId], masters }))}
         />
       )}
 
@@ -239,7 +315,8 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
           data={data}
           period={period}
           comparisonPeriod={comparisonPeriod}
-          comparisonMode={comparison}
+          comparisonMode={effectiveComparison}
+          comparisonBasis={comparisonBasis}
           filter={statementFilter}
           periodLabel={periodLabel}
           onOpenLine={openLine}

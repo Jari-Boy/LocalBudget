@@ -27,6 +27,8 @@ import { SqlJsHouseholdMemberRepository } from '../../infrastructure/db/SqlJsHou
 import { SqlJsJournalEntryRepository } from '../../infrastructure/db/SqlJsJournalEntryRepository'
 import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjectGroupRepository'
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
+import { SqlJsSettlementBatchGroupRepository } from '../../infrastructure/db/SqlJsSettlementBatchGroupRepository'
+import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
 import { AnalysisScreen } from './AnalysisScreen'
 import type { AnalysisRepositories } from './analysisData'
 
@@ -53,6 +55,8 @@ beforeEach(async () => {
     projectGroupRepository: new SqlJsProjectGroupRepository(db),
     counterpartyRepository: new SqlJsCounterpartyRepository(db),
     counterpartyGroupRepository: new SqlJsCounterpartyGroupRepository(db),
+    settlementBatchRepository: new SqlJsSettlementBatchRepository(db),
+    settlementBatchGroupRepository: new SqlJsSettlementBatchGroupRepository(db),
     budgetRepository,
   }
   const memberId = householdMemberRepository.create({ name: '自分' }).id

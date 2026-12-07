@@ -3,7 +3,7 @@
  * 分析画面の「グラフ分析」タブ(ChartsTab、計画Issue #155)のコンポーネントテスト。
  * 承認済みモックアップの構成(要約の一文、主要な数字、月次の収益と費用、純資産の推移、費用の内訳、
  * グループ別の費用の推移、月次の数値の表)に沿って次を検証する。
- * - 主要な数字(収益・費用・収支・貯蓄率・期末の純資産)と、比較があるときの前期比・前年同期比
+ * - 主要な数字(収益・費用・収支・貯蓄率・期末の純資産)と、比較があるときの前月比・前年同月比(期間を指定したときは前期比・前年同期比)
  * - 期間が12か月未満でも、推移のグラフは直近12か月を出す
  * - グラフにカーソルを合わせると、対象の仕訳行を金額順に上位5行出し、クリックで全行を固定表示する。
  *   固定表示の行の合計は、グラフの金額と一致する
@@ -27,6 +27,8 @@ import { SqlJsHouseholdMemberRepository } from '../../infrastructure/db/SqlJsHou
 import { SqlJsJournalEntryRepository } from '../../infrastructure/db/SqlJsJournalEntryRepository'
 import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjectGroupRepository'
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
+import { SqlJsSettlementBatchGroupRepository } from '../../infrastructure/db/SqlJsSettlementBatchGroupRepository'
+import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
 import { AnalysisScreen } from './AnalysisScreen'
 import type { AnalysisRepositories } from './analysisData'
 
@@ -49,6 +51,8 @@ beforeEach(async () => {
     projectGroupRepository: new SqlJsProjectGroupRepository(db),
     counterpartyRepository: new SqlJsCounterpartyRepository(db),
     counterpartyGroupRepository: new SqlJsCounterpartyGroupRepository(db),
+    settlementBatchRepository: new SqlJsSettlementBatchRepository(db),
+    settlementBatchGroupRepository: new SqlJsSettlementBatchGroupRepository(db),
     budgetRepository: new SqlJsBudgetRepository(db),
   }
   const memberId = householdMemberRepository.create({ name: '自分' }).id
@@ -110,10 +114,10 @@ describe('ChartsTab(主要な数字と要約)', () => {
     ).toBeInTheDocument()
   })
 
-  it('比較「前期」を選ぶと、主要な数字に前期比を出す', async () => {
+  it('比較「前月」を選ぶと、主要な数字に前月比を出す', async () => {
     await openCharts()
     fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
-    expect(within(kpi('収益')).getByText('前期比 +￥250,000')).toBeInTheDocument()
+    expect(within(kpi('収益')).getByText('前月比 +￥250,000')).toBeInTheDocument()
   })
 })
 

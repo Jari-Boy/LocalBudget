@@ -7,25 +7,32 @@
   "periodRangeSeparator": "〜",
   "byDate": "日付で指定",
   "yearMonthOption": "{{year}}年{{month}}月",
-  "preset": {
-    "thisMonth": "今月",
-    "last3Months": "直近3か月",
-    "thisYear": "今年",
-    "last12Months": "直近12か月",
-    "lastYear": "昨年"
-  },
   "comparison": {
     "label": "比較",
     "none": "なし",
-    "previousPeriod": "前期",
-    "previousYear": "前年同期"
+    "month": {
+      "none": "なし",
+      "previousPeriod": "前月",
+      "previousYear": "前年同月"
+    },
+    "year": {
+      "none": "なし",
+      "previousPeriod": "前年"
+    },
+    "custom": {
+      "none": "なし",
+      "previousPeriod": "前期",
+      "previousYear": "前年同期"
+    }
   },
   "filter": {
     "member": "世帯メンバー",
     "memberAll": "世帯全体",
     "project": "プロジェクト",
     "counterparty": "取引先",
-    "any": "指定なし"
+    "any": "指定なし",
+    "batch": "精算バッチ",
+    "batchNone": "なし(未割当)"
   },
   "tabsLabel": "分析の種類",
   "tab": {
@@ -67,6 +74,9 @@
       "savingsRateNote": "収支 ÷ 収益"
     },
     "compare": {
+      "previousMonth": "前月比",
+      "previousYearMonth": "前年同月比",
+      "previousYearOnly": "前年比",
       "previousPeriod": "前期比",
       "previousYear": "前年同期比",
       "none": "比較データなし"
@@ -148,5 +158,20 @@
       "actualOfBudgeted": "実績(予算のある科目)"
     },
     "invalidInput": "予算は0以上の整数で入力してください"
+  },
+  "yearOption": "{{year}}年",
+  "unit": {
+    "label": "単位",
+    "month": "月",
+    "year": "年"
+  },
+  "period": {
+    "label": "期間",
+    "prev": "前へ",
+    "next": "次へ",
+    "pick": "期間を選ぶ",
+    "thisMonth": "今月",
+    "thisYear": "今年",
+    "custom": "期間を指定"
   }
 }
