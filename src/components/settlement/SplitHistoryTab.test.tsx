@@ -238,6 +238,24 @@ describe('SplitHistoryTab: 表示', () => {
   })
 })
 
+describe('SplitHistoryTab: 行全体のクリック', () => {
+  it('行の摘要以外(参加者の欄など)を押しても詳細ダイアログが開く', () => {
+    setup(historyData(false))
+
+    fireEvent.click(screen.getByText('夫、妻'))
+
+    expect(screen.getByRole('dialog', { name: '仕訳の詳細' })).toHaveTextContent('ランチの割勘')
+  })
+
+  it('取り消しのボタンを押しても、詳細ダイアログは開かない', () => {
+    setup(historyData(false))
+
+    fireEvent.click(screen.getByRole('button', { name: 'この割勘を取り消す' }))
+
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+  })
+})
+
 describe('SplitHistoryTab: 割勘の取り消しと精算バッチ', () => {
   const cancel = () => {
     fireEvent.click(screen.getByRole('button', { name: 'この割勘を取り消す' }))

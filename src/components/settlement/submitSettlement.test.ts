@@ -59,6 +59,55 @@ const base = {
 }
 
 describe('tagCandidatesToBatch', () => {
+  it('科目を変えて選んだ行(convert)は、科目を精算バッチの一時勘定に変え、取引先を外して、バッチのタグを付ける(計画Issue #342)', async () => {
+    const { repos, updated } = fakeRepos()
+    const picked = candidate(1, 11, 6000)
+    picked.entry.lines[0] = { ...picked.entry.lines[0], counterpartyId: 7 } as never
+
+    await tagCandidatesToBatch({
+      ...base,
+      direction: 'payable',
+      accountId: PAYABLE,
+      target: { kind: 'householdMember', householdMemberId: 2 },
+      candidates: [{ entry: picked.entry, lineId: 11, amount: 6000, convert: true }],
+      diff: 0,
+      createAdjustment: false,
+      repositories: repos,
+    })
+
+    const converted = updated[0].input.lines?.find((l) => l.id === 11)
+    expect(converted).toMatchObject({ accountId: PAYABLE, counterpartyId: null, settlementBatchId: 1 })
+    // 同じ仕訳のほかの行は変えない
+    expect(updated[0].input.lines?.find((l) => l.id === 12)).toMatchObject({ accountId: ADVANCE, settlementBatchId: null })
+  })
+
+  it('同じ仕訳の2つの行を選んだときは、仕訳を1回だけ更新し、2つ目の更新で1つ目が巻き戻らない(計画Issue #342)', async () => {
+    const { repos, updated } = fakeRepos()
+    const one = candidate(1, 11, 100)
+    const entry = one.entry
+
+    await tagCandidatesToBatch({
+      ...base,
+      direction: 'payable',
+      accountId: PAYABLE,
+      target: { kind: 'householdMember', householdMemberId: 2 },
+      candidates: [
+        { entry, lineId: 11, amount: 100, convert: true },
+        { entry, lineId: 12, amount: 100 },
+      ],
+      diff: 0,
+      createAdjustment: false,
+      repositories: repos,
+    })
+
+    expect(updated).toHaveLength(1)
+    expect(updated[0].input.lines?.map((l) => [l.id, l.settlementBatchId])).toEqual([
+      [11, 1],
+      [12, 1],
+    ])
+    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([100], [1])
+  })
+
   it('選んだ仕訳の対象行にバッチのタグを付け、既存のタグ付き仕訳と同じグループへ合流する', async () => {
     const { repos, updated } = fakeRepos()
 

@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
-import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
 import { countClosedWithBalance } from '../../domain/settlement-batch/settlementBatchStatus'
 import { summarizeSettlementBatches } from '../../domain/settlement-batch/summarizeSettlementBatches'
-import { countActiveConditions } from '../common/journal-filter/journalFilterModel'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { SettleTab } from './SettleTab'
 import { SplitHistoryTab } from './SplitHistoryTab'
@@ -23,6 +21,10 @@ export interface SplitSettleScreenProps {
   today?: string
   /** 割勘タブで最初から選んだ状態にする仕訳(仕訳画面の「この仕訳を割勘」から来たとき) */
   initialCheckedEntryIds?: readonly number[]
+  /** 精算タブで最初から作業画面で開くバッチのid(URLの`batch`から来たとき)。省略時はバッチ一覧(計画Issue #342) */
+  initialSettleBatchId?: number | null
+  /** 精算タブの作業画面で開くバッチが変わったとき(一覧へ戻ったときはnull)。URLに持つために使う */
+  onSettleBatchChange?: (id: number | null) => void
 }
 
 const TABS: { key: SplitSettleTab; label: string }[] = [
@@ -42,8 +44,20 @@ export function SplitSettleScreen({
   initialTab = 'split',
   today,
   initialCheckedEntryIds,
+  initialSettleBatchId = null,
+  onSettleBatchChange,
 }: SplitSettleScreenProps) {
   const [tab, setTab] = useState<SplitSettleTab>(initialTab)
+  /** 精算タブの作業画面で開いているバッチ(nullなら一覧)と、その「精算する仕訳を探す」の絞り込み条件・開閉(計画Issue #342) */
+  const [settleBatchId, setSettleBatchId] = useState<number | null>(initialSettleBatchId)
+  const [settleFilter, setSettleFilter] = useState<JournalEntryFilter>({})
+  const [settleFilterOpen, setSettleFilterOpen] = useState(false)
+  const selectSettleBatch = (id: number | null) => {
+    setSettleBatchId(id)
+    setSettleFilter({})
+    setSettleFilterOpen(false)
+    onSettleBatchChange?.(id)
+  }
   /** 割勘タブの絞り込み条件と開閉。タブの行のボタンで開閉するため、ここで持ち、タブを行き来しても保つ(初期は閉、計画Issue #266) */
   const [filter, setFilter] = useState<JournalEntryFilter>({})
   const [filterOpen, setFilterOpen] = useState(false)
@@ -110,14 +124,6 @@ export function SplitSettleScreen({
               </button>
             ))}
           </div>
-          {tab === 'split' && (
-            <FilterToggleButton
-              open={filterOpen}
-              activeCount={countActiveConditions(filter)}
-              onToggle={() => setFilterOpen((v) => !v)}
-              controlsId="split-settle-filter"
-            />
-          )}
         </div>
         {tab === 'split' ? (
           <SplitTab
@@ -131,6 +137,7 @@ export function SplitSettleScreen({
             filter={filter}
             onFilterChange={setFilter}
             filterOpen={filterOpen}
+            onFilterOpenChange={setFilterOpen}
           />
         ) : tab === 'history' ? (
           <SplitHistoryTab data={data} repositories={repositories} onChanged={reload} />
@@ -141,6 +148,12 @@ export function SplitSettleScreen({
             repositories={repositories}
             today={date}
             onChanged={reload}
+            selectedBatchId={settleBatchId}
+            onSelectBatch={selectSettleBatch}
+            filter={settleFilter}
+            onFilterChange={setSettleFilter}
+            filterOpen={settleFilterOpen}
+            onFilterOpenChange={setSettleFilterOpen}
           />
         )}
       </div>

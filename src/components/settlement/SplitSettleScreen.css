@@ -423,11 +423,6 @@
   text-align: left;
 }
 
-.split-settle__link:hover {
-  color: var(--color-accent);
-  text-decoration: underline;
-}
-
 .split-settle__flash {
   font-size: var(--font-size-base);
   color: var(--color-accent);
@@ -1188,4 +1183,171 @@
 
 .split-settle__group-row td.split-settle__num {
   color: var(--color-text-muted);
+}
+
+/* ---- 精算タブの作り直し(計画Issue #342、承認済みモックアップ) ---- */
+
+/* ボタンの文字は途中で折り返さない */
+.split-settle__btn--nowrap {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* 作業画面の固定バーの2段目: 左に精算バッチの選択欄と組、右に向きのカード */
+.split-settle__work-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  align-items: flex-start;
+  padding: 12px 14px 14px;
+}
+
+.split-settle__work-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.split-settle__batchrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.split-settle__batchrow > :first-child {
+  min-width: 220px;
+}
+
+/* 組(世帯メンバー × 相手)の読み取り表示。入力欄ではないので、角丸を抑えた小さな枠で出す */
+.split-settle__pair {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-field-subtle);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.split-settle__work-directions {
+  flex: 1 1 520px;
+}
+
+.split-settle__directions--work {
+  grid-template-columns: repeat(2, minmax(0, 280px));
+}
+
+.split-settle__directions--work .split-settle__direction {
+  min-height: 92px;
+  justify-content: space-between;
+}
+
+/* 行を選んだまま一覧へ戻る・別のバッチへ移るときの確認 */
+.split-settle__leave {
+  margin: 0 14px 12px;
+}
+
+/* 「精算する仕訳を探す」の見出し。白い枠・背景は付けず、画面の地の上にそのまま置く */
+.split-settle__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 2px;
+  /* 見出しと下の表の間を、画面の標準の間隔(16px)より少し狭める */
+  margin-bottom: -8px;
+}
+
+.split-settle__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 起票ボタンの高さを、隣の絞り込みボタン(34px)にそろえる */
+.split-settle__head-actions .split-settle__btn {
+  height: 34px;
+  min-height: 0;
+}
+
+.split-settle__list-head--bare {
+  padding: 0;
+}
+
+.split-settle__head .split-settle__filter-inline {
+  margin: 4px 0;
+}
+
+/* 候補の表の、行の種類の印 */
+.split-settle__chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.split-settle__chip--target {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.split-settle__chip--convertible,
+.split-settle__chip--warn {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+}
+
+.split-settle__chip--convert {
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-line);
+  font-weight: 700;
+}
+
+/* 一覧: 残っている残高(世帯メンバーごと)・行の操作ボタン */
+.split-settle__remain {
+  display: inline-block;
+  margin-right: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.split-settle__row-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.split-settle__filters--bare {
+  padding: 0;
+}
+
+.split-settle__note--foot {
+  padding-bottom: 10px;
+}
+
+.split-settle__dialog--medium {
+  width: 640px;
+}
+
+/* 割勘タブの「割勘する仕訳を探す」見出し。精算タブと同じく枠なしで、下の表との間を少し狭める */
+.split-settle__head-line {
+  padding: 0 2px;
+  margin-bottom: -8px;
+}
+
+/* 行全体を押すと詳細を開く表の行(割勘の履歴、バッチの仕訳のダイアログ) */
+.split-settle__row-click {
+  cursor: pointer;
+}
+
+.split-settle__row-click:hover {
+  background: var(--color-hover);
 }

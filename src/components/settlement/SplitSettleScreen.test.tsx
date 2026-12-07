@@ -72,7 +72,13 @@ function makeRepositories() {
   return repositories
 }
 
-function renderScreen(props: { initialTab?: 'split' | 'settle' | 'history' } = {}) {
+function renderScreen(
+  props: {
+    initialTab?: 'split' | 'settle' | 'history'
+    initialSettleBatchId?: number | null
+    onSettleBatchChange?: (id: number | null) => void
+  } = {},
+) {
   const repositories = makeRepositories()
   render(
     <SplitSettleScreen
@@ -97,12 +103,13 @@ describe('SplitSettleScreen: 絞り込み欄の開閉(計画Issue #266)', () => 
     expect(screen.queryByRole('search', { name: '仕訳の絞り込み' })).not.toBeInTheDocument()
   })
 
-  it('開閉ボタンはタブ(tablist)と同じ行にあり、tablist の子ではない', async () => {
+  it('開閉ボタンは「割勘する仕訳を探す」の見出しの行にあり、タブ(tablist)の中にはない', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '割勘・精算' })
     const tabs = screen.getByRole('tablist', { name: '割勘・精算・履歴' })
     const toggle = screen.getByRole('button', { name: '絞り込みを開く' })
-    expect(tabs.parentElement).toContainElement(toggle)
+    const heading = screen.getByRole('heading', { name: /割勘する仕訳を探す/ })
+    expect(heading.parentElement).toContainElement(toggle)
     expect(tabs).not.toContainElement(toggle)
   })
 
@@ -121,10 +128,63 @@ describe('SplitSettleScreen: 絞り込み欄の開閉(計画Issue #266)', () => 
     expect(screen.getByRole('searchbox', { name: '摘要で検索' })).toHaveValue('ランチ')
   })
 
-  it('精算タブには、割勘用の絞り込みボタンを出さない', async () => {
+  it('精算タブのバッチ一覧には、絞り込みボタンを出さない', async () => {
     renderScreen({ initialTab: 'settle' })
     await screen.findByRole('heading', { name: '割勘・精算' })
     expect(screen.queryByRole('button', { name: /^絞り込みを(開く|閉じる)/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('SplitSettleScreen: 精算タブの作業画面(計画Issue #342)', () => {
+  /** 精算バッチが1つある状態。バッチの行(未収金・未払金)は無く、作業画面だけを確かめる */
+  function renderWithBatch(props: Parameters<typeof renderScreen>[0] = {}) {
+    const repositories = makeRepositories()
+    repositories.settlementBatchRepository.findAll = vi.fn(async () => [
+      { id: 7, name: '10月の飲み会', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' },
+    ]) as never
+    const onSettleBatchChange = vi.fn()
+    render(
+      <SplitSettleScreen
+        repositories={repositories as unknown as SplitSettleRepositories}
+        today="2026-10-31"
+        onSettleBatchChange={onSettleBatchChange}
+        {...props}
+      />,
+    )
+    return { onSettleBatchChange }
+  }
+
+  it('精算タブはバッチの一覧から始まり、バッチを開くと、タブの行の右端に絞り込みボタンが出る。一覧へ戻ると消える', async () => {
+    const { onSettleBatchChange } = renderWithBatch({ initialTab: 'settle' })
+    await screen.findByRole('region', { name: '精算バッチ一覧' })
+    expect(screen.queryByRole('button', { name: /^絞り込みを(開く|閉じる)/ })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '10月の飲み会' }))
+    expect(screen.getByRole('region', { name: '精算の対象' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '絞り込みを開く' })).toBeInTheDocument()
+    expect(onSettleBatchChange).toHaveBeenLastCalledWith(7)
+
+    fireEvent.click(screen.getByRole('button', { name: '← バッチ一覧' }))
+    expect(screen.queryByRole('button', { name: /^絞り込みを(開く|閉じる)/ })).not.toBeInTheDocument()
+    expect(onSettleBatchChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it('initialSettleBatchId を渡すと、最初から、そのバッチの作業画面を開く(URLの batch から来たとき)', async () => {
+    renderWithBatch({ initialTab: 'settle', initialSettleBatchId: 7 })
+
+    expect(await screen.findByRole('region', { name: '精算の対象' })).toBeInTheDocument()
+  })
+
+  it('絞り込みボタンで、「精算する仕訳を探す」の絞り込み欄を開閉できる', async () => {
+    renderWithBatch({ initialTab: 'settle', initialSettleBatchId: 7 })
+    await screen.findByRole('region', { name: '精算の対象' })
+    expect(screen.queryByRole('search', { name: '仕訳の絞り込み' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '絞り込みを開く' }))
+    expect(screen.getByRole('search', { name: '仕訳の絞り込み' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '絞り込みを閉じる' }))
+    expect(screen.queryByRole('search', { name: '仕訳の絞り込み' })).not.toBeInTheDocument()
   })
 })
 

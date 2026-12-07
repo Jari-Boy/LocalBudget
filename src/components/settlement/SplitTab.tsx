@@ -11,6 +11,9 @@ import {
 } from '../../domain/expense-splitting/listSplittableLineEntries'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { formatDate } from '../../infrastructure/i18n/formatDate'
+import { EntrySourceTag } from './EntrySourceTag'
+import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
+import { countActiveConditions } from '../common/journal-filter/journalFilterModel'
 import { JournalFilterPanel } from '../common/journal-filter/JournalFilterPanel'
 import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
@@ -64,6 +67,7 @@ export interface SplitTabProps {
   onFilterChange: (filter: JournalEntryFilter) => void
   /** 絞り込み欄を開いているか。初期は閉 */
   filterOpen: boolean
+  onFilterOpenChange: (open: boolean) => void
 }
 
 const ERROR_TEXT: Record<SubmitExpenseSplitError, string> = {
@@ -139,6 +143,7 @@ export function SplitTab({
   filter,
   onFilterChange,
   filterOpen,
+  onFilterOpenChange,
 }: SplitTabProps) {
   /** 絞り込み欄(開いているときだけある)の要素と高さ。右のパネルの追従位置に足す(計画Issue #266) */
   const [filterElement, setFilterElement] = useState<HTMLDivElement | null>(null)
@@ -600,7 +605,7 @@ export function SplitTab({
   const getScale = () => {
     const shown = lineCardRef.current?.querySelector<HTMLTableElement>('table.split-settle__line-table')?.offsetWidth ?? 0
     const w = widthsRef.current
-    const total = w.date + w.memo + w.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((sum, c) => sum + w[c.key], 0))
+    const total = w.date + w.source + w.memo + w.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((sum, c) => sum + w[c.key], 0))
     return shown > 0 ? shown / total : 1
   }
 
@@ -619,7 +624,7 @@ export function SplitTab({
     />
   )
   const tableWidth =
-    widths.date + widths.memo + widths.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((sum, c) => sum + widths[c.key], 0))
+    widths.date + widths.source + widths.memo + widths.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((sum, c) => sum + widths[c.key], 0))
 
   return (
     <>
@@ -911,11 +916,22 @@ export function SplitTab({
           </section>
         </div>
 
+        {/* 精算タブの「精算する仕訳を探す」と同じ見出し。白い枠は付けず、絞り込みの開閉ボタンは右端に置く */}
+        <div className="split-settle__list-head split-settle__list-head--bare split-settle__head-line">
+          <h2 className="split-settle__h2">
+            割勘する仕訳を探す <span className="split-settle__note">{`候補 ${shown.length}件`}</span>
+          </h2>
+          <div className="split-settle__head-actions">
+            <FilterToggleButton
+              open={filterOpen}
+              activeCount={countActiveConditions(filter)}
+              onToggle={() => onFilterOpenChange(!filterOpen)}
+              controlsId="split-settle-filter"
+            />
+          </div>
+        </div>
+
         <section ref={lineCardRef} aria-label="割勘する行" className="split-settle__card split-settle__card--table journal-line-table">
-          <p className="split-settle__note split-settle__note--pad">
-            仕訳の明細行を選んで割勘します。費用・収益の行(借方・貸方とも)だけ選べます。割勘済みの行は表示しません。借方と貸方を
-            一緒に選ぶと、貸方(返金・値引き・収益)を差し引いた額を割ります。
-          </p>
           {!columns.isDefault && (
             <div className="split-settle__note split-settle__note--pad">
               <button type="button" className="split-settle__add" onClick={columns.resetAll}>
@@ -933,6 +949,7 @@ export function SplitTab({
               <>
                 <colgroup>
                   <col style={{ width: widths.date }} />
+                  <col style={{ width: widths.source }} />
                   <col style={{ width: widths.memo }} />
                   <col style={{ width: widths.comment }} />
                   {(['debit', 'credit'] as const).flatMap((side) => [
@@ -943,6 +960,7 @@ export function SplitTab({
                 <thead>
                   <tr>
                     {sortHead('date', '日付', resizeHandle('date', '日付'))}
+                    {sortHead('source', '出どころ', resizeHandle('source', '出どころ'))}
                     {sortHead('memo', '摘要', resizeHandle('memo', '摘要'))}
                     {sortHead('comment', 'コメント', resizeHandle('comment', 'コメント'))}
                     {(['debit', 'credit'] as const).flatMap((side) => [
@@ -973,6 +991,9 @@ export function SplitTab({
                 return (
                   <tr key={`${row.entry.id}:${index}`} className={row.isFirst && index > 0 ? 'split-settle__entry-start' : undefined}>
                     <td className="journal-line-table__cell">{row.isFirst ? formatDate(toDate(row.entry.entryDate)) : ''}</td>
+                    <td className="journal-line-table__cell">
+                      {row.isFirst && <EntrySourceTag entry={row.entry} />}
+                    </td>
                     <td className="journal-line-table__cell">
                       {row.isFirst && (
                         <button type="button" className="journal-line-table__memo" onClick={() => setDetailEntryId(row.entry.id)}>

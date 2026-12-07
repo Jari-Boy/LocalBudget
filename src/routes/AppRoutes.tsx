@@ -1,5 +1,5 @@
 import type * as Comlink from 'comlink'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { FavoritesProvider } from '../components/common/favorites/FavoritesContext'
 import type { AccountRepository } from '../domain/account/AccountRepository'
@@ -588,10 +588,22 @@ type SplitSettleScreenRouteProps = SplitSettleRepositories
  */
 function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
   const location = useLocation()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
   const initialTab: SplitSettleTab = tabParam === 'settle' || tabParam === 'history' ? tabParam : 'split'
   const entryIds = (location.state as { entryIds?: number[] } | null)?.entryIds
+  // 精算タブの作業画面で開くバッチ(`batch`)。最初に開くときにだけ使い、画面内で変わったらURLに書く(履歴は積まない、計画Issue #342)
+  const batchParam = Number(searchParams.get('batch'))
+  const initialSettleBatchId = initialTab === 'settle' && Number.isInteger(batchParam) && batchParam > 0 ? batchParam : null
+  // 画面が自分でURLを書いたとき(バッチを開く・一覧へ戻る)は、画面を作り直さない(読み直しと入力の消去を避ける)。
+  // 外からURLが変わったとき(サイドナビ・他の画面のリンク)だけ、新しい最初の状態で作り直す
+  const selfWritten = useRef<string | null>(null)
+  const screenKey = useRef('')
+  const nextKey = `${initialTab}:${(entryIds ?? []).join(',')}`
+  if (selfWritten.current === null || selfWritten.current !== searchParams.toString()) {
+    screenKey.current = nextKey
+    selfWritten.current = null
+  }
 
   const repositories = useMemo(
     () => props,
@@ -601,10 +613,16 @@ function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
 
   return (
     <SplitSettleScreen
-      key={`${initialTab}:${(entryIds ?? []).join(',')}`}
+      key={screenKey.current}
       repositories={repositories}
       initialTab={initialTab}
       initialCheckedEntryIds={entryIds}
+      initialSettleBatchId={initialSettleBatchId}
+      onSettleBatchChange={(id) => {
+        const next: Record<string, string> = id === null ? { tab: 'settle' } : { tab: 'settle', batch: String(id) }
+        selfWritten.current = new URLSearchParams(next).toString()
+        setSearchParams(next, { replace: true })
+      }}
     />
   )
 }
