@@ -134,6 +134,28 @@ describe('buildJournalEntryUpdateWithAssignedSettlementBatch', () => {
   })
 })
 
+describe('取込(外部明細)の仕訳の行の科目を変えるとき(計画Issue #342、外部明細との突合を壊さない)', () => {
+  it('外部明細と突合される口座側の行(id・科目・貸借・金額)は、費用の行を変えても一切変えない', () => {
+    const entry = { ...makeEntry(), sourceType: 'external_import' as const }
+    // makeEntry の行10(科目20・借方)を口座側、行11(科目30・貸方)を相手科目の行として、行11の科目を変える
+    const result = buildJournalEntryUpdateWithAssignedSettlementBatchLines(entry, 5, [{ lineId: 11, convertToAccountId: 99 }])
+
+    const bank = result.lines?.find((l) => l.id === 10)
+    expect(bank).toMatchObject({ accountId: 20, side: 'debit', amount: 1500, counterpartyId: null, settlementBatchId: null })
+    expect(result.lines?.find((l) => l.id === 11)).toMatchObject({ accountId: 99, settlementBatchId: 5 })
+  })
+
+  it('更新の入力には、出どころ(sourceType)・取引日・行の件数は含めて変えず、行を増減させない', () => {
+    const entry = { ...makeEntry(), sourceType: 'external_import' as const }
+
+    const result = buildJournalEntryUpdateWithAssignedSettlementBatchLines(entry, 5, [{ lineId: 11, convertToAccountId: 99 }])
+
+    expect(result).not.toHaveProperty('sourceType')
+    expect(result.entryDate).toBe(entry.entryDate)
+    expect(result.lines?.map((l) => l.id)).toEqual(entry.lines.map((l) => l.id))
+  })
+})
+
 describe('buildJournalEntryUpdateWithAssignedSettlementBatchLines(同じ仕訳の複数の行をまとめて割り当てる、計画Issue #342)', () => {
   it('1件の仕訳の2つの行を、1回の更新で割り当てる(1つ目の割り当てが2つ目で巻き戻らない)', () => {
     const entry = makeEntry()

@@ -561,6 +561,17 @@ describe('SettleTab: 科目を変えて選べる行(計画Issue #342)', () => {
     expect(within(bar()).getByRole('status')).toHaveTextContent('1行の科目を未払金に変えて')
   })
 
+  it('費用の行の科目を変えると、元の支出が損益から外れる旨を、行と案内に出す(計画Issue #342)', () => {
+    setup(dataWithConvertible(), { initialBatchId: 1 })
+    toPayable()
+
+    expect(rowOf('妻の口座から振込(未分類)')).not.toHaveTextContent('損益')
+    fireEvent.click(checkOf('妻の口座から振込(未分類)', /借方の食費/))
+
+    expect(rowOf('妻の口座から振込(未分類)')).toHaveTextContent('損益から外れます')
+    expect(within(bar()).getByRole('status')).toHaveTextContent('損益から外れます')
+  })
+
   it('「精算完了」を押すと、行の科目を未払金に変え、取引先を外して、バッチのタグを付ける', async () => {
     const { updated, onChanged } = setup(dataWithConvertible(), { initialBatchId: 1 })
     toPayable()

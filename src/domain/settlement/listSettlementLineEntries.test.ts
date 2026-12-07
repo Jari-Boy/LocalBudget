@@ -149,6 +149,16 @@ describe('listSettlementLineEntries: 行の分類', () => {
     expect(kindsOf(result, 1)).toEqual({ 1: 'target', 2: 'reference' })
   })
 
+  it('取込(外部明細)の仕訳でも、外部明細と突合される口座の行は変更の対象にせず、相手科目の費用の行だけを変更の対象にする', () => {
+    const imported = entry(1, '2026-12-03', [line({ id: 1, accountId: 30 }), line({ id: 2, accountId: 20, side: 'credit' })], {
+      sourceType: 'external_import',
+    })
+
+    const result = listSettlementLineEntries([imported], ACCOUNTS, { accountId: PAYABLE_ID, side: 'debit', target: TARGET })
+
+    expect(kindsOf(result, 1)).toEqual({ 1: 'convertible', 2: 'reference' })
+  })
+
   it('割勘仕訳・自動調整仕訳の行は、変更の対象にしない(元の支出を割った記録を壊さないため)', () => {
     const split = entry(1, '2026-12-03', [line({ id: 1, accountId: 30 }), line({ id: 2 })], { sourceType: 'expense_splitting' })
     const auto = entry(2, '2026-12-03', [line({ id: 3, accountId: 30 }), line({ id: 4 })], { sourceType: 'auto_balance_adjustment' })

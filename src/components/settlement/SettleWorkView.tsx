@@ -441,6 +441,8 @@ export function SettleWorkView({
             {selected ? '科目を変更' : '変更して選べる'}
           </span>
         )}
+        {/* 費用・収益の行を未払金/未収金に変えると、元の支出・収益は損益から消える。選んだ行に、その旨を出す */}
+        {converting && <span className="split-settle__chip split-settle__chip--warn">損益から外れます</span>}
       </td>,
       <td key="partner" className={`journal-line-table__cell${selectedClass}${dim}`}>
         {converting && partner !== '' ? (
@@ -497,9 +499,10 @@ export function SettleWorkView({
   const stateNote =
     checkedLineIds.size === 0
       ? '行を選ぶと、バッチに紐づけます'
-      : matched
-        ? `${convertCount > 0 ? `${convertCount}行の科目を${directionSummary === null ? '' : accountName(directionSummary.accountId)}に変えて、` : ''}合計が残高と一致しました。紐づけて精算を完了できます`
-        : `残高と一致しません。完了すると、差額を${adjustAccountName}に計上します`
+      : (matched
+          ? `${convertCount > 0 ? `${convertCount}行の科目を${directionSummary === null ? '' : accountName(directionSummary.accountId)}に変えて、` : ''}合計が残高と一致しました。紐づけて精算を完了できます`
+          : `残高と一致しません。完了すると、差額を${adjustAccountName}に計上します`) +
+        (convertCount > 0 ? `(科目を変える${convertCount}行の費用・収益は、損益から外れます)` : '')
 
   const detailPairText = describeSettlementBatchPair(
     batch,
