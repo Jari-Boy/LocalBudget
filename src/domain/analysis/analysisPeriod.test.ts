@@ -2,7 +2,8 @@
  * 分析画面(計画Issue #155、#339)の期間まわりの純粋関数のユニットテスト。
  * 単位(月・年)での期間の解決と前後への移動、期間に含まれる月の列挙、推移グラフの表示範囲
  * (期間が12か月未満でも直近12か月を出す)、比較期間を検証する。
- * 比較期間は期間の指定の仕方で決まる: 月単位なら前月・前年同月、年単位なら前年、「期間を指定」(任意の範囲)なら
+ * 比較期間は期間の指定の仕方で決まる: 月単位なら前月・前年同月、年単位なら前年。「期間を指定」(任意の範囲)は、
+ * 月の範囲(月初〜月末)なら同じ月数だけ前の月の範囲・1年前の同じ月の範囲、月の途中から始まる範囲(日付での指定)なら
  * 従来どおり前期(同じ日数の直前、getPreviousPeriod)・前年同期(getPreviousYearPeriod)。
  * DB非依存、外部依存なし。
  */
@@ -85,7 +86,7 @@ describe('comparisonModesFor', () => {
     expect(comparisonModesFor('year')).toEqual(['none', 'previousPeriod'])
   })
 
-  it('期間を指定したときは、従来どおりなし・前期・前年同期を選べる', () => {
+  it('期間を指定したときは、なし・前期・前年同期を選べる', () => {
     expect(comparisonModesFor('custom')).toEqual(['none', 'previousPeriod', 'previousYear'])
   })
 })
@@ -123,11 +124,38 @@ describe('resolveComparisonPeriod', () => {
     })
   })
 
-  it('期間を指定したときの前期は、同じ日数の直前の期間(従来どおり)', () => {
-    expect(resolveComparisonPeriod(july, 'previousPeriod', 'custom')).toEqual({ from: '2026-05-31', to: '2026-06-30' })
+  it('期間を指定した月の範囲の前期は、同じ月数だけ前の月の範囲(1か月なら前月。日数が違っても暦の月)', () => {
+    expect(resolveComparisonPeriod({ from: '2026-12-01', to: '2026-12-31' }, 'previousPeriod', 'custom')).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+    })
   })
 
-  it('期間を指定したときの前年同期は、開始日・終了日を1年前にずらした期間(従来どおり)', () => {
-    expect(resolveComparisonPeriod(july, 'previousYear', 'custom')).toEqual({ from: '2025-07-01', to: '2025-07-31' })
+  it('期間を指定した複数月の範囲の前期は、直前の同じ月数(年をまたぐ)', () => {
+    expect(resolveComparisonPeriod({ from: '2026-01-01', to: '2026-03-31' }, 'previousPeriod', 'custom')).toEqual({
+      from: '2025-10-01',
+      to: '2025-12-31',
+    })
+  })
+
+  it('期間を指定した月の範囲の前年同期は、1年前の同じ月の範囲(うるう年の2月末も月末に揃える)', () => {
+    expect(resolveComparisonPeriod({ from: '2028-01-01', to: '2028-02-29' }, 'previousYear', 'custom')).toEqual({
+      from: '2027-01-01',
+      to: '2027-02-28',
+    })
+  })
+
+  it('月の途中から始まる範囲の前期は、同じ日数の直前の期間(従来どおり)', () => {
+    expect(resolveComparisonPeriod({ from: '2026-07-10', to: '2026-07-16' }, 'previousPeriod', 'custom')).toEqual({
+      from: '2026-07-03',
+      to: '2026-07-09',
+    })
+  })
+
+  it('月の途中から始まる範囲の前年同期は、開始日・終了日を1年前にずらした期間(従来どおり)', () => {
+    expect(resolveComparisonPeriod({ from: '2026-07-10', to: '2026-07-16' }, 'previousYear', 'custom')).toEqual({
+      from: '2025-07-10',
+      to: '2025-07-16',
+    })
   })
 })

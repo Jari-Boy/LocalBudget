@@ -290,13 +290,24 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     expect(within(plSection()).getByRole('columnheader', { name: '2026年4月〜2026年5月' })).toBeInTheDocument()
   })
 
-  it('期間を指定した比較(前期)の見出しは、月の途中から始まるときは日付で書く', async () => {
+  it('期間を指定した1か月の比較(前期)は、日数が違っても前の月(6/1〜6/30)になる', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     fireEvent.click(periodButton('期間を指定 ▸'))
     fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
-    // 7月(31日)の前期は5/31〜6/30で、月の範囲では書けない
-    expect(within(plSection()).getByRole('columnheader', { name: '2026-05-31〜2026-06-30' })).toBeInTheDocument()
+    expect(within(plSection()).getByRole('columnheader', { name: '2026年6月' })).toBeInTheDocument()
+    expect(within(rowOf(plSection(), '食費')).getByText('￥4,000')).toBeInTheDocument()
+  })
+
+  it('日付で指定した範囲の比較(前期)は、同じ日数の直前の期間になり、日付で書く', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    fireEvent.click(screen.getByLabelText('日付で指定'))
+    fireEvent.change(screen.getByLabelText('開始'), { target: { value: '2026-07-11' } })
+    fireEvent.change(screen.getByLabelText('終了(BSの基準日)'), { target: { value: '2026-07-13' } })
+    fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
+    expect(within(plSection()).getByRole('columnheader', { name: '2026-07-08〜2026-07-10' })).toBeInTheDocument()
   })
 
   it('比較の選択肢は単位に連動する(月: 前月・前年同月、年: 前年、期間を指定: 前期・前年同期)', async () => {

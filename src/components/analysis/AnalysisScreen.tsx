@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   comparisonModesFor,
+  isWholeMonthPeriod,
   resolveComparisonPeriod,
   resolveUnitPeriod,
   shiftUnitAnchor,
@@ -103,21 +104,13 @@ function labelStyleOf(input: AnalysisPeriodInput): PeriodLabelStyle {
   return input.unit === 'year' ? 'year' : 'month'
 }
 
-/** 開始が月初・終了が月末か(月の範囲として書けるか) */
-function isWholeMonths(period: Period): boolean {
-  return (
-    period.from.endsWith('-01') &&
-    period.to === getLastDayOfMonth(Number(period.to.slice(0, 4)), Number(period.to.slice(5, 7)))
-  )
-}
-
 /**
- * 比較期間の見出しの書き方。月・年の比較は期間と同じ書き方。期間を指定したときの比較(前期=同じ日数の直前)は、
- * 月の範囲(月初〜月末)に収まるときだけ月で書き、月の途中から始まるときは日付で書く(月で書くと実際の範囲とずれるため)。
+ * 比較期間の見出しの書き方。月・年の比較は期間と同じ書き方。期間を指定したときの比較は、月の範囲(月初〜月末)なら
+ * 月で書き、日付で指定した範囲の比較(同じ日数の直前)は日付で書く(月で書くと実際の範囲とずれるため)。
  */
 function comparisonLabelStyleOf(basis: AnalysisComparisonBasis, comparisonPeriod: Period, input: AnalysisPeriodInput): PeriodLabelStyle {
   if (basis !== 'custom') return basis
-  return input.mode === 'month' && isWholeMonths(comparisonPeriod) ? 'month' : 'date'
+  return input.mode === 'month' && isWholeMonthPeriod(comparisonPeriod) ? 'month' : 'date'
 }
 
 const memberCategories = (members: readonly { id: number; name: string; isActive: boolean }[]): TreeSelectCategory[] => [

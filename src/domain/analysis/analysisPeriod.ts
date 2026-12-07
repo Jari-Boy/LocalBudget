@@ -80,11 +80,26 @@ export function comparisonModesFor(basis: AnalysisComparisonBasis): AnalysisComp
   return basis === 'year' ? ['none', 'previousPeriod'] : ['none', 'previousPeriod', 'previousYear']
 }
 
+/** 開始が月初・終了が月末の、月の範囲か。月の途中から始まる・終わる範囲(日付での指定)はfalse */
+export function isWholeMonthPeriod(period: Period): boolean {
+  const toYear = Number(period.to.slice(0, 4))
+  const toMonth = Number(period.to.slice(5, 7))
+  return period.from.endsWith('-01') && period.to === getLastDayOfMonth(toYear, toMonth)
+}
+
+/** 月の範囲を、月数(開始月〜終了月)はそのままに、delta か月ずらす */
+function shiftWholeMonths(period: Period, deltaMonths: number): Period {
+  const from = fromYearMonthIndex(indexOfDate(period.from) + deltaMonths)
+  const to = fromYearMonthIndex(indexOfDate(period.to) + deltaMonths)
+  return { from: getFirstDayOfMonth(from.year, from.month), to: getLastDayOfMonth(to.year, to.month) }
+}
+
 /**
- * 比較期間(計画Issue #339。ADR 2026-11-09-03 の決定3を、月・年単位について置き換える)。
+ * 比較期間(計画Issue #339。ADR 2026-11-09-03 の決定3を、月の範囲について置き換える)。
  * 月単位の前期は直前の暦の月、前年同期は1年前の同じ月。年単位の前期は前の年。
- * 「期間を指定」した任意の範囲は、既存の財務諸表の定義(前期は同じ日数の直前: getPreviousPeriod、
- * 前年同期は1年前: getPreviousYearPeriod)を維持する。
+ * 「期間を指定」した範囲は、月の範囲(月初〜月末。月で指定したとき)なら同じ月数だけ前の月の範囲(前期)・
+ * 1年前の同じ月の範囲(前年同期)、月の途中から始まる範囲(日付で指定したとき)なら既存の財務諸表の定義
+ * (前期は同じ日数の直前: getPreviousPeriod、前年同期は1年前: getPreviousYearPeriod)を維持する。
  */
 export function resolveComparisonPeriod(
   period: Period,
@@ -92,7 +107,13 @@ export function resolveComparisonPeriod(
   basis: AnalysisComparisonBasis,
 ): Period | null {
   if (mode === 'none') return null
-  if (basis === 'custom') return mode === 'previousPeriod' ? getPreviousPeriod(period) : getPreviousYearPeriod(period)
+  if (basis === 'custom') {
+    if (isWholeMonthPeriod(period)) {
+      const months = indexOfDate(period.to) - indexOfDate(period.from) + 1
+      return shiftWholeMonths(period, mode === 'previousPeriod' ? -months : -12)
+    }
+    return mode === 'previousPeriod' ? getPreviousPeriod(period) : getPreviousYearPeriod(period)
+  }
   const anchor = { year: Number(period.from.slice(0, 4)), month: Number(period.from.slice(5, 7)) }
   if (basis === 'year') return resolveUnitPeriod('year', shiftUnitAnchor('year', anchor, -1))
   return resolveUnitPeriod('month', mode === 'previousPeriod' ? shiftUnitAnchor('month', anchor, -1) : { year: anchor.year - 1, month: anchor.month })
