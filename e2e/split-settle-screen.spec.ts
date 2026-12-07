@@ -380,21 +380,25 @@ test.describe('精算タブ', () => {
     await waitForJournalEntryCount(page, 2)
 
     const list = await openSettleTab(page)
-    // クローズ・再オープンは、一覧の行の「操作」から開くダイアログで行う
-    await list.getByRole('button', { name: `${SPLIT_BATCH_NAME}の操作` }).click()
+    // クローズ・再オープンは、作業画面のバーの「バッチの操作」から開くダイアログで行う
+    await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
+    await page.getByRole('region', { name: '精算の対象' }).getByRole('button', { name: 'バッチの操作' }).click()
     const actions = page.getByRole('dialog', { name: '精算バッチの操作' })
 
     // 残高(未収金500・未払金500)が残ったままクローズする。確認に、作られる仕訳の内容が出る
     await actions.getByRole('button', { name: 'このバッチをクローズ' }).click()
     await expect(actions.getByText('残高があります。', { exact: false })).toBeVisible()
     await actions.getByRole('button', { name: '仕訳を作ってクローズする' }).click()
+    await page.getByRole('button', { name: '← バッチ一覧' }).click()
 
     await expect(page.getByRole('button', { name: /^精算済み 1/ })).toHaveAttribute('aria-pressed', 'true')
     await waitForJournalEntryCount(page, 4)
 
     // 再オープンすると、自動仕訳が削除されて残高が元に戻り、未精算に戻る
-    await list.getByRole('button', { name: `${SPLIT_BATCH_NAME}の操作` }).click()
+    await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
+    await page.getByRole('region', { name: '精算の対象' }).getByRole('button', { name: 'バッチの操作' }).click()
     await page.getByRole('dialog', { name: '精算バッチの操作' }).getByRole('button', { name: '再オープンして自動仕訳を削除' }).click()
+    await page.getByRole('button', { name: '← バッチ一覧' }).click()
     await expect(page.getByRole('button', { name: /^精算済み 0/ })).toBeVisible()
     await waitForJournalEntryCount(page, 2)
     await expect(list.getByRole('row').filter({ hasText: SPLIT_BATCH_NAME })).toContainText(MONEY_500)
@@ -441,7 +445,8 @@ test.describe('精算タブ', () => {
     await waitForJournalEntryCount(page, 2)
 
     const list = await openSettleTab(page)
-    await list.getByRole('button', { name: `${SPLIT_BATCH_NAME}の操作` }).click()
+    await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
+    await page.getByRole('region', { name: '精算の対象' }).getByRole('button', { name: 'バッチの操作' }).click()
     const actions = page.getByRole('dialog', { name: '精算バッチの操作' })
     await actions.getByRole('button', { name: 'このバッチを削除' }).click()
     await expect(actions).toContainText('割勘仕訳1件とこのバッチを削除します')
@@ -461,10 +466,13 @@ test.describe('精算タブ', () => {
     await waitForJournalEntryCount(page, 2)
 
     const list = await openSettleTab(page)
-    await list.getByRole('button', { name: `${SPLIT_BATCH_NAME}の操作` }).click()
+    await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
+    await page.getByRole('region', { name: '精算の対象' }).getByRole('button', { name: 'バッチの操作' }).click()
     const nameInput = page.getByRole('dialog', { name: '精算バッチの操作' }).getByLabel('バッチ名')
     await nameInput.fill('10月分の生活費')
     await nameInput.blur()
+    await page.getByRole('dialog', { name: '精算バッチの操作' }).getByRole('button', { name: '閉じる' }).click()
+    await page.getByRole('button', { name: '← バッチ一覧' }).click()
 
     await expect(list.getByRole('button', { name: '10月分の生活費', exact: true })).toBeVisible()
   })

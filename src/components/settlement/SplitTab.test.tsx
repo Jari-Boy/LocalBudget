@@ -151,6 +151,7 @@ function setup(
         filter={{}}
         onFilterChange={() => {}}
         filterOpen={false}
+        onFilterOpenChange={() => {}}
         {...extraProps}
       />
     </SettlementBatchGroupsContext.Provider>,
@@ -955,6 +956,7 @@ describe('SplitTab: 割勘する行のページ送り(計画Issue #268・#318)',
           filter={filter}
           onFilterChange={setFilter}
           filterOpen
+          onFilterOpenChange={() => {}}
         />
       )
     }
@@ -1125,6 +1127,7 @@ describe('SplitTab: 列見出しでの並び替え(計画Issue #302)', () => {
           filter={filter}
           onFilterChange={setFilter}
           filterOpen
+          onFilterOpenChange={() => {}}
         />
       )
     }

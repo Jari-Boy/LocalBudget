@@ -38,10 +38,11 @@ export interface SettleTabProps {
   /** 作業画面で開いているバッチのid。nullならバッチ一覧を出す(URLにも持つ、計画Issue #342) */
   selectedBatchId: number | null
   onSelectBatch: (id: number | null) => void
-  /** 作業画面の「精算する仕訳を探す」の絞り込み条件・開閉。開閉ボタンはタブの行にあるため、親が持つ */
+  /** 作業画面の「精算する仕訳を探す」の絞り込み条件・開閉。開閉の状態は親が持つ */
   filter: JournalEntryFilter
   onFilterChange: (filter: JournalEntryFilter) => void
   filterOpen: boolean
+  onFilterOpenChange: (open: boolean) => void
 }
 
 const matchesStatus = (summary: SettlementBatchSummary, key: StatusFilter) =>
@@ -58,7 +59,7 @@ const listFor = (summaries: readonly SettlementBatchSummary[], key: StatusFilter
  * 未払金がいくら残っているかを出す。「未精算」「精算済み」(=クローズ済み、計画Issue #249)で切り替える)を出し、バッチを押すと、
  * 同じタブの中で作業画面(SettleWorkView。紐づける仕訳の行を選ぶ)に切り替わる。作業画面のバッチは親が持ち(URLにも持つ)、
  * 「← バッチ一覧」で一覧へ戻る。残高0になったバッチは「クローズしますか?」のダイアログと一覧の印で促す(計画Issue #249)。
- * バッチ名の変更・クローズ・再オープン・削除は、一覧の行の「操作」から開くダイアログ(SettleBatchActionsDialog)で行う。
+ * バッチ名の変更・クローズ・再オープン・削除は、作業画面のバーの「バッチの操作」から開くダイアログ(SettleBatchActionsDialog)で行う。一覧は行のどこを押しても作業画面を開く。
  */
 export function SettleTab({
   data,
@@ -71,6 +72,7 @@ export function SettleTab({
   filter,
   onFilterChange,
   filterOpen,
+  onFilterOpenChange,
 }: SettleTabProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('open')
   const [submitting, setSubmitting] = useState(false)
@@ -254,10 +256,15 @@ export function SettleTab({
           filter={filter}
           onFilterChange={onFilterChange}
           filterOpen={filterOpen}
+          onFilterOpenChange={onFilterOpenChange}
           closeEntryIds={closeEntryIdsOf(workSummary.batch.id)}
           onNavigate={(target) => onSelectBatch(target === 'list' ? null : target)}
           onOpenEntry={setDetailEntryId}
           onCloseBatch={closeBatch}
+          onOpenActions={() => {
+            setError('')
+            setActionsBatchId(workSummary.batch.id)
+          }}
         />
       ) : summaries.length === 0 ? (
         <p className="split-settle__note">精算バッチはまだありません。割勘を記録すると作られます。</p>
@@ -290,7 +297,6 @@ export function SettleTab({
                     <th>バッチ名</th>
                     <th>残っている残高</th>
                     <th>状態</th>
-                    <th />
                   </tr>
                 </thead>
               }
@@ -298,9 +304,9 @@ export function SettleTab({
               <tbody>
                 {listRows.map((row) =>
                   row.kind === 'group' ? (
-                    <CaseGroupHeaderRow key={row.key} row={row} labelColSpan={4} onToggle={toggleCaseGroup} />
+                    <CaseGroupHeaderRow key={row.key} row={row} labelColSpan={3} onToggle={toggleCaseGroup} />
                   ) : (
-                    <tr key={row.item.batch.id}>
+                    <tr key={row.item.batch.id} className="split-settle__row-click" onClick={() => onSelectBatch(row.item.batch.id)}>
                       <td style={row.depth > 0 ? { paddingLeft: caseIndent(row.depth) } : undefined}>
                         <button type="button" className="split-settle__link" onClick={() => onSelectBatch(row.item.batch.id)}>
                           {row.item.batch.name}
@@ -320,19 +326,6 @@ export function SettleTab({
                       <td>
                         {isWaitingToClose(row.item) && <span className="split-settle__badge split-settle__badge--warn">残高0 · クローズ待ち</span>}
                         {isClosedWithBalance(row.item) && <span className="split-settle__badge split-settle__badge--warn">残高あり</span>}
-                      </td>
-                      <td className="split-settle__row-actions">
-                        <button
-                          type="button"
-                          className="split-settle__btn split-settle__btn--small"
-                          aria-label={`${row.item.batch.name}の操作`}
-                          onClick={() => {
-                            setError('')
-                            setActionsBatchId(row.item.batch.id)
-                          }}
-                        >
-                          操作
-                        </button>
                       </td>
                     </tr>
                   ),

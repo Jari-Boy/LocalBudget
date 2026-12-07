@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
-import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
 import { countClosedWithBalance } from '../../domain/settlement-batch/settlementBatchStatus'
 import { summarizeSettlementBatches } from '../../domain/settlement-batch/summarizeSettlementBatches'
-import { countActiveConditions } from '../common/journal-filter/journalFilterModel'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { SettleTab } from './SettleTab'
 import { SplitHistoryTab } from './SplitHistoryTab'
@@ -126,22 +124,6 @@ export function SplitSettleScreen({
               </button>
             ))}
           </div>
-          {tab === 'split' && (
-            <FilterToggleButton
-              open={filterOpen}
-              activeCount={countActiveConditions(filter)}
-              onToggle={() => setFilterOpen((v) => !v)}
-              controlsId="split-settle-filter"
-            />
-          )}
-          {tab === 'settle' && settleBatchId !== null && (
-            <FilterToggleButton
-              open={settleFilterOpen}
-              activeCount={countActiveConditions(settleFilter)}
-              onToggle={() => setSettleFilterOpen((v) => !v)}
-              controlsId="settle-candidate-filter"
-            />
-          )}
         </div>
         {tab === 'split' ? (
           <SplitTab
@@ -155,6 +137,7 @@ export function SplitSettleScreen({
             filter={filter}
             onFilterChange={setFilter}
             filterOpen={filterOpen}
+            onFilterOpenChange={setFilterOpen}
           />
         ) : tab === 'history' ? (
           <SplitHistoryTab data={data} repositories={repositories} onChanged={reload} />
@@ -170,6 +153,7 @@ export function SplitSettleScreen({
             filter={settleFilter}
             onFilterChange={setSettleFilter}
             filterOpen={settleFilterOpen}
+            onFilterOpenChange={setSettleFilterOpen}
           />
         )}
       </div>

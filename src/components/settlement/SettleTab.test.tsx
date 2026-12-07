@@ -4,7 +4,7 @@
  * 最初にバッチの一覧(「残っている残高」に誰の未収金・未払金がいくら残っているか。「未精算」「精算済み」(=クローズ済み、計画Issue #249)の切り替え、
  * 案件ごとのまとめ)を出し、バッチを押すと作業画面(向きのカード、仕訳の全行を並べた候補の表、対象・変更して選べる行の選択、
  * 精算完了・差額の計上、精算の仕訳の起票、関連仕訳のダイアログと紐づけの解除)に切り替わること、行を選んだまま戻ると確認が出ること、
- * バッチ名の変更・クローズ・再オープン・削除が一覧の行の「操作」ダイアログから行えること、残高0での「クローズしますか?」の案内を、
+ * バッチ名の変更・クローズ・再オープン・削除が作業画面の「バッチの操作」ダイアログから行えること、残高0での「クローズしますか?」の案内を、
  * インメモリの偽Repository(vi.fn)で検証する。
  */
 import '@testing-library/jest-dom/vitest'
@@ -215,6 +215,7 @@ function setup(
           filter={filter}
           onFilterChange={setFilter}
           filterOpen={filterOpen}
+          onFilterOpenChange={() => {}}
         />
       </SettlementBatchGroupsContext.Provider>
     )
@@ -309,7 +310,6 @@ describe('SettleTab: 精算バッチの一覧', () => {
     const names = within(batchList())
       .getAllByRole('button', { name: /割勘|空の/ })
       .map((b) => b.textContent)
-      .filter((text) => text !== '操作')
     expect(names).toEqual(['空のバッチ', '9月分 割勘(妻)'])
     expect(within(batchList()).getByText('残高あり')).toBeInTheDocument()
     openBatch('空のバッチ')
@@ -652,6 +652,18 @@ describe('SettleTab: 行を選んだままの移動の確認', () => {
   })
 })
 
+describe('SettleTab: 一覧の行のクリック', () => {
+  it('行のバッチ名以外(残高の欄など)を押しても、そのバッチの作業画面を開く。一覧に「操作」のボタンは出さない', () => {
+    setup()
+
+    expect(within(batchList()).queryByRole('button', { name: /の操作$/ })).not.toBeInTheDocument()
+    const row = within(batchList()).getByRole('button', { name: '10月分 割勘(妻)' }).closest('tr')!
+    fireEvent.click(within(row).getAllByRole('cell')[1])
+
+    expect(bar()).toBeInTheDocument()
+  })
+})
+
 describe('SettleTab: このバッチの仕訳(ダイアログ)と紐づけの解除', () => {
   /** 10月分に、精算で紐づけた「妻から振込」(立替金の行1012)がある状態 */
   function dataWithLinkedEntry() {
@@ -664,16 +676,36 @@ describe('SettleTab: このバッチの仕訳(ダイアログ)と紐づけの解
   const openRelated = () => fireEvent.click(within(bar()).getByRole('button', { name: /^このバッチの仕訳/ }))
   const related = () => screen.getByRole('dialog', { name: 'このバッチの仕訳' })
 
-  it('バッチに紐づく行を、摘要・科目・世帯メンバー・貸借・残高への効果・金額でダイアログに出す', () => {
+  it('バッチに紐づく仕訳を、日付・出どころ・摘要・コメント・金額でダイアログに出す。科目・世帯メンバー・残高への効果は出さない', () => {
     setup(makeData(), { initialBatchId: 1 })
 
     openRelated()
 
     expect(related()).toHaveTextContent('10月分の割勘')
-    expect(related()).toHaveTextContent('夫の未収金が増える')
-    expect(related()).toHaveTextContent('妻の未払金が増える')
+    expect(within(related()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      '日付',
+      '出どころ',
+      '摘要',
+      'コメント',
+      '金額',
+      '',
+    ])
+    expect(related()).not.toHaveTextContent('残高への効果')
+    expect(related()).not.toHaveTextContent('の未収金が増える')
     fireEvent.click(within(related()).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('dialog', { name: 'このバッチの仕訳' })).not.toBeInTheDocument()
+  })
+
+  it('行を押すと、仕訳の詳細ダイアログを開く。解除のボタンを押しても開かない', () => {
+    setup(dataWithLinkedEntry(), { initialBatchId: 1 })
+    openRelated()
+
+    fireEvent.click(within(related()).getByRole('button', { name: '妻から振込の紐づけを解除' }))
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+
+    const row = within(related()).getByText('妻から振込').closest('tr')!
+    fireEvent.click(within(row).getAllByRole('cell')[1])
+    expect(screen.getByRole('dialog', { name: '仕訳の詳細' })).toHaveTextContent('妻から振込')
   })
 
   it('精算で紐づけた行は、2回押して、その行のタグだけを外して解除できる', async () => {
@@ -707,8 +739,12 @@ describe('SettleTab: このバッチの仕訳(ダイアログ)と紐づけの解
   })
 })
 
-describe('SettleTab: 一覧の「操作」ダイアログ(バッチ名の変更・クローズ・再オープン・削除)', () => {
-  const openActions = (name: string) => fireEvent.click(within(batchList()).getByRole('button', { name: `${name}の操作` }))
+describe('SettleTab: 作業画面の「バッチの操作」ダイアログ(バッチ名の変更・クローズ・再オープン・削除)', () => {
+  /** 一覧のバッチを開き、作業画面のバーの「バッチの操作」からダイアログを開く */
+  const openActions = (name: string) => {
+    openBatch(name)
+    fireEvent.click(within(bar()).getByRole('button', { name: 'バッチの操作' }))
+  }
   const actions = () => screen.getByRole('dialog', { name: '精算バッチの操作' })
 
   it('バッチ名を変えて確定すると、バッチ名を更新して画面を更新する', async () => {

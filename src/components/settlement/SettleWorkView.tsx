@@ -13,6 +13,9 @@ import { createLineHouseholdMemberResolver } from '../../domain/journal/resolveL
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { formatDate } from '../../infrastructure/i18n/formatDate'
 import { runInHistoryGroup } from '../../infrastructure/history/historyGroupRunner'
+import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
+import { countActiveConditions } from '../common/journal-filter/journalFilterModel'
+import { EntrySourceTag } from './EntrySourceTag'
 import { JournalFilterPanel } from '../common/journal-filter/JournalFilterPanel'
 import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
@@ -63,6 +66,7 @@ export interface SettleWorkViewProps {
   filter: JournalEntryFilter
   onFilterChange: (filter: JournalEntryFilter) => void
   filterOpen: boolean
+  onFilterOpenChange: (open: boolean) => void
   /** クローズ時の自動仕訳の仕訳id */
   closeEntryIds: readonly number[]
   /** 一覧へ戻る('list')か、別のバッチへ移る(バッチのid)。選んだ行があるときは、確認のあとに呼ぶ */
@@ -70,6 +74,8 @@ export interface SettleWorkViewProps {
   onOpenEntry: (entryId: number) => void
   /** 残高が0のバッチの「クローズしますか?」の案内から、クローズする */
   onCloseBatch: (summary: SettlementBatchSummary) => void
+  /** バッチ名の変更・クローズ・再オープン・削除のダイアログを開く */
+  onOpenActions: () => void
 }
 
 /**
@@ -92,10 +98,12 @@ export function SettleWorkView({
   filter,
   onFilterChange,
   filterOpen,
+  onFilterOpenChange,
   closeEntryIds,
   onNavigate,
   onOpenEntry,
   onCloseBatch,
+  onOpenActions,
 }: SettleWorkViewProps) {
   const batch = summary.batch
   const [directionOverride, setDirectionOverride] = useState<SettlementDirection | null>(null)
@@ -339,15 +347,6 @@ export function SettleWorkView({
     }, '紐づけを解除しました')
   }
 
-  /** 「夫の未払金が増える」のような、その行がバッチの残高に与える効果(人の名前つき) */
-  const effectText = (l: JournalLine) => {
-    const isAdvance = l.accountId === summary.advance?.accountId
-    const kind = isAdvance ? '未収金' : '未払金'
-    // 立替金(資産)は借方で増え、未払金(負債)は貸方で増える
-    const increases = isAdvance ? l.side === 'debit' : l.side === 'credit'
-    return `${memberName(l.householdMemberId)}の${kind}が${increases ? '増える' : '減る'}`
-  }
-
   const sortLookup: JournalSortLookup = {
     accountName: (id) => data.accounts.find((a) => a.id === id)?.name ?? '',
     projectName,
@@ -379,7 +378,7 @@ export function SettleWorkView({
   const getScale = () => {
     const shown = lineCardRef.current?.querySelector<HTMLTableElement>('table.split-settle__line-table')?.offsetWidth ?? 0
     const w = widthsRef.current
-    const sum = w.date + w.memo + w.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((acc, c) => acc + w[c.key], 0))
+    const sum = w.date + w.source + w.memo + w.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((acc, c) => acc + w[c.key], 0))
     return shown > 0 ? shown / sum : 1
   }
   const resizeHandle = (key: ColumnKey, label: string) => (
@@ -393,7 +392,7 @@ export function SettleWorkView({
     />
   )
   const tableWidth =
-    widths.date + widths.memo + widths.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((acc, c) => acc + widths[c.key], 0))
+    widths.date + widths.source + widths.memo + widths.comment + 2 * (CHECK_COLUMN_WIDTH + SIDE_COLUMNS.reduce((acc, c) => acc + widths[c.key], 0))
 
   const partnerOf = (line: JournalLine) => {
     if (line.counterpartyId !== null) return data.counterparties.find((c) => c.id === line.counterpartyId)?.name ?? ''
@@ -577,6 +576,9 @@ export function SettleWorkView({
                   <button type="button" className="split-settle__btn split-settle__btn--nowrap" onClick={() => setRelatedOpen(true)}>
                     {`このバッチの仕訳 ${taggedEntries.length}件`}
                   </button>
+                  <button type="button" className="split-settle__btn split-settle__btn--nowrap" onClick={onOpenActions}>
+                    バッチの操作
+                  </button>
                 </div>
               </div>
               <div className="split-settle__field">
@@ -667,23 +669,26 @@ export function SettleWorkView({
               <h2 className="split-settle__h2">
                 精算する仕訳を探す <span className="split-settle__note">{`候補 ${candidateEntries.length}件`}</span>
               </h2>
-              <button
-                type="button"
-                className="split-settle__add"
-                aria-expanded={draftOpen}
-                onClick={() => {
-                  setDraftOpen((open) => !open)
-                  if (!draftOpen && draftAmount === '') setDraftAmount(String(balanceToSettle))
-                }}
-              >
-                + 精算の仕訳を起票
-              </button>
+              <div className="split-settle__head-actions">
+                <button
+                  type="button"
+                  className="split-settle__btn"
+                  aria-expanded={draftOpen}
+                  onClick={() => {
+                    setDraftOpen((open) => !open)
+                    if (!draftOpen && draftAmount === '') setDraftAmount(String(balanceToSettle))
+                  }}
+                >
+                  + 精算の仕訳を起票
+                </button>
+                <FilterToggleButton
+                  open={filterOpen}
+                  activeCount={countActiveConditions(filter)}
+                  onToggle={() => onFilterOpenChange(!filterOpen)}
+                  controlsId="settle-candidate-filter"
+                />
+              </div>
             </div>
-            <p className="split-settle__note">
-              <span className="split-settle__chip split-settle__chip--target">対象</span>はそのまま選べます。
-              <span className="split-settle__chip split-settle__chip--convertible">変更して選べる</span>
-              は、選ぶと科目を{directionSummary === null ? '' : accountName(directionSummary.accountId)}に変えて紐づけます(取引先は外れます)。ほかの行は薄く出します。
-            </p>
             {reversed && (
               <p className="split-settle__note">
                 {`残高がマイナス(${formatCurrency(resolved.balance, 'JPY')})です。相手へ返す側の精算なので、${
@@ -767,6 +772,7 @@ export function SettleWorkView({
                     <>
                       <colgroup>
                         <col style={{ width: widths.date }} />
+                        <col style={{ width: widths.source }} />
                         <col style={{ width: widths.memo }} />
                         <col style={{ width: widths.comment }} />
                         {(['debit', 'credit'] as const).flatMap((s) => [
@@ -777,6 +783,7 @@ export function SettleWorkView({
                       <thead>
                         <tr>
                           {sortHead('date', '日付', resizeHandle('date', '日付'))}
+                          {sortHead('source', '出どころ', resizeHandle('source', '出どころ'))}
                           {sortHead('memo', '摘要', resizeHandle('memo', '摘要'))}
                           {sortHead('comment', 'コメント', resizeHandle('comment', 'コメント'))}
                           {(['debit', 'credit'] as const).flatMap((s) => [
@@ -807,6 +814,9 @@ export function SettleWorkView({
                         <tr key={`${row.entry.id}:${index}`} className={row.isFirst && index > 0 ? 'split-settle__entry-start' : undefined}>
                           <td className="journal-line-table__cell">{row.isFirst ? formatDate(toDate(row.entry.entryDate)) : ''}</td>
                           <td className="journal-line-table__cell">
+                            {row.isFirst && <EntrySourceTag entry={row.entry} />}
+                          </td>
+                          <td className="journal-line-table__cell">
                             {row.isFirst && (
                               <button type="button" className="journal-line-table__memo" onClick={() => onOpenEntry(row.entry.id)}>
                                 {memo === '' ? '(摘要なし)' : memo}
@@ -834,11 +844,8 @@ export function SettleWorkView({
         <SettleRelatedDialog
           batchName={batch.name}
           entries={taggedEntries}
-          accountName={accountName}
-          memberName={memberName}
           closeEntryIds={closeEntryIds}
           isSettlingLine={isSettlingLine}
-          effectText={effectText}
           submitting={submitting}
           onOpenEntry={onOpenEntry}
           onUnlink={unlinkLine}

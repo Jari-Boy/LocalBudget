@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { buildRelatedEntryIdsByEntryId } from '../../domain/journal-link-group/buildRelatedEntryIdsByEntryId'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { ListPager } from '../common/list-paging/ListPager'
@@ -22,10 +22,29 @@ export interface SplitHistoryTabProps {
  * 履歴タブ(計画Issue #268)。割勘タブの最下部にあった「過去の割勘」を、画面最上位のタブに移したもの。
  * これまでの割勘を参加者・割勘の総額・状態つきで出し、「未精算」「精算済み」で分ける。精算が進んでいない割勘は
  * 2回押して取り消せる(取り消した結果、紐づく仕訳が0件になった精算バッチは残さずに削除する)。
- * 摘要を押すと、仕訳画面へ移動せず詳細をダイアログで見られる。件数が多いときは150件ずつのページ送り(表の上下)で出す。
+ * 行のどこを押しても(取り消しの欄を除く)、仕訳画面へ移動せず詳細をダイアログで見られる。件数が多いときは150件ずつのページ送り(表の上下)で出す。
  * 取り消しの確認と詳細ダイアログの状態は、このタブが持つ(割勘タブと行き来すると、確認中の状態は戻る)。
  */
-export function SplitHistoryTab({ data, repositories, onChanged }: SplitHistoryTabProps) {
+export function SplitHistoryTab(props: SplitHistoryTabProps) {
+  // 履歴は全仕訳から割勘の行を組み立てるため、件数が多いと開くときに間がある。タブの切り替えをすぐ画面に出すため、
+  // 最初の描画は「読み込み中」の枠だけにし、中身は直後の低優先の描画で出す
+  const ready = useDeferredValue(true, false)
+  if (!ready) {
+    return (
+      <section aria-label="割勘履歴" className="split-settle__card split-settle__card--table">
+        <div className="split-settle__history-head">
+          <h2 className="split-settle__h2">過去の割勘</h2>
+        </div>
+        <p className="split-settle__empty" role="status">
+          読み込み中…
+        </p>
+      </section>
+    )
+  }
+  return <SplitHistoryContent {...props} />
+}
+
+function SplitHistoryContent({ data, repositories, onChanged }: SplitHistoryTabProps) {
   const [historyStatus, setHistoryStatus] = useState<'open' | 'settled'>('open')
   /** いまのページ(1始まり、計画Issue #318)。範囲外は pageRange が収める。未精算/精算済みを切り替えると先頭に戻す */
   const [page, setPage] = useState(1)
@@ -118,7 +137,7 @@ export function SplitHistoryTab({ data, repositories, onChanged }: SplitHistoryT
         >
           <tbody>
             {shownHistory.map((row) => (
-              <tr key={row.splitEntryId}>
+              <tr key={row.splitEntryId} className="split-settle__row-click" onClick={() => setDetailEntryId(row.splitEntryId)}>
                 <td className="split-settle__nowrap">{row.date}</td>
                 <td>{row.caseName === '' ? '-' : row.caseName}</td>
                 <td>
@@ -129,7 +148,8 @@ export function SplitHistoryTab({ data, repositories, onChanged }: SplitHistoryT
                 <td>{row.participants}</td>
                 <td className="split-settle__num">{formatCurrency(row.totalAmount, 'JPY')}</td>
                 <td>{row.isSettled ? '精算済み' : '未精算'}</td>
-                <td>
+                {/* 取り消しの操作は、行全体のクリック(詳細の表示)の対象から外す */}
+                <td onClick={(e) => e.stopPropagation()}>
                   {!row.canCancel ? (
                     <span className="split-settle__note">精算が進んでいるため取り消せません</span>
                   ) : confirmingCancelId === row.splitEntryId ? (

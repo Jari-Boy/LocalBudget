@@ -103,12 +103,13 @@ describe('SplitSettleScreen: 絞り込み欄の開閉(計画Issue #266)', () => 
     expect(screen.queryByRole('search', { name: '仕訳の絞り込み' })).not.toBeInTheDocument()
   })
 
-  it('開閉ボタンはタブ(tablist)と同じ行にあり、tablist の子ではない', async () => {
+  it('開閉ボタンは「割勘する仕訳を探す」の見出しの行にあり、タブ(tablist)の中にはない', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '割勘・精算' })
     const tabs = screen.getByRole('tablist', { name: '割勘・精算・履歴' })
     const toggle = screen.getByRole('button', { name: '絞り込みを開く' })
-    expect(tabs.parentElement).toContainElement(toggle)
+    const heading = screen.getByRole('heading', { name: /割勘する仕訳を探す/ })
+    expect(heading.parentElement).toContainElement(toggle)
     expect(tabs).not.toContainElement(toggle)
   })
 

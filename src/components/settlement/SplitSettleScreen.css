@@ -423,11 +423,6 @@
   text-align: left;
 }
 
-.split-settle__link:hover {
-  color: var(--color-accent);
-  text-decoration: underline;
-}
-
 .split-settle__flash {
   font-size: var(--font-size-base);
   color: var(--color-accent);
@@ -1262,6 +1257,21 @@
   flex-direction: column;
   gap: 6px;
   padding: 0 2px;
+  /* 見出しと下の表の間を、画面の標準の間隔(16px)より少し狭める */
+  margin-bottom: -8px;
+}
+
+.split-settle__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 起票ボタンの高さを、隣の絞り込みボタン(34px)にそろえる */
+.split-settle__head-actions .split-settle__btn {
+  height: 34px;
+  min-height: 0;
 }
 
 .split-settle__list-head--bare {
@@ -1325,4 +1335,19 @@
 
 .split-settle__dialog--medium {
   width: 640px;
+}
+
+/* 割勘タブの「割勘する仕訳を探す」見出し。精算タブと同じく枠なしで、下の表との間を少し狭める */
+.split-settle__head-line {
+  padding: 0 2px;
+  margin-bottom: -8px;
+}
+
+/* 行全体を押すと詳細を開く表の行(割勘の履歴、バッチの仕訳のダイアログ) */
+.split-settle__row-click {
+  cursor: pointer;
+}
+
+.split-settle__row-click:hover {
+  background: var(--color-hover);
 }
