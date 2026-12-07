@@ -163,6 +163,14 @@
   font-weight: 600;
 }
 
+/* 操作の行(先頭の特別な項目)の補足。作ろうとしているものの名前などを、小さく控えめに添える */
+.tree-select__item-detail {
+  margin-left: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
 /* 複数選択(計画Issue #203): 選択中は薄い緑の背景と太字に、右端のチェックを足す */
 .tree-select__item--multi {
   display: flex;
@@ -295,4 +303,13 @@
   line-height: 18px;
   background: var(--color-tag-blue-bg);
   color: var(--color-tag-blue-text);
+}
+
+/* ボタンの中で、印を文字の前(左)に出すとき。文字は印の直後から左に詰め、右の▾との間を空ける */
+.tree-select__badge--first {
+  margin: 0 8px 0 0;
+}
+
+.tree-select__badge--first + .tree-select__trigger-text {
+  margin-right: auto;
 }

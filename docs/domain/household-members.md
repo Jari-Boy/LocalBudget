@@ -72,6 +72,10 @@ tags: [domain, household-members]
 (貸) 資産・現金               1,500   line.household_member_id = 夫 (起票者)
 ```
 
+#### 精算バッチの組になる(計画Issue #340)
+
+世帯メンバーは、精算バッチの組(`settlement_batches.household_member_id`と、相手が世帯メンバーのときの`other_household_member_id`。[settlement.md 2.1](./settlement.md#21-フィールド定義))になる。組の世帯メンバーは、バッチの作成後に変更できない(トリガー`prevent_change_settlement_batch_household_members`)。精算バッチを持つ仕訳行の`household_member_id`は、バッチの組に属する人に限る(トリガー`restrict_settlement_batch_line_member_insert/update`、`docs/schema/journal.sql`)。組に属さない世帯メンバーを、その行に付けようとするとDBが拒否する。組の世帯メンバーは、物理削除の判定でも「使用中」に数える(外部キー)。
+
 #### 起票者の変更と明細行の追従
 
 仕訳画面の詳細パネルで起票者を選択・変更できる(`JournalEntryRepository.update`は任意の`householdMemberId`で起票者の変更を保存する)。起票者を変えると、**旧起票者のままで、科目に既定メンバーがない明細行だけ**が新しい起票者に追従する(`followBookkeeper`)。科目の既定メンバーで固定された行と、手で別のメンバーにした行は動かない。明細行の世帯メンバー欄に「メンバーなし」は無く、常に1人を選ぶ。科目を変えた行は、科目に既定メンバーがあればその値に切り替わる(`memberAfterAccountChange`)。未選択の行があると保存できない(理由`unselectedMember`)。

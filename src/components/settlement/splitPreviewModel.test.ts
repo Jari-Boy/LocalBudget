@@ -87,7 +87,8 @@ const common = {
   accounts: ACCOUNTS,
   allocationMode: 'ratio' as const,
   today: '2026-11-23',
-  batchLabel: '2行の割勘',
+  batchName: (payerMemberId: number, partner: { kind: 'householdMember' | 'counterparty'; id: number }) =>
+    `2行の割勘 | ${memberName(payerMemberId)} × ${partner.kind === 'householdMember' ? memberName(partner.id) : counterpartyName(partner.id)}`,
   accountName,
   memberName,
   counterpartyName,
@@ -109,8 +110,8 @@ describe('buildSplitPreviews', () => {
 
   it('立替金・未払金の行には精算バッチ名を出す(元の行の列は持たない)', () => {
     const [preview] = buildSplitPreviews({ ...common, selectedLines: [food, income], participants: [member, self] })
-    expect(preview.rows[2].debit?.partner).toBe('2行の割勘')
-    expect(preview.rows[2].credit?.partner).toBe('2行の割勘')
+    expect(preview.rows[2].debit?.partner).toBe('2行の割勘 | 太郎 × 花子')
+    expect(preview.rows[2].credit?.partner).toBe('2行の割勘 | 太郎 × 花子')
     expect(Object.keys(preview.rows[0])).toEqual(['debit', 'credit'])
   })
 
@@ -125,7 +126,7 @@ describe('buildSplitPreviews', () => {
     expect(noProject.rows[0].debit?.project).toBe('')
   })
 
-  it('世帯外の相手には、取引先付きの費用・収益の行と立替金の行を返す', () => {
+  it('世帯外の相手には、費用・収益の行(取引先は元の行のまま。相手の友人は付けない)と立替金の行を返す', () => {
     const [preview] = buildSplitPreviews({
       ...common,
       selectedLines: [food],
@@ -136,7 +137,7 @@ describe('buildSplitPreviews', () => {
       [null, '食費'],
       ['未収金', null],
     ])
-    expect(preview.rows[0].credit?.partner).toBe('友人')
+    expect(preview.rows[0].credit?.partner).toBe('')
   })
 
   it('分担相手が2人なら2件のプレビューを返す', () => {

@@ -25,7 +25,12 @@ import {
 import { planLineExpenseSplit, type SelectedSplitLine } from '../expense-splitting/planLineExpenseSplit'
 import { runInHistoryGroup } from '../../infrastructure/history/historyGroupRunner'
 import { submitExpenseSplit, type SubmitExpenseSplitError } from '../expense-splitting/submitExpenseSplit'
+import { EntitySelect } from '../common/entity-select/EntitySelect'
+import { planSplitBatches } from '../expense-splitting/planSplitBatches'
+import { splitBatchPair, splitBatchPairKey } from '../expense-splitting/splitBatchPairing'
 import { BatchSelect } from '../master/BatchSelect'
+import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { useEscapeToClear } from '../common/range-selection/useEscapeToClear'
 import { useRangeSelection } from '../common/range-selection/useRangeSelection'
 import type { SplitSettleData, SplitSettleDerived, SplitSettleRepositories } from './splitSettleData'
@@ -50,6 +55,8 @@ export interface SplitTabProps {
   today: string
   /** 書き込みのあとにデータを読み直す */
   onChanged: () => Promise<void>
+  /** 「+ 案件を追加」で案件を作ったとき、作った案件を知らせる(履歴・精算タブの案件の表示に使う) */
+  onCaseCreated?: (group: SettlementBatchGroup) => void
   /** 最初から選んだ状態にする仕訳(仕訳画面の「この仕訳を割勘」から来たとき)。その仕訳の選べる行をすべて選ぶ */
   initialCheckedEntryIds?: readonly number[]
   /** 絞り込み条件。開閉ボタンがタブの行にあるため、親が持つ(計画Issue #266) */
@@ -67,12 +74,12 @@ const ERROR_TEXT: Record<SubmitExpenseSplitError, string> = {
   noRecipient: '相手の負担額が0円です。割合や金額を確認してください',
   ratioTotalMismatch: '負担割合の合計を100%にしてください',
   amountTotalMismatch: '負担額の合計を、選んだ行の合計に合わせてください',
-  memoRequired: '摘要を入力してください',
+  caseRequired: '案件を選んでください',
+  settlementBatchInvalid: '選んだ精算バッチは使えません。選び直してください',
   amountNetZero: '選んだ行の借方と貸方が差し引きで0円のため、金額を指定できません。割合か均等で分けてください',
 }
 
 /** 割勘タブのバッチの先頭に固定する「新しいバッチを作成」(記録するときにバッチを作る既定の選択状態)。参照を安定させるため定数にする */
-const NEW_BATCH_OPTIONS = [{ value: 'new', label: '新しいバッチを作成' }]
 
 const MODE_LABEL: Record<ExpenseSplittingAllocationMode, string> = {
   ratio: '割合で分ける',
@@ -96,17 +103,6 @@ const PREVIEW_COLUMN_PERCENTS = [13, 11, 10, 8, 8, 13, 11, 10, 8, 8]
 const FILTER_STICKY_GAP = 8
 /** 行のチェックの列の幅(px)。固定で、列幅の調整の対象外 */
 const CHECK_COLUMN_WIDTH = 32
-
-/**
- * 摘要の入力例(入力欄のplaceholder)。1つの仕訳の行だけを選んでいるときは「元の摘要+の割勘」。複数の仕訳の行を選んでいるときは、
- * 入力例は出さない(空のまま入力させる)。摘要は必須で、空のまま記録はできない。新しい精算バッチを作るときの名前にもなる
- */
-function memoExample(chosen: readonly SelectedSplitLine[]): string {
-  const entryIds = new Set(chosen.map((c) => c.entry.id))
-  if (entryIds.size !== 1) return ''
-  const memo = chosen[0].entry.memo
-  return memo === null || memo === '' ? '割勘' : `${memo}の割勘`
-}
 
 /** 候補の中の、指定した仕訳の選べる行をすべて選んだ状態のid */
 function selectableLineIdsOfEntries(items: readonly SplittableLineEntry[], entryIds: readonly number[]): number[] {
@@ -138,6 +134,7 @@ export function SplitTab({
   repositories,
   today,
   onChanged,
+  onCaseCreated,
   initialCheckedEntryIds = [],
   filter,
   onFilterChange,
@@ -180,13 +177,24 @@ export function SplitTab({
   const [ratiosTouched, setRatiosTouched] = useState(false)
   const [amountsTouched, setAmountsTouched] = useState(false)
   const [mode, setMode] = useState<ExpenseSplittingAllocationMode>('ratio')
-  const [batchId, setBatchId] = useState<number | 'new'>('new')
+  const contextGroups = useSettlementBatchGroups()
+  /** この画面で追加した案件(精算バッチのグループ)。画面全体の読み込み(contextGroups)に反映されるまで補う */
+  const [createdGroups, setCreatedGroups] = useState<readonly SettlementBatchGroup[]>([])
+  const batchGroups = useMemo(
+    () => [...contextGroups, ...createdGroups.filter((c) => !contextGroups.some((g) => g.id === c.id))],
+    [contextGroups, createdGroups],
+  )
+  /** 案件(精算バッチのグループ)。必須で、新しく作る精算バッチはこの中に入り、名前の先頭になる */
+  const [caseGroupId, setCaseGroupId] = useState<number | null>(null)
+  const [createCaseOpen, setCreateCaseOpen] = useState(false)
+  /** 組(splitBatchPairKey)ごとに選んだ精算バッチ('new'か既存のid)。選ばなければ、案件の中の同じ組のバッチ、なければ新規 */
+  const [batchPicks, setBatchPicks] = useState<Readonly<Record<string, string>>>({})
   const [memoInput, setMemoInput] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [flash, setFlash] = useState('')
   const [error, setError] = useState('')
   /** エラーを出す場所。摘要・分担相手の欄の近くか、それ以外は「割勘を記録」ボタンの隣 */
-  const [errorTarget, setErrorTarget] = useState<'memo' | 'partner' | 'commit'>('commit')
+  const [errorTarget, setErrorTarget] = useState<'partner' | 'commit'>('commit')
   const [createForRowKey, setCreateForRowKey] = useState<number | null>(null)
   /** 候補の表のいまのページ(1始まり、計画Issue #318)。範囲外は pageRange が収める。絞り込み条件を変えると先頭に戻す */
   const [page, setPage] = useState(1)
@@ -293,8 +301,36 @@ export function SplitTab({
       ? plan.error
       : null
 
-  const batchLabel =
-    batchId === 'new' ? memoInput.trim() : (data.batches.find((b) => b.id === batchId)?.name ?? '')
+  const caseGroup = useMemo(() => {
+    const group = batchGroups.find((g) => g.id === caseGroupId)
+    return group === undefined ? null : { id: group.id, name: group.name }
+  }, [batchGroups, caseGroupId])
+  const memberNameOf = (id: number) => data.members.find((m) => m.id === id)?.name ?? ''
+  const counterpartyNameOf = (id: number) => data.counterparties.find((c) => c.id === id)?.name ?? ''
+  /** 割勘仕訳の摘要。任意で、空なら案件名(計画Issue #340) */
+  const effectiveMemo = memoInput.trim() === '' ? (caseGroup?.name ?? '') : memoInput.trim()
+  /** 使う精算バッチの予告。相手ごと・立替者ごとの組で決まり、案件が未選択のあいだは空(計画Issue #340) */
+  const planned = useMemo(
+    () =>
+      planSplitBatches({
+        selectedLines: chosen,
+        accounts: data.accounts,
+        participants: partners,
+        allocationMode: mode,
+        caseGroup,
+        settlementBatches: data.batches,
+        memberName: (id) => data.members.find((m) => m.id === id)?.name ?? '',
+        counterpartyName: (id) => data.counterparties.find((c) => c.id === id)?.name ?? '',
+      }),
+    [chosen, data.accounts, data.batches, data.members, data.counterparties, caseGroup, partners, mode],
+  )
+  /** 組ごとに使う精算バッチ('new'か既存のid)。選んでいなければ、案件の中の同じ組のバッチ、なければ新規 */
+  const pickOf = (b: (typeof planned.batches)[number]) => batchPicks[b.key] ?? (b.defaultBatchId === null ? 'new' : String(b.defaultBatchId))
+  /** 組ごとの選択欄の先頭の「新しく作る」(参照を安定させるため、予告ごとにまとめて作る) */
+  const newBatchOptions = useMemo(
+    () => new Map(planned.batches.map((b) => [b.key, [{ value: 'new', label: '+ 新しく作る', detail: b.name, action: true, selectedLabel: b.name }]])),
+    [planned],
+  )
   const previews = useMemo(
     () =>
       buildSplitPreviews({
@@ -303,13 +339,18 @@ export function SplitTab({
         participants: partners,
         allocationMode: mode,
         today,
-        batchLabel,
+        batchName: (payerMemberId, partner) => {
+          const planBatch = planned.batches.find((b) => b.key === splitBatchPairKey(splitBatchPair(payerMemberId, partner)))
+          if (planBatch === undefined) return ''
+          const pick = batchPicks[planBatch.key] ?? (planBatch.defaultBatchId === null ? 'new' : String(planBatch.defaultBatchId))
+          return pick === 'new' ? planBatch.name : (data.batches.find((x) => String(x.id) === pick)?.name ?? planBatch.name)
+        },
         accountName: (id) => data.accounts.find((a) => a.id === id)?.name ?? '',
         memberName: (id) => data.members.find((m) => m.id === id)?.name ?? '',
         counterpartyName: (id) => data.counterparties.find((c) => c.id === id)?.name ?? '',
         projectName: (id) => data.projects.find((p) => p.id === id)?.name ?? '',
       }),
-    [chosen, data.accounts, data.members, data.counterparties, data.projects, partners, mode, today, batchLabel],
+    [chosen, data.accounts, data.members, data.counterparties, data.projects, data.batches, partners, mode, today, planned, batchPicks],
   )
 
   const patchPartner = (key: number, changes: Partial<ExpenseSplittingParticipantRow>) => {
@@ -390,17 +431,11 @@ export function SplitTab({
 
   const commit = async () => {
     if (submitting || chosen.length === 0) return
-    // 摘要・分担相手のエラーは入力欄の近くに出すので、たたんでいたら開いて見せる
+    // 分担相手のエラーは入力欄の近くに出すので、たたんでいたら開いて見せる
     if (partners.some((p) => p.targetId === null)) {
       setBarCollapsed(false)
       setErrorTarget('partner')
       setError(ERROR_TEXT.counterpartyTargetRequired)
-      return
-    }
-    if (memoInput.trim() === '') {
-      setBarCollapsed(false)
-      setErrorTarget('memo')
-      setError(ERROR_TEXT.memoRequired)
       return
     }
     setSubmitting(true)
@@ -415,20 +450,23 @@ export function SplitTab({
           participants: partners,
           allocationMode: mode,
           memo: memoInput.trim(),
-          settlementBatchId: batchId,
+          caseGroup,
+          selections: Object.fromEntries(planned.batches.map((b) => [b.key, pickOf(b) === 'new' ? 'new' : Number(pickOf(b))])),
+          memberName: memberNameOf,
+          counterpartyName: counterpartyNameOf,
           today,
           repositories,
         }),
       )
       if (!result.ok) {
-        if (result.error === 'memoRequired' || result.error === 'counterpartyTargetRequired') setBarCollapsed(false)
-        setErrorTarget(result.error === 'memoRequired' ? 'memo' : result.error === 'counterpartyTargetRequired' ? 'partner' : 'commit')
+        if (result.error === 'counterpartyTargetRequired') setBarCollapsed(false)
+        setErrorTarget(result.error === 'counterpartyTargetRequired' ? 'partner' : 'commit')
         setError(ERROR_TEXT[result.error])
         return
       }
       setCheckedIds(new Set())
-      setBatchId('new')
       setMemoInput('')
+      setBatchPicks({})
       await onChanged()
       setFlash('割勘を記録しました')
     } catch {
@@ -668,8 +706,8 @@ export function SplitTab({
                   </span>
                 )}
                 {barCollapsed && (
-                  <span className={`split-settle__bar-recap${memoInput.trim() === '' ? ' split-settle__bar-recap--warn' : ''}`}>
-                    {memoInput.trim() === '' ? '摘要が未入力です' : `摘要「${memoInput.trim()}」`}
+                  <span className={`split-settle__bar-recap${caseGroup === null ? ' split-settle__bar-recap--warn' : ''}`}>
+                    {caseGroup === null ? '案件が未選択です' : `案件「${caseGroup.name}」`}
                   </span>
                 )}
                 {totalsMismatch && (
@@ -697,7 +735,7 @@ export function SplitTab({
               <button
                 type="button"
                 className="split-settle__btn split-settle__btn--small split-settle__btn--primary"
-                disabled={submitting || chosen.length === 0 || totalsMismatch}
+                disabled={submitting || chosen.length === 0 || totalsMismatch || caseGroup === null}
                 onClick={() => void commit()}
               >
                 割勘を記録
@@ -806,40 +844,67 @@ export function SplitTab({
                 </div>
 
                 <div className="split-settle__field split-settle__field--memo">
-                  <label className="split-settle__label" htmlFor="split-memo">
-                    摘要
-                  </label>
+                  {/* 案件は精算バッチのグループ。必須で、既存から選ぶか、その場で追加する。摘要は仕訳のメモで、バッチの名前には使わない(計画Issue #340) */}
+                  <span className="split-settle__label">案件</span>
+                  <EntitySelect
+                    label="案件"
+                    groups={batchGroups}
+                    value={caseGroupId}
+                    placeholder="案件を選ぶ"
+                    onChange={(id) => {
+                      setCaseGroupId(id)
+                      setBatchPicks({})
+                      setFlash('')
+                    }}
+                    onCreate={() => setCreateCaseOpen(true)}
+                    createLabel="案件を追加"
+                  />
+                  <span className="split-settle__label split-settle__label--spaced">
+                    <label htmlFor="split-memo">摘要</label>
+                    <span className="split-settle__label-note">(任意。空なら案件名)</span>
+                  </span>
                   <input
                     id="split-memo"
                     className="split-settle__control"
-                    required
-                    aria-required="true"
                     value={memoInput}
-                    placeholder={chosen.length === 0 ? '' : memoExample(chosen)}
                     onChange={(e) => {
                       setMemoInput(e.target.value)
                       setFlash('')
                     }}
                   />
-                  {error !== '' && errorTarget === 'memo' && (
-                    <p role="alert" className="split-settle__error">
-                      {error}
-                    </p>
-                  )}
                 </div>
 
                 <div className="split-settle__field split-settle__field--batch">
                   <span className="split-settle__label">精算バッチ</span>
-                  {/* 「新しいバッチを作成」は操作ではなく既定の選択状態(記録するときに作る)なので、先頭に固定した項目にする */}
-                  <BatchSelect
-                    label="精算バッチ"
-                    batches={data.batches}
-                    value={String(batchId)}
-                    leadingOptions={NEW_BATCH_OPTIONS}
-                    onChange={(value) => setBatchId(value === 'new' ? 'new' : Number(value))}
-                  />
-                  {/* 新しいバッチを作るときだけ、摘要がバッチの名前になる */}
-                  {batchId === 'new' && <span className="split-settle__note">摘要がバッチの名前になります。</span>}
+                  {/* 精算バッチは(立替者, 相手)の組ごとに選ぶ。既定は、案件の中の同じ組のバッチ、なければ新規(計画Issue #340) */}
+                  {planned.batches.length === 0 ? (
+                    <p className="split-settle__note split-settle__note--keep">案件と分担相手を決めると表示されます。</p>
+                  ) : (
+                    <ul className="split-settle__batches" aria-label="精算バッチ">
+                      {planned.batches.map((b) => (
+                        <li key={b.key} className={`split-settle__batches-item${b.flow.amount === 0 ? ' split-settle__batches-item--even' : ''}`}>
+                          {/* 支払う人・矢印・受け取る人・金額は、行が違っても開始位置が縦にそろう列にする(計画Issue #340) */}
+                          <span>{b.flow.from}</span>{' '}
+                          <span aria-hidden="true">{b.flow.amount === 0 ? 'と' : '→'}</span>{' '}
+                          <span>{b.flow.to}</span>{' '}
+                          <span className="split-settle__batches-amount">{b.flow.amount === 0 ? '差し引き0円' : formatCurrency(b.flow.amount, 'JPY')}</span>
+                          <span className="split-settle__batches-select">
+                            <BatchSelect
+                              label={`精算バッチ(${b.flow.from}と${b.flow.to})`}
+                              batches={data.batches}
+                              groups={batchGroups}
+                              filter={(batch) => splitBatchPairKey(batch) === b.key}
+                              value={pickOf(b)}
+                              leadingOptions={newBatchOptions.get(b.key)}
+                              selectedBadge={pickOf(b) === 'new' ? '新規' : '既存'}
+                              selectedBadgeFirst
+                              onChange={(value) => setBatchPicks((prev) => ({ ...prev, [b.key]: value }))}
+                            />
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </div>
             )}
@@ -933,7 +998,7 @@ export function SplitTab({
             <div className="split-settle__preview-head">
               <h2 className="split-settle__h2">割勘仕訳のプレビュー</h2>
               <span className="split-settle__note">
-                {`取引日 ${today}・${memoInput.trim() === '' ? '摘要は未入力です' : `摘要「${memoInput.trim()}」`}。分担相手ごとに1件の仕訳になります。`}
+                {`取引日 ${today}・${effectiveMemo === '' ? '案件が未選択です' : `摘要「${effectiveMemo}」`}。1件の仕訳として記録します(相手ごとの内訳を並べています)。`}
               </span>
             </div>
             {previews.map((preview) => (
@@ -1024,6 +1089,24 @@ export function SplitTab({
           counterparties={data.counterparties}
           batches={data.batches}
           onClose={() => setDetailEntryId(null)}
+        />
+      )}
+
+      {createCaseOpen && (
+        <QuickCreateDialog
+          title="案件を追加"
+          nameLabel="案件名"
+          failedMessage="案件の追加に失敗しました"
+          groupField={{ label: '親のグループ', groups: batchGroups, emptyLabel: '最上位' }}
+          onSubmit={async (name, parentGroupId) => {
+            const created = await repositories.settlementBatchGroupRepository.create({ name, parentGroupId })
+            setCreatedGroups((prev) => [...prev, created])
+            onCaseCreated?.(created)
+            setCaseGroupId(created.id)
+            setBatchPicks({})
+            setCreateCaseOpen(false)
+          }}
+          onCancel={() => setCreateCaseOpen(false)}
         />
       )}
 

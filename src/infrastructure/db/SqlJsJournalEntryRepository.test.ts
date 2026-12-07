@@ -867,7 +867,13 @@ function countJournalLines(database: Database): number {
 }
 
 function insertSettlementBatch(database: Database, name: string): number {
-  database.run(`INSERT INTO settlement_batches (name, type) VALUES (?, 'expense_splitting')`, [name])
+  // 組は、世帯メンバー(先頭)と、テスト用の取引先。バッチを持つ行の世帯メンバーは先頭の世帯メンバーに限る(計画Issue #340)
+  database.run(`INSERT OR IGNORE INTO counterparties (name) VALUES ('テスト相手')`)
+  database.run(
+    `INSERT INTO settlement_batches (name, type, household_member_id, counterparty_id)
+     VALUES (?, 'expense_splitting', (SELECT MIN(id) FROM household_members), (SELECT id FROM counterparties WHERE name = 'テスト相手'))`,
+    [name],
+  )
   return lastInsertRowId(database)
 }
 

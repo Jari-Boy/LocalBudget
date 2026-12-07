@@ -23,7 +23,23 @@ interface TreeSelectBaseProps {
    * 実体ではない特別な選択肢(「変更しない」「未設定にする」など、計画Issue #234)。一覧の先頭に固定し、検索中も消えない。
    * 値は実体の値と重ならない文字列にする。単一選択のときだけ使う
    */
-  leadingOptions?: readonly { value: string; label: string }[]
+  leadingOptions?: readonly {
+    value: string
+    label: string
+    /** 選んだときにボタンに出す文字。省略時はlabel(一覧では「+ 新しく作る」、選んだ後のボタンには名前だけ、など) */
+    selectedLabel?: string
+    /** labelの後ろに、小さく控えめに添える補足(作ろうとしているものの名前など) */
+    detail?: string
+    /** trueなら、「+ 新規追加」と同じ操作の行の見た目(緑の太字・下に区切り線)で出す */
+    action?: boolean
+  }[]
+  /**
+   * ボタンに出す印(badge)。省略時は、選んだ項目の印(TreeSelectItemNode.badge)を出す。画面側で決める印
+   * (割勘の精算バッチの「新規」「既存」など、計画Issue #340)のときに使う。単一選択のときだけ使う
+   */
+  selectedBadge?: string
+  /** trueなら、ボタンの印を文字の前(左)に出す。既定は文字の後ろ */
+  selectedBadgeFirst?: boolean
   /**
    * 一覧の先頭に固定して出す候補の値(渡した順。計画Issue #236)。明細取込で、摘要に複数のキーワードが一致した行の
    * 取引先欄に、一致した取引先を先に出し、その下に標準のマスタ表示を続けるために使う。単一選択のときだけ使う。
@@ -127,6 +143,8 @@ export function TreeSelect(props: TreeSelectProps) {
     allowGroupSelect = false,
     emptyLabel,
     leadingOptions,
+    selectedBadge: selectedBadgeProp,
+    selectedBadgeFirst = false,
     pinnedValues,
     pinnedLabel,
     placeholder = '指定なし',
@@ -186,7 +204,10 @@ export function TreeSelect(props: TreeSelectProps) {
   const selectedNames = useMemo(
     () =>
       selectedValues.map(
-        (selectedValue) => leadingOptions?.find((option) => option.value === selectedValue)?.label ?? nameOfValue(categories, selectedValue),
+        (selectedValue) => {
+          const leading = leadingOptions?.find((option) => option.value === selectedValue)
+          return leading === undefined ? nameOfValue(categories, selectedValue) : (leading.selectedLabel ?? leading.label)
+        },
       ),
     [categories, selectedValues, leadingOptions],
   )
@@ -197,7 +218,8 @@ export function TreeSelect(props: TreeSelectProps) {
         ? selectedNames[0]
         : `${selectedNames[0]} ほか${selectedNames.length - 1}件`
   // 単一選択で、選んだ項目に印(badge)があれば、ボタンにも出す
-  const selectedBadge = !isMulti && selectedValues.length === 1 ? findItemBadge(categories, selectedValues[0]) : undefined
+  const selectedBadge =
+    !isMulti && selectedValues.length === 1 ? (selectedBadgeProp ?? findItemBadge(categories, selectedValues[0])) : undefined
   // 複数選択のときは、ホバーですべての選択を確認できるようにする
   const selectedTitle = selectedNames.length > 1 ? selectedNames.join('、') : undefined
 
@@ -313,8 +335,9 @@ export function TreeSelect(props: TreeSelectProps) {
         disabled={disabled}
         onClick={() => (isOpen ? close() : open())}
       >
+        {selectedBadge !== undefined && selectedBadgeFirst && <span className="tree-select__badge tree-select__badge--first">{selectedBadge}</span>}
         <span className="tree-select__trigger-text">{selectedText}</span>
-        {selectedBadge !== undefined && <span className="tree-select__badge">{selectedBadge}</span>}
+        {selectedBadge !== undefined && !selectedBadgeFirst && <span className="tree-select__badge">{selectedBadge}</span>}
         <span aria-hidden="true" className="tree-select__caret">
           ▾
         </span>
@@ -374,12 +397,18 @@ export function TreeSelect(props: TreeSelectProps) {
               <button
                 key={`l:${option.value}`}
                 type="button"
-                className={`tree-select__item${value === option.value ? ' tree-select__item--selected' : ''}`}
+                className={`tree-select__item${option.action === true ? ' tree-select__create' : ''}${value === option.value ? ' tree-select__item--selected' : ''}`}
                 style={{ paddingLeft: 8 }}
                 aria-current={value === option.value ? 'true' : undefined}
                 onClick={() => choose(option.value)}
               >
                 {option.label}
+                {option.detail !== undefined && (
+                  <>
+                    {' '}
+                    <span className="tree-select__item-detail">{option.detail}</span>
+                  </>
+                )}
               </button>
             ))}
             {emptyLabel !== undefined && query.trim() === '' && (

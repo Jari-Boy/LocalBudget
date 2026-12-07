@@ -343,7 +343,15 @@ describe('StatementImportScreen: 行の絞り込みパネル(計画Issue #258)',
   })
 
   it('精算バッチは、選んだバッチの行と、「未割当」の行を出し分けられる', async () => {
-    new SqlJsSettlementBatchRepository(db).create({ name: '10月の立替', type: 'expense_splitting' })
+    const memberId = new SqlJsHouseholdMemberRepository(db).findAll()[0].id
+    db.run("INSERT INTO counterparties (name) VALUES ('立替先')")
+    const counterpartyId = db.exec('SELECT last_insert_rowid()')[0].values[0][0] as number
+    new SqlJsSettlementBatchRepository(db).create({
+      name: '10月の立替',
+      type: 'expense_splitting',
+      householdMemberId: memberId,
+      partner: { kind: 'counterparty', id: counterpartyId },
+    })
     renderScreen()
     await chooseCsv(CSV)
     pickIn(rowOf(/ローソン/), '相手科目', '立替金')

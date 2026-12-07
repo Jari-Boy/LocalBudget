@@ -78,10 +78,13 @@ describe('マスタの削除条件のDB制約(仕訳以外の参照)', () => {
   it('精算バッチの相手になっている取引先は、物理削除できない', () => {
     const counterparties = new SqlJsCounterpartyRepository(db)
     const counterparty = counterparties.create({ name: '友人A' })
+    db.run("INSERT INTO household_members (name) VALUES ('自分')")
+    const memberId = db.exec('SELECT last_insert_rowid()')[0].values[0][0] as number
     new SqlJsSettlementBatchRepository(db).create({
       name: '旅行',
       type: 'expense_splitting',
-      counterpartyId: counterparty.id,
+      householdMemberId: memberId,
+      partner: { kind: 'counterparty', id: counterparty.id },
     })
 
     expect(() => counterparties.delete(counterparty.id)).toThrow()

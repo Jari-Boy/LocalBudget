@@ -310,10 +310,13 @@ describe('CounterpartyMasterTab', () => {
       frequency: 'monthly',
       dayOfMonth: 1,
     })
+    db.run("INSERT INTO household_members (name) VALUES ('自分')")
+    const memberId = db.exec('SELECT last_insert_rowid()')[0].values[0][0] as number
     new SqlJsSettlementBatchRepository(db).create({
       name: '10月分',
       type: 'expense_splitting',
-      counterpartyId: aeon.id,
+      householdMemberId: memberId,
+      partner: { kind: 'counterparty', id: aeon.id },
     })
     renderTab()
     await open('イオン')

@@ -353,8 +353,8 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
           onCreateBatch={
             settlementBatchRepository === undefined
               ? undefined
-              : async (name) => {
-                  const created = await settlementBatchRepository.create({ name, type: 'expense_splitting' })
+              : async (input) => {
+                  const created = await settlementBatchRepository.create({ ...input, type: 'expense_splitting' })
                   setData((prev) => (prev === null ? prev : { ...prev, batches: [...prev.batches, created] }))
                   return created
                 }

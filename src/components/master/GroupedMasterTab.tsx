@@ -24,7 +24,8 @@ export interface GroupedMasterActions {
   /** 移動の差分を1件適用する(親グループと並び順) */
   applyUpdate(update: TreeNodeUpdate): Promise<void>
   createGroup(parentGroupId: number | null): Promise<number>
-  createLeaf(parentGroupId: number | null): Promise<number>
+  /** 作った項目のidを返す。作る前にダイアログで入力を求める項目(精算バッチの組、計画Issue #340)は、やめたらnullを返す */
+  createLeaf(parentGroupId: number | null): Promise<number | null>
   rename(nodeId: string, name: string): Promise<void>
   setLeafActive(leafId: number, active: boolean): Promise<void>
   remove(nodeId: string): Promise<void>
@@ -214,6 +215,7 @@ export function GroupedMasterTab({
   const create = (kind: 'group' | 'leaf', parentGroupId: number | null) =>
     run(async () => {
       const id = kind === 'group' ? await actions.createGroup(parentGroupId) : await actions.createLeaf(parentGroupId)
+      if (id === null) return
       // 一括操作パネルが残ると、追加した行の編集パネルが見えないため、チェックを外す(計画Issue #257)
       setCheckedIds([])
       select(kind === 'group' ? groupNodeId(id) : leafNodeId(id))

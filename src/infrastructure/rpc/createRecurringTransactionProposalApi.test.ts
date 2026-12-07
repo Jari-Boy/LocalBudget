@@ -209,7 +209,11 @@ describe('confirm', () => {
       `INSERT INTO accounts (category, name, is_reconcilable, is_system_managed) VALUES ('asset', '立替金テスト', 0, 1)`,
     )
     const advanceId = db.exec('SELECT last_insert_rowid()')[0].values[0][0] as number
-    db.run(`INSERT INTO settlement_batches (name, type) VALUES ('旅行2026', 'expense_splitting')`)
+    db.run(`INSERT OR IGNORE INTO counterparties (name) VALUES ('テスト相手')`)
+    db.run(
+      `INSERT INTO settlement_batches (name, type, household_member_id, counterparty_id)
+       VALUES ('旅行2026', 'expense_splitting', ${memberId}, (SELECT id FROM counterparties WHERE name = 'テスト相手'))`,
+    )
     const batchId = db.exec('SELECT last_insert_rowid()')[0].values[0][0] as number
     const rule = createRule({
       name: '立替',

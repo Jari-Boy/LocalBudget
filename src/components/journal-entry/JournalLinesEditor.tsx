@@ -1,7 +1,7 @@
 import type { Account } from '../../domain/account/Account'
 import type { JournalLineSide } from '../../domain/journal/JournalEntry'
 import { isSettlementBatchTaggableAccount } from '../../domain/settlement-batch/isSettlementBatchTaggableAccount'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { PlusIcon, TrashIcon } from '../icons/ActionIcons'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
@@ -36,7 +36,7 @@ export interface JournalLinesEditorProps {
    */
   allowBlankAmounts?: boolean
   /** 渡すと、精算バッチの選択肢に「+ 新しいバッチ」を出す。名前を受けて作成したバッチを返す */
-  onCreateBatch?: (name: string) => Promise<SettlementBatch>
+  onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
   /** 渡すと、取引先の選択ツリーに「+ 新規追加」を出す。作成後に呼ぶ apply へ取引先のIDを渡す */
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
   /** 渡すと、プロジェクトの選択ツリーに「+ 新規追加」を出す。作成後に呼ぶ apply へプロジェクトのIDを渡す(計画Issue #180) */

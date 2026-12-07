@@ -29,7 +29,7 @@ const batch = (id: number, name: string, settlementBatchGroupId: number | null):
   id,
   name,
   type: 'expense_splitting',
-  counterpartyId: null,
+  householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null,
   isActive: true,
   settlementBatchGroupId,
   sortOrder: id,

@@ -19,7 +19,7 @@ import type { ProjectGroup } from '../../domain/project-group/ProjectGroup'
 import type { ProjectGroupRepository } from '../../domain/project-group/ProjectGroupRepository'
 import { previewImportReconciliation, type ImportPreviewLine, type ImportPreviewRef } from '../../domain/reconciliation/previewImportReconciliation'
 import type { ExternalTransactionRef } from '../../domain/reconciliation/ExternalTransactionRef'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
 import type { MultiFileSummary } from '../../domain/statement-import/buildMultiFileStatementImportReview'
 import type { ImportMappingDefinition } from '../../domain/statement-import/ImportMappingDefinition'
@@ -1733,8 +1733,8 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     },
   })
   /** 精算バッチをその場で作る(選択欄の「+ 新しいバッチ」。計画Issue #269)。作ったバッチは画面の候補に足す */
-  const createBatch = async (name: string) => {
-    const created = await settlementBatchRepository.create({ name, type: 'expense_splitting' })
+  const createBatch = async (input: NewSettlementBatchInput) => {
+    const created = await settlementBatchRepository.create({ ...input, type: 'expense_splitting' })
     setData((prev) => (prev ? { ...prev, batches: [...prev.batches, created] } : prev))
     return created
   }

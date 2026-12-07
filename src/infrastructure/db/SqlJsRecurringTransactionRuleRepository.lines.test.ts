@@ -284,7 +284,12 @@ function insertCounterparty(name: string): number {
 }
 
 function insertSettlementBatch(name: string): number {
-  db.run(`INSERT INTO settlement_batches (name, type) VALUES (?, 'expense_splitting')`, [name])
+  db.run(`INSERT OR IGNORE INTO counterparties (name) VALUES ('テスト相手')`)
+  db.run(
+    `INSERT INTO settlement_batches (name, type, household_member_id, counterparty_id)
+     VALUES (?, 'expense_splitting', (SELECT MIN(id) FROM household_members), (SELECT id FROM counterparties WHERE name = 'テスト相手'))`,
+    [name],
+  )
   return lastId()
 }
 

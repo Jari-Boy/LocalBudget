@@ -36,6 +36,8 @@ export interface QuickCreateDialogProps {
   nameNotice?: (name: string) => string | null
   /** 追加に失敗したときの文言。既定は取引先の文言 */
   failedMessage?: string
+  /** trueのあいだは、名前が入っていても追加できない(精算バッチの組が未選択のときなど。計画Issue #340) */
+  submitDisabled?: boolean
   /** 別のダイアログ(科目の登録フォームなど)の上に重ねて出すとき。背面の重なり順を1段上げる(計画Issue #287・#290) */
   nested?: boolean
 }
@@ -56,6 +58,7 @@ export function QuickCreateDialog({
   initialName,
   nameNotice,
   failedMessage,
+  submitDisabled,
   nested,
 }: QuickCreateDialogProps) {
   const { t } = useTranslation('statementImport')
@@ -126,7 +129,7 @@ export function QuickCreateDialog({
           <button type="button" className="import-btn" onClick={onCancel}>
             {t('cancelButton')}
           </button>
-          <button type="submit" className="import-btn import-btn--primary" disabled={submitting || name.trim() === ''}>
+          <button type="submit" className="import-btn import-btn--primary" disabled={submitting || name.trim() === '' || submitDisabled === true}>
             {t('addCounterpartyButton')}
           </button>
         </div>

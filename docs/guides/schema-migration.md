@@ -26,7 +26,7 @@ tags: [guide, schema]
 
 デプロイの仕組みが無いため、凍結は手作業とする。**初回の本番デプロイの直前に、次の手順を必ず行う**(忘れると、以後の差分の書き忘れをCIが検出できない)。
 
-1. `main` が最新で、`npx vitest run` が通ることと、`LATEST_SCHEMA_VERSION` が凍結するバージョンであることを確認する(v2〜v14の差分を足したため、現在は14。1から始めたい場合は、v2〜v14の差分の扱いを先に決める)。
+1. `main` が最新で、`npx vitest run` が通ることと、`LATEST_SCHEMA_VERSION` が凍結するバージョンであることを確認する(v2〜v16の差分を足したため、現在は16。1から始めたい場合は、v2〜v16の差分の扱いを先に決める)。
 2. `npm run schema:freeze` を実行する。`src/infrastructure/db/schemaFixtures/v{N}.sql`(N = `LATEST_SCHEMA_VERSION`。スキーマと、起動時の初期投入データ)が作られる。凍結済みのバージョンのファイルは上書きしない(公開済みスキーマの記録は不変)。
 3. 生成された `v{N}.sql` を確認してコミットする。あわせて、凍結した各バージョンのバックアップ(フィクスチャ)を `runMigrations` で最新にしたとき、トリガー・ビューの定義が最新スキーマから作ったDBと一致することを確かめるテストを足す。バックアップの取り込みは、トリガー・ビューのSQL全文を基準DBと比べる許可リスト検査(`assertOnlyKnownSchemaObjects`、計画Issue #334)を通るため、凍結後の旧バックアップで定義が食い違うと正規のバックアップを誤って拒否してしまう。トリガー・ビューの定義を変える差分を書くときも、同じテストで一致を確認する。
 4. 次の「凍結時の後片付け」を行う。
@@ -74,6 +74,8 @@ SQLiteは、これらを `ALTER TABLE` で変えられない。**テーブルを
 記録(表の形を変えないデータ変換): v3・v4・v7はキーワードと取込済みの摘要の標準化、v10(計画Issue #279)は`keyword_rules.pattern`を「かな+空白+分離した濁点・半濁点」を1文字にまとめる規則で再正規化(重なりのまとめ方はv3・v4・v7と同じ)、v11(同)は取込済み(`source_type = 'external_import'`)の`journal_entries.memo`の同じ形を整える。突合用の`external_transaction_refs.description`と`external_id`は変えない。規則は凍結された差分の中に写して持つ。
 
 記録(列の追加): v12(計画Issue #289)は`external_transaction_refs.financial_institution_name`(TEXT、NULL許容)を追加する。取込時の金融機関名のスナップショットで、既存データはNULLのまま(画面では「外部明細」と表示)。v13(計画Issue #316)は、ユーザーによるequity科目の新設を禁止していたトリガー`prevent_user_created_equity_account`を`DROP TRIGGER`で取り除く(表の形・データは変えない)。v14(計画Issue #275)は、精算バッチのグループの表`settlement_batch_groups`(入れ子可、同じ親の下で有効な名前の重複禁止、子や中身があるグループの削除を拒むトリガー付き)を足し、`settlement_batches`に`settlement_batch_group_id`(NULL=未分類)と`sort_order`(既定0)の列を足す(`migrationV14SettlementBatchGroups.ts`)。データの変換はせず、既存のバッチは未分類・並び順0のままになる。v15(計画Issue #296)は、操作履歴の永続化の表`operation_history`・`operation_history_state`を足す(`migrationV15OperationHistory.ts`。空で始まる)。履歴は取消用SQLが列名を含むので、マイグレーションでスキーマが変わると、起動時に破棄して画面で知らせる(スキーマの指紋が変わるため)。
+
+記録(表の作り直しとデータの削除): v16(計画Issue #340、`migrationV16SettlementBatchPair.ts`)は、精算バッチを「世帯メンバー + 相手」の組つきで作り直す。組を既存のバッチから割り出すロジックは作らず(開発用データしかない前提)、既存のバッチと、バッチに属する割勘(`expense_splitting`)・精算(手入力`manual`)・クローズの仕訳を、明細行・割勘済みの記録(`expense_split_source_lines`)・関連仕訳グループのメンバー・取込の記録とともに削除する。取込(`external_import`)・定期取引などの仕訳は削除せず、バッチの参照(`settlement_batch_id`)だけを外す(口座の残高と、重複取込を防ぐ取込の記録を壊さないため)。仕訳テンプレート・定期取引の行のバッチ参照も外す。そのうえで`settlement_batches`を、`household_member_id`(NOT NULL)・`other_household_member_id`・`counterparty_id`と組のCHECK・世帯メンバー変更禁止のトリガーつきで作り直し、`journal_lines`には、バッチを持つ行の世帯メンバーを組に属する人に限るトリガーを足す。差分の実行中は外部キーが無効で`ON DELETE CASCADE`が働かないため、仕訳に付随する行は移行側で明示的に消す。判断は`docs/decisions/2026-12-03-01.md`を参照。
 
 ## 5. 補足
 

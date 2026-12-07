@@ -2,7 +2,7 @@
 /**
  * 履歴タブ(SplitHistoryTab、計画Issue #268)のコンポーネントテスト。割勘タブの最下部にあった「過去の割勘」を、
  * 画面最上位の「履歴」タブに移したもの。
- * これまでの割勘が相手・負担額・状態つきで出ること、「未精算」「精算済み」で分かれること、摘要から詳細ダイアログが開くこと、
+ * これまでの割勘が参加者・割勘の総額・状態つきで出ること、「未精算」「精算済み」で分かれること、摘要から詳細ダイアログが開くこと、
  * 取り消し(2回押し)で仕訳を削除し、紐づく仕訳が0件になった精算バッチも削除すること、
  * 件数が150件を超えるときは150件ずつのページ送り(表の上下に置く)で出すことを、インメモリの偽Repository(vi.fn)で検証する。
  */
@@ -12,6 +12,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Account } from '../../domain/account/Account'
 import type { JournalEntry, JournalLine } from '../../domain/journal/JournalEntry'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
+import { SettlementBatchGroupsContext } from '../master/SettlementBatchGroupsContext'
 import { SplitHistoryTab } from './SplitHistoryTab'
 import type { SplitSettleData, SplitSettleRepositories } from './splitSettleData'
 
@@ -107,18 +109,20 @@ function makeData(extraEntries: JournalEntry[] = []): SplitSettleData {
   }
 }
 
-function setup(data: SplitSettleData) {
+function setup(data: SplitSettleData, groups: readonly SettlementBatchGroup[] = []) {
   const repositories = {
     journalEntryRepository: { delete: vi.fn(async () => {}) },
     settlementBatchRepository: { delete: vi.fn(async () => {}) },
   }
   const onChanged = vi.fn(async () => {})
   render(
-    <SplitHistoryTab
-      data={data}
-      repositories={repositories as unknown as SplitSettleRepositories}
-      onChanged={onChanged}
-    />,
+    <SettlementBatchGroupsContext.Provider value={groups}>
+      <SplitHistoryTab
+        data={data}
+        repositories={repositories as unknown as SplitSettleRepositories}
+        onChanged={onChanged}
+      />
+    </SettlementBatchGroupsContext.Provider>,
   )
   return { repositories, onChanged }
 }
@@ -189,13 +193,13 @@ describe('SplitHistoryTab: 表示', () => {
     expect(within(history).getByRole('heading', { name: '過去の割勘' })).toBeInTheDocument()
   })
 
-  it('これまでの割勘を、相手・負担額・状態つきで表示する', () => {
+  it('これまでの割勘を、参加者・割勘の総額・状態つきで表示する', () => {
     setup(historyData(false))
 
     const history = screen.getByRole('region', { name: '割勘履歴' })
     const row = within(history).getByText('ランチの割勘').closest('tr')!
-    expect(within(row).getByText('妻')).toBeInTheDocument()
-    expect(within(row).getByText(formatCurrency(600, 'JPY'))).toBeInTheDocument()
+    expect(within(row).getByText('夫、妻')).toBeInTheDocument()
+    expect(within(row).getByText(formatCurrency(1200, 'JPY'))).toBeInTheDocument()
     expect(within(row).getByText('未精算')).toBeInTheDocument()
   })
 
@@ -253,7 +257,7 @@ describe('SplitHistoryTab: 割勘の取り消しと精算バッチ', () => {
 
   it('取り消した結果、精算バッチに紐づく仕訳が0件になるなら、精算バッチも削除する', async () => {
     const data = historyData(false)
-    data.batches = [{ id: 7, name: 'ランチの割勘', type: 'expense_splitting', counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }]
+    data.batches = [{ id: 7, name: 'ランチの割勘', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }]
     const { repositories, onChanged } = setup(data)
 
     cancel()
@@ -265,7 +269,7 @@ describe('SplitHistoryTab: 割勘の取り消しと精算バッチ', () => {
 
   it('同じ精算バッチに別の仕訳が残っているなら、精算バッチは削除しない', async () => {
     const data = historyData(false)
-    data.batches = [{ id: 7, name: 'ランチの割勘', type: 'expense_splitting', counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }]
+    data.batches = [{ id: 7, name: 'ランチの割勘', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }]
     data.entries.push(
       entry(5, '2026-10-31', '別の割勘', 'expense_splitting', [
         line(51, 5, 'debit', 3, 300, { householdMemberId: 1, settlementBatchId: 7 }),
@@ -333,5 +337,34 @@ describe('SplitHistoryTab: 150件ずつのページ送り(計画Issue #268・#31
 
     expect(rowCount()).toBe(150)
     expect(pager('bottom').getByRole('button', { name: '1ページ目' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('SplitHistoryTab: 案件の列(計画Issue #340)', () => {
+  const caseGroup: SettlementBatchGroup = { id: 10, name: '旅行', parentGroupId: null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
+  /** 割勘のバッチ7を、案件「旅行」に入れる */
+  function groupedHistory(): SplitSettleData {
+    const data = historyData(false)
+    data.batches = [
+      { id: 7, name: '旅行 | 夫 × 妻', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: 10, sortOrder: 0, createdAt: '', updatedAt: '' },
+    ]
+    return data
+  }
+
+  it('割勘の仕訳1件が1行で、日付・案件・摘要の列が並び、案件の列に精算バッチの案件の名前が出る(見出しの行は出さない)', () => {
+    setup(groupedHistory(), [caseGroup])
+
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers.slice(0, 3)).toEqual(['日付', '案件', '摘要'])
+    const row = screen.getByRole('button', { name: 'ランチの割勘' }).closest('tr') as HTMLElement
+    expect(within(row).getAllByRole('cell')[1]).toHaveTextContent('旅行')
+    expect(screen.queryByRole('button', { name: /を(閉じる|開く)$/ })).not.toBeInTheDocument()
+  })
+
+  it('案件に入っていない割勘は、案件の列に「-」を出す', () => {
+    setup(historyData(false), [caseGroup])
+
+    const row = screen.getByRole('button', { name: 'ランチの割勘' }).closest('tr') as HTMLElement
+    expect(within(row).getAllByRole('cell')[1]).toHaveTextContent('-')
   })
 })

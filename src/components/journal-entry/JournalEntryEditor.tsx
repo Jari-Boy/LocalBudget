@@ -1,6 +1,6 @@
 import type { Account } from '../../domain/account/Account'
 import type { HouseholdMember } from '../../domain/household-member/HouseholdMember'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import type { JournalEntryFormLine } from './journalEntryFormLine'
 import { followBookkeeper } from './journalEditorMember'
@@ -58,7 +58,7 @@ export interface JournalEntryEditorProps {
   /** 渡すと、行の世帯メンバーの選択肢にこの名前の「決めない」項目を常に出す(テンプレート。JournalLinesEditorへそのまま渡す) */
   memberNoneLabel?: string
   /** 渡すと、精算バッチの選択肢に「+ 新しいバッチ」を出す。名前を受けて作成したバッチを返す */
-  onCreateBatch?: (name: string) => Promise<SettlementBatch>
+  onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
   /** 渡すと、取引先の選択ツリーに「+ 新規追加」を出す。作成後に呼ぶ apply へ取引先のIDを渡す */
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
   /** 渡すと、プロジェクトの選択ツリーに「+ 新規追加」を出す。作成後に呼ぶ apply へプロジェクトのIDを渡す */

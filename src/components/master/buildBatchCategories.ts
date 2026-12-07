@@ -34,7 +34,7 @@ export function buildBatchCategories({ batches, groups, closedBadge = false }: B
     ]
   }
 
-  const tree = buildSettlementBatchTree({ groups, batches, counterpartyNameById: new Map() })
+  const tree = buildSettlementBatchTree({ groups, batches, memberNameById: new Map(), counterpartyNameById: new Map() })
   const decorate = (nodes: readonly TreeSelectNode[]): TreeSelectNode[] =>
     nodes
       .map((n): TreeSelectNode => (n.kind === 'group' ? { ...n, children: decorate(n.children) } : { ...n, ...badge(n.value) }))

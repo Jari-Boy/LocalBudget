@@ -21,9 +21,20 @@ export class SqlJsSettlementBatchRepository implements SettlementBatchRepository
   }
 
   create(input: CreateSettlementBatchInput): SettlementBatch {
+    const { householdMemberId, otherHouseholdMemberId, counterpartyId } = toPairColumns(input.householdMemberId, input.partner)
     this.db.run(
-      'INSERT INTO settlement_batches (name, type, counterparty_id, settlement_batch_group_id, sort_order) VALUES (?, ?, ?, ?, ?)',
-      [input.name, input.type, input.counterpartyId ?? null, input.settlementBatchGroupId ?? null, input.sortOrder ?? 0],
+      `INSERT INTO settlement_batches
+         (name, type, household_member_id, other_household_member_id, counterparty_id, settlement_batch_group_id, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.name,
+        input.type,
+        householdMemberId,
+        otherHouseholdMemberId,
+        counterpartyId,
+        input.settlementBatchGroupId ?? null,
+        input.sortOrder ?? 0,
+      ],
     )
     return this.findById(lastInsertRowId(this.db))!
   }
@@ -46,10 +57,9 @@ export class SqlJsSettlementBatchRepository implements SettlementBatchRepository
       throw new Error(`settlement batch not found: ${id}`)
     }
     this.db.run(
-      'UPDATE settlement_batches SET name = ?, counterparty_id = ?, settlement_batch_group_id = ?, sort_order = ? WHERE id = ?',
+      'UPDATE settlement_batches SET name = ?, settlement_batch_group_id = ?, sort_order = ? WHERE id = ?',
       [
         input.name === undefined ? current.name : input.name,
-        input.counterpartyId === undefined ? current.counterpartyId : input.counterpartyId,
         input.settlementBatchGroupId === undefined ? current.settlementBatchGroupId : input.settlementBatchGroupId,
         input.sortOrder === undefined ? current.sortOrder : input.sortOrder,
         id,
@@ -94,12 +104,32 @@ function lastInsertRowId(db: Database): number {
   return db.exec('SELECT last_insert_rowid() AS id')[0].values[0][0] as number
 }
 
+/**
+ * 組を保存用の3列に直す。世帯メンバー2人の組は順序なしなので、ID順に揃える(DBのCHECKは順序違いを拒否する)。
+ * 同じ世帯メンバーどうしの組は、揃えても household_member_id < other_household_member_id を満たさずDBが拒否する。
+ */
+function toPairColumns(
+  householdMemberId: number,
+  partner: CreateSettlementBatchInput['partner'],
+): { householdMemberId: number; otherHouseholdMemberId: number | null; counterpartyId: number | null } {
+  if (partner.kind === 'counterparty') {
+    return { householdMemberId, otherHouseholdMemberId: null, counterpartyId: partner.id }
+  }
+  return {
+    householdMemberId: Math.min(householdMemberId, partner.id),
+    otherHouseholdMemberId: Math.max(householdMemberId, partner.id),
+    counterpartyId: null,
+  }
+}
+
 function mapRowToSettlementBatch(columns: string[], values: unknown[]): SettlementBatch {
   const get = <T,>(name: string): T => values[columns.indexOf(name)] as T
   return {
     id: get<number>('id'),
     name: get<string>('name'),
     type: get<SettlementBatchType>('type'),
+    householdMemberId: get<number>('household_member_id'),
+    otherHouseholdMemberId: get<number | null>('other_household_member_id'),
     counterpartyId: get<number | null>('counterparty_id'),
     isActive: get<number>('is_active') === 1,
     settlementBatchGroupId: get<number | null>('settlement_batch_group_id'),

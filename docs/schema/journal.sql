@@ -95,6 +95,32 @@ BEGIN
   SELECT RAISE(ABORT, 'counterparty_id can only be set on revenue/expense lines');
 END;
 
+-- 精算バッチを持つ明細行の世帯メンバーは、バッチの組(household_member_id・other_household_member_id)に
+-- 属する人に限る(計画Issue #340)。取引先は行に付けられないので、取引先側は検証しない
+CREATE TRIGGER restrict_settlement_batch_line_member_insert
+BEFORE INSERT ON journal_lines
+WHEN NEW.settlement_batch_id IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM settlement_batches b
+    WHERE b.id = NEW.settlement_batch_id
+      AND NEW.household_member_id IN (b.household_member_id, COALESCE(b.other_household_member_id, b.household_member_id))
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'journal line household member must belong to the settlement batch');
+END;
+
+CREATE TRIGGER restrict_settlement_batch_line_member_update
+BEFORE UPDATE OF household_member_id, settlement_batch_id ON journal_lines
+WHEN NEW.settlement_batch_id IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM settlement_batches b
+    WHERE b.id = NEW.settlement_batch_id
+      AND NEW.household_member_id IN (b.household_member_id, COALESCE(b.other_household_member_id, b.household_member_id))
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'journal line household member must belong to the settlement batch');
+END;
+
 -- 科目(accounts)に既定のhousehold_member_idが設定されている場合、その科目を使う明細行の
 -- household_member_idは科目の既定値で確定させ、明細側での上書きを禁止する
 -- (docs/domain/household-members.md 1.2節、計画Issue #88、#169)。明細行は常に世帯メンバーを

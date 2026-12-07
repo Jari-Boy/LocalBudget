@@ -90,7 +90,7 @@ describe('参照の付け替え(削除しても失われない)', () => {
     )
     db.run(`INSERT INTO journal_entry_drafts DEFAULT VALUES`)
     db.run(`INSERT INTO journal_entry_draft_lines (journal_entry_draft_id, counterparty_id) VALUES (1, ?)`, [sourceId])
-    db.run(`INSERT INTO settlement_batches (name, type, counterparty_id) VALUES ('B', 'expense_splitting', ?)`, [sourceId])
+    db.run(`INSERT INTO settlement_batches (name, type, household_member_id, counterparty_id) VALUES ('B', 'expense_splitting', (SELECT MIN(id) FROM household_members), ?)`, [sourceId])
 
     repository.merge(targetId, [sourceId], { deleteSources: true })
 
@@ -133,7 +133,7 @@ describe('統合ログ・ロールバック・取り消し', () => {
     const history = createOperationHistory(db, { limit: 50 })
     spend(sourceId)
     db.run(`INSERT INTO keyword_rules (pattern, counterparty_id) VALUES ('カフェ', ?)`, [sourceId])
-    db.run(`INSERT INTO settlement_batches (name, type, counterparty_id) VALUES ('B', 'expense_splitting', ?)`, [sourceId])
+    db.run(`INSERT INTO settlement_batches (name, type, household_member_id, counterparty_id) VALUES ('B', 'expense_splitting', (SELECT MIN(id) FROM household_members), ?)`, [sourceId])
 
     history.record('counterparty.merge', () => repository.merge(targetId, [sourceId], { deleteSources: true }))
     history.undoTo(history.list()[0].id)

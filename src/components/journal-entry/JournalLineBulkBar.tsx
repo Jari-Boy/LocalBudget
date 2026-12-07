@@ -18,7 +18,7 @@ import {
   type BulkPick,
   type BulkSelectedLine,
 } from './journalBulkEditModel'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import './JournalLineBulkBar.css'
 
 /** 追加の画面を開く依頼。作成が終わったときに、作成した項目のidを渡して呼ぶ関数(apply)を受け取る */
@@ -43,7 +43,7 @@ export interface JournalLineBulkBarProps {
   /** 保存中。適用を押せなくする */
   busy: boolean
   /** 渡すと、精算バッチの選択欄に「+ 新しいバッチ」を出す(計画Issue #269) */
-  onCreateBatch?: (name: string) => Promise<SettlementBatch>
+  onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
   /**
    * 渡すと、科目・プロジェクト・取引先の選択欄に「+ 新規追加」を出す(計画Issue #280)。押すと呼ばれ、追加の画面を開く側が、
    * 作成が終わったときに作成した項目のidを `apply` に渡す。渡さなければ、その項目に「+ 新規追加」は出ない

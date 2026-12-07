@@ -18,7 +18,7 @@ const batch: SettlementBatch = {
   id: BATCH_ID,
   name: '10月分 割勘(妻)',
   type: 'expense_splitting',
-  counterpartyId: null,
+  householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null,
   isActive: true,
   settlementBatchGroupId: null,
   sortOrder: 0,

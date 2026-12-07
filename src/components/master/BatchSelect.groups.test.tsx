@@ -24,7 +24,7 @@ const batch = (
   id,
   name,
   type: 'expense_splitting',
-  counterpartyId: null,
+  householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null,
   isActive,
   settlementBatchGroupId,
   sortOrder: id,

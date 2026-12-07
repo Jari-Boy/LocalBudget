@@ -9,6 +9,7 @@ import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import type { Project } from '../../domain/project/Project'
 import type { ProjectGroup } from '../../domain/project-group/ProjectGroup'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import { describeSettlementBatchPair } from '../../domain/settlement-batch/describeSettlementBatchPair'
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import type { TreeTableCategory, TreeTableNode } from '../common/tree-table/treeTableModel'
 
@@ -251,16 +252,18 @@ export function buildProjectTree({
 }
 
 /**
- * 精算バッチのツリー(計画Issue #275)。列は 相手(取引先)・精算(未精算/精算済み)。精算済みはクローズ済みのこと。
+ * 精算バッチのツリー(計画Issue #275)。列は 組(世帯メンバー × 相手。計画Issue #340)・精算(未精算/精算済み)。精算済みはクローズ済みのこと。
  * クローズは振替仕訳を伴う精算タブの操作なので、有効/無効の目のボタンは出さない(activeは入れない)。
  */
 export function buildSettlementBatchTree({
   groups,
   batches,
+  memberNameById,
   counterpartyNameById,
 }: {
   groups: readonly SettlementBatchGroup[]
   batches: readonly SettlementBatch[]
+  memberNameById: ReadonlyMap<number, string>
   counterpartyNameById: ReadonlyMap<number, string>
 }): MasterTreeData {
   const category = 'settlementBatch'
@@ -284,7 +287,7 @@ export function buildSettlementBatchTree({
         category,
         parentId: b.settlementBatchGroupId === null ? null : groupNodeId(b.settlementBatchGroupId),
         name: b.name,
-        cells: [b.counterpartyId === null ? '' : (counterpartyNameById.get(b.counterpartyId) ?? ''), b.isActive ? '未精算' : '精算済み'],
+        cells: [describeSettlementBatchPair(b, memberNameById, counterpartyNameById), b.isActive ? '未精算' : '精算済み'],
       },
     })),
   ]

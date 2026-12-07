@@ -16,12 +16,17 @@ import { SqlJsSettlementBatchRepository } from './SqlJsSettlementBatchRepository
 let db: Database
 let groups: SqlJsSettlementBatchGroupRepository
 let batches: SqlJsSettlementBatchRepository
+/** バッチの組(世帯メンバー2人。計画Issue #340)。バッチは組を必ず持つ */
+let pair: { householdMemberId: number; partner: { kind: 'householdMember'; id: number } }
 
 beforeEach(async () => {
   db = await createTestDatabase()
   runMigrations(db)
   groups = new SqlJsSettlementBatchGroupRepository(db)
   batches = new SqlJsSettlementBatchRepository(db)
+  db.run("INSERT INTO household_members (name) VALUES ('自分'), ('妻')")
+  const ids = db.exec('SELECT id FROM household_members ORDER BY id')[0].values.map((row) => row[0] as number)
+  pair = { householdMemberId: ids[0], partner: { kind: 'householdMember', id: ids[1] } }
 })
 
 describe('SqlJsSettlementBatchGroupRepository: 作成・取得', () => {
@@ -62,7 +67,7 @@ describe('SqlJsSettlementBatchGroupRepository: 並び順', () => {
 
   it('子グループの末尾追加は、同じ親の既存のサブグループ・直属のバッチのどちらよりも後ろになる', () => {
     const parent = groups.create({ name: '親' })
-    batches.create({ name: '沖縄旅行', type: 'expense_splitting', settlementBatchGroupId: parent.id, sortOrder: 5 })
+    batches.create({ ...pair, name: '沖縄旅行', type: 'expense_splitting', settlementBatchGroupId: parent.id, sortOrder: 5 })
 
     const child = groups.create({ name: '子', parentGroupId: parent.id })
 
@@ -78,7 +83,7 @@ describe('SqlJsSettlementBatchGroupRepository: 並び順', () => {
 
   it('名前のみの変更ではsortOrderは変化せず、親を変えてsortOrder未指定なら移動先の末尾になる', () => {
     const target = groups.create({ name: '移動先' })
-    batches.create({ name: 'x', type: 'expense_splitting', settlementBatchGroupId: target.id, sortOrder: 4 })
+    batches.create({ ...pair, name: 'x', type: 'expense_splitting', settlementBatchGroupId: target.id, sortOrder: 4 })
     const moving = groups.create({ name: '移動する', sortOrder: 0 })
 
     expect(groups.update(moving.id, { name: '改名' }).sortOrder).toBe(0)
@@ -129,7 +134,7 @@ describe('SqlJsSettlementBatchGroupRepository: 削除・非アクティブ化', 
 
   it('所属する精算バッチがあるグループの削除は拒否される', () => {
     const group = groups.create({ name: '2026年' })
-    batches.create({ name: '沖縄旅行', type: 'expense_splitting', settlementBatchGroupId: group.id })
+    batches.create({ ...pair, name: '沖縄旅行', type: 'expense_splitting', settlementBatchGroupId: group.id })
     expect(() => groups.delete(group.id)).toThrow()
   })
 
@@ -142,7 +147,7 @@ describe('SqlJsSettlementBatchGroupRepository: 削除・非アクティブ化', 
 
 describe('SqlJsSettlementBatchRepository: グループ所属', () => {
   it('グループ未指定で作ったバッチは未分類(null)で、sortOrderは0になる', () => {
-    const batch = batches.create({ name: '忘年会', type: 'expense_splitting' })
+    const batch = batches.create({ ...pair, name: '忘年会', type: 'expense_splitting' })
 
     expect(batch.settlementBatchGroupId).toBeNull()
     expect(batch.sortOrder).toBe(0)
@@ -151,7 +156,7 @@ describe('SqlJsSettlementBatchRepository: グループ所属', () => {
   it('グループを指定して作成でき、updateで別グループ・未分類へ移せる', () => {
     const a = groups.create({ name: 'A' })
     const b = groups.create({ name: 'B' })
-    const batch = batches.create({ name: '沖縄旅行', type: 'expense_splitting', settlementBatchGroupId: a.id })
+    const batch = batches.create({ ...pair, name: '沖縄旅行', type: 'expense_splitting', settlementBatchGroupId: a.id })
 
     expect(batch.settlementBatchGroupId).toBe(a.id)
     expect(batches.update(batch.id, { settlementBatchGroupId: b.id }).settlementBatchGroupId).toBe(b.id)
@@ -160,7 +165,7 @@ describe('SqlJsSettlementBatchRepository: グループ所属', () => {
 
   it('名前だけの更新では、グループと並び順は変わらない', () => {
     const group = groups.create({ name: 'A' })
-    const batch = batches.create({
+    const batch = batches.create({ ...pair,
       name: '旧',
       type: 'expense_splitting',
       settlementBatchGroupId: group.id,
@@ -173,14 +178,14 @@ describe('SqlJsSettlementBatchRepository: グループ所属', () => {
   })
 
   it('sortOrderをupdateで変更できる', () => {
-    const batch = batches.create({ name: '忘年会', type: 'expense_splitting' })
+    const batch = batches.create({ ...pair, name: '忘年会', type: 'expense_splitting' })
 
     expect(batches.update(batch.id, { sortOrder: 7 }).sortOrder).toBe(7)
   })
 
   it('存在しないグループへの所属は外部キー違反として拒否される', () => {
     expect(() =>
-      batches.create({ name: 'x', type: 'expense_splitting', settlementBatchGroupId: 999 }),
+      batches.create({ ...pair, name: 'x', type: 'expense_splitting', settlementBatchGroupId: 999 }),
     ).toThrow()
   })
 })

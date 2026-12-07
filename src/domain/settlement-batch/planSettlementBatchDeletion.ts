@@ -5,6 +5,12 @@ export interface SettlementBatchDeletionPlan {
   deletable: boolean
   /** バッチと一緒に削除する割勘仕訳のid。削除できないときは空 */
   splitEntryIds: number[]
+  /**
+   * 削除できない理由が「割勘仕訳が他のバッチにもまたがっている」ときだけtrue(計画Issue #340)。1件の割勘仕訳は、相手ごとの
+   * 複数のバッチの行を持つことがある。その仕訳を消すと別のバッチの行まで消えるので、バッチ単位では削除させず、
+   * 履歴の「この割勘を取り消す」で消してもらう
+   */
+  spansOtherBatches?: boolean
 }
 
 /**
@@ -17,5 +23,8 @@ export interface SettlementBatchDeletionPlan {
 export function planSettlementBatchDeletion(batchId: number, entries: readonly JournalEntry[]): SettlementBatchDeletionPlan {
   const tagged = entries.filter((e) => e.lines.some((l) => l.settlementBatchId === batchId))
   if (tagged.some((e) => e.sourceType !== 'expense_splitting')) return { deletable: false, splitEntryIds: [] }
+  if (tagged.some((e) => e.lines.some((l) => l.settlementBatchId !== null && l.settlementBatchId !== batchId))) {
+    return { deletable: false, splitEntryIds: [], spansOtherBatches: true }
+  }
   return { deletable: true, splitEntryIds: tagged.map((e) => e.id) }
 }

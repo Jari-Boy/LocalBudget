@@ -10,7 +10,7 @@ import type { SettlementBatchSummary, SettlementDirectionSummary } from './summa
 import { resolveSettlementTarget } from './resolveSettlementTarget'
 
 function batch(counterpartyId: number | null): SettlementBatch {
-  return { id: 1, name: 'バッチ', type: 'expense_splitting', counterpartyId, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }
+  return { id: 1, name: 'バッチ', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: counterpartyId === null ? 2 : null, counterpartyId, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }
 }
 
 function direction(

@@ -14,6 +14,7 @@ import '../../infrastructure/i18n/i18n'
 import type { Account } from '../../domain/account/Account'
 import type { JournalEditorLine, JournalEditorMaster } from './JournalEntryEditor'
 import { chooseBatch, expectBatch, findBatchButton, queryBatchButton } from '../master/batchSelectTestHelpers'
+import { SettlementBatchPartnersContext } from '../master/SettlementBatchPartnersContext'
 import { JournalLinesEditor, type JournalLinesEditorProps } from './JournalLinesEditor'
 
 afterEach(cleanup)
@@ -47,7 +48,7 @@ const master: JournalEditorMaster = {
   counterpartyCategories: [],
   projectCategories: [],
   members: [{ id: 1, name: '夫', isGroup: false, isActive: true, createdAt: '', updatedAt: '' }],
-  batches: [{ id: 1, name: '6月の割勘', type: 'expense_splitting', counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }],
+  batches: [{ id: 1, name: '6月の割勘', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }],
 }
 
 const line = (key: number, side: 'debit' | 'credit', accountId: number | null, amount: string): JournalEditorLine => ({
@@ -194,7 +195,7 @@ describe('JournalLinesEditor', () => {
     render(
       <Harness
         initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 3, '1200')]}
-        onCreateBatch={async (name) => ({ id: 1, name, type: 'expense_splitting', counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' })}
+        onCreateBatch={async (input) => ({ id: 1, name: input.name, type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' })}
       />,
     )
 
@@ -214,20 +215,30 @@ describe('JournalLinesEditor', () => {
     expect(onLinesChange.mock.calls.at(-1)![0][1].line.settlementBatchId).toBeNull()
   })
 
-  it('「+ 新しいバッチ」を押すとダイアログが開き、追加すると、その行のバッチになる', async () => {
+  it('「+ 新しいバッチ」を押すとダイアログが開き、世帯メンバーと相手を選んで追加すると、その行のバッチになる(計画Issue #340)', async () => {
     const onLinesChange = vi.fn()
+    const member = (id: number, name: string) => ({ id, name, isGroup: false, isActive: true, createdAt: '', updatedAt: '' })
     render(
-      <Harness
-        onLinesChange={onLinesChange}
-        initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 3, '1200')]}
-        onCreateBatch={async (name) => ({ id: 9, name, type: 'expense_splitting', counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' })}
-      />,
+      <SettlementBatchPartnersContext.Provider
+        value={{ members: [member(1, '自分'), member(2, '妻')], counterparties: [], counterpartyGroups: [] }}
+      >
+        <Harness
+          onLinesChange={onLinesChange}
+          initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 3, '1200')]}
+          onCreateBatch={async (input) => ({ id: 9, name: input.name, type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' })}
+        />
+      </SettlementBatchPartnersContext.Provider>,
     )
 
     fireEvent.click(findBatchButton('精算バッチ'))
     fireEvent.click(screen.getByRole('button', { name: '+ 新しいバッチ' }))
     fireEvent.change(screen.getByLabelText('バッチ名'), { target: { value: '旅行' } })
-    fireEvent.click(screen.getByRole('button', { name: '追加' }))
+    const dialog = within(screen.getByRole('dialog', { name: '精算バッチを追加' }))
+    fireEvent.click(dialog.getByRole('button', { name: /^世帯メンバー/ }))
+    fireEvent.click(screen.getByRole('button', { name: '自分' }))
+    fireEvent.click(dialog.getByRole('button', { name: /^相手/ }))
+    fireEvent.click(screen.getByRole('button', { name: '妻' }))
+    fireEvent.click(dialog.getByRole('button', { name: '追加' }))
 
     await waitFor(() => expect(onLinesChange.mock.calls.at(-1)![0][1].line.settlementBatchId).toBe(9))
     expect(screen.queryByRole('dialog')).toBeNull()

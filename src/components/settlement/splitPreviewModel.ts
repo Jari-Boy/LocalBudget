@@ -41,8 +41,8 @@ export function buildSplitPreviews(params: {
   participants: readonly ExpenseSplittingParticipantRow[]
   allocationMode: ExpenseSplittingAllocationMode
   today: string
-  /** 精算バッチの名前(新しく作るときは摘要、既存なら既存の名前) */
-  batchLabel: string
+  /** 立替者と相手から、使う精算バッチの名前を出す(計画Issue #340。新規なら「案件 | 世帯メンバー × 相手」、既存を選んでいればその名前) */
+  batchName: (payerMemberId: number, partner: { kind: 'householdMember' | 'counterparty'; id: number }) => string
   accountName: (accountId: number) => string
   memberName: (memberId: number) => string
   counterpartyName: (counterpartyId: number) => string
@@ -61,14 +61,15 @@ export function buildSplitPreviews(params: {
   const advanceLiabilityAccountId = accounts.find((a) => a.category === 'liability' && a.isSystemManaged)?.id ?? null
   if (advanceAssetAccountId === undefined) return []
 
-  const view = (l: JournalLineInput): SplitPreviewLine => ({
+  /** 精算バッチの行の「相手」の欄には、組ごとに分かれるバッチの名前(計画Issue #340)を出す。lineは行から使うバッチの名前を引く */
+  const makeView = (batchNameOf: (l: JournalLineInput) => string) => (l: JournalLineInput): SplitPreviewLine => ({
     accountName: params.accountName(l.accountId),
     memberName: params.memberName(l.householdMemberId),
     partner:
       l.counterpartyId != null
         ? params.counterpartyName(l.counterpartyId)
         : l.settlementBatchId != null
-          ? params.batchLabel
+          ? batchNameOf(l)
           : '',
     project: l.projectId == null ? '' : params.projectName(l.projectId),
     amount: l.amount,
@@ -76,6 +77,12 @@ export function buildSplitPreviews(params: {
 
   return plan.recipients.flatMap(({ row, signedShares }) => {
     if (row.targetId === null) return []
+    const partner = { kind: row.kind, id: row.targetId }
+    const payers = [...new Set(selectedLines.flatMap(({ entry }, i) => (signedShares[i] === 0 ? [] : [entry.householdMemberId])))]
+    // 立替金(資産)の行は立替者の行、未払金(負債)の行は相手の行。立替者が1人ならその人、複数なら先頭の立替者のバッチ名を出す
+    const view = makeView((l) =>
+      params.batchName(l.accountId === advanceAssetAccountId ? l.householdMemberId : (payers[0] ?? l.householdMemberId), partner),
+    )
     const nonZero = selectedLines.filter((_, i) => signedShares[i] !== 0)
     const input = buildLineExpenseSplittingJournalEntryInput({
       advanceAssetAccountId,
@@ -91,6 +98,7 @@ export function buildSplitPreviews(params: {
         sourceLineId: line.id,
         accountId: line.accountId,
         projectId: line.projectId,
+        counterpartyId: line.counterpartyId,
         signedAmount: signedShares[i],
         payerMemberId: entry.householdMemberId,
       })),

@@ -8,7 +8,8 @@ import { useElementHeight } from '../common/sticky/useElementHeight'
 import { SettleTab } from './SettleTab'
 import { SplitHistoryTab } from './SplitHistoryTab'
 import { SplitTab } from './SplitTab'
-import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
+import { SettlementBatchGroupsContext, useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { deriveSplitSettle, loadSplitSettleData, type SplitSettleData, type SplitSettleRepositories } from './splitSettleData'
 import './SplitSettleScreen.css'
 
@@ -58,7 +59,13 @@ export function SplitSettleScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repositories])
 
-  const batchGroups = useSettlementBatchGroups()
+  const contextGroups = useSettlementBatchGroups()
+  /** この画面で追加した案件。画面全体の読み込み(contextGroups)に反映されるまで補い、履歴・精算タブにも案件の名前が出るようにする */
+  const [createdGroups, setCreatedGroups] = useState<readonly SettlementBatchGroup[]>([])
+  const batchGroups = useMemo(
+    () => [...contextGroups, ...createdGroups.filter((c) => !contextGroups.some((g) => g.id === c.id))],
+    [contextGroups, createdGroups],
+  )
   const derived = useMemo(() => (data === null ? null : deriveSplitSettle(data, batchGroups)), [data, batchGroups])
   // クローズ済みなのに残高があるバッチの数。精算タブの赤丸に出す(計画Issue #249)
   const closedWithBalance = useMemo(
@@ -80,60 +87,63 @@ export function SplitSettleScreen({
   const date = today ?? new Date().toISOString().slice(0, 10)
 
   return (
-    <div className="split-settle" style={{ '--sticky-head-h': `${tabbarHeight}px` } as CSSProperties}>
-      <h1 className="split-settle__title">割勘・精算</h1>
-      <div className="split-settle__tabbar" ref={setTabbarElement}>
-        <div role="tablist" aria-label="割勘・精算・履歴" className="split-settle__tabs">
-          {TABS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.key}
-              className={`split-settle__tab${tab === item.key ? ' split-settle__tab--current' : ''}`}
-              onClick={() => setTab(item.key)}
-            >
-              {item.label}
-              {item.key === 'settle' && closedWithBalance > 0 && (
-                <span className="split-settle__dot" aria-label={`、精算済みなのに残高があるバッチが${closedWithBalance}件`}>
-                  {closedWithBalance}
-                </span>
-              )}
-            </button>
-          ))}
+    <SettlementBatchGroupsContext.Provider value={batchGroups}>
+      <div className="split-settle" style={{ '--sticky-head-h': `${tabbarHeight}px` } as CSSProperties}>
+        <h1 className="split-settle__title">割勘・精算</h1>
+        <div className="split-settle__tabbar" ref={setTabbarElement}>
+          <div role="tablist" aria-label="割勘・精算・履歴" className="split-settle__tabs">
+            {TABS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.key}
+                className={`split-settle__tab${tab === item.key ? ' split-settle__tab--current' : ''}`}
+                onClick={() => setTab(item.key)}
+              >
+                {item.label}
+                {item.key === 'settle' && closedWithBalance > 0 && (
+                  <span className="split-settle__dot" aria-label={`、精算済みなのに残高があるバッチが${closedWithBalance}件`}>
+                    {closedWithBalance}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+          {tab === 'split' && (
+            <FilterToggleButton
+              open={filterOpen}
+              activeCount={countActiveConditions(filter)}
+              onToggle={() => setFilterOpen((v) => !v)}
+              controlsId="split-settle-filter"
+            />
+          )}
         </div>
-        {tab === 'split' && (
-          <FilterToggleButton
-            open={filterOpen}
-            activeCount={countActiveConditions(filter)}
-            onToggle={() => setFilterOpen((v) => !v)}
-            controlsId="split-settle-filter"
+        {tab === 'split' ? (
+          <SplitTab
+            data={data}
+            derived={derived}
+            repositories={repositories}
+            today={date}
+            onChanged={reload}
+            onCaseCreated={(group) => setCreatedGroups((prev) => [...prev, group])}
+            initialCheckedEntryIds={initialCheckedEntryIds}
+            filter={filter}
+            onFilterChange={setFilter}
+            filterOpen={filterOpen}
+          />
+        ) : tab === 'history' ? (
+          <SplitHistoryTab data={data} repositories={repositories} onChanged={reload} />
+        ) : (
+          <SettleTab
+            data={data}
+            derived={derived}
+            repositories={repositories}
+            today={date}
+            onChanged={reload}
           />
         )}
       </div>
-      {tab === 'split' ? (
-        <SplitTab
-          data={data}
-          derived={derived}
-          repositories={repositories}
-          today={date}
-          onChanged={reload}
-          initialCheckedEntryIds={initialCheckedEntryIds}
-          filter={filter}
-          onFilterChange={setFilter}
-          filterOpen={filterOpen}
-        />
-      ) : tab === 'history' ? (
-        <SplitHistoryTab data={data} repositories={repositories} onChanged={reload} />
-      ) : (
-        <SettleTab
-          data={data}
-          derived={derived}
-          repositories={repositories}
-          today={date}
-          onChanged={reload}
-        />
-      )}
-    </div>
+    </SettlementBatchGroupsContext.Provider>
   )
 }

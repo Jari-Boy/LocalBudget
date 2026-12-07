@@ -177,7 +177,13 @@ describe('割勘済みの行の保護', () => {
 
 describe('精算バッチ単位の一括削除(deleteBySettlementBatchId)と割勘対象行の記録(計画Issue #271)', () => {
   const insertBatch = () => {
-    db.run("INSERT INTO settlement_batches (name, type) VALUES ('割勘バッチ', 'expense_splitting')")
+    // 組は、世帯メンバー(この画面の1人)と、テスト用の取引先。バッチを持つ行の世帯メンバーは、その1人に限る(計画Issue #340)
+    db.run(`INSERT OR IGNORE INTO counterparties (name) VALUES ('テスト相手')`)
+    db.run(
+      `INSERT INTO settlement_batches (name, type, household_member_id, counterparty_id)
+       VALUES ('割勘バッチ', 'expense_splitting', ?, (SELECT id FROM counterparties WHERE name = 'テスト相手'))`,
+      [memberId],
+    )
     return db.exec('SELECT last_insert_rowid()')[0].values[0][0] as number
   }
 

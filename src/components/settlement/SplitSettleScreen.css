@@ -189,6 +189,10 @@
   white-space: nowrap;
 }
 
+.split-settle__table th.split-settle__num {
+  text-align: right;
+}
+
 .split-settle__table td {
   padding: 9px 12px;
   border-bottom: 1px solid var(--color-border-soft);
@@ -253,6 +257,12 @@
   color: var(--color-text);
 }
 
+.split-settle__control--readonly {
+  /* 読み取り専用の値(精算バッチの組)。入力欄と同じ高さの枠の中で、文字を縦の中央にそろえる */
+  display: flex;
+  align-items: center;
+}
+
 .split-settle__control--narrow {
   flex: 0 1 60px;
   min-width: 0;
@@ -289,6 +299,8 @@
 .split-settle__share {
   flex: 0 0 72px;
   font-size: var(--font-size-sm);
+  /* ×ボタンのすぐ右から始める(右寄せだと、桁の少ない金額で×との隙間が広がる) */
+  text-align: left;
 }
 
 /* 負担額が無いとき(行を選んでいないとき)は、空の欄で分担相手と摘要の間を空けない */
@@ -300,7 +312,7 @@
   font: inherit;
   font-size: 15px;
   flex: 0 0 auto;
-  width: 30px;
+  width: 24px;
   height: 30px;
   padding: 0;
   border: 0;
@@ -531,8 +543,10 @@
   font-size: var(--font-size-sm);
 }
 
+/* 「借方 未収金(精算バッチ)」のような長い科目名が途中で折り返さないよう、1行で出す幅を確保する */
 .split-settle__tagged-account {
-  width: 130px;
+  width: 190px;
+  white-space: nowrap;
   text-align: right;
 }
 
@@ -654,6 +668,32 @@
   .split-settle__sides {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* 仕訳の詳細の表。セルの途中では折り返さず、幅が足りなければ表を横スクロールにする。
+ * 1行表示なので、借方と貸方の別々の表でも、同じ位置の行の高さがそろい、横に並ぶ */
+.split-settle__table--detail {
+  width: max-content;
+  min-width: 100%;
+}
+
+.split-settle__table--detail th,
+.split-settle__table--detail td {
+  white-space: nowrap;
+  height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.split-settle__table--detail th {
+  height: 36px;
+}
+
+/* 借方と貸方で横スクロールを共有する(別々にスクロールさせない)。それぞれの表は中身の幅で、横に並べる */
+.split-settle__sides--detail {
+  grid-template-columns: max-content max-content;
+  width: max-content;
+  min-width: 100%;
 }
 
 .split-settle__side-pane {
@@ -861,12 +901,14 @@
 }
 
 .split-settle__field--memo {
-  flex: 1 1 260px;
-  max-width: 420px;
+  /* 案件・摘要の入力欄。精算バッチ(誰から誰へ・金額・選択欄を1行)が同じ段に収まる幅にする(計画Issue #340) */
+  flex: 1 1 240px;
+  max-width: 300px;
 }
 
 .split-settle__field--batch {
-  flex: 0 1 260px;
+  /* 精算バッチは、「誰から誰へ・金額」と選択欄を1行に並べる。幅は中身で決め、選択欄を狭めて摘要に幅を残す(計画Issue #340) */
+  flex: 0 1 auto;
 }
 
 .split-settle__panel-grid .split-settle__partners {
@@ -1044,3 +1086,106 @@
 }
 
 /* 候補・履歴の表の上下に置くページ送りの枠の中の余白は、ListPager が持つ。履歴・候補の表の枠(カード)の中に置く */
+
+/* 割勘バーの案件・精算バッチ(計画Issue #340)。精算バッチは相手・立替者の組ごとに、「誰から誰へ・いくら」と使うバッチの選択欄を縦に並べる */
+.split-settle__label--spaced {
+  margin-top: 8px;
+}
+
+.split-settle__label-note {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+/* 補助の文は、読点・句点のところで折り返し、語の途中で切らない */
+.split-settle__note--keep {
+  word-break: auto-phrase;
+  line-height: 1.5;
+}
+
+.split-settle__batches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* 支払う人・矢印・受け取る人・金額・選択欄の5列。行が違っても、各列の開始位置が縦にそろう */
+  display: grid;
+  grid-template-columns: repeat(4, max-content) minmax(0, 240px);
+  gap: 10px 6px;
+  align-items: center;
+  font-size: var(--font-size-base);
+}
+
+.split-settle__batches-item {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  min-width: 0;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* 金額は、矢印や名前と同じ太さ(通常)で、受け取る人の右に少し空けて出す */
+.split-settle__batches-amount {
+  margin: 0 6px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 差し引きで精算なしの行は、控えめに出す */
+.split-settle__batches-item--even {
+  color: var(--color-text-muted);
+}
+
+/* 選択欄は、金額の右の幅(上限あり)に出す */
+.split-settle__batches-select {
+  min-width: 0;
+  white-space: normal;
+}
+
+/* 精算タブ・履歴タブの一覧の、案件(精算バッチのグループ)の見出しの行(計画Issue #340)。階層が浅いほど濃い背景にする */
+.split-settle__group-row td {
+  background: var(--color-surface-muted, #f3f5f7);
+  border-bottom: 1px solid var(--color-border-soft);
+  font-weight: 600;
+}
+
+.split-settle__group-row--depth1 td {
+  background: var(--color-surface-muted-soft, #f7f8fa);
+}
+
+.split-settle__group-row--depth2 td {
+  background: var(--color-surface-muted-softer, #fbfbfc);
+}
+
+.split-settle__group-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.split-settle__group-caret {
+  flex: none;
+  width: 12px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.split-settle__group-count {
+  flex: none;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.split-settle__group-row td.split-settle__num {
+  color: var(--color-text-muted);
+}

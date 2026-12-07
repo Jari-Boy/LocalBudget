@@ -2,6 +2,16 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-12-05
+
+* **Update**: [decisions/2026-12-03-01.md](./decisions/2026-12-03-01.md) の決定7に、精算タブの左の一覧の案件ごとのまとめと、履歴タブの「案件」の列を足した(計画Issue #340)。履歴を案件ごとにまとめる案は採らなかった。[domain/settlement.md](./domain/settlement.md)・[domain/expense-splitting.md](./domain/expense-splitting.md)・[architecture.md](./architecture.md) に反映した。
+* **Update**: [decisions/2026-12-03-01.md](./decisions/2026-12-03-01.md) に、割勘1回につき仕訳1件の決定(項8)を足した(計画Issue #340)。分担相手ごとに仕訳を分ける従来の方針をやめ、取り消し・バッチの削除・履歴の扱いを変えた。[domain/expense-splitting.md](./domain/expense-splitting.md)・[domain/settlement.md](./domain/settlement.md)・[architecture.md](./architecture.md) に反映した。
+* **Update**: [decisions/2026-12-03-01.md](./decisions/2026-12-03-01.md) の案件の扱いを、実機確認で変更した(計画Issue #340)。摘要と同名のグループの自動作成をやめ、案件を割勘タブで必須で選ぶ精算バッチのグループにし、摘要は任意に、新しいバッチ名は「案件 | 世帯メンバー × 相手」、バッチは組ごとに選べるようにした。[domain/expense-splitting.md](./domain/expense-splitting.md)・[domain/settlement.md](./domain/settlement.md)・[architecture.md](./architecture.md) に反映した。
+
+## 2026-12-03
+
+* **Creation**: [decisions/2026-12-03-01.md](./decisions/2026-12-03-01.md) を追加した(計画Issue #340、精算バッチを「世帯メンバー + 相手」の組にし、割勘を相手・立替者ごとのバッチに分ける。スキーマv16)。[domain/settlement.md](./domain/settlement.md)・[domain/expense-splitting.md](./domain/expense-splitting.md)・[domain/counterparties.md](./domain/counterparties.md)・[domain/household-members.md](./domain/household-members.md)・[architecture.md](./architecture.md)・[guides/schema-migration.md](./guides/schema-migration.md) に反映した。
+
 ## 2026-12-01
 
 * **Creation**: [decisions/2026-12-01-01.md](./decisions/2026-12-01-01.md) を追加した(計画Issue #334 項目4、公開前の文書整備と「このアプリについて」、摘要の虫眼鏡を初回確認つきのボタンへ)。2026-11-25-01 を一部置き換える。[domain/statement-import.md](./domain/statement-import.md)・[architecture.md](./architecture.md)・[guides/deploy-cloudflare-pages.md](./guides/deploy-cloudflare-pages.md) に反映した。

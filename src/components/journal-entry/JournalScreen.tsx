@@ -40,7 +40,7 @@ import type {
   RecurringTransactionRuleLine,
 } from '../../domain/recurring-transaction/RecurringTransactionRule'
 import type { RecurringTransactionRuleRepository } from '../../domain/recurring-transaction/RecurringTransactionRuleRepository'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
 import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
 import { useElementHeight } from '../common/sticky/useElementHeight'
@@ -1067,8 +1067,8 @@ export function JournalScreen(props: JournalScreenProps) {
     })
 
   /** 精算バッチをその場で作る(行の精算バッチの選択肢の「+ 新しいバッチ」) */
-  const createBatch = async (name: string) => {
-    const created = await settlementBatchRepository.create({ name, type: 'expense_splitting' })
+  const createBatch = async (input: NewSettlementBatchInput) => {
+    const created = await settlementBatchRepository.create({ ...input, type: 'expense_splitting' })
     setData((prev) => (prev === null ? prev : { ...prev, batches: [...prev.batches, created] }))
     return created
   }

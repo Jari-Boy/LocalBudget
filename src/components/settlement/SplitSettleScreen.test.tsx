@@ -10,6 +10,7 @@
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import '../../infrastructure/i18n/i18n'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import { SplitSettleScreen } from './SplitSettleScreen'
@@ -60,6 +61,7 @@ function makeRepositories() {
         { id: 2, name: '妻' },
       ]),
     },
+    settlementBatchGroupRepository: { create: vi.fn(async (input: { name: string }) => ({ id: 300, name: input.name })) },
     settlementBatchRepository: {
       findAll: vi.fn(async () => []),
       create: vi.fn(async (input: { name: string }) => ({ id: 77, name: input.name })),
@@ -163,7 +165,12 @@ describe('SplitSettleScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: '妻' }))
     fireEvent.click(screen.getAllByRole('button', { name: /^分担相手/ })[1])
     fireEvent.click(within(screen.getByRole('dialog', { name: /分担相手/ })).getByRole('button', { name: '夫' }))
-    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: 'ランチの割勘' } })
+    // 案件は必須。まだ案件が無いので、その場で追加する(計画Issue #340)
+    fireEvent.click(screen.getByRole('button', { name: /^案件/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '案件' })).getByRole('button', { name: '+ 案件を追加' }))
+    fireEvent.change(screen.getByLabelText('案件名'), { target: { value: 'ランチ' } })
+    fireEvent.click(screen.getByRole('button', { name: '追加' }))
+    await screen.findByRole('button', { name: '案件: ランチ' })
     fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
 
     await waitFor(() => expect(repositories.journalEntryRepository.findAll).toHaveBeenCalledTimes(2))

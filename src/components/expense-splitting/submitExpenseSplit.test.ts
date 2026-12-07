@@ -1,12 +1,14 @@
 /**
  * submitExpenseSplit(割勘タブの「割勘を記録」で行う起票処理、計画Issue #153。計画Issue #271で選んだ明細行単位にした)の
- * ユニットテスト。分担相手ごとに割勘仕訳を1件ずつ作ること、選んだ行の元の行idを仕訳に持たせること、精算バッチを
- * 新規作成する/既存を使う場合の扱い、元の仕訳と同じ関連仕訳グループへの合流、借方・貸方の行を一緒に選んだときの
+ * ユニットテスト。分担相手ごとに割勘仕訳を1件ずつ作ること、選んだ行の元の行idを仕訳に持たせること、
+ * 精算バッチを(立替者, 相手)の組ごとに作る/同じ案件・同じ組の既存のバッチを既定で使うこと・組ごとに選んだ既存のバッチを使うこと
+ * (計画Issue #340。案件は選んだ精算バッチのグループ、バッチ名は「案件 | 世帯メンバー × 相手」、摘要は任意で空なら案件名)、元の仕訳と同じ関連仕訳グループへの合流、借方・貸方の行を一緒に選んだときの
  * 純額の按分、金額指定の配分、入力が足りないときに何も書き込まずエラーを返すことを、偽のRepositoryで検証する。外部依存なし。
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { Account } from '../../domain/account/Account'
 import type { CreateJournalEntryInput, JournalEntry, JournalLine } from '../../domain/journal/JournalEntry'
+import type { CreateSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import { submitExpenseSplit, type SubmitExpenseSplitRepositories } from './submitExpenseSplit'
 
 const FOOD = 1
@@ -94,22 +96,25 @@ function pick(entry: JournalEntry, ...indexes: number[]) {
 
 function fakeRepos() {
   let nextEntryId = 500
+  let nextBatchId = 77
   const created: CreateJournalEntryInput[] = []
   const repos = {
     settlementBatchRepository: {
-      create: vi.fn(async (input: { name: string; counterpartyId?: number | null }) => ({
-        id: 77,
+      create: vi.fn(async (input: CreateSettlementBatchInput) => ({
+        id: nextBatchId++,
         name: input.name,
         type: 'expense_splitting' as const,
-        counterpartyId: input.counterpartyId ?? null,
+        householdMemberId: input.householdMemberId,
+        otherHouseholdMemberId: input.partner.kind === 'householdMember' ? input.partner.id : null,
+        counterpartyId: input.partner.kind === 'counterparty' ? input.partner.id : null,
         isActive: true,
-        settlementBatchGroupId: null,
+        settlementBatchGroupId: input.settlementBatchGroupId ?? null,
         sortOrder: 0,
         createdAt: '',
         updatedAt: '',
       })),
-      update: vi.fn(async () => ({}) as never),
     },
+
     journalEntryRepository: {
       create: vi.fn(async (input: CreateJournalEntryInput) => {
         created.push(input)
@@ -125,10 +130,30 @@ const base = {
   accounts: ACCOUNTS,
   allocationMode: 'ratio' as const,
   memo: 'ランチの割勘',
-  settlementBatchId: 'new' as const,
   today: '2026-10-31',
-  settlementBatches: [],
+  settlementBatches: [] as SettlementBatch[],
+  caseGroup: { id: 300, name: 'ランチの割勘' } as { id: number; name: string } | null,
+  memberName: (id: number) => `メンバー${id}`,
+  counterpartyName: (id: number) => `取引先${id}`,
 }
+
+function existingBatch(overrides: Partial<SettlementBatch>): SettlementBatch {
+  return {
+    id: 5,
+    name: 'ランチの割勘 | メンバー1 × メンバー2',
+    type: 'expense_splitting',
+    householdMemberId: 1,
+    otherHouseholdMemberId: 2,
+    counterpartyId: null,
+    isActive: true,
+    settlementBatchGroupId: 300,
+    sortOrder: 0,
+    createdAt: '',
+    updatedAt: '',
+    ...overrides,
+  }
+}
+
 
 /** 世帯メンバー2の行(相手) */
 const memberRow = (ratio: string, amount = '') => ({
@@ -151,7 +176,7 @@ const selfRow = (ratio: string, amount = '') => ({
 const SPLIT_50 = [memberRow('50'), selfRow('50')]
 
 describe('submitExpenseSplit', () => {
-  it('世帯メンバー1人(50%)の割勘を1件の仕訳にし、元の行idを持たせ、新しい精算バッチを作って元の仕訳と同じグループに合流する', async () => {
+  it('世帯メンバー1人(50%)の割勘を1件の仕訳にし、元の行idを持たせ、選んだ案件の中に(立替者, 相手)のバッチを作って元の仕訳と同じグループに合流する', async () => {
     const { repos, created } = fakeRepos()
 
     const result = await submitExpenseSplit({
@@ -163,9 +188,11 @@ describe('submitExpenseSplit', () => {
 
     expect(result).toEqual({ ok: true, createdEntries: [{ id: 500 }] })
     expect(repos.settlementBatchRepository.create).toHaveBeenCalledWith({
-      name: 'ランチの割勘',
+      name: 'ランチの割勘 | メンバー1 × メンバー2',
       type: 'expense_splitting',
-      counterpartyId: null,
+      householdMemberId: 1,
+      partner: { kind: 'householdMember', id: 2 },
+      settlementBatchGroupId: 300,
     })
     expect(created).toHaveLength(1)
     expect(created[0].expenseSplitSourceLineIds).toEqual([10])
@@ -186,7 +213,7 @@ describe('submitExpenseSplit', () => {
     expect(created[0].lines.find((l) => l.accountId === ADVANCE_ASSET)?.amount).toBe(200)
   })
 
-  it('分担相手が2人なら、相手ごとに1件ずつ仕訳を作る', async () => {
+  it('分担相手が2人でも、仕訳は1件(割勘1回につき1件)で、元の行idは重複なく持つ', async () => {
     const { repos, created } = fakeRepos()
 
     await submitExpenseSplit({
@@ -200,10 +227,32 @@ describe('submitExpenseSplit', () => {
       repositories: repos,
     })
 
-    expect(created).toHaveLength(2)
+    expect(created).toHaveLength(1)
+    expect(created[0].expenseSplitSourceLineIds).toEqual([10])
   })
 
-  it('世帯外の相手を含むと、新しい精算バッチにその取引先を設定する', async () => {
+  it('分担相手が2人なら、相手ごとに別の精算バッチを作り、1件の仕訳の中で、精算バッチの行はそれぞれのバッチを持つ', async () => {
+    const { repos, created } = fakeRepos()
+
+    await submitExpenseSplit({
+      ...base,
+      selectedLines: pick(original(1, 1000), 0),
+      participants: [
+        { key: 1, kind: 'householdMember', targetId: 2, ratioInput: '30', amountInput: '' },
+        { key: 2, kind: 'counterparty', targetId: 9, ratioInput: '20', amountInput: '' },
+        selfRow('50'),
+      ],
+      repositories: repos,
+    })
+
+    expect(repos.settlementBatchRepository.create).toHaveBeenCalledTimes(2)
+    const batchIdsOf = (entry: CreateJournalEntryInput) =>
+      [...new Set(entry.lines.filter((l) => l.settlementBatchId != null).map((l) => l.settlementBatchId))]
+    expect(created).toHaveLength(1)
+    expect(batchIdsOf(created[0])).toEqual([77, 78])
+  })
+
+  it('世帯外の相手の割勘では、バッチの組は(立替者, その取引先)になる', async () => {
     const { repos } = fakeRepos()
 
     await submitExpenseSplit({
@@ -213,25 +262,101 @@ describe('submitExpenseSplit', () => {
       repositories: repos,
     })
 
-    expect(repos.settlementBatchRepository.create).toHaveBeenCalledWith(expect.objectContaining({ counterpartyId: 9 }))
+    expect(repos.settlementBatchRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'ランチの割勘 | メンバー1 × 取引先9', householdMemberId: 1, partner: { kind: 'counterparty', id: 9 } }),
+    )
   })
 
-  it('既存の精算バッチを選ぶと新規作成せず、取引先が未設定のバッチには世帯外の相手を設定する', async () => {
-    const { repos } = fakeRepos()
+  it('選んだ案件に、同じ組のバッチが既にあれば、既定で新規に作らずそのバッチを使う', async () => {
+    const { repos, created } = fakeRepos()
 
     await submitExpenseSplit({
       ...base,
-      settlementBatchId: 5,
-      settlementBatches: [
-        { id: 5, name: '既存', type: 'expense_splitting', counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' },
-      ],
+      settlementBatches: [existingBatch({})],
       selectedLines: pick(original(1, 1000), 0),
-      participants: [{ key: 1, kind: 'counterparty', targetId: 9, ratioInput: '50', amountInput: '' }, selfRow('50')],
+      participants: SPLIT_50,
       repositories: repos,
     })
 
     expect(repos.settlementBatchRepository.create).not.toHaveBeenCalled()
-    expect(repos.settlementBatchRepository.update).toHaveBeenCalledWith(5, { counterpartyId: 9 })
+    expect(created[0].lines.find((l) => l.accountId === ADVANCE_ASSET)?.settlementBatchId).toBe(5)
+  })
+
+  it('世帯メンバー2人の組は順序なしで、立替者と相手が逆の既存のバッチも同じ組として再利用する', async () => {
+    const { repos } = fakeRepos()
+
+    await submitExpenseSplit({
+      ...base,
+      // 保存は小さいID順(1, 2)。立替者がメンバー2、相手がメンバー1の割勘でも、同じ組
+      settlementBatches: [existingBatch({ householdMemberId: 1, otherHouseholdMemberId: 2 })],
+      selectedLines: [{ entry: { ...original(1, 1000), householdMemberId: 2 }, line: { ...line(FOOD, 'debit', 1000, 10), householdMemberId: 2 } }],
+      participants: [
+        { key: 1, kind: 'householdMember', targetId: 1, ratioInput: '50', amountInput: '' },
+        { key: 99, kind: 'householdMember', targetId: 2, ratioInput: '50', amountInput: '' },
+      ],
+      repositories: repos,
+    })
+
+    expect(repos.settlementBatchRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('同じ組でも、クローズ済みのバッチ・別の案件のバッチは、既定では使わない', async () => {
+    const { repos } = fakeRepos()
+
+    await submitExpenseSplit({
+      ...base,
+      settlementBatches: [
+        existingBatch({ id: 5, isActive: false }),
+        existingBatch({ id: 6, settlementBatchGroupId: 301 }),
+      ],
+      selectedLines: pick(original(1, 1000), 0),
+      participants: SPLIT_50,
+      repositories: repos,
+    })
+
+    expect(repos.settlementBatchRepository.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('立替者が違う行を一緒に選ぶと、立替者ごとに別のバッチになり、仕訳は1件のまま、立替金の行は立替者ごとに持つ', async () => {
+    const { repos, created } = fakeRepos()
+    const byMember3 = {
+      ...entryOf(2, [{ ...line(FOOD, 'debit', 600, 20), householdMemberId: 3 }, line(CASH, 'credit', 600, 21)]),
+      householdMemberId: 3,
+    }
+
+    await submitExpenseSplit({
+      ...base,
+      selectedLines: [...pick(original(1, 1000), 0), { entry: byMember3, line: byMember3.lines[0] }],
+      participants: [{ key: 1, kind: 'counterparty', targetId: 9, ratioInput: '100', amountInput: '' }],
+      repositories: repos,
+    })
+
+    expect(repos.settlementBatchRepository.create).toHaveBeenCalledTimes(2)
+    expect(repos.settlementBatchRepository.create).toHaveBeenCalledWith(expect.objectContaining({ householdMemberId: 1 }))
+    expect(repos.settlementBatchRepository.create).toHaveBeenCalledWith(expect.objectContaining({ householdMemberId: 3 }))
+    expect(created).toHaveLength(1)
+    const advance = created[0].lines.filter((l) => l.accountId === ADVANCE_ASSET)
+    expect(advance.map((l) => [l.householdMemberId, l.settlementBatchId])).toEqual([
+      [1, 77],
+      [3, 78],
+    ])
+  })
+
+  it('世帯外の相手との割勘では、費用の行の取引先は相手(田中)ではなく元の行の取引先(支払先)のままにし、相手はバッチだけに持たせる', async () => {
+    const { repos, created } = fakeRepos()
+    const e = original(1, 1000)
+    const fromStore = { ...e, lines: e.lines.map((l, i) => (i === 0 ? { ...l, counterpartyId: 33 } : l)) }
+
+    await submitExpenseSplit({
+      ...base,
+      selectedLines: pick(fromStore, 0),
+      participants: [{ key: 1, kind: 'counterparty', targetId: 9, ratioInput: '50', amountInput: '' }, selfRow('50')],
+      repositories: repos,
+    })
+
+    const expense = created[0].lines.find((l) => l.accountId === FOOD)
+    expect(expense?.counterpartyId).toBe(33)
+    expect(created[0].lines.some((l) => l.counterpartyId === 9)).toBe(false)
   })
 
   it('借方の行と貸方の行(返金・収益)を一緒に選ぶと、貸方は逆向きで、立替金は純額になる', async () => {
@@ -331,8 +456,8 @@ describe('submitExpenseSplit', () => {
     expect(repos.journalEntryRepository.create).not.toHaveBeenCalled()
   })
 
-  it('摘要が空(空白だけを含む)なら、何も書き込まずエラーを返す。摘要は必須', async () => {
-    const { repos } = fakeRepos()
+  it('摘要は任意。空(空白だけを含む)なら、割勘仕訳の摘要は案件名になる', async () => {
+    const { repos, created } = fakeRepos()
 
     for (const memo of ['', '   ']) {
       const result = await submitExpenseSplit({
@@ -342,10 +467,83 @@ describe('submitExpenseSplit', () => {
         participants: SPLIT_50,
         repositories: repos,
       })
-      expect(result).toEqual({ ok: false, error: 'memoRequired' })
+      expect(result.ok).toBe(true)
     }
+    expect(created.map((c) => c.memo)).toEqual(['ランチの割勘', 'ランチの割勘'])
+  })
+
+  it('摘要を入れたときは、割勘仕訳の摘要になり、バッチの名前には使わない', async () => {
+    const { repos, created } = fakeRepos()
+
+    await submitExpenseSplit({ ...base, memo: '二次会', selectedLines: pick(original(1, 1000), 0), participants: SPLIT_50, repositories: repos })
+
+    expect(created[0].memo).toBe('二次会')
+    expect(repos.settlementBatchRepository.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'ランチの割勘 | メンバー1 × メンバー2' }))
+  })
+
+  it('案件が未選択なら、何も書き込まずエラーを返す', async () => {
+    const { repos } = fakeRepos()
+
+    const result = await submitExpenseSplit({
+      ...base,
+      caseGroup: null,
+      selectedLines: pick(original(1, 1000), 0),
+      participants: SPLIT_50,
+      repositories: repos,
+    })
+
+    expect(result).toEqual({ ok: false, error: 'caseRequired' })
     expect(repos.settlementBatchRepository.create).not.toHaveBeenCalled()
     expect(repos.journalEntryRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('組ごとに選んだ既存のバッチ(selections)があれば、新規に作らずそのバッチを使う。別の案件のバッチでもよい', async () => {
+    const { repos, created } = fakeRepos()
+
+    await submitExpenseSplit({
+      ...base,
+      settlementBatches: [existingBatch({ id: 9, settlementBatchGroupId: 400 })],
+      selections: { '1:2:': 9 },
+      selectedLines: pick(original(1, 1000), 0),
+      participants: SPLIT_50,
+      repositories: repos,
+    })
+
+    expect(repos.settlementBatchRepository.create).not.toHaveBeenCalled()
+    expect(created[0].lines.find((l) => l.accountId === ADVANCE_ASSET)?.settlementBatchId).toBe(9)
+  })
+
+  it('selections で「新規」を選んだ組は、同じ案件に既存のバッチがあっても新しく作る', async () => {
+    const { repos } = fakeRepos()
+
+    await submitExpenseSplit({
+      ...base,
+      settlementBatches: [existingBatch({})],
+      selections: { '1:2:': 'new' },
+      selectedLines: pick(original(1, 1000), 0),
+      participants: SPLIT_50,
+      repositories: repos,
+    })
+
+    expect(repos.settlementBatchRepository.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('選んだバッチが、存在しない・クローズ済み・別の組なら、何も書き込まずエラーを返す', async () => {
+    for (const bad of [[], [existingBatch({ id: 9, isActive: false })], [existingBatch({ id: 9, otherHouseholdMemberId: 3 })]]) {
+      const { repos } = fakeRepos()
+
+      const result = await submitExpenseSplit({
+        ...base,
+        settlementBatches: bad,
+        selections: { '1:2:': 9 },
+        selectedLines: pick(original(1, 1000), 0),
+        participants: SPLIT_50,
+        repositories: repos,
+      })
+
+      expect(result).toEqual({ ok: false, error: 'settlementBatchInvalid' })
+      expect(repos.journalEntryRepository.create).not.toHaveBeenCalled()
+    }
   })
 
   it('相手を選んでいない世帯外の行があると、何も書き込まずエラーを返す', async () => {
@@ -377,7 +575,7 @@ describe('submitExpenseSplit', () => {
     expect(repos.journalEntryRepository.create).not.toHaveBeenCalled()
   })
 
-  it('複数の仕訳の行をまとめて割勘すると、分担相手ごとに1件の仕訳にまとめ、すべての元の仕訳と同じグループに合流する', async () => {
+  it('複数の仕訳の行をまとめて割勘すると、1件の仕訳にまとめ、すべての元の仕訳と同じグループに合流する', async () => {
     const { repos, created } = fakeRepos()
 
     await submitExpenseSplit({
@@ -390,5 +588,6 @@ describe('submitExpenseSplit', () => {
     expect(created).toHaveLength(1)
     expect(created[0].expenseSplitSourceLineIds).toEqual([10, 20])
     expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([1, 2], [500])
+    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledTimes(1)
   })
 })

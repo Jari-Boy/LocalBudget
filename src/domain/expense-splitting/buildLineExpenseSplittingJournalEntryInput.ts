@@ -11,6 +11,8 @@ export interface LineExpenseSplitShare {
   signedAmount: number
   /** 元の行の立替者(元の仕訳の起票者)。付け替えの相手側・立替金(資産)の世帯メンバーになる */
   payerMemberId: number
+  /** 元の行の取引先(支払先。セブンなど)。世帯外の相手との割勘で、付け替えの費用・収益の行に引き継ぐ。無ければ省略 */
+  counterpartyId?: number | null
 }
 
 export type LineExpenseSplitRecipient =
@@ -69,7 +71,8 @@ export function buildLineExpenseSplittingJournalEntryInput(
       lines.push({
         accountId: share.accountId,
         householdMemberId: payerMemberId,
-        counterpartyId: recipient.counterpartyId,
+        // 世帯外の相手(田中など)は行に付けず、精算バッチの相手に持たせる。行の取引先は元の支払先のままにして、支払先ごとの集計で相殺されるようにする
+        counterpartyId: share.counterpartyId ?? null,
         projectId: share.projectId,
         side: forward ? 'credit' : 'debit',
         amount,

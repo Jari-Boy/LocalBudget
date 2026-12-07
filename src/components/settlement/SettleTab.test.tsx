@@ -13,6 +13,8 @@ import type { Account } from '../../domain/account/Account'
 import type { JournalEntry, JournalLine, UpdateJournalEntryInput } from '../../domain/journal/JournalEntry'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
+import { SettlementBatchGroupsContext } from '../master/SettlementBatchGroupsContext'
 import { SettleTab } from './SettleTab'
 import { deriveSplitSettle, type SplitSettleData, type SplitSettleRepositories } from './splitSettleData'
 
@@ -100,7 +102,7 @@ function entry(id: number, date: string, memo: string, lines: JournalLine[], sou
 }
 
 function batch(id: number, name: string, counterpartyId: number | null = null, isActive = true): SettlementBatch {
-  return { id, name, type: 'expense_splitting', counterpartyId, isActive, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }
+  return { id, name, type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: counterpartyId === null ? 2 : null, counterpartyId, isActive, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }
 }
 
 /** 10月分(未精算: 夫の立替金6000・妻の未払金6000)、9月分(残高0でクローズ済み=精算済み)、空のバッチ */
@@ -165,7 +167,7 @@ function makeData(): SplitSettleData {
   }
 }
 
-function setup(data: SplitSettleData = makeData()) {
+function setup(data: SplitSettleData = makeData(), groups: readonly SettlementBatchGroup[] = []) {
   const updated: { id: number; input: UpdateJournalEntryInput }[] = []
   const repositories = {
     journalEntryRepository: {
@@ -190,13 +192,15 @@ function setup(data: SplitSettleData = makeData()) {
   }
   const onChanged = vi.fn(async () => {})
   const element = (next: SplitSettleData) => (
-    <SettleTab
-      data={next}
-      derived={deriveSplitSettle(next)}
-      repositories={repositories as unknown as SplitSettleRepositories}
-      today="2026-11-09"
-      onChanged={onChanged}
-    />
+    <SettlementBatchGroupsContext.Provider value={groups}>
+      <SettleTab
+        data={next}
+        derived={deriveSplitSettle(next)}
+        repositories={repositories as unknown as SplitSettleRepositories}
+        today="2026-11-09"
+        onChanged={onChanged}
+      />
+    </SettlementBatchGroupsContext.Provider>
   )
   const view = render(element(data))
   /** 親が書き込み後にデータを読み直した状態を再現する */
@@ -246,6 +250,18 @@ describe('SettleTab: 精算バッチの一覧', () => {
 
     const dialog = screen.getByRole('dialog', { name: '仕訳の詳細' })
     expect(dialog).toHaveTextContent('2026-10-05')
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+  })
+
+  it('精算の候補の摘要を押すと、どんな仕訳か分かるよう、仕訳の詳細をダイアログで開く。候補のチェックは変わらない', () => {
+    setup()
+
+    fireEvent.click(within(selected()).getByRole('button', { name: '妻から振込' }))
+
+    const dialog = screen.getByRole('dialog', { name: '仕訳の詳細' })
+    expect(dialog).toHaveTextContent('妻から振込')
+    expect(screen.getByRole('checkbox', { name: '妻から振込を選択' })).not.toBeChecked()
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
   })
@@ -426,15 +442,11 @@ describe('SettleTab: 選んだバッチ', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
 
-  it('世帯外の相手を選ぶと、バッチの取引先を更新する', async () => {
-    const { repositories } = setup()
+  it('選んだバッチの組(世帯メンバー × 相手)は読み取り専用で出て、相手を変える選択欄はない(計画Issue #340)', () => {
+    setup()
 
-    fireEvent.click(within(selected()).getByRole('button', { name: /^世帯外の相手/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '世帯外の相手' })).getByRole('button', { name: '友人A' }))
-
-    await waitFor(() =>
-      expect(repositories.settlementBatchRepository.update).toHaveBeenCalledWith(1, { counterpartyId: 9 }),
-    )
+    expect(within(selected()).getByText('世帯メンバー × 相手')).toBeInTheDocument()
+    expect(within(selected()).queryByRole('button', { name: /^世帯外の相手/ })).toBeNull()
   })
 })
 
@@ -541,6 +553,20 @@ describe('SettleTab: 精算バッチの削除', () => {
 
     expect(removeButton()).toBeDisabled()
     expect(within(selected()).getByText(/割勘仕訳以外の仕訳.*紐づいているため、削除できません/)).toBeInTheDocument()
+  })
+
+  it('割勘仕訳が他のバッチ(別の相手)にもまたがっているバッチは、削除ボタンを押せず、履歴から取り消す案内を出す(計画Issue #340)', () => {
+    const data = makeData()
+    data.entries = data.entries.filter((e) => e.id !== 101 && e.id !== 102 && e.id !== 103)
+    // 割勘仕訳(100)が、このバッチ(1)と別のバッチ(4)の両方の行を持つ
+    data.entries = data.entries.map((e) =>
+      e.id === 100 ? { ...e, lines: e.lines.map((l, i) => (i === e.lines.length - 1 ? { ...l, settlementBatchId: 4 } : l)) } : e,
+    )
+    setup(data)
+
+    expect(removeButton()).toBeDisabled()
+    expect(within(selected()).getByText(/他の精算バッチ.*にもまたがる/)).toBeInTheDocument()
+    expect(within(selected()).getByText(/履歴.*この割勘を取り消す/)).toBeInTheDocument()
   })
 
   it('精算済みのバッチには削除ボタンを出さない', () => {
@@ -803,5 +829,65 @@ describe('SettleTab: 残高が負の精算(相手へ返す向きの割勘、計�
     expect(within(selected()).getByText('✓ 残高と一致しています')).toBeInTheDocument()
     fireEvent.click(within(selected()).getByRole('button', { name: '精算完了' }))
     await waitFor(() => expect(updated.map((u) => u.id)).toContain(110))
+  })
+})
+
+describe('SettleTab: バッチの一覧を案件(精算バッチのグループ)ごとにまとめる(計画Issue #340)', () => {
+  const group = (id: number, name: string, parentGroupId: number | null = null): SettlementBatchGroup => ({
+    id,
+    name,
+    parentGroupId,
+    sortOrder: id,
+    isActive: true,
+    createdAt: '',
+    updatedAt: '',
+  })
+  /** 旅行 > 2026年 の中に10月分、旅行の直属に空のバッチを入れる(9月分はクローズ済みなので未精算の一覧には出ない) */
+  function groupedData(): SplitSettleData {
+    const data = makeData()
+    data.batches = data.batches.map((b) => (b.id === 1 ? { ...b, settlementBatchGroupId: 11 } : b.id === 5 ? { ...b, settlementBatchGroupId: 10 } : b))
+    return data
+  }
+  const groups = [group(10, '旅行'), group(11, '2026年', 10)]
+  const headerRow = (name: string) => within(batchList()).getByRole('button', { name: new RegExp(`^${name}を(閉じる|開く)$`) }).closest('tr') as HTMLElement
+
+  it('案件ごとに見出しの行を階層で出し、見出しには中のバッチの件数と、未収金・未払金の合計を出す', () => {
+    setup(groupedData(), groups)
+
+    expect(headerRow('旅行')).toHaveTextContent('2件')
+    expect(headerRow('旅行')).toHaveTextContent(formatCurrency(6000, 'JPY'))
+    expect(headerRow('2026年')).toHaveTextContent('1件')
+    expect(within(batchList()).getByRole('button', { name: '10月分 割勘(妻)' })).toBeInTheDocument()
+    expect(within(batchList()).getByRole('button', { name: '空のバッチ' })).toBeInTheDocument()
+  })
+
+  it('見出しを押すと、その中(子の案件を含む)をたたみ、もう一度押すと開く', () => {
+    setup(groupedData(), groups)
+
+    fireEvent.click(within(batchList()).getByRole('button', { name: '旅行を閉じる' }))
+
+    expect(within(batchList()).getByRole('button', { name: '旅行を開く' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(batchList()).queryByRole('button', { name: '10月分 割勘(妻)' })).not.toBeInTheDocument()
+    expect(within(batchList()).queryByRole('button', { name: '空のバッチ' })).not.toBeInTheDocument()
+    expect(within(batchList()).queryByRole('button', { name: /^2026年を/ })).not.toBeInTheDocument()
+
+    fireEvent.click(within(batchList()).getByRole('button', { name: '旅行を開く' }))
+    expect(within(batchList()).getByRole('button', { name: '10月分 割勘(妻)' })).toBeInTheDocument()
+  })
+
+  it('案件に入っていないバッチは、末尾の「案件なし」の見出しにまとめる', () => {
+    const data = groupedData()
+    data.batches = data.batches.map((b) => (b.id === 5 ? { ...b, settlementBatchGroupId: null } : b))
+    setup(data, groups)
+
+    expect(headerRow('案件なし')).toHaveTextContent('1件')
+    expect(within(batchList()).getAllByRole('row').at(-1)).toHaveTextContent('空のバッチ')
+  })
+
+  it('案件が1つも無いときは、見出しを出さず、これまでどおり平らに出す。バッチ名の下の補足(世帯内など)は出さない', () => {
+    setup()
+
+    expect(within(batchList()).queryByRole('button', { name: /を(閉じる|開く)$/ })).not.toBeInTheDocument()
+    expect(within(batchList()).queryByText('世帯内')).not.toBeInTheDocument()
   })
 })

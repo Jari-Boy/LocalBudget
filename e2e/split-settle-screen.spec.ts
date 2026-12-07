@@ -3,7 +3,7 @@
  * 「割勘」「精算」「履歴」の3タブを操作し、Web Worker + RPC層を経由して以下を検証する:
  * (1)割勘できる仕訳だけが候補になる(費用の行が無い仕訳・割勘仕訳自身は出ない)、(2)世帯メンバーとの
  * 割勘の記録と履歴タブへの表示、(3)世帯外の相手(取引先)との割勘、(4)複数の仕訳をまとめた割勘が
- * 相手ごとに1件の仕訳になる、(5)精算タブでの精算(方向ごとに精算の仕訳を起票して、バッチが精算済みになる)、
+ * 1件の仕訳になる、(5)精算タブでの精算(方向ごとに精算の仕訳を起票して、バッチが精算済みになる)、
  * (6)精算前の割勘の取り消し(2回押し)。事前データは別Workerで作ってからreloadして反映する
  * (journal-entry.spec.tsと同じ方針)。旧「割勘対象選択」「割勘フォーム」「精算」「割勘履歴」の4画面の
  * E2E(expense-splitting.spec.ts)を、この1画面に合わせて書き直したもの。
@@ -30,7 +30,8 @@ async function setupBaseData(page: Page, settlementBatchName: string): Promise<B
   const result = await page.evaluate(async (name) => {
     const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
     const client = await createDbClient()
-    await client.householdMember.create({ name: '割勘相手Bさん' })
+    const [defaultMember] = await client.householdMember.findAll()
+    const memberB = await client.householdMember.create({ name: '割勘相手Bさん' })
     const friend = await client.counterparty.create({ name: '割勘相手の友人Cさん' })
     const expenseAccount = await client.account.create({
       category: 'expense',
@@ -42,7 +43,13 @@ async function setupBaseData(page: Page, settlementBatchName: string): Promise<B
       name: '割勘用現金',
       isReconcilable: false,
     })
-    const settlementBatch = await client.settlementBatch.create({ name, type: 'expense_splitting' })
+    // 精算バッチは(世帯メンバー + 相手)の組を必ず持つ。既定の世帯メンバーと割勘相手Bさんの組にする(計画Issue #340)
+    const settlementBatch = await client.settlementBatch.create({
+      name,
+      type: 'expense_splitting',
+      householdMemberId: defaultMember.id,
+      partner: { kind: 'householdMember', id: memberB.id },
+    })
     await client.autoSave.flush()
     return {
       friendId: friend.id,
@@ -103,9 +110,12 @@ async function waitForJournalEntryCount(page: Page, expectedCount: number) {
 }
 
 const MONEY_500 = /[¥￥]500/
+const MONEY_1000 = /[¥￥]1,000/
 
 /** 起動時に自動作成される既定の世帯メンバーの名前(seedDefaultHouseholdMember) */
 const DEFAULT_MEMBER_NAME = '自分'
+/** 割勘で作られる精算バッチの名前(案件 | 世帯メンバー × 相手。世帯メンバー2人の組は小さいID順)。案件は addAndChooseCase の既定名 */
+const SPLIT_BATCH_NAME = `e2eの案件 | ${DEFAULT_MEMBER_NAME} × 割勘相手Bさん`
 
 /** サイドナビから割勘・精算画面を開く */
 async function openSplitSettle(page: Page) {
@@ -133,9 +143,19 @@ function debitCheckbox(page: Page, memo: string) {
     .getByRole('checkbox', { name: /^借方の.*の行を選択$/ })
 }
 
+/** 案件(精算バッチのグループ)を、その場で追加して選ぶ。割勘は案件が必須(計画Issue #340) */
+async function addAndChooseCase(page: Page, caseName = 'e2eの案件') {
+  await page.getByRole('button', { name: /^案件/ }).click()
+  await page.getByRole('dialog', { name: '案件' }).getByRole('button', { name: '+ 案件を追加' }).click()
+  await page.getByLabel('案件名').fill(caseName)
+  await page.getByRole('button', { name: '追加', exact: true }).click()
+  await expect(page.getByRole('button', { name: `案件: ${caseName}` })).toBeVisible()
+}
+
 async function splitWithMember(page: Page, memo: string) {
   await debitCheckbox(page, memo).check()
   await choosePayerAndPartner(page, '割勘相手Bさん')
+  await addAndChooseCase(page)
   await page.getByLabel('摘要', { exact: true }).fill(`${memo}の割勘`)
   await page.getByRole('button', { name: '割勘を記録' }).click()
   await expect(page.getByText('割勘を記録しました')).toBeVisible()
@@ -202,7 +222,7 @@ test.describe('割勘タブ', () => {
     expect((await button.boundingBox())!.width).toBeLessThanOrEqual(after)
   })
 
-  test('世帯メンバーとの割勘を記録すると、履歴タブに相手・負担額・未精算で出る', async ({ page }) => {
+  test('世帯メンバーとの割勘を記録すると、履歴タブに参加者・割勘の総額・未精算で出る', async ({ page }) => {
     await page.goto('/')
     const data = await setupBaseData(page, '履歴テスト')
     await createOriginalExpenseEntry(page, data, '履歴テストの食事代', 1000)
@@ -217,8 +237,9 @@ test.describe('割勘タブ', () => {
     const history = page.getByRole('region', { name: '割勘履歴' })
     await expect(history.getByRole('heading', { name: '過去の割勘' })).toBeVisible()
     const row = history.getByRole('row').filter({ hasText: '履歴テストの食事代' })
-    await expect(row).toContainText('割勘相手Bさん')
-    await expect(row).toContainText(MONEY_500)
+    await expect(row).toContainText(`${DEFAULT_MEMBER_NAME}、割勘相手Bさん`)
+    await expect(row).toContainText(MONEY_1000)
+    await expect(row).toContainText('e2eの案件')
     await expect(row).toContainText('未精算')
 
     // 履歴の摘要を押すと、仕訳画面へ移動せずダイアログで仕訳の詳細を見られる
@@ -238,6 +259,7 @@ test.describe('割勘タブ', () => {
     await openSplitSettle(page)
     await debitCheckbox(page, '世帯外テストの食事代').check()
     await choosePayerAndPartner(page, '割勘相手の友人Cさん')
+    await addAndChooseCase(page)
     await page.getByLabel('摘要', { exact: true }).fill('世帯外テストの食事代の割勘')
     await page.getByRole('button', { name: '割勘を記録' }).click()
     await expect(page.getByText('割勘を記録しました')).toBeVisible()
@@ -255,6 +277,7 @@ test.describe('割勘タブ', () => {
 
     await openSplitSettle(page)
     await debitCheckbox(page, '未選択テストの食事代').check()
+    await addAndChooseCase(page)
     await page.getByRole('button', { name: '割勘を記録' }).click()
 
     await expect(page.getByRole('alert')).toContainText('分担相手を選んでください')
@@ -271,6 +294,7 @@ test.describe('割勘タブ', () => {
     await debitCheckbox(page, 'まとめ1').check()
     await debitCheckbox(page, 'まとめ2').check()
     await choosePayerAndPartner(page, '割勘相手Bさん')
+    await addAndChooseCase(page)
     await page.getByLabel('摘要', { exact: true }).fill('まとめの割勘')
     await page.getByRole('button', { name: '割勘を記録' }).click()
     await expect(page.getByText('割勘を記録しました')).toBeVisible()
@@ -309,9 +333,9 @@ test.describe('精算タブ', () => {
 
     await page.getByRole('tab', { name: '精算' }).click()
     const list = page.getByRole('region', { name: '精算バッチ一覧' })
-    const row = list.getByRole('row').filter({ hasText: '精算テストの食事代の割勘' })
+    const row = list.getByRole('row').filter({ hasText: SPLIT_BATCH_NAME })
     await expect(row).toContainText(MONEY_500)
-    await row.getByRole('button', { name: '精算テストの食事代の割勘' }).click()
+    await row.getByRole('button', { name: SPLIT_BATCH_NAME }).click()
 
     const panel = page.getByRole('region', { name: '選択中の精算バッチ' })
     for (const direction of ['未収金を減らす', '未払金を減らす']) {
@@ -334,7 +358,7 @@ test.describe('精算タブ', () => {
     // クローズすると精算済みの一覧に移り、そのまま精算済みとして表示される
     await expect(panel.getByText(/精算済みです\(クローズ済み\)/)).toBeVisible()
     await expect(page.getByRole('button', { name: /^精算済み 1/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(list.getByRole('button', { name: '精算テストの食事代の割勘' })).toBeVisible()
+    await expect(list.getByRole('button', { name: SPLIT_BATCH_NAME })).toBeVisible()
   })
 
   test('残高があるバッチをクローズすると、振替仕訳が自動で作られ、再オープンすると削除されて残高が元に戻る', async ({ page }) => {
@@ -347,7 +371,7 @@ test.describe('精算タブ', () => {
 
     await page.getByRole('tab', { name: '精算' }).click()
     const list = page.getByRole('region', { name: '精算バッチ一覧' })
-    await list.getByRole('button', { name: 'クローズテストの食事代の割勘' }).click()
+    await list.getByRole('button', { name: SPLIT_BATCH_NAME }).click()
     const panel = page.getByRole('region', { name: '選択中の精算バッチ' })
 
     // 残高(未収金500・未払金500)が残ったままクローズする。確認に、作られる仕訳の内容が出る
@@ -364,7 +388,7 @@ test.describe('精算タブ', () => {
     await expect(page.getByRole('button', { name: /^精算済み 0/ })).toBeVisible()
     await expect(panel.getByText('再オープンしました。自動仕訳2件を削除し、残高を元に戻しました')).toBeVisible()
     await waitForJournalEntryCount(page, 2)
-    await expect(list.getByRole('row').filter({ hasText: 'クローズテストの食事代の割勘' })).toContainText(MONEY_500)
+    await expect(list.getByRole('row').filter({ hasText: SPLIT_BATCH_NAME })).toContainText(MONEY_500)
   })
 
   test('精算で紐づけた行は、紐づけを解除でき、バッチの残高が元に戻る', async ({ page }) => {
@@ -377,8 +401,8 @@ test.describe('精算タブ', () => {
 
     await page.getByRole('tab', { name: '精算' }).click()
     const list = page.getByRole('region', { name: '精算バッチ一覧' })
-    const row = list.getByRole('row').filter({ hasText: '解除テストの食事代の割勘' })
-    await row.getByRole('button', { name: '解除テストの食事代の割勘' }).click()
+    const row = list.getByRole('row').filter({ hasText: SPLIT_BATCH_NAME })
+    await row.getByRole('button', { name: SPLIT_BATCH_NAME }).click()
     const panel = page.getByRole('region', { name: '選択中の精算バッチ' })
     await panel.getByRole('button', { name: '+ 精算の仕訳を起票' }).click()
     await chooseFromTree(page, /^相手科目/, '割勘用現金')
@@ -405,7 +429,7 @@ test.describe('精算タブ', () => {
 
     await page.getByRole('tab', { name: '精算' }).click()
     const list = page.getByRole('region', { name: '精算バッチ一覧' })
-    await list.getByRole('button', { name: '削除テストの食事代の割勘' }).click()
+    await list.getByRole('button', { name: SPLIT_BATCH_NAME }).click()
     const panel = page.getByRole('region', { name: '選択中の精算バッチ' })
     await panel.getByRole('button', { name: 'このバッチを削除' }).click()
     await expect(panel).toContainText('割勘仕訳1件とこのバッチを削除します')
@@ -413,7 +437,7 @@ test.describe('精算タブ', () => {
 
     // 割勘仕訳だけが消え、元の仕訳は残る
     await waitForJournalEntryCount(page, 1)
-    await expect(list.getByRole('button', { name: '削除テストの食事代の割勘' })).toHaveCount(0)
+    await expect(list.getByRole('button', { name: SPLIT_BATCH_NAME })).toHaveCount(0)
   })
 
   test('バッチ名を変更でき、変更後の名前が一覧に出る', async ({ page }) => {
@@ -427,7 +451,7 @@ test.describe('精算タブ', () => {
     await page.getByRole('tab', { name: '精算' }).click()
     await page
       .getByRole('region', { name: '精算バッチ一覧' })
-      .getByRole('button', { name: '名前変更テストの食事代の割勘' })
+      .getByRole('button', { name: SPLIT_BATCH_NAME })
       .click()
     const nameInput = page.getByRole('region', { name: '選択中の精算バッチ' }).getByLabel('バッチ名')
     await nameInput.fill('10月分の生活費')
