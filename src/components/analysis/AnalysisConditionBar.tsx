@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   comparisonModesFor,
@@ -8,6 +8,7 @@ import {
   type AnalysisPeriodUnit,
 } from '../../domain/analysis/analysisPeriod'
 import { NO_BATCH_VALUE } from '../common/journal-filter/journalFilterModel'
+import { buildMonthCategories } from '../common/period-range/periodRangeModel'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import type { AnalysisConditionValues } from './analysisConditionsModel'
@@ -66,39 +67,30 @@ const UNITS: AnalysisPeriodUnit[] = ['month', 'year']
 export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
   const { period, comparison, comparisonBasis, values, onValuesChange } = props
   const { t } = useTranslation('analysis')
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const pickerRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!pickerOpen) return
-    const onPointerDown = (e: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) setPickerOpen(false)
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPickerOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [pickerOpen])
-
-  const monthLabel = (value: string) => t('yearMonthOption', { year: value.slice(0, 4), month: Number(value.slice(5, 7)) })
   const { anchor, unit, custom } = period
   const todayIndex = props.todayAnchor.year * 12 + props.todayAnchor.month
   const atLatest = unit === 'year' ? anchor.year >= props.todayAnchor.year : anchor.year * 12 + anchor.month >= todayIndex
-  const anchorLabel = unit === 'year' ? t('yearOption', { year: anchor.year }) : monthLabel(`${anchor.year}-${String(anchor.month).padStart(2, '0')}`)
+  const monthValue = (anchorValue: AnalysisAnchor) => `${anchorValue.year}-${String(anchorValue.month).padStart(2, '0')}`
 
-  /** 一覧に出す年月(新しい順)。今日より先は出さない */
-  const pickable = [...props.monthOptions].reverse().filter((m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) <= todayIndex)
-  const pickOptions =
-    unit === 'year'
-      ? [...new Set(pickable.map((m) => m.slice(0, 4)))].map((y) => ({ key: y, label: t('yearOption', { year: y }), year: Number(y), month: anchor.month }))
-      : pickable.map((m) => ({ key: m, label: monthLabel(m), year: Number(m.slice(0, 4)), month: Number(m.slice(5, 7)) }))
-  const isSelected = (option: { year: number; month: number }) =>
-    option.year === anchor.year && (unit === 'year' || option.month === anchor.month)
+  // 月の選択欄は仕訳の絞り込みと同じ作り(年のグループつきの選択ツリー・検索窓)。新しい年・月が上で、今日より先は出さない。
+  // 年単位のときは、年を並べた選択欄にする
+  const monthCategories = useMemo(
+    () => buildMonthCategories([...props.monthOptions].reverse()),
+    [props.monthOptions],
+  )
+  const pickableMonthCategories = useMemo(
+    () =>
+      buildMonthCategories(
+        [...props.monthOptions].reverse().filter((m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) <= todayIndex),
+      ),
+    [props.monthOptions, todayIndex],
+  )
+  const yearCategories = useMemo<TreeSelectCategory[]>(() => {
+    const years = [...new Set(props.monthOptions.map((m) => m.slice(0, 4)))].reverse().filter((y) => Number(y) <= props.todayAnchor.year)
+    return [
+      { key: 'years', name: '', nodes: years.map((y) => ({ kind: 'item' as const, value: y, name: t('yearOption', { year: y }), isActive: true })) },
+    ]
+  }, [props.monthOptions, props.todayAnchor.year, t])
 
   const comparisonModes = comparisonModesFor(comparisonBasis)
 
@@ -127,22 +119,16 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
           {custom ? (
             <div className="analysis__range">
               <div className="analysis__field">
-                <label className="analysis__label" htmlFor="analysis-from">
+                <label className="analysis__label" htmlFor={period.mode === 'date' ? 'analysis-from' : undefined}>
                   {t('periodStart')}
                 </label>
                 {period.mode === 'month' ? (
-                  <select
-                    id="analysis-from"
-                    className="analysis__control"
+                  <TreeSelect
+                    label={t('periodStart')}
+                    categories={monthCategories}
                     value={period.fromMonth}
-                    onChange={(e) => props.onPeriodChange({ fromMonth: e.target.value })}
-                  >
-                    {props.monthOptions.map((m) => (
-                      <option key={m} value={m}>
-                        {monthLabel(m)}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(fromMonth) => props.onPeriodChange({ fromMonth })}
+                  />
                 ) : (
                   <input
                     id="analysis-from"
@@ -157,22 +143,16 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
                 {t('periodRangeSeparator')}
               </span>
               <div className="analysis__field">
-                <label className="analysis__label" htmlFor="analysis-to">
+                <label className="analysis__label" htmlFor={period.mode === 'date' ? 'analysis-to' : undefined}>
                   {period.mode === 'month' ? t('periodEndMonth') : t('periodEndDate')}
                 </label>
                 {period.mode === 'month' ? (
-                  <select
-                    id="analysis-to"
-                    className="analysis__control"
+                  <TreeSelect
+                    label={t('periodEndMonth')}
+                    categories={monthCategories}
                     value={period.toMonth}
-                    onChange={(e) => props.onPeriodChange({ toMonth: e.target.value })}
-                  >
-                    {props.monthOptions.map((m) => (
-                      <option key={m} value={m}>
-                        {monthLabel(m)}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(toMonth) => props.onPeriodChange({ toMonth })}
+                  />
                 ) : (
                   <input
                     id="analysis-to"
@@ -199,33 +179,21 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
                 <button type="button" className="analysis__preset" aria-label={t('period.prev')} onClick={() => props.onShift(-1)}>
                   ◀
                 </button>
-                <div className="analysis__picker" ref={pickerRef}>
-                  <button
-                    type="button"
-                    className="analysis__control analysis__picker-button"
-                    aria-haspopup="listbox"
-                    aria-expanded={pickerOpen}
-                    onClick={() => setPickerOpen((open) => !open)}
-                  >
-                    {anchorLabel}
-                  </button>
-                  {pickerOpen && (
-                    <ul className="analysis__picker-list" role="listbox" aria-label={t('period.pick')}>
-                      {pickOptions.map((option) => (
-                        <li
-                          key={option.key}
-                          role="option"
-                          aria-selected={isSelected(option)}
-                          className="analysis__picker-option"
-                          onClick={() => {
-                            props.onAnchorPick({ year: option.year, month: option.month })
-                            setPickerOpen(false)
-                          }}
-                        >
-                          {option.label}
-                        </li>
-                      ))}
-                    </ul>
+                <div className="analysis__picker">
+                  {unit === 'year' ? (
+                    <TreeSelect
+                      label={t('period.label')}
+                      categories={yearCategories}
+                      value={String(anchor.year)}
+                      onChange={(year) => props.onAnchorPick({ year: Number(year), month: anchor.month })}
+                    />
+                  ) : (
+                    <TreeSelect
+                      label={t('period.label')}
+                      categories={pickableMonthCategories}
+                      value={monthValue(anchor)}
+                      onChange={(month) => props.onAnchorPick({ year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) })}
+                    />
                   )}
                 </div>
                 <button type="button" className="analysis__preset" aria-label={t('period.next')} disabled={atLatest} onClick={() => props.onShift(1)}>

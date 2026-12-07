@@ -141,6 +141,16 @@ const bsSection = () => screen.getByRole('region', { name: '貸借対照表(BS)'
 const rowOf = (section: HTMLElement, name: string) => within(section).getByText(name).closest('tr')!
 
 const periodButton = (name: string) => screen.getByRole('button', { name })
+/** 期間の選択欄(仕訳の絞り込みと同じ選択ツリー)。名前は「ラベル: 選択中の値」 */
+const trigger = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label.replace(/[()]/g, '\\$&')}:`) })
+/** 選択欄を開き、年のグループが閉じていれば開いて、項目を選ぶ */
+const pickFrom = (label: string, year: string, option: string) => {
+  fireEvent.click(trigger(label))
+  const dialog = screen.getByRole('dialog', { name: label })
+  const group = within(dialog).queryByRole('button', { name: `${year}年` })
+  if (group !== null && group.getAttribute('aria-expanded') !== 'true') fireEvent.click(group)
+  fireEvent.click(within(dialog).getByRole('button', { name: option }))
+}
 
 describe('AnalysisScreen(画面の枠と条件バー)', () => {
   it('見出し「分析」、条件バー、3つのタブ(財務諸表・グラフ分析・予算)を表示し、最初は財務諸表タブを開く', async () => {
@@ -157,7 +167,7 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     await screen.findByRole('heading', { name: '分析' })
     expect(periodButton('月')).toHaveAttribute('aria-pressed', 'true')
     expect(periodButton('年')).toHaveAttribute('aria-pressed', 'false')
-    expect(periodButton('2026年7月')).toBeInTheDocument()
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
     expect(screen.queryByLabelText('開始')).toBeNull()
     expect(screen.queryByRole('button', { name: '直近3か月' })).toBeNull()
   })
@@ -174,66 +184,66 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     await screen.findByRole('heading', { name: '分析' })
     expect(within(rowOf(plSection(), '食費')).getByText('￥6,000')).toBeInTheDocument()
     fireEvent.click(periodButton('前へ'))
-    expect(periodButton('2026年6月')).toBeInTheDocument()
+    expect(trigger('期間')).toHaveTextContent('2026年6月')
     expect(within(rowOf(plSection(), '食費')).getByText('￥4,000')).toBeInTheDocument()
     fireEvent.click(periodButton('次へ'))
-    expect(periodButton('2026年7月')).toBeInTheDocument()
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
     fireEvent.click(periodButton('前へ'))
     fireEvent.click(periodButton('今月'))
-    expect(periodButton('2026年7月')).toBeInTheDocument()
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
   })
 
   it('単位を「年」にすると、その年の1月から12月までを集計し、◀▶は年単位で動く', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     fireEvent.click(periodButton('年'))
-    expect(periodButton('2026年')).toBeInTheDocument()
+    expect(trigger('期間')).toHaveTextContent(/^2026年▾?/)
     // 6/10の4,000円と7/10の6,000円
     expect(within(rowOf(plSection(), '食費')).getByText('￥10,000')).toBeInTheDocument()
     expect(periodButton('今年')).toBeDisabled()
     fireEvent.click(periodButton('前へ'))
-    expect(periodButton('2025年')).toBeInTheDocument()
+    expect(trigger('期間')).toHaveTextContent(/^2025年▾?/)
     expect(within(plSection()).queryByText('食費')).toBeNull()
   })
 
-  it('期間の表示を押すと月の一覧が開き、選んだ月へ移る', async () => {
+  it('期間の選択欄は、年のグループと検索窓を持つ(仕訳の絞り込みと同じ)。選んだ月へ移る', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
-    fireEvent.click(periodButton('2026年7月'))
-    const list = screen.getByRole('listbox', { name: '期間を選ぶ' })
-    expect(within(list).getByRole('option', { name: '2026年7月' })).toHaveAttribute('aria-selected', 'true')
-    fireEvent.click(within(list).getByRole('option', { name: '2026年6月' }))
-    expect(screen.queryByRole('listbox')).toBeNull()
-    expect(periodButton('2026年6月')).toBeInTheDocument()
+    fireEvent.click(trigger('期間'))
+    const dialog = screen.getByRole('dialog', { name: '期間' })
+    expect(within(dialog).getByRole('searchbox', { name: '期間を検索' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '2026年' })).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: '2026年6月' }))
+    expect(trigger('期間')).toHaveTextContent('2026年6月')
     expect(within(rowOf(plSection(), '食費')).getByText('￥4,000')).toBeInTheDocument()
   })
 
-  it('期間の一覧は、今日より先の月を出さず、Escで閉じる', async () => {
+  it('期間の選択欄は、今日より先の月を出さない', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
-    fireEvent.click(periodButton('2026年7月'))
-    const list = screen.getByRole('listbox', { name: '期間を選ぶ' })
-    expect(within(list).queryByRole('option', { name: '2026年8月' })).toBeNull()
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.click(trigger('期間'))
+    const dialog = screen.getByRole('dialog', { name: '期間' })
+    expect(within(dialog).queryByRole('button', { name: '2026年8月' })).toBeNull()
   })
 
-  it('単位が年のときの期間の一覧は、年を並べる', async () => {
+  it('単位が年のときの期間の選択欄は、年を並べる', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     fireEvent.click(periodButton('年'))
-    fireEvent.click(periodButton('2026年'))
-    const list = screen.getByRole('listbox', { name: '期間を選ぶ' })
-    expect(within(list).getByRole('option', { name: '2025年' })).toBeInTheDocument()
-    expect(within(list).queryByRole('option', { name: '2026年7月' })).toBeNull()
+    fireEvent.click(trigger('期間'))
+    const dialog = screen.getByRole('dialog', { name: '期間' })
+    expect(within(dialog).getByRole('button', { name: '2025年' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: '2026年7月' })).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: '2025年' }))
+    expect(trigger('期間')).toHaveTextContent(/^2025年▾?/)
   })
 
   it('「期間を指定」を開くと、いまの期間が開始・終了に入り、◀▶と単位は使えなくなる', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     fireEvent.click(periodButton('期間を指定 ▸'))
-    expect(screen.getByLabelText('開始')).toHaveValue('2026-07')
-    expect(screen.getByLabelText('終了(BSの基準月)')).toHaveValue('2026-07')
+    expect(trigger('開始')).toHaveTextContent('2026年7月')
+    expect(trigger('終了(BSの基準月)')).toHaveTextContent('2026年7月')
     expect(screen.queryByRole('button', { name: '前へ' })).toBeNull()
     expect(periodButton('月')).toBeDisabled()
     expect(periodButton('期間を指定 ▾')).toHaveAttribute('aria-expanded', 'true')
@@ -243,7 +253,7 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     fireEvent.click(periodButton('期間を指定 ▸'))
-    fireEvent.change(screen.getByLabelText('開始'), { target: { value: '2026-06' } })
+    pickFrom('開始', '2026', '2026年6月')
     expect(within(rowOf(plSection(), '食費')).getByText('￥10,000')).toBeInTheDocument()
   })
 
@@ -251,10 +261,10 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     fireEvent.click(periodButton('期間を指定 ▸'))
-    fireEvent.change(screen.getByLabelText('開始'), { target: { value: '2026-06' } })
+    pickFrom('開始', '2026', '2026年6月')
     fireEvent.click(periodButton('期間を指定 ▾'))
-    expect(screen.queryByLabelText('開始')).toBeNull()
-    expect(periodButton('2026年7月')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^開始:/ })).toBeNull()
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
     expect(within(rowOf(plSection(), '食費')).getByText('￥6,000')).toBeInTheDocument()
   })
 
@@ -267,6 +277,26 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     fireEvent.change(screen.getByLabelText('終了(BSの基準日)'), { target: { value: '2026-07-13' } })
     expect(within(plSection()).queryByText('食費')).toBeNull()
     expect(within(rowOf(plSection(), '外食')).getByText('￥1,500')).toBeInTheDocument()
+  })
+
+  it('期間を指定した比較(前期)の見出しは、月の範囲に収まるときは月で書く', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    pickFrom('開始', '2026', '2026年6月')
+    fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
+    // 6月〜7月(61日)の前期は4/1〜5/31
+    expect(within(plSection()).getByRole('columnheader', { name: '2026年6月〜2026年7月' })).toBeInTheDocument()
+    expect(within(plSection()).getByRole('columnheader', { name: '2026年4月〜2026年5月' })).toBeInTheDocument()
+  })
+
+  it('期間を指定した比較(前期)の見出しは、月の途中から始まるときは日付で書く', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
+    // 7月(31日)の前期は5/31〜6/30で、月の範囲では書けない
+    expect(within(plSection()).getByRole('columnheader', { name: '2026-05-31〜2026-06-30' })).toBeInTheDocument()
   })
 
   it('比較の選択肢は単位に連動する(月: 前月・前年同月、年: 前年、期間を指定: 前期・前年同期)', async () => {

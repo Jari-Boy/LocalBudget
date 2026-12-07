@@ -69,65 +69,10 @@
   min-width: 0;
 }
 
-.analysis__picker-button {
-  display: flex;
-  align-items: center;
+/* 期間の選択欄は、太字・中央寄せで「いま見ている期間」を目立たせる */
+.analysis__picker .tree-select__trigger {
   justify-content: center;
-  gap: 8px;
-  width: 100%;
   font-weight: 600;
-  cursor: pointer;
-}
-
-.analysis__picker-button::after {
-  content: '▾';
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
-.analysis__picker-button:hover {
-  background: var(--color-hover);
-}
-
-.analysis__picker-list {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  z-index: 30;
-  max-height: 260px;
-  margin: 0;
-  padding: 4px;
-  overflow-y: auto;
-  list-style: none;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-popup);
-}
-
-.analysis__picker-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.analysis__picker-option:hover {
-  background: var(--color-hover);
-}
-
-.analysis__picker-option[aria-selected='true'] {
-  font-weight: 600;
-  background: var(--color-accent-soft);
-}
-
-.analysis__picker-option[aria-selected='true']::after {
-  content: '✓';
-  color: var(--color-accent);
 }
 
 .analysis__preset:disabled {
