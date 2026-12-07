@@ -263,6 +263,10 @@
 }
 
 .analysis__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 22px;
   width: 22px;
   height: 22px;
   padding: 0;
@@ -276,6 +280,12 @@
 
 .analysis__toggle:hover {
   background: var(--color-hover);
+}
+
+.analysis__toggle-spacer {
+  display: inline-block;
+  flex: 0 0 22px;
+  width: 22px;
 }
 
 .analysis__link {
@@ -488,11 +498,11 @@
 /* ---- 費用の内訳 ---- */
 .analysis__breakdown-row {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) 86px 44px;
+  grid-template-columns: minmax(110px, 190px) minmax(0, 1fr) 86px 44px;
   gap: 8px;
   align-items: center;
   width: 100%;
-  min-height: 26px;
+  min-height: 28px;
   padding: 0 4px;
   border: 0;
   border-radius: var(--radius-sm);
@@ -509,9 +519,24 @@
   background: var(--color-hover);
 }
 
+/* グループの行は薄い緑の背景(入れ子はさらに薄く)、名前は太字。末端の行は背景なし */
+.analysis__breakdown-row--group {
+  font-weight: 600;
+  background: #f1f7f5;
+}
+
+.analysis__breakdown-row--group.analysis__breakdown-row--nested {
+  background: #f7faf9;
+}
+
+.analysis__breakdown-row--group:hover {
+  background: var(--color-hover);
+}
+
 .analysis__breakdown-track {
   display: block;
   height: 14px;
+  min-width: 0;
 }
 
 .analysis__breakdown-bar {
@@ -522,12 +547,18 @@
   border-radius: 0 4px 4px 0;
 }
 
+/* カーソルの横に出す(位置は useCursorTooltip が決める。画面の端では反転する) */
 .analysis__breakdown-tip {
+  z-index: 50;
+  box-sizing: border-box;
+  width: 290px;
+  max-width: 80vw;
   padding: 8px 10px;
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-popup);
+  pointer-events: none;
 }
 
 .analysis__pinned {

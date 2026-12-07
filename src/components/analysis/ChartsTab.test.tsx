@@ -7,6 +7,7 @@
  * - 期間が12か月未満でも、推移のグラフは直近12か月を出す
  * - グラフにカーソルを合わせると、対象の仕訳行を金額順に上位5行出し、クリックで全行を固定表示する。
  *   固定表示の行の合計は、グラフの金額と一致する
+ * - 費用の内訳は、グループの行を押すとその場で下に開き、切り口(科目・取引先・プロジェクト・精算バッチ)を切り替えられる(計画Issue #339)
  * - 内訳の行から、仕訳一覧へ(その日・科目・選んだ条件を引き継いで)移動できる
  * - グラフと同じ数値を、月次の表でも確認できる
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
@@ -175,21 +176,66 @@ describe('ChartsTab(グラフ)', () => {
     expect(within(detail).getByText('初期残高', { selector: '[data-testid="analysis-line-memo"]' })).toBeInTheDocument()
   })
 
-  it('費用の内訳は、金額の大きい順に科目を並べ、割合を出す', async () => {
+  const breakdownNames = (breakdown: HTMLElement) =>
+    within(breakdown).getAllByTestId('analysis-breakdown-name').map((n) => n.textContent)
+
+  it('費用の内訳は、最初はグループを閉じたまま、金額の大きい順に並べ、全体に対する割合を出す', async () => {
     await openCharts()
     const breakdown = chart('費用の内訳')
-    const names = within(breakdown).getAllByTestId('analysis-breakdown-name').map((n) => n.textContent)
-    expect(names).toEqual(['食費', '日用品', '社会保険料'])
-    expect(within(breakdown).getByText('74%')).toBeInTheDocument()
+    expect(breakdownNames(breakdown)).toEqual(['生活', '社会保険料'])
+    // 生活(食費6,700+日用品1,400=8,100)は費用合計9,100の89%
+    expect(within(breakdown).getByText('89%')).toBeInTheDocument()
+    expect(within(breakdown).getByText('11%')).toBeInTheDocument()
   })
 
-  it('費用の内訳の行にカーソルを合わせると、その科目の仕訳行を出し、押すと全行を固定表示する', async () => {
+  it('グループの行を押すと、その場で下に子が開き、もう一度押すと閉じる(開いても棒と割合は全体が基準)', async () => {
     await openCharts()
     const breakdown = chart('費用の内訳')
+    const group = within(breakdown).getByRole('button', { name: /^生活/ })
+    expect(group).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(group)
+    expect(group).toHaveAttribute('aria-expanded', 'true')
+    expect(breakdownNames(breakdown)).toEqual(['生活', '食費', '日用品', '社会保険料'])
+    // 食費は6,700で、費用合計9,100の74%
+    expect(within(breakdown).getByText('74%')).toBeInTheDocument()
+    fireEvent.click(group)
+    expect(breakdownNames(breakdown)).toEqual(['生活', '社会保険料'])
+  })
+
+  it('費用の内訳の末端の行にカーソルを合わせると、その科目の仕訳行を出し、押すと全行を固定表示する', async () => {
+    await openCharts()
+    const breakdown = chart('費用の内訳')
+    fireEvent.click(within(breakdown).getByRole('button', { name: /^生活/ }))
     fireEvent.mouseEnter(within(breakdown).getByRole('button', { name: /^食費/ }))
     expect(within(breakdown).getByRole('tooltip')).toHaveTextContent('スーパー')
     fireEvent.click(within(breakdown).getByRole('button', { name: /^食費/ }))
     expect(within(breakdown).getByText('2026年7月 食費(2行)')).toBeInTheDocument()
+  })
+
+  it('費用の内訳の切り口を、科目・取引先・プロジェクト・精算バッチに切り替えられる(最初は科目)', async () => {
+    await openCharts()
+    const breakdown = chart('費用の内訳')
+    const dimensions = within(within(breakdown).getByRole('group', { name: '切り口' })).getAllByRole('button')
+    expect(dimensions.map((b) => b.textContent)).toEqual(['科目', '取引先', 'プロジェクト', '精算バッチ'])
+    expect(within(breakdown).getByRole('button', { name: '科目' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('切り口を取引先にすると、取引先が付いていない費用は「(取引先なし)」にまとまる', async () => {
+    await openCharts()
+    const breakdown = chart('費用の内訳')
+    fireEvent.click(within(breakdown).getByRole('button', { name: '取引先' }))
+    expect(within(breakdown).getByRole('button', { name: '取引先' })).toHaveAttribute('aria-pressed', 'true')
+    expect(breakdownNames(breakdown)).toEqual(['(取引先なし)'])
+    expect(within(breakdown).getByText('100%')).toBeInTheDocument()
+  })
+
+  it('切り口を替えると、開いていたグループは閉じた状態に戻る', async () => {
+    await openCharts()
+    const breakdown = chart('費用の内訳')
+    fireEvent.click(within(breakdown).getByRole('button', { name: /^生活/ }))
+    fireEvent.click(within(breakdown).getByRole('button', { name: '精算バッチ' }))
+    fireEvent.click(within(breakdown).getByRole('button', { name: '科目' }))
+    expect(breakdownNames(breakdown)).toEqual(['生活', '社会保険料'])
   })
 })
 

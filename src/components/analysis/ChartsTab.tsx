@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   resolveTrendWindowMonths,
@@ -22,6 +22,7 @@ import { CHART_OTHER_COLOR, colorForSeries } from '../common/chart/chartPalette'
 import type { AnalysisData } from './analysisData'
 import { compactYen, signedYen, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
+import { ExpenseBreakdown } from './ExpenseBreakdown'
 
 /** 比較の名前の文言キー(charts.compare.*)。基準が月なら前月比・前年同月比、年なら前年比、期間を指定したときは前期比・前年同期比 */
 function compareNameKey(basis: AnalysisComparisonBasis, mode: AnalysisComparisonMode): string {
@@ -43,9 +44,6 @@ export interface ChartsTabProps {
   /** 内訳の行を押したときの移動(仕訳一覧へ、その日・科目・選んだ条件を引き継ぐ) */
   onOpenLine: (line: AnalysisLine) => void
 }
-
-/** 内訳の科目数の上限(超えた分は「その他」にまとめる) */
-const BREAKDOWN_ITEM_COUNT = 7
 
 function monthPeriod(month: string): Period {
   const year = Number(month.slice(0, 4))
@@ -233,7 +231,6 @@ export function ChartsTab({
           period={period}
           filter={filter}
           periodLabel={periodLabel}
-          items={expenseItems}
           total={pl.totalExpense}
           onOpenLine={onOpenLine}
         />
@@ -297,97 +294,5 @@ export function ChartsTab({
         </div>
       </details>
     </div>
-  )
-}
-
-interface ExpenseBreakdownProps {
-  data: AnalysisData
-  period: Period
-  filter: FinancialStatementFilter
-  periodLabel: string
-  items: readonly { accountId: number; accountName: string; amount: number }[]
-  total: number
-  onOpenLine: (line: AnalysisLine) => void
-}
-
-/**
- * 「費用の内訳」。期間の費用を科目別に金額の大きい順に並べ(上位7科目、残りは「その他」)、
- * 横棒と割合を出す。行にカーソルを合わせると仕訳行の上位、押すと全行を固定表示する。
- */
-function ExpenseBreakdown({ data, period, filter, periodLabel, items, total, onOpenLine }: ExpenseBreakdownProps) {
-  const { t } = useTranslation('analysis')
-  const [hovered, setHovered] = useState<string | null>(null)
-  const [pinned, setPinned] = useState<string | null>(null)
-
-  const top = items.slice(0, BREAKDOWN_ITEM_COUNT)
-  const rest = items.slice(BREAKDOWN_ITEM_COUNT)
-  const rows = [
-    ...top.map((i) => ({ key: String(i.accountId), name: i.accountName, amount: i.amount, accountIds: [i.accountId] })),
-    ...(rest.length > 0
-      ? [{ key: 'other', name: t('charts.breakdown.other'), amount: rest.reduce((s, i) => s + i.amount, 0), accountIds: rest.map((i) => i.accountId) }]
-      : []),
-  ]
-  const max = rows[0]?.amount ?? 1
-
-  const sectionOf = (row: (typeof rows)[number]): AnalysisLineSection[] => [
-    {
-      key: row.key,
-      name: row.name,
-      lines: listPeriodLines(data.entries, data.accounts, period, filter, { accountIds: row.accountIds }),
-    },
-  ]
-  const hoveredRow = rows.find((r) => r.key === hovered)
-  const pinnedRow = rows.find((r) => r.key === pinned)
-
-  return (
-    <section className="analysis__card" aria-label={t('charts.breakdown.title')}>
-      <div className="analysis__card-head">
-        <h2 className="analysis__card-title">{t('charts.breakdown.title')}</h2>
-        <span className="analysis__card-note">{periodLabel}</span>
-      </div>
-      {rows.map((row) => (
-        <div key={row.key} className="analysis__breakdown-item">
-          <button
-            type="button"
-            className="analysis__breakdown-row"
-            aria-label={t('charts.breakdown.label', { name: row.name, amount: yen(row.amount) })}
-            aria-pressed={pinned === row.key}
-            onMouseEnter={() => setHovered(row.key)}
-            onMouseLeave={() => setHovered(null)}
-            onFocus={() => setHovered(row.key)}
-            onBlur={() => setHovered(null)}
-            onClick={() => setPinned((current) => (current === row.key ? null : row.key))}
-          >
-            <span data-testid="analysis-breakdown-name">{row.name}</span>
-            <span className="analysis__breakdown-track">
-              <span className="analysis__breakdown-bar" style={{ width: `${(row.amount / max) * 100}%` }} />
-            </span>
-            <span className="analysis__num">{yen(row.amount)}</span>
-            <span className="analysis__num analysis__num--muted">{Math.round((row.amount / total) * 100)}%</span>
-          </button>
-        </div>
-      ))}
-      {hoveredRow && (
-        <div role="tooltip" className="analysis__breakdown-tip">
-          <AnalysisLineSections sections={sectionOf(hoveredRow)} limit={TOOLTIP_LINE_COUNT} />
-        </div>
-      )}
-      {pinnedRow && (
-        <div className="analysis__pinned">
-          <div className="analysis__pinned-head">
-            <span className="analysis__pinned-title">
-              {t('charts.lines.titleWithCount', {
-                title: `${periodLabel} ${pinnedRow.name}`,
-                count: sectionOf(pinnedRow)[0].lines.length,
-              })}
-            </span>
-            <button type="button" className="analysis__close" aria-label={t('charts.lines.close')} onClick={() => setPinned(null)}>
-              ×
-            </button>
-          </div>
-          <AnalysisLineSections sections={sectionOf(pinnedRow)} onOpenLine={onOpenLine} />
-        </div>
-      )}
-    </section>
   )
 }

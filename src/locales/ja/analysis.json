@@ -96,7 +96,23 @@
     "breakdown": {
       "title": "費用の内訳",
       "other": "その他",
-      "label": "{{name}} {{amount}}。Enterで仕訳行を表示"
+      "label": "{{name}} {{amount}}。Enterで仕訳行を表示",
+      "dimensionLabel": "切り口",
+      "dimension": {
+        "account": "科目",
+        "counterparty": "取引先",
+        "project": "プロジェクト",
+        "settlementBatch": "精算バッチ"
+      },
+      "none": {
+        "account": "(科目なし)",
+        "counterparty": "(取引先なし)",
+        "project": "(プロジェクトなし)",
+        "settlementBatch": "(精算バッチなし)"
+      },
+      "groupLabel": "{{name}} {{amount}}。Enterで開閉",
+      "empty": "この期間の費用はありません",
+      "note": "▸の行は押すと、その場で下に開きます。棒の長さと割合は、全体の合計({{total}})が基準です。"
     },
     "stack": {
       "title": "費用の推移(グループ別)",

@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-07
 
+* **Add**: [decisions/2026-12-07-02.md](./decisions/2026-12-07-02.md)(費用の内訳の切り口とグループをその場で開く階層、「その他」の棒のはみ出しの修正、グラフのツールチップの位置、計画Issue #339 フェーズB)を追加した。`2026-11-09-03` を一部置き換え済みにした。
 * **Add**: [decisions/2026-12-07-01.md](./decisions/2026-12-07-01.md)(分析画面の期間を「月｜年」の単位と◀▶で選ぶ形にし、精算バッチの絞り込みを足す、計画Issue #339 フェーズA)を追加した。[domain/financial-statements.md](./domain/financial-statements.md)・[domain/settlement.md](./domain/settlement.md) に反映した。[decisions/2026-11-09-03.md](./decisions/2026-11-09-03.md)は一部置き換え済みとした。
 
 ## 2026-12-06

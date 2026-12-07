@@ -5,6 +5,8 @@
  * - listEquityChangeLines: 純資産の増減に効く明細(純資産・収益・費用)を、純資産への影響額で返す
  *   (初期残高や残高調整の仕訳も含む)
  * 世帯メンバー・プロジェクト・取引先の絞り込み(FinancialStatementFilter)も合わせて検証する。
+ * 内訳の切り口(取引先・プロジェクト・精算バッチ、計画Issue #339)の行を取り出すため、明細行の取引先・プロジェクト・精算バッチ
+ * (未設定=null を含む)で絞る選択も検証する。
  * DB非依存、外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
@@ -146,5 +148,38 @@ describe('listEquityChangeLines', () => {
     const after = generateFilteredBalanceSheet(entries, accounts, '2026-10-31')
     const lines = listEquityChangeLines(entries, accounts, OCTOBER, {})
     expect(lines.reduce((sum, l) => sum + l.amount, 0)).toBe(after.totalEquity - before.totalEquity)
+  })
+})
+
+describe('listPeriodLines(明細行の取引先・プロジェクト・精算バッチで絞る)', () => {
+  const tagged: JournalEntry[] = [
+    entry(10, '2026-10-02', '店A', [line(2, 'debit', 1000, { counterpartyId: 7, projectId: 3 }), line(1, 'credit', 1000)]),
+    entry(11, '2026-10-03', '店B', [line(2, 'debit', 2000, { counterpartyId: 8 }), line(1, 'credit', 2000)]),
+    entry(12, '2026-10-04', '店なし', [line(2, 'debit', 4000, { settlementBatchId: 5 }), line(1, 'credit', 4000)]),
+  ]
+
+  it('取引先のidで絞ると、その取引先の明細行だけを返す', () => {
+    const lines = listPeriodLines(tagged, accounts, OCTOBER, {}, { categories: ['expense'], counterpartyIds: [7] })
+    expect(lines.map((l) => l.memo)).toEqual(['店A'])
+  })
+
+  it('取引先にnull(未設定)を指定すると、取引先が付いていない明細行を返す', () => {
+    const lines = listPeriodLines(tagged, accounts, OCTOBER, {}, { categories: ['expense'], counterpartyIds: [null] })
+    expect(lines.map((l) => l.memo)).toEqual(['店なし'])
+  })
+
+  it('プロジェクトのidとnullで絞れる', () => {
+    expect(listPeriodLines(tagged, accounts, OCTOBER, {}, { categories: ['expense'], projectIds: [3] }).map((l) => l.memo)).toEqual(['店A'])
+    expect(listPeriodLines(tagged, accounts, OCTOBER, {}, { categories: ['expense'], projectIds: [null] }).map((l) => l.memo)).toEqual(['店B', '店なし'])
+  })
+
+  it('精算バッチのidで絞れる', () => {
+    const lines = listPeriodLines(tagged, accounts, OCTOBER, {}, { categories: ['expense'], settlementBatchIds: [5] })
+    expect(lines.map((l) => l.memo)).toEqual(['店なし'])
+  })
+
+  it('複数を指定すると、いずれかに一致する明細行を返す(OR)', () => {
+    const lines = listPeriodLines(tagged, accounts, OCTOBER, {}, { categories: ['expense'], counterpartyIds: [7, 8] })
+    expect(lines.map((l) => l.memo)).toEqual(['店A', '店B'])
   })
 })
