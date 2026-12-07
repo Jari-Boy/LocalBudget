@@ -288,3 +288,28 @@ export function selectionBand(categoryCount: number, start: number, end: number)
   const band = (PLOT.right - PLOT.left) / categoryCount
   return { x: PLOT.left + band * first, width: band * (last - first + 1) }
 }
+
+/** ツールチップとカーソルの間隔(px) */
+export const TOOLTIP_GAP = 16
+/** ツールチップが画面の端に寄れる限界の余白(px) */
+export const TOOLTIP_MARGIN = 8
+
+/**
+ * ツールチップの位置(画面上の座標、計画Issue #339)。カーソルの右下(間隔 TOOLTIP_GAP)に置き、
+ * 右端・下端に収まらないときはカーソルの左・上へ反転する。反転しても外に出るときは、画面の内側(余白 TOOLTIP_MARGIN)に収める。
+ * カーソルの真上や真下に重ねず、肝心のグラフを隠さないための配置。DOM非依存の純粋関数。
+ */
+export function placeTooltip(
+  pointer: { x: number; y: number },
+  size: { width: number; height: number },
+  viewport: { width: number; height: number },
+): { left: number; top: number } {
+  let left = pointer.x + TOOLTIP_GAP
+  if (left + size.width > viewport.width - TOOLTIP_MARGIN) left = pointer.x - TOOLTIP_GAP - size.width
+  let top = pointer.y + TOOLTIP_GAP
+  if (top + size.height > viewport.height - TOOLTIP_MARGIN) top = pointer.y - TOOLTIP_GAP - size.height
+  return {
+    left: Math.max(TOOLTIP_MARGIN, Math.min(left, viewport.width - size.width - TOOLTIP_MARGIN)),
+    top: Math.max(TOOLTIP_MARGIN, Math.min(top, viewport.height - size.height - TOOLTIP_MARGIN)),
+  }
+}

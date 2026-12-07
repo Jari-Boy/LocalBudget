@@ -94,6 +94,15 @@ describe('Chart(表示)', () => {
 })
 
 describe('Chart(ホバー・フォーカス・固定表示)', () => {
+  it('ツールチップは、カーソルの右下(間隔16px)に出し、棒の真上には重ねない(計画Issue #339)', () => {
+    render(<Chart {...baseProps} />)
+    fireEvent.mouseEnter(hitOf(/11月/), { clientX: 120, clientY: 80 })
+    const tip = screen.getByRole('tooltip')
+    expect(tip).toHaveStyle({ position: 'fixed', left: '136px', top: '96px' })
+    fireEvent.mouseMove(hitOf(/11月/), { clientX: 200, clientY: 150 })
+    expect(screen.getByRole('tooltip')).toHaveStyle({ left: '216px', top: '166px' })
+  })
+
   it('カテゴリの領域にホバーまたはフォーカスすると、系列ごとの値をツールチップで表示し、外れると消える', () => {
     render(<Chart {...baseProps} />)
     expect(screen.queryByRole('tooltip')).toBeNull()

@@ -2,6 +2,7 @@
  * グラフの目盛り・配置を計算する純粋関数(chartModel)のテスト(計画Issue #150)。
  * 縦軸は1本で0を含む「きりのよい」目盛り、縦棒・積み上げ・折れ線の座標、データ側の端だけを
  * 4px丸めた棒のパス、積み上げの2pxの隙間、ホバー・フォーカス用の当たり判定、数値の表を検証する。
+ * ツールチップの位置(カーソルの右下に置き、画面の端では反転して見切れさせない、計画Issue #339)も検証する。
  * 外部依存なし(DOMに依存しない)。
  */
 import { describe, expect, it } from 'vitest'
@@ -9,6 +10,7 @@ import {
   barPath,
   layoutChart,
   niceScale,
+  placeTooltip,
   PLOT,
   scaleY,
   tableRows,
@@ -178,5 +180,34 @@ describe('selectionBand', () => {
 
   it('範囲がすべてのカテゴリを覆うときは、帯を出さない(null)', () => {
     expect(selectionBand(12, 0, 11)).toBeNull()
+  })
+})
+
+describe('placeTooltip', () => {
+  const viewport = { width: 1000, height: 700 }
+  const size = { width: 300, height: 200 }
+
+  it('カーソルの右下(間隔16px)に置く', () => {
+    expect(placeTooltip({ x: 100, y: 100 }, size, viewport)).toEqual({ left: 116, top: 116 })
+  })
+
+  it('右端に収まらないときは、カーソルの左に反転する', () => {
+    expect(placeTooltip({ x: 900, y: 100 }, size, viewport)).toEqual({ left: 900 - 16 - 300, top: 116 })
+  })
+
+  it('下端に収まらないときは、カーソルの上に反転する', () => {
+    expect(placeTooltip({ x: 100, y: 600 }, size, viewport)).toEqual({ left: 116, top: 600 - 16 - 200 })
+  })
+
+  it('右下の角では、左上に反転する', () => {
+    expect(placeTooltip({ x: 950, y: 650 }, size, viewport)).toEqual({ left: 950 - 16 - 300, top: 650 - 16 - 200 })
+  })
+
+  it('反転しても画面の外に出るときは、画面の内側(余白8px)に収める', () => {
+    expect(placeTooltip({ x: 100, y: 100 }, { width: 2000, height: 2000 }, viewport)).toEqual({ left: 8, top: 8 })
+  })
+
+  it('カーソルの上にも置けない低い位置では、上端の余白に収める', () => {
+    expect(placeTooltip({ x: 100, y: 100 }, { width: 300, height: 650 }, viewport).top).toBe(8)
   })
 })

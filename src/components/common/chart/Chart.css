@@ -110,9 +110,8 @@
 }
 
 .chart__tooltip {
-  position: absolute;
-  top: 4px;
-  z-index: 2;
+  /* 位置(position: fixed、left・top)は useCursorTooltip がカーソルの右下から決める。画面の端では反転する */
+  z-index: 50;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -126,7 +125,6 @@
   box-shadow: 0 4px 12px rgba(23, 35, 31, 0.16);
   font-size: var(--font-size-xs);
   pointer-events: none;
-  transform: translateX(-50%);
 }
 
 .chart__tooltip-title {

@@ -11,6 +11,7 @@ import {
   type ChartSeriesData,
   type ChartType,
 } from './chartModel'
+import { useCursorTooltip } from './useCursorTooltip'
 import './Chart.css'
 
 export interface ChartProps {
@@ -58,6 +59,7 @@ export function Chart({
 }: ChartProps) {
   const [hovered, setHovered] = useState<number | null>(null)
   const [pinned, setPinned] = useState<number | null>(null)
+  const tooltip = useCursorTooltip(hovered)
 
   const layout = layoutChart(type, categories.length, series)
   const rows = tableRows(categories, series, formatValue)
@@ -95,7 +97,6 @@ export function Chart({
     setPinned((current) => (current === categoryIndex ? null : categoryIndex))
   }
 
-  const tipLeft = hovered === null ? 0 : ((layout.hits[hovered].x + layout.hits[hovered].width / 2) / PLOT.width) * 100
 
   return (
     <section className="chart" aria-label={title}>
@@ -216,9 +217,16 @@ export function Chart({
               aria-label={hitLabel(hit.categoryIndex)}
               aria-pressed={renderDetail ? pinned === hit.categoryIndex : undefined}
               data-hit={hit.categoryIndex}
-              onMouseEnter={() => setHovered(hit.categoryIndex)}
+              onMouseEnter={(event) => {
+                tooltip.followMouse(event)
+                setHovered(hit.categoryIndex)
+              }}
+              onMouseMove={tooltip.followMouse}
               onMouseLeave={() => setHovered(null)}
-              onFocus={() => setHovered(hit.categoryIndex)}
+              onFocus={(event) => {
+                tooltip.followFocus(event)
+                setHovered(hit.categoryIndex)
+              }}
               onBlur={() => setHovered(null)}
               onClick={() => togglePinned(hit.categoryIndex)}
               onKeyDown={(event) => handleKeyDown(event, hit.categoryIndex)}
@@ -227,7 +235,7 @@ export function Chart({
         </svg>
 
         {hovered !== null && (
-          <div role="tooltip" className="chart__tooltip" style={{ left: `${tipLeft}%` }}>
+          <div role="tooltip" className="chart__tooltip" ref={tooltip.ref} style={tooltip.style}>
             <div className="chart__tooltip-title">{categories[hovered]}</div>
             {series.map((s, index) => {
               const value = s.values[hovered] ?? null
