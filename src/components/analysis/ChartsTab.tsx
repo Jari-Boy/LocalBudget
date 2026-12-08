@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   resolveTrendWindowMonths,
+  type AnalysisComparisonBasis,
   type AnalysisComparisonMode,
 } from '../../domain/analysis/analysisPeriod'
 import {
@@ -22,11 +23,20 @@ import type { AnalysisData } from './analysisData'
 import { compactYen, signedYen, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 
+/** 比較の名前の文言キー(charts.compare.*)。基準が月なら前月比・前年同月比、年なら前年比、期間を指定したときは前期比・前年同期比 */
+function compareNameKey(basis: AnalysisComparisonBasis, mode: AnalysisComparisonMode): string {
+  if (basis === 'month') return mode === 'previousYear' ? 'previousYearMonth' : 'previousMonth'
+  if (basis === 'year') return 'previousYearOnly'
+  return mode === 'previousYear' ? 'previousYear' : 'previousPeriod'
+}
+
 export interface ChartsTabProps {
   data: AnalysisData
   period: Period
   comparisonPeriod: Period | null
   comparisonMode: AnalysisComparisonMode
+  /** 比較の基準(月・年・期間を指定)。比較の名前(前月比・前年比・前期比など)を決める。省略時は期間を指定したときと同じ */
+  comparisonBasis?: AnalysisComparisonBasis
   filter: FinancialStatementFilter
   /** 期間の見出し(例: 「2026年7月」) */
   periodLabel: string
@@ -63,6 +73,7 @@ export function ChartsTab({
   period,
   comparisonPeriod,
   comparisonMode,
+  comparisonBasis = 'custom',
   filter,
   periodLabel,
   onOpenLine,
@@ -94,7 +105,7 @@ export function ChartsTab({
   }, [entries, accounts, comparisonPeriod, filter])
 
   const { pl } = current
-  const compareName = comparisonMode === 'previousYear' ? t('charts.compare.previousYear') : t('charts.compare.previousPeriod')
+  const compareName = t(`charts.compare.${compareNameKey(comparisonBasis, comparisonMode)}`)
   const delta = (now: number, before: number | undefined) => {
     if (comparisonMode === 'none') return ' '
     if (before === undefined) return t('charts.compare.none')

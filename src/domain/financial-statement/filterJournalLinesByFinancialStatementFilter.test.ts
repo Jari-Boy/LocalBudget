@@ -120,4 +120,33 @@ describe('filterJournalLinesByFinancialStatementFilter', () => {
 
     expect(result.map((l) => l.id)).toEqual([1])
   })
+
+  it('精算バッチを指定すると、そのバッチのタグが付いた明細行だけを返す', () => {
+    const entry = buildEntry({
+      lines: [line(1, { settlementBatchId: 7 }), line(2, { settlementBatchId: 8 }), line(3, { settlementBatchId: null })],
+    })
+    const result = filterJournalLinesByFinancialStatementFilter([entry], { settlementBatchIds: [7] })
+    expect(result.map((l) => l.id)).toEqual([1])
+  })
+
+  it('精算バッチにnull(未割当)を指定すると、バッチのタグが無い明細行を返す', () => {
+    const entry = buildEntry({
+      lines: [line(1, { settlementBatchId: 7 }), line(2, { settlementBatchId: null })],
+    })
+    const result = filterJournalLinesByFinancialStatementFilter([entry], { settlementBatchIds: [null] })
+    expect(result.map((l) => l.id)).toEqual([2])
+  })
+
+  it('精算バッチを複数指定すると、いずれかに一致する明細行を返す(OR)', () => {
+    const entry = buildEntry({
+      lines: [line(1, { settlementBatchId: 7 }), line(2, { settlementBatchId: 8 }), line(3, { settlementBatchId: 9 })],
+    })
+    const result = filterJournalLinesByFinancialStatementFilter([entry], { settlementBatchIds: [7, 9] })
+    expect(result.map((l) => l.id)).toEqual([1, 3])
+  })
+
+  it('精算バッチの配列が空なら、どの明細行にも一致しない(配下にバッチが無いグループを選んだ場合)', () => {
+    const entry = buildEntry({ lines: [line(1, { settlementBatchId: 7 }), line(2, { settlementBatchId: null })] })
+    expect(filterJournalLinesByFinancialStatementFilter([entry], { settlementBatchIds: [] })).toEqual([])
+  })
 })

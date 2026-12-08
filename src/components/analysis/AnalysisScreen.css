@@ -17,13 +17,68 @@
 /* ---- 条件バー ---- */
 .analysis__conditions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: flex-end;
+  flex-direction: column;
+  gap: 12px;
   padding: 10px 12px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+}
+
+/* 1行目は期間に関するもの、2行目は絞り込み(計画Issue #339) */
+.analysis__conditions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-end;
+}
+
+/* 「◀ 月 ▶」と「開始〜終了」は同じ幅の枠で入れ替え、他のボタンの位置を動かさない */
+.analysis__period-slot {
+  flex: 0 0 372px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.analysis__period-slot > * {
+  width: 100%;
+}
+
+.analysis__presets--nowrap {
+  flex-wrap: nowrap;
+}
+
+.analysis__range {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.analysis__range .analysis__control {
+  width: 116px;
+  padding: 0 4px;
+}
+
+.analysis__range .analysis__check {
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.analysis__picker {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 期間の選択欄は、太字・中央寄せで「いま見ている期間」を目立たせる */
+.analysis__picker .tree-select__trigger {
+  justify-content: center;
+  font-weight: 600;
+}
+
+.analysis__preset:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-hover);
+  cursor: default;
 }
 
 .analysis__presets,

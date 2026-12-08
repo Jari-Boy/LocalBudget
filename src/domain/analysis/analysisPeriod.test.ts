@@ -1,43 +1,44 @@
 /**
- * 分析画面(計画Issue #155)の期間まわりの純粋関数のユニットテスト。
- * 期間プリセット(今月・直近3か月・今年・直近12か月・昨年)の解決、期間に含まれる月の列挙、
- * 推移グラフの表示範囲(期間が12か月未満でも直近12か月を出す)、比較期間(前期・前年同期)を検証する。
- * 前期・前年同期は既存の財務諸表の機能(getPreviousPeriod・getPreviousYearPeriod)を維持する。
+ * 分析画面(計画Issue #155、#339)の期間まわりの純粋関数のユニットテスト。
+ * 単位(月・年)での期間の解決と前後への移動、期間に含まれる月の列挙、推移グラフの表示範囲
+ * (期間が12か月未満でも直近12か月を出す)、比較期間を検証する。
+ * 比較期間は期間の指定の仕方で決まる: 月単位なら前月・前年同月、年単位なら前年。「期間を指定」(任意の範囲)は、
+ * 月の範囲(月初〜月末)なら同じ月数だけ前の月の範囲・1年前の同じ月の範囲、月の途中から始まる範囲(日付での指定)なら
+ * 従来どおり前期(同じ日数の直前、getPreviousPeriod)・前年同期(getPreviousYearPeriod)。
  * DB非依存、外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
 import {
+  comparisonModesFor,
   listMonthsOfPeriod,
   resolveComparisonPeriod,
-  resolvePresetPeriod,
   resolveTrendWindowMonths,
+  resolveUnitPeriod,
+  shiftUnitAnchor,
 } from './analysisPeriod'
 
-const TODAY = '2026-11-09'
-
-describe('resolvePresetPeriod', () => {
-  it('今月は、今日を含む月の月初から月末まで', () => {
-    expect(resolvePresetPeriod('thisMonth', TODAY)).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+describe('resolveUnitPeriod', () => {
+  it('月単位は、その月の月初から月末まで', () => {
+    expect(resolveUnitPeriod('month', { year: 2026, month: 11 })).toEqual({ from: '2026-11-01', to: '2026-11-30' })
   })
 
-  it('直近3か月は、今月を含む3か月分(月初から今月末)', () => {
-    expect(resolvePresetPeriod('last3Months', TODAY)).toEqual({ from: '2026-09-01', to: '2026-11-30' })
+  it('月単位はうるう年の2月末を月末として解決する', () => {
+    expect(resolveUnitPeriod('month', { year: 2028, month: 2 })).toEqual({ from: '2028-02-01', to: '2028-02-29' })
   })
 
-  it('今年は、今年の1月から今月末まで', () => {
-    expect(resolvePresetPeriod('thisYear', TODAY)).toEqual({ from: '2026-01-01', to: '2026-11-30' })
+  it('年単位は、その年の1月1日から12月31日まで(月は無視する)', () => {
+    expect(resolveUnitPeriod('year', { year: 2026, month: 7 })).toEqual({ from: '2026-01-01', to: '2026-12-31' })
+  })
+})
+
+describe('shiftUnitAnchor', () => {
+  it('月単位は、月を1つ進める・戻す(年をまたぐ)', () => {
+    expect(shiftUnitAnchor('month', { year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 })
+    expect(shiftUnitAnchor('month', { year: 2026, month: 1 }, -1)).toEqual({ year: 2025, month: 12 })
   })
 
-  it('直近12か月は、今月を含む12か月分(年をまたぐ)', () => {
-    expect(resolvePresetPeriod('last12Months', TODAY)).toEqual({ from: '2025-12-01', to: '2026-11-30' })
-  })
-
-  it('昨年は、昨年の1月1日から12月31日まで', () => {
-    expect(resolvePresetPeriod('lastYear', TODAY)).toEqual({ from: '2025-01-01', to: '2025-12-31' })
-  })
-
-  it('うるう年の2月末を月末として解決する', () => {
-    expect(resolvePresetPeriod('thisMonth', '2028-02-10')).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+  it('年単位は、年を1つ進める・戻す(月は保つ)', () => {
+    expect(shiftUnitAnchor('year', { year: 2026, month: 7 }, -1)).toEqual({ year: 2025, month: 7 })
   })
 })
 
@@ -76,18 +77,85 @@ describe('resolveTrendWindowMonths', () => {
   })
 })
 
+describe('comparisonModesFor', () => {
+  it('月単位は、なし・前月(previousPeriod)・前年同月(previousYear)を選べる', () => {
+    expect(comparisonModesFor('month')).toEqual(['none', 'previousPeriod', 'previousYear'])
+  })
+
+  it('年単位は、前年(previousPeriod)だけを選べる(前年同期は前年と同じため出さない)', () => {
+    expect(comparisonModesFor('year')).toEqual(['none', 'previousPeriod'])
+  })
+
+  it('期間を指定したときは、なし・前期・前年同期を選べる', () => {
+    expect(comparisonModesFor('custom')).toEqual(['none', 'previousPeriod', 'previousYear'])
+  })
+})
+
 describe('resolveComparisonPeriod', () => {
-  const period = { from: '2026-07-01', to: '2026-07-31' }
+  const july = { from: '2026-07-01', to: '2026-07-31' }
 
   it('比較なしならnull', () => {
-    expect(resolveComparisonPeriod(period, 'none')).toBeNull()
+    expect(resolveComparisonPeriod(july, 'none', 'month')).toBeNull()
   })
 
-  it('前期は、同じ日数の直前の期間', () => {
-    expect(resolveComparisonPeriod(period, 'previousPeriod')).toEqual({ from: '2026-05-31', to: '2026-06-30' })
+  it('月単位の前期は、直前の月(日数が違っても暦の月)', () => {
+    expect(resolveComparisonPeriod(july, 'previousPeriod', 'month')).toEqual({ from: '2026-06-01', to: '2026-06-30' })
   })
 
-  it('前年同期は、開始日・終了日を1年前にずらした期間', () => {
-    expect(resolveComparisonPeriod(period, 'previousYear')).toEqual({ from: '2025-07-01', to: '2025-07-31' })
+  it('月単位の前期は、1月なら前年12月', () => {
+    expect(resolveComparisonPeriod({ from: '2026-01-01', to: '2026-01-31' }, 'previousPeriod', 'month')).toEqual({
+      from: '2025-12-01',
+      to: '2025-12-31',
+    })
+  })
+
+  it('月単位の前年同期は、1年前の同じ月(うるう年の2月末も月末に揃える)', () => {
+    expect(resolveComparisonPeriod(july, 'previousYear', 'month')).toEqual({ from: '2025-07-01', to: '2025-07-31' })
+    expect(resolveComparisonPeriod({ from: '2028-02-01', to: '2028-02-29' }, 'previousYear', 'month')).toEqual({
+      from: '2027-02-01',
+      to: '2027-02-28',
+    })
+  })
+
+  it('年単位の前期は、前の年', () => {
+    expect(resolveComparisonPeriod({ from: '2026-01-01', to: '2026-12-31' }, 'previousPeriod', 'year')).toEqual({
+      from: '2025-01-01',
+      to: '2025-12-31',
+    })
+  })
+
+  it('期間を指定した月の範囲の前期は、同じ月数だけ前の月の範囲(1か月なら前月。日数が違っても暦の月)', () => {
+    expect(resolveComparisonPeriod({ from: '2026-12-01', to: '2026-12-31' }, 'previousPeriod', 'custom')).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+    })
+  })
+
+  it('期間を指定した複数月の範囲の前期は、直前の同じ月数(年をまたぐ)', () => {
+    expect(resolveComparisonPeriod({ from: '2026-01-01', to: '2026-03-31' }, 'previousPeriod', 'custom')).toEqual({
+      from: '2025-10-01',
+      to: '2025-12-31',
+    })
+  })
+
+  it('期間を指定した月の範囲の前年同期は、1年前の同じ月の範囲(うるう年の2月末も月末に揃える)', () => {
+    expect(resolveComparisonPeriod({ from: '2028-01-01', to: '2028-02-29' }, 'previousYear', 'custom')).toEqual({
+      from: '2027-01-01',
+      to: '2027-02-28',
+    })
+  })
+
+  it('月の途中から始まる範囲の前期は、同じ日数の直前の期間(従来どおり)', () => {
+    expect(resolveComparisonPeriod({ from: '2026-07-10', to: '2026-07-16' }, 'previousPeriod', 'custom')).toEqual({
+      from: '2026-07-03',
+      to: '2026-07-09',
+    })
+  })
+
+  it('月の途中から始まる範囲の前年同期は、開始日・終了日を1年前にずらした期間(従来どおり)', () => {
+    expect(resolveComparisonPeriod({ from: '2026-07-10', to: '2026-07-16' }, 'previousYear', 'custom')).toEqual({
+      from: '2025-07-10',
+      to: '2025-07-16',
+    })
   })
 })

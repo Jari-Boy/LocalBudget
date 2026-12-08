@@ -2,6 +2,10 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-12-07
+
+* **Add**: [decisions/2026-12-07-01.md](./decisions/2026-12-07-01.md)(分析画面の期間を「月｜年」の単位と◀▶で選ぶ形にし、精算バッチの絞り込みを足す、計画Issue #339 フェーズA)を追加した。[domain/financial-statements.md](./domain/financial-statements.md)・[domain/settlement.md](./domain/settlement.md) に反映した。[decisions/2026-11-09-03.md](./decisions/2026-11-09-03.md)は一部置き換え済みとした。
+
 ## 2026-12-06
 
 * **Add**: [decisions/2026-12-06-01.md](./decisions/2026-12-06-01.md)(精算タブの刷新、計画Issue #342)を追加した。精算タブをバッチの一覧と作業画面の2画面にし、仕訳の全行から紐づける行を選び、科目を変えて紐づけられる行を足し、バッチの管理操作を一覧のダイアログへ移した。[domain/settlement.md](./domain/settlement.md) 1.9に反映した。[decisions/2026-11-04-02.md](./decisions/2026-11-04-02.md)・[decisions/2026-12-03-01.md](./decisions/2026-12-03-01.md)は一部置き換え済みとした。

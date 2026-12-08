@@ -489,6 +489,8 @@ export function AppRoutes() {
             projectGroupRepository={projectGroupRepository}
             counterpartyRepository={counterpartyRepository}
             counterpartyGroupRepository={counterpartyGroupRepository}
+            settlementBatchRepository={settlementBatchRepository}
+            settlementBatchGroupRepository={settlementBatchGroupRepository}
             budgetRepository={budgetRepository}
           />
         }

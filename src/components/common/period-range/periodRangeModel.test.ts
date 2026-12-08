@@ -1,11 +1,19 @@
 /**
  * 期間入力(日付/月の切替)の純粋関数 periodRangeModel のユニットテスト(計画Issue #314)。
  * 条件のモデルは dateFrom/dateTo のままで、月モードは「開始月の1日〜終了月の末日」への変換だけであること、
- * 日付→月へ切り替えると含まれる月に広がること、月の選択肢が仕訳のある月と選択中の月を含むことを検証する。
+ * 日付→月へ切り替えると含まれる月に広がること、月の選択肢が仕訳のある月と選択中の月を含むこと、
+ * 月の選択欄(年のグループつきの選択ツリー)の候補が新しい年・月の順に並ぶことを検証する。
  * DB・DOM非依存、外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
-import { buildMonthOptions, isMonthAligned, monthOf, monthToDateRange, snapRangeToMonths } from './periodRangeModel'
+import {
+  buildMonthCategories,
+  buildMonthOptions,
+  isMonthAligned,
+  monthOf,
+  monthToDateRange,
+  snapRangeToMonths,
+} from './periodRangeModel'
 
 describe('monthOf', () => {
   it('日付から、含まれる月(YYYY-MM)を返す', () => {
@@ -76,5 +84,27 @@ describe('isMonthAligned', () => {
   it('月の途中の日付が入っていたら、月の指定では表せない', () => {
     expect(isMonthAligned({ from: '2026-10-15', to: '2026-11-30' })).toBe(false)
     expect(isMonthAligned({ from: '2026-10-01', to: '2026-11-03' })).toBe(false)
+  })
+})
+
+describe('buildMonthCategories', () => {
+  it('月を年のグループにまとめ、渡した順(新しい順)のまま年と月を並べる', () => {
+    const [category] = buildMonthCategories(['2026-11', '2026-10', '2025-12'])
+    expect(category.nodes).toEqual([
+      {
+        kind: 'group',
+        id: '2026',
+        name: '2026年',
+        children: [
+          { kind: 'item', value: '2026-11', name: '2026年11月', isActive: true },
+          { kind: 'item', value: '2026-10', name: '2026年10月', isActive: true },
+        ],
+      },
+      { kind: 'group', id: '2025', name: '2025年', children: [{ kind: 'item', value: '2025-12', name: '2025年12月', isActive: true }] },
+    ])
+  })
+
+  it('月が無ければ、グループを持たない空の候補を返す', () => {
+    expect(buildMonthCategories([])[0].nodes).toEqual([])
   })
 })

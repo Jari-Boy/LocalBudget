@@ -1,5 +1,6 @@
 import { getFirstDayOfMonth } from '../../../domain/financial-statement/getFirstDayOfMonth'
 import { getLastDayOfMonth } from '../../../domain/financial-statement/getLastDayOfMonth'
+import type { TreeSelectCategory } from '../tree-select/treeSelectModel'
 
 /**
  * 期間入力(日付/月の切替、計画Issue #314)の純粋関数。条件のモデルは dateFrom/dateTo のままで、月モードは
@@ -67,4 +68,31 @@ export function buildMonthOptions(dates: readonly string[], selectedMonths: read
   for (const month of selectedMonths) take(month)
   if (min > max) return []
   return Array.from({ length: max - min + 1 }, (_, offset) => fromIndex(max - offset))
+}
+
+/**
+ * 月の選択欄(TreeSelect)の候補。月('YYYY-MM')を年ごとのグループにまとめる(年を押すとその年の月が開く)。
+ * 渡した順に並べる(buildMonthOptionsの新しい順なら、新しい年・新しい月が上)。仕訳の絞り込みの期間と分析画面の期間で共用する。
+ */
+export function buildMonthCategories(months: readonly string[]): TreeSelectCategory[] {
+  const years = [...new Set(months.map((month) => month.slice(0, 4)))]
+  return [
+    {
+      key: 'months',
+      name: '',
+      nodes: years.map((year) => ({
+        kind: 'group' as const,
+        id: year,
+        name: `${year}年`,
+        children: months
+          .filter((month) => month.startsWith(year))
+          .map((month) => ({
+            kind: 'item' as const,
+            value: month,
+            name: `${year}年${Number(month.slice(5, 7))}月`,
+            isActive: true,
+          })),
+      })),
+    },
+  ]
 }

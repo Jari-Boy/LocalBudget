@@ -17,11 +17,13 @@ export function filterJournalLinesByFinancialStatementFilter(
   const projectIds = filter.projectIds ? new Set(filter.projectIds) : null
   const householdMemberIds = filter.householdMemberIds ? new Set(filter.householdMemberIds) : null
   const counterpartyIds = filter.counterpartyIds ? new Set(filter.counterpartyIds) : null
+  const settlementBatchIds = filter.settlementBatchIds ? new Set(filter.settlementBatchIds) : null
 
   return entries.flatMap((entry) =>
     entry.lines.filter((line) => {
       if (projectIds && !projectIds.has(line.projectId ?? NO_MATCH_SENTINEL)) return false
       if (counterpartyIds && !counterpartyIds.has(line.counterpartyId ?? NO_MATCH_SENTINEL)) return false
+      if (settlementBatchIds && !settlementBatchIds.has(line.settlementBatchId)) return false
       if (householdMemberIds && !householdMemberIds.has(line.householdMemberId)) return false
       return true
     }),

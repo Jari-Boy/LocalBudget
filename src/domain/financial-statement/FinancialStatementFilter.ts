@@ -8,4 +8,9 @@ export interface FinancialStatementFilter {
   projectIds?: readonly number[]
   householdMemberIds?: readonly number[]
   counterpartyIds?: readonly number[]
+  /**
+   * 精算バッチ(計画Issue #339)。数値はそのバッチのタグが付いた明細行、`null`は「未割当」(タグが無い明細行)。
+   * 他の軸と同じく複数選択はOR。空配列は、どの明細行にも一致しない。
+   */
+  settlementBatchIds?: readonly (number | null)[]
 }

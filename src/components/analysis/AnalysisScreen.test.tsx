@@ -3,7 +3,9 @@
  * 分析画面(AnalysisScreen、計画Issue #155)のうち、画面の枠・条件バー・「財務諸表」タブの
  * コンポーネントテスト。承認済みモックアップの構成(見出し「分析」・条件バー・3つのタブ・
  * PLとBSを並べた財務諸表)に沿って次を検証する。
- * - 期間のプリセットと開始・終了(月、または日付)、比較(前期・前年同期)を変えると表に反映される
+ * - 期間は「月｜年」の単位と◀▶・期間の一覧で動かし、「期間を指定」を開いたときだけ開始・終了(月、または日付)を入力する(計画Issue #339)
+ * - 比較は単位に連動する(月: 前月・前年同月、年: 前年、期間を指定: 前期・前年同期)
+ * - 精算バッチ(グループの階層、「なし」=未割当)で絞り込むと、BSに反映される
  * - マスタの科目グループで階層表示し、グループを折りたためる(グループの合計は変わらない)
  * - 比較列と差額列、BSの基準日は期間の終了日、貸借の一致表示
  * - 純資産は初期残高(純資産科目)と損益の累計に分けて表示する
@@ -27,6 +29,8 @@ import { SqlJsHouseholdMemberRepository } from '../../infrastructure/db/SqlJsHou
 import { SqlJsJournalEntryRepository } from '../../infrastructure/db/SqlJsJournalEntryRepository'
 import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjectGroupRepository'
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
+import { SqlJsSettlementBatchGroupRepository } from '../../infrastructure/db/SqlJsSettlementBatchGroupRepository'
+import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
 import { AnalysisScreen } from './AnalysisScreen'
 import type { AnalysisRepositories } from './analysisData'
 
@@ -42,6 +46,10 @@ let salaryId: number
 let foodId: number
 let eatingOutId: number
 let suppliesId: number
+let advanceId: number
+let batchGroupId: number
+let batchAId: number
+let batchBId: number
 
 beforeEach(async () => {
   db = await createTestDatabase()
@@ -59,6 +67,8 @@ beforeEach(async () => {
     projectGroupRepository: new SqlJsProjectGroupRepository(db),
     counterpartyRepository: new SqlJsCounterpartyRepository(db),
     counterpartyGroupRepository: new SqlJsCounterpartyGroupRepository(db),
+    settlementBatchRepository: new SqlJsSettlementBatchRepository(db),
+    settlementBatchGroupRepository: new SqlJsSettlementBatchGroupRepository(db),
     budgetRepository: new SqlJsBudgetRepository(db),
   }
   memberId = householdMemberRepository.create({ name: '自分' }).id
@@ -85,6 +95,35 @@ beforeEach(async () => {
   entry('2026-07-10', 'スーパー', [[foodId, 'debit', 6000], [cashId, 'credit', 6000]])
   entry('2026-07-12', 'ランチ', [[eatingOutId, 'debit', 1500], [cashId, 'credit', 1500]])
   entry('2026-07-14', '洗剤', [[suppliesId, 'debit', 800], [cashId, 'credit', 800]])
+
+  // 精算バッチ(タグを付けられるのは、システム管理の立替金だけ)。バッチAはグループの配下、Bはグループ外
+  advanceId = accountRepository.create({ category: 'asset', name: '立替金', isReconcilable: false, isSystemManaged: true }).id
+  const otherMemberId = householdMemberRepository.create({ name: '妻' }).id
+  const batchGroup = repositories.settlementBatchGroupRepository as SqlJsSettlementBatchGroupRepository
+  batchGroupId = batchGroup.create({ name: '2026年の精算' }).id
+  const batches = repositories.settlementBatchRepository as SqlJsSettlementBatchRepository
+  const newBatch = (name: string, settlementBatchGroupId: number | null) =>
+    batches.create({
+      name,
+      type: 'expense_splitting',
+      householdMemberId: memberId,
+      partner: { kind: 'householdMember', id: otherMemberId },
+      settlementBatchGroupId,
+    }).id
+  batchAId = newBatch('夏旅行', batchGroupId)
+  batchBId = newBatch('忘年会', null)
+  const taggedEntry = (memo: string, amount: number, batchId: number) =>
+    journalEntryRepository.create({
+      householdMemberId: memberId,
+      entryDate: '2026-07-20',
+      memo,
+      lines: [
+        { accountId: advanceId, side: 'debit', amount, householdMemberId: memberId, settlementBatchId: batchId },
+        { accountId: cashId, side: 'credit', amount, householdMemberId: memberId },
+      ],
+    })
+  taggedEntry('夏旅行の立替', 5000, batchAId)
+  taggedEntry('忘年会の立替', 3000, batchBId)
 })
 
 afterEach(cleanup)
@@ -101,6 +140,18 @@ const plSection = () => screen.getByRole('region', { name: '損益計算書(PL)'
 const bsSection = () => screen.getByRole('region', { name: '貸借対照表(BS)' })
 const rowOf = (section: HTMLElement, name: string) => within(section).getByText(name).closest('tr')!
 
+const periodButton = (name: string) => screen.getByRole('button', { name })
+/** 期間の選択欄(仕訳の絞り込みと同じ選択ツリー)。名前は「ラベル: 選択中の値」 */
+const trigger = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label.replace(/[()]/g, '\\$&')}:`) })
+/** 選択欄を開き、年のグループが閉じていれば開いて、項目を選ぶ */
+const pickFrom = (label: string, year: string, option: string) => {
+  fireEvent.click(trigger(label))
+  const dialog = screen.getByRole('dialog', { name: label })
+  const group = within(dialog).queryByRole('button', { name: `${year}年` })
+  if (group !== null && group.getAttribute('aria-expanded') !== 'true') fireEvent.click(group)
+  fireEvent.click(within(dialog).getByRole('button', { name: option }))
+}
+
 describe('AnalysisScreen(画面の枠と条件バー)', () => {
   it('見出し「分析」、条件バー、3つのタブ(財務諸表・グラフ分析・予算)を表示し、最初は財務諸表タブを開く', async () => {
     renderScreen()
@@ -111,39 +162,221 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     expect(screen.getByRole('tab', { name: '財務諸表' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('期間のプリセットは「今月」から始まり、今日が属する月の月初〜月末が選ばれている', async () => {
+  it('最初は単位「月」で、今日が属する月を表示する。始点・終点の入力と、プリセットのボタンは出さない', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
-    expect(screen.getByRole('button', { name: '今月' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByLabelText('開始')).toHaveValue('2026-07')
-    expect(screen.getByLabelText('終了(BSの基準月)')).toHaveValue('2026-07')
+    expect(periodButton('月')).toHaveAttribute('aria-pressed', 'true')
+    expect(periodButton('年')).toHaveAttribute('aria-pressed', 'false')
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
+    expect(screen.queryByLabelText('開始')).toBeNull()
+    expect(screen.queryByRole('button', { name: '直近3か月' })).toBeNull()
   })
 
-  it('プリセット「直近3か月」を押すと、期間が3か月分になり、表の数字に反映される', async () => {
+  it('今日の月では▶と「今月」を押せない(未来には進めない)', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    expect(periodButton('次へ')).toBeDisabled()
+    expect(periodButton('今月')).toBeDisabled()
+  })
+
+  it('◀で前の月へ移ると、期間の表示と表の数字が変わり、「今月」で戻れる', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     expect(within(rowOf(plSection(), '食費')).getByText('￥6,000')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '直近3か月' }))
-    expect(screen.getByLabelText('開始')).toHaveValue('2026-05')
+    fireEvent.click(periodButton('前へ'))
+    expect(trigger('期間')).toHaveTextContent('2026年6月')
+    expect(within(rowOf(plSection(), '食費')).getByText('￥4,000')).toBeInTheDocument()
+    fireEvent.click(periodButton('次へ'))
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
+    fireEvent.click(periodButton('前へ'))
+    fireEvent.click(periodButton('今月'))
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
+  })
+
+  it('単位を「年」にすると、その年の1月から12月までを集計し、◀▶は年単位で動く', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('年'))
+    expect(trigger('期間')).toHaveTextContent(/^2026年▾?/)
+    // 6/10の4,000円と7/10の6,000円
+    expect(within(rowOf(plSection(), '食費')).getByText('￥10,000')).toBeInTheDocument()
+    expect(periodButton('今年')).toBeDisabled()
+    fireEvent.click(periodButton('前へ'))
+    expect(trigger('期間')).toHaveTextContent(/^2025年▾?/)
+    expect(within(plSection()).queryByText('食費')).toBeNull()
+  })
+
+  it('期間の選択欄は、年のグループと検索窓を持つ(仕訳の絞り込みと同じ)。選んだ月へ移る', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(trigger('期間'))
+    const dialog = screen.getByRole('dialog', { name: '期間' })
+    expect(within(dialog).getByRole('searchbox', { name: '期間を検索' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '2026年' })).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: '2026年6月' }))
+    expect(trigger('期間')).toHaveTextContent('2026年6月')
+    expect(within(rowOf(plSection(), '食費')).getByText('￥4,000')).toBeInTheDocument()
+  })
+
+  it('期間の選択欄は、今日より先の月を出さない', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(trigger('期間'))
+    const dialog = screen.getByRole('dialog', { name: '期間' })
+    expect(within(dialog).queryByRole('button', { name: '2026年8月' })).toBeNull()
+  })
+
+  it('単位が年のときの期間の選択欄は、年を並べる', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('年'))
+    fireEvent.click(trigger('期間'))
+    const dialog = screen.getByRole('dialog', { name: '期間' })
+    expect(within(dialog).getByRole('button', { name: '2025年' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: '2026年7月' })).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: '2025年' }))
+    expect(trigger('期間')).toHaveTextContent(/^2025年▾?/)
+  })
+
+  it('「期間を指定」を開くと、いまの期間が開始・終了に入り、◀▶と単位は使えなくなる', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    expect(trigger('開始')).toHaveTextContent('2026年7月')
+    expect(trigger('終了(BSの基準月)')).toHaveTextContent('2026年7月')
+    expect(screen.queryByRole('button', { name: '前へ' })).toBeNull()
+    expect(periodButton('月')).toBeDisabled()
+    expect(periodButton('期間を指定 ▾')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('「期間を指定」で開始の月を変えると、複数月の期間で集計する', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    pickFrom('開始', '2026', '2026年6月')
     expect(within(rowOf(plSection(), '食費')).getByText('￥10,000')).toBeInTheDocument()
   })
 
-  it('開始・終了の月を変えると、プリセットの選択が外れて期間が変わる', async () => {
+  it('「期間を指定」を閉じると、単位と◀▶の期間に戻る', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
-    fireEvent.change(screen.getByLabelText('開始'), { target: { value: '2026-06' } })
-    expect(screen.getByRole('button', { name: '今月' })).toHaveAttribute('aria-pressed', 'false')
-    expect(within(rowOf(plSection(), '食費')).getByText('￥10,000')).toBeInTheDocument()
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    pickFrom('開始', '2026', '2026年6月')
+    fireEvent.click(periodButton('期間を指定 ▾'))
+    expect(screen.queryByRole('button', { name: /^開始:/ })).toBeNull()
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
+    expect(within(rowOf(plSection(), '食費')).getByText('￥6,000')).toBeInTheDocument()
   })
 
   it('「日付で指定」にすると日付の入力に変わり、日単位の期間で集計できる', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('期間を指定 ▸'))
     fireEvent.click(screen.getByLabelText('日付で指定'))
     fireEvent.change(screen.getByLabelText('開始'), { target: { value: '2026-07-11' } })
     fireEvent.change(screen.getByLabelText('終了(BSの基準日)'), { target: { value: '2026-07-13' } })
     expect(within(plSection()).queryByText('食費')).toBeNull()
     expect(within(rowOf(plSection(), '外食')).getByText('￥1,500')).toBeInTheDocument()
+  })
+
+  it('期間を指定した比較(前期)の見出しは、月の範囲に収まるときは月で書く', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    pickFrom('開始', '2026', '2026年6月')
+    fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
+    // 6月〜7月(61日)の前期は4/1〜5/31
+    expect(within(plSection()).getByRole('columnheader', { name: '2026年6月〜2026年7月' })).toBeInTheDocument()
+    expect(within(plSection()).getByRole('columnheader', { name: '2026年4月〜2026年5月' })).toBeInTheDocument()
+  })
+
+  it('期間を指定した1か月の比較(前期)は、日数が違っても前の月(6/1〜6/30)になる', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
+    expect(within(plSection()).getByRole('columnheader', { name: '2026年6月' })).toBeInTheDocument()
+    expect(within(rowOf(plSection(), '食費')).getByText('￥4,000')).toBeInTheDocument()
+  })
+
+  it('日付で指定した範囲の比較(前期)は、同じ日数の直前の期間になり、日付で書く', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    fireEvent.click(screen.getByLabelText('日付で指定'))
+    fireEvent.change(screen.getByLabelText('開始'), { target: { value: '2026-07-11' } })
+    fireEvent.change(screen.getByLabelText('終了(BSの基準日)'), { target: { value: '2026-07-13' } })
+    fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
+    expect(within(plSection()).getByRole('columnheader', { name: '2026-07-08〜2026-07-10' })).toBeInTheDocument()
+  })
+
+  it('比較の選択肢は単位に連動する(月: 前月・前年同月、年: 前年、期間を指定: 前期・前年同期)', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    const options = () => within(screen.getByLabelText('比較')).getAllByRole('option').map((o) => o.textContent)
+    expect(options()).toEqual(['なし', '前月', '前年同月'])
+    fireEvent.click(periodButton('年'))
+    expect(options()).toEqual(['なし', '前年'])
+    fireEvent.click(periodButton('期間を指定 ▸'))
+    expect(options()).toEqual(['なし', '前期', '前年同期'])
+  })
+
+  it('年単位に切り替えたとき、選べない「前年同月」を選んでいたら「なし」に戻す', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousYear' } })
+    fireEvent.click(periodButton('年'))
+    expect(screen.getByLabelText('比較')).toHaveValue('none')
+    expect(within(plSection()).queryByRole('columnheader', { name: '差額' })).toBeNull()
+  })
+})
+
+describe('AnalysisScreen(精算バッチの絞り込み)', () => {
+  const bsRow = (name: string) => within(rowOf(bsSection(), name))
+
+  async function pickBatch(optionName: string) {
+    fireEvent.click(await screen.findByRole('button', { name: /^精算バッチ/ }))
+    const dialog = screen.getByRole('dialog', { name: '精算バッチ' })
+    fireEvent.click(within(dialog).getByRole('button', { name: optionName }))
+  }
+
+  it('条件バーに精算バッチの欄があり、最初は指定なし', async () => {
+    renderScreen()
+    expect(await screen.findByRole('button', { name: /^精算バッチ/ })).toHaveTextContent('指定なし')
+  })
+
+  it('精算バッチの項目を選ぶと、そのバッチのタグが付いた明細行だけで集計する', async () => {
+    renderScreen()
+    await pickBatch('忘年会')
+    expect(bsRow('立替金').getByText('￥3,000')).toBeInTheDocument()
+  })
+
+  it('精算バッチのグループを選ぶと、配下のバッチの明細行で集計する', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(screen.getByRole('button', { name: /^精算バッチ/ }))
+    fireEvent.click(screen.getByRole('button', { name: '2026年の精算をすべて選ぶ' }))
+    expect(bsRow('立替金').getByText('￥5,000')).toBeInTheDocument()
+  })
+
+  it('「なし(未割当)」を選ぶと、バッチのタグが無い明細行だけで集計し、立替金は出ない', async () => {
+    renderScreen()
+    await pickBatch('なし(未割当)')
+    expect(within(bsSection()).queryByText('立替金')).toBeNull()
+    expect(within(bsSection()).getByText('現金')).toBeInTheDocument()
+  })
+
+  it('選んだ精算バッチは、科目名を押して仕訳一覧へ移るときに引き継ぐ', async () => {
+    const onOpenJournal = vi.fn()
+    renderScreen(onOpenJournal)
+    await pickBatch('忘年会')
+    fireEvent.click(within(bsSection()).getByRole('button', { name: '立替金' }))
+    expect(onOpenJournal).toHaveBeenCalledWith({
+      dateFrom: '2026-07-01',
+      dateTo: '2026-07-31',
+      settlementBatchIds: [batchBId],
+      accountIds: [advanceId],
+    })
   })
 })
 
@@ -171,7 +404,9 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     renderScreen()
     const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
     expect(within(bs).getByText('2026-07-31時点')).toBeInTheDocument()
-    expect(within(rowOf(bs, '現金')).getByText('￥337,700')).toBeInTheDocument()
+    // 現金は、精算バッチの立替(5,000円・3,000円)を払った分だけ減り、その分が立替金(資産)になる
+    expect(within(rowOf(bs, '現金')).getByText('￥329,700')).toBeInTheDocument()
+    expect(within(rowOf(bs, '立替金')).getByText('￥8,000')).toBeInTheDocument()
     expect(within(rowOf(bs, '資産合計')).getByText('￥337,700')).toBeInTheDocument()
     expect(within(bs).getByText(/貸借が一致しています/)).toBeInTheDocument()
   })
@@ -184,24 +419,25 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(rowOf(bs, '純資産合計')).getByText('￥337,700')).toBeInTheDocument()
   })
 
-  it('期間の終了日を変えると、BSの基準日も変わる', async () => {
+  it('期間を前の月へ動かすと、BSの基準日も変わる', async () => {
     renderScreen()
     await screen.findByRole('region', { name: '貸借対照表(BS)' })
-    fireEvent.change(screen.getByLabelText('開始'), { target: { value: '2026-06' } })
-    fireEvent.change(screen.getByLabelText('終了(BSの基準月)'), { target: { value: '2026-06' } })
+    fireEvent.click(periodButton('前へ'))
     const bs = bsSection()
     expect(within(bs).getByText('2026-06-30時点')).toBeInTheDocument()
     expect(within(rowOf(bs, '現金')).getByText('￥96,000')).toBeInTheDocument()
   })
 
-  it('比較「前期」を選ぶと、比較列と差額列を出す', async () => {
+  it('比較「前月」を選ぶと、比較列と差額列を出す', async () => {
     renderScreen()
     await screen.findByRole('region', { name: '損益計算書(PL)' })
     fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
     const pl = plSection()
     expect(within(pl).getByRole('columnheader', { name: '差額' })).toBeInTheDocument()
+    // 月単位の前期は前月(6月)。比較列の見出しも月で出す
+    expect(within(pl).getByRole('columnheader', { name: '2026年6月' })).toBeInTheDocument()
     const food = rowOf(pl, '食費')
-    // 前期は同じ日数の直前の期間(5/31〜6/30)で、食費は6/10の4,000円
+    // 食費は6/10の4,000円
     expect(within(food).getByText('￥6,000')).toBeInTheDocument()
     expect(within(food).getByText('￥4,000')).toBeInTheDocument()
     expect(within(food).getByText('+￥2,000')).toBeInTheDocument()
