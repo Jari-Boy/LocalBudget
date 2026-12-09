@@ -4,7 +4,8 @@
  * ルールの作成・編集、承認待ちの定期仕訳の確認パネルが共有する、借方・貸方の2列の行編集を検証する:
  * 列ごとの合計と貸借一致/差額の表示、行の追加・削除、読み取り専用(readOnlyLines)のときは科目と行の
  * 追加・削除が編集できず金額だけ編集できること、起票者が未決定(null)でも行を追加できること(定期仕訳のルール)、
- * 科目の区分に応じて取引先・精算バッチの欄が出ること。外部依存なし(マスタは props で渡す)。
+ * 科目の区分に応じて取引先・精算バッチの欄が出ること、固定する行(lockedLineKeys、計画Issue #341)は科目・精算バッチ・世帯メンバー・削除だけを固定し
+ * 金額・プロジェクトは編集でき、ほかの行は通常どおり編集できること。外部依存なし(マスタは props で渡す)。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -59,6 +60,7 @@ const line = (key: number, side: 'debit' | 'credit', accountId: number | null, a
 function Harness(props: {
   initial: JournalEditorLine[]
   readOnlyLines?: boolean
+  lockedLineKeys?: readonly number[]
   bookkeeperId?: number | null
   allowBlankAmounts?: boolean
   onRequestCreateProject?: (apply: (id: number) => void) => void
@@ -78,6 +80,7 @@ function Harness(props: {
       master={master}
       bookkeeperId={props.bookkeeperId === undefined ? 1 : props.bookkeeperId}
       readOnlyLines={props.readOnlyLines}
+      lockedLineKeys={props.lockedLineKeys}
       allowBlankAmounts={props.allowBlankAmounts}
       onRequestCreateProject={props.onRequestCreateProject}
       onRequestCreateAccount={props.onRequestCreateAccount}
@@ -341,3 +344,40 @@ describe('JournalLinesEditor: 新規追加で作った項目を選んだとき�
   })
 })
 
+
+describe('JournalLinesEditor: 固定する行(計画Issue #341)', () => {
+  const initial = [line(1, 'debit', 1, '1200'), line(2, 'credit', 3, '1200')]
+
+  it('固定する行は、科目・精算バッチ・世帯メンバーを変えられず、削除もできない', () => {
+    render(<Harness initial={[...initial, line(3, 'credit', 3, '0')]} lockedLineKeys={[2]} />)
+    const locked = within(screen.getByRole('group', { name: '貸方' })).getAllByLabelText(/金額/)[0].closest('.journal-editor__line') as HTMLElement
+
+    expect(findBatchButton('科目', within(locked))).toBeDisabled()
+    expect(findBatchButton('精算バッチ', within(locked))).toBeDisabled()
+    expect(findBatchButton('世帯メンバー', within(locked))).toBeDisabled()
+    expect(within(locked).getByRole('button', { name: '立替金の行を削除' })).toBeDisabled()
+  })
+
+  it('固定する行でも、金額とプロジェクトは編集できる', () => {
+    render(<Harness initial={initial} lockedLineKeys={[2]} />)
+    const locked = screen.getByLabelText('立替金の金額').closest('.journal-editor__line') as HTMLElement
+
+    expect(screen.getByLabelText('立替金の金額')).toBeEnabled()
+    expect(findBatchButton('プロジェクト', within(locked))).toBeEnabled()
+  })
+
+  it('固定していない行は、通常どおり科目を変えられ、削除できる', () => {
+    render(<Harness initial={[line(1, 'debit', 1, '600'), line(3, 'debit', 1, '600'), line(2, 'credit', 3, '1200')]} lockedLineKeys={[2]} />)
+    const rows = within(screen.getByRole('group', { name: '借方' })).getAllByLabelText(/金額/)
+    const free = rows[0].closest('.journal-editor__line') as HTMLElement
+
+    expect(findBatchButton('科目', within(free))).toBeEnabled()
+    expect(within(free).getByRole('button', { name: '食費の行を削除' })).toBeEnabled()
+  })
+
+  it('固定する行がある列にも、行を追加できる', () => {
+    render(<Harness initial={initial} lockedLineKeys={[2]} />)
+
+    expect(screen.getByRole('button', { name: '+ 貸方の行を追加' })).toBeEnabled()
+  })
+})

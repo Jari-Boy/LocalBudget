@@ -25,6 +25,11 @@ export interface JournalLinesEditorProps {
   /** true のとき、科目・取引先・プロジェクト・世帯メンバーと行の追加・削除は編集できない(金額だけ編集できる) */
   readOnlyLines?: boolean
   /**
+   * 固定する行のkey(精算の仕訳の起票、計画Issue #341。精算バッチの行)。その行は科目・精算バッチ・世帯メンバーを変えられず、
+   * 削除もできない。金額・プロジェクトは編集でき、列への行の追加も通常どおりできる
+   */
+  lockedLineKeys?: readonly number[]
+  /**
    * 渡すと、世帯メンバーの選択肢に「未指定」の項目をこの名前で常に出す(定期仕訳のルール。行で決めない
    * ときは、確定時に 科目の既定メンバー > 起票者 の順で決まる)。省略時は、未指定の行にだけ「選択してください」を出す
    */
@@ -64,6 +69,7 @@ export function JournalLinesEditor({
   master,
   bookkeeperId,
   readOnlyLines = false,
+  lockedLineKeys = [],
   memberNoneLabel,
   allowBlankAmounts = false,
   onCreateBatch,
@@ -104,6 +110,7 @@ export function JournalLinesEditor({
                 </span>
               </header>
               {rows.map(({ key, line }) => {
+                const locked = lockedLineKeys.includes(key)
                 const account = line.accountId === null ? undefined : accountById.get(line.accountId)
                 const accountName = account?.name
                 const defaultMember = account?.householdMemberId == null ? undefined : memberById.get(account.householdMemberId)
@@ -121,6 +128,7 @@ export function JournalLinesEditor({
                               favoriteKind="account"
                               value={line.accountId === null ? '' : String(line.accountId)}
                               placeholder="未選択"
+                              disabled={locked}
                               onChange={(v) => changeAccount(key, v === '' ? null : Number(v))}
                               onCreate={
                                 onRequestCreateAccount === undefined
@@ -147,7 +155,7 @@ export function JournalLinesEditor({
                               batches={master.batches}
                               value={line.settlementBatchId == null ? '' : String(line.settlementBatchId)}
                               emptyLabel="精算バッチなし"
-                              disabled={readOnlyLines}
+                              disabled={readOnlyLines || locked}
                               onCreateBatch={onCreateBatch}
                               onChange={(value) =>
                                 updateLine(key, (l) => ({ ...l, settlementBatchId: value === '' ? null : Number(value) }))
@@ -210,7 +218,7 @@ export function JournalLinesEditor({
                             memberId={line.householdMemberId}
                             noneLabel={memberNoneLabel}
                             defaultMember={defaultMember}
-                            disabled={readOnlyLines}
+                            disabled={readOnlyLines || locked}
                             onChange={(householdMemberId) => updateLine(key, (l) => ({ ...l, householdMemberId }))}
                           />
                         )}
@@ -221,7 +229,7 @@ export function JournalLinesEditor({
                         type="button"
                         className="journal-editor__icon-button journal-editor__icon-button--danger"
                         aria-label={accountName ? `${accountName}の行を削除` : '行を削除'}
-                        disabled={readOnlyLines || rows.length <= 1}
+                        disabled={readOnlyLines || locked || rows.length <= 1}
                         onClick={() => onChange(lines.filter((l) => l.key !== key))}
                       >
                         <TrashIcon />
