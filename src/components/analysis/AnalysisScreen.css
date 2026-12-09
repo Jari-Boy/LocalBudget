@@ -506,6 +506,11 @@
   border-left: 1px solid var(--color-border);
 }
 
+/* ヘッダーの上端に罫線を引き、表の始まりを示す */
+.analysis__table--monthly thead tr:first-child th {
+  border-top: 1px solid var(--color-border);
+}
+
 /* ---- 内訳の仕訳行(ツールチップ・固定表示) ---- */
 .analysis-lines {
   display: flex;
