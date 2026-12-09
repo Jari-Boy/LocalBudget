@@ -23,5 +23,44 @@
     "noPrevious": "先月の予算がありません",
     "nothingToCopy": "コピーする予算はありません(すべて設定済みです)",
     "toComparison": "この月の予実比較へ"
+  },
+  "comparison": {
+    "tableLabel": "科目別の予算と実績",
+    "noteMonth": "{{period}}の予算と実績を比べます。",
+    "noteYear": "{{period}}の予算と実績を比べます。月ごとに、予算のある科目の予算と実績を足し合わせます。予算を設定していない月の実績は「予算のない費用」に入ります。",
+    "toSettings": "この月の予算を設定する",
+    "sectionTitle": "{{period}}の予算と実績",
+    "columns": {
+      "account": "科目",
+      "monthsWithBudget": "予算のある月",
+      "budget": "予算",
+      "actual": "実績",
+      "remaining": "残り",
+      "consumed": "消化"
+    },
+    "monthsOf": "{{count}}/{{total}}",
+    "kpi": {
+      "budget": "予算",
+      "actual": "実績(予算のある科目)",
+      "remaining": "残り",
+      "unbudgeted": "予算のない費用",
+      "budgetNoteYear": "{{period}}(予算のある月 {{count}}/{{total}})",
+      "consumed": "{{percent}}を消化",
+      "notSet": "予算が未設定です",
+      "over": "✕ 予算を超過しています",
+      "within": "予算の範囲内です",
+      "unbudgetedNote": "{{names}}など"
+    },
+    "status": {
+      "unset": "未設定",
+      "over": "✕ 超過"
+    },
+    "chart": {
+      "title": "予算と実績の推移",
+      "summary": "月ごとの予算と実績の縦棒グラフ。数値は月次の表でも確認できます",
+      "budget": "予算",
+      "actual": "実績",
+      "actualOfBudgeted": "実績(予算のある科目)"
+    }
   }
 }

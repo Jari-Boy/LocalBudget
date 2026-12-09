@@ -57,10 +57,11 @@ export function buildBudgetRows<T>({
     nodes.flatMap((node): BudgetRow<T>[] => {
       const ids = leafIds(node)
       if (ids.length === 0) return []
-      const values = merge(ids.map((id) => valuesByAccount.get(id)!))
       if (node.kind === 'account') {
+        const values = valuesByAccount.get(node.account.id)!
         return [{ key: `a${node.account.id}`, kind: 'account', accountId: node.account.id, name: node.account.name, depth, isCollapsed: false, values }]
       }
+      const values = merge(ids.map((id) => valuesByAccount.get(id)!))
       const isCollapsed = collapsedGroupIds.has(node.group.id)
       return [
         { key: `g${node.group.id}`, kind: 'group', groupId: node.group.id, name: node.group.name, depth, isCollapsed, values },

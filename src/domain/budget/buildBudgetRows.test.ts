@@ -71,6 +71,20 @@ describe('buildBudgetRows', () => {
     expect(rows.find((r) => r.name === '食費')?.values).toBe(300)
   })
 
+  it('科目の行の値は、その科目の値のまま(merge を通さない)で、merge はグループの行にだけ使う', () => {
+    const rows = buildBudgetRows({
+      accounts,
+      accountGroups: groups,
+      valuesByAccount: values,
+      merge: (list) => list.reduce((a, b) => a + b, 0) + 1000,
+      collapsedGroupIds: new Set(),
+    })
+    expect(rows.find((r) => r.name === '食費')?.values).toBe(300)
+    expect(rows.find((r) => r.name === '娯楽費')?.values).toBe(40)
+    // 飲食(食費+菓子)は merge の結果
+    expect(rows.find((r) => r.name === '飲食')?.values).toBe(1350)
+  })
+
   it('科目の行には accountId、グループの行には groupId を持たせ、行のキーは重複しない', () => {
     const rows = build()
     expect(rows.find((r) => r.name === '食費')?.accountId).toBe(10)
