@@ -255,15 +255,14 @@ describe('BudgetTab(予算と実績の推移)', () => {
     expect(within(july).getByText('￥32,001')).toBeInTheDocument()
   })
 
-  it('グラフの内訳の行から仕訳一覧へ移るときも、予算に適用していない絞り込み(世帯メンバー等)は引き継がない', async () => {
+  it('グラフの内訳の行を押すと、仕訳一覧へは移動せず、仕訳の詳細のダイアログを出す', async () => {
     const onOpenJournal = vi.fn()
     await openBudget(onOpenJournal)
-    fireEvent.click(screen.getByRole('button', { name: /世帯全体/ }))
-    fireEvent.click(await screen.findByRole('button', { name: '家族' }))
     const chart = screen.getByRole('region', { name: '予算と実績の推移' })
     fireEvent.click(within(chart).getByRole('button', { name: /^7月/ }))
-    fireEvent.click(within(within(chart).getByRole('region', { name: '7月の内訳' })).getByRole('button', { name: /スーパー/ }))
-    expect(onOpenJournal).toHaveBeenCalledWith({ dateFrom: '2026-07-05', dateTo: '2026-07-05', accountIds: [foodId] })
+    fireEvent.click(within(screen.getByRole('dialog', { name: '7月の内訳' })).getByRole('button', { name: /スーパー/ }))
+    expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026-07-05')).toBeInTheDocument()
+    expect(onOpenJournal).not.toHaveBeenCalled()
   })
 
   it('予算と実績の推移のグラフを出し、月にカーソルを合わせると予算のある科目の仕訳行を出す', async () => {

@@ -2,7 +2,7 @@
 /**
  * グラフ(Chart・HorizontalBarChart)のコンポーネントテスト(計画Issue #150)。
  * SVGの自作で、縦棒・積み上げ・折れ線・横棒を描く。縦軸は1本、2系列以上は凡例を出す。
- * ホバーとフォーカスでツールチップ、クリックで内訳を固定表示、←→キーでカテゴリ間を移動でき、
+ * ホバーとフォーカスでツールチップ、クリックで内訳のダイアログ、←→キーでカテゴリ間を移動でき、
  * 同じ数値を表でも確認できることを検証する(色の検証は chartPalette.test.ts)。
  * 外部依存なし(グラフライブラリは使わない)。
  */
@@ -141,32 +141,25 @@ describe('Chart(ホバー・フォーカス・固定表示)', () => {
     expect(hitOf(/11月/)).toHaveFocus()
   })
 
-  it('内訳(renderDetail)があるときは、クリックまたはEnterで固定表示し、閉じるボタンとEscで閉じる', () => {
+  it('内訳(renderDetail)があるときは、クリックまたはEnterでダイアログに出し、閉じるボタンとEscで閉じる', () => {
     render(<Chart {...baseProps} renderDetail={(i) => <p>{`内訳の本文${i}`}</p>} />)
-    expect(screen.queryByRole('region', { name: '11月の内訳' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: '11月の内訳' })).toBeNull()
     fireEvent.click(hitOf(/11月/))
-    const region = screen.getByRole('region', { name: '11月の内訳' })
-    expect(region).toHaveTextContent('内訳の本文1')
-    fireEvent.click(within(region).getByRole('button', { name: '内訳を閉じる' }))
-    expect(screen.queryByRole('region', { name: /の内訳$/ })).toBeNull()
+    const dialog = screen.getByRole('dialog', { name: '11月の内訳' })
+    expect(dialog).toHaveTextContent('内訳の本文1')
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
 
     fireEvent.keyDown(hitOf(/12月/), { key: 'Enter' })
-    expect(screen.getByRole('region', { name: '12月の内訳' })).toBeInTheDocument()
-    fireEvent.keyDown(hitOf(/12月/), { key: 'Escape' })
-    expect(screen.queryByRole('region', { name: /の内訳$/ })).toBeNull()
+    expect(screen.getByRole('dialog', { name: '12月の内訳' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('同じカテゴリをもう一度クリックすると固定表示を解除する', () => {
-    render(<Chart {...baseProps} renderDetail={() => <p>内訳</p>} />)
-    fireEvent.click(hitOf(/10月/))
-    fireEvent.click(hitOf(/10月/))
-    expect(screen.queryByRole('region', { name: /の内訳$/ })).toBeNull()
-  })
-
-  it('内訳を渡さないときはクリックしても固定表示は出ない', () => {
+  it('内訳を渡さないときはクリックしてもダイアログは出ない', () => {
     render(<Chart {...baseProps} />)
     fireEvent.click(hitOf(/10月/))
-    expect(screen.queryByRole('region', { name: /の内訳$/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 

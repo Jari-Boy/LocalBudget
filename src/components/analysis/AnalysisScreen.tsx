@@ -16,6 +16,7 @@ import { getFirstDayOfMonth } from '../../domain/financial-statement/getFirstDay
 import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOfMonth'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
+import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
 import { buildBatchCategories } from '../master/buildBatchCategories'
 import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
 import { buildCounterpartyTree, buildProjectTree } from '../master/masterTreeNodes'
@@ -124,14 +125,16 @@ const memberCategories = (members: readonly { id: number; name: string; isActive
 /**
  * 分析画面(計画Issue #155)。サイドナビの「分析」に置き、財務諸表・グラフ分析・予算の3つのタブを
  * 持つ。条件(期間の単位と前後移動・期間の指定、比較、世帯メンバー・プロジェクト・取引先・精算バッチ)は上に置き、
- * 全タブで共通にする。BSの基準は期間の終了日。仕訳一覧へ移動するときは、期間と選んだ条件を
- * 引き継ぐ。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
+ * 全タブで共通にする。BSの基準は期間の終了日。科目名から仕訳一覧へ移動するときは、期間と選んだ条件を
+ * 引き継ぐ。グラフ・内訳の仕訳行は、仕訳の詳細のダイアログで確認する。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
  */
 export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisScreenProps) {
   const { t } = useTranslation('analysis')
   const todayDate = today ?? new Date().toISOString().slice(0, 10)
 
   const [data, setData] = useState<AnalysisData | null>(null)
+  /** グラフ・内訳の行から開く、仕訳の詳細(仕訳id) */
+  const [detailEntryId, setDetailEntryId] = useState<number | null>(null)
   const [tab, setTab] = useState<AnalysisTab>('statements')
   const [periodInput, setPeriodInput] = useState<AnalysisPeriodInput>(() => initialPeriodInput(todayDate))
   const [comparison, setComparison] = useState<AnalysisComparisonMode>('none')
@@ -255,9 +258,9 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
     settlementBatchGroups: data.settlementBatchGroups,
   }
 
-  /** 内訳の行から仕訳一覧へ。その日・その科目と、選んだ世帯メンバー・プロジェクト・取引先・精算バッチを引き継ぐ */
-  const openLine = (line: AnalysisLine) =>
-    onOpenJournal(toJournalFilter({ from: line.date, to: line.date }, values, { accountIds: [line.accountId], masters }))
+  /** 内訳の行を押したら、仕訳一覧へは移動せず、仕訳の詳細をダイアログで出す(計画Issue #339) */
+  const openLine = (line: AnalysisLine) => setDetailEntryId(line.entryId)
+  const detailEntry = data.entries.find((entry) => entry.id === detailEntryId)
 
   const periodLabel = labelPeriod(period, labelStyleOf(periodInput))
   const comparisonLabel = comparisonPeriod ? labelPeriod(comparisonPeriod, comparisonLabelStyleOf(comparisonBasis, comparisonPeriod, periodInput)) : ''
@@ -336,9 +339,19 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
           onChanged={reload}
           // 予算タブには、世帯メンバーなどの絞り込みを適用しない(引き継がない)
           onOpenAccount={(accountId, month) => onOpenJournal(toJournalFilter(month, NO_CONDITIONS, { accountIds: [accountId] }))}
-          onOpenLine={(line) =>
-            onOpenJournal(toJournalFilter({ from: line.date, to: line.date }, NO_CONDITIONS, { accountIds: [line.accountId] }))
-          }
+          onOpenLine={openLine}
+        />
+      )}
+
+      {/* 内訳のダイアログより後ろに置き、その上に重ねる */}
+      {detailEntry && (
+        <EntryDetailDialog
+          entry={detailEntry}
+          accounts={data.accounts}
+          members={data.members}
+          counterparties={data.counterparties}
+          batches={data.settlementBatches}
+          onClose={() => setDetailEntryId(null)}
         />
       )}
     </div>

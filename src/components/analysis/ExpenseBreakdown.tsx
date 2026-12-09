@@ -9,6 +9,7 @@ import { listPeriodLines, type AnalysisLine, type PeriodLineSelection } from '..
 import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
 import type { Period } from '../../domain/financial-statement/Period'
 import { useCursorTooltip } from '../common/chart/useCursorTooltip'
+import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import type { AnalysisData } from './analysisData'
 import { yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
@@ -58,7 +59,7 @@ function selectionOf(dimension: BreakdownDimension, entityIds: (number | null)[]
  * 金額の大きい順に並べ、横棒と割合を出す。マスタのグループ階層は、グループの行を押すとその場で下に開く
  * (もう一度押すと閉じる)。最上位は上位7件までで、残りは「その他」の行にまとめ、同じように開くと出る。
  * 棒の長さと割合は、開いても変わらない全体の基準(最上位の最大の金額・費用の合計)で決める。
- * 行にカーソルを合わせると、カーソルの横に仕訳行の上位を出し、末端の行を押すと全行を固定表示する。
+ * 行にカーソルを合わせると、カーソルの横に仕訳行の上位を出し、末端の行を押すと全行をダイアログに出し、行を押すと仕訳の詳細を出す。
  */
 export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onOpenLine }: ExpenseBreakdownProps) {
   const { t } = useTranslation('analysis')
@@ -198,20 +199,15 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
         </div>
       )}
       {pinnedNode && (
-        <div className="analysis__pinned">
-          <div className="analysis__pinned-head">
-            <span className="analysis__pinned-title">
-              {t('charts.lines.titleWithCount', {
-                title: `${periodLabel} ${pinnedNode.name}`,
-                count: sectionOf(pinnedNode)[0].lines.length,
-              })}
-            </span>
-            <button type="button" className="analysis__close" aria-label={t('charts.lines.close')} onClick={() => setPinned(null)}>
-              ×
-            </button>
-          </div>
+        <ModalDialog
+          title={t('charts.lines.titleWithCount', {
+            title: `${periodLabel} ${pinnedNode.name}`,
+            count: sectionOf(pinnedNode)[0].lines.length,
+          })}
+          onClose={() => setPinned(null)}
+        >
           <AnalysisLineSections sections={sectionOf(pinnedNode)} onOpenLine={onOpenLine} />
-        </div>
+        </ModalDialog>
       )}
     </section>
   )

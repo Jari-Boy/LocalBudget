@@ -2,7 +2,7 @@
  * 分析画面(計画Issue #155)のE2Eテスト。実ブラウザ(Chromium)で、サイドナビの「分析」から
  * 「財務諸表」「グラフ分析」「予算」の3タブを操作し、Web Worker + RPC層を経由して以下を検証する:
  * (1)財務諸表タブにPLとBSが並び、貸借が一致する、(2)グラフ分析タブの主要な数字と、グラフの内訳の
- * 仕訳行(クリックで固定表示)から仕訳一覧へ移動できる、(3)予算タブで入力した予算がリロードしても
+ * ダイアログの仕訳行から仕訳の詳細を開ける(仕訳一覧へは移動しない)、(3)予算タブで入力した予算がリロードしても
  * 残る(永続化される)。個々の集計・表示の詳細はコンポーネントテスト(AnalysisScreen・ChartsTab・
  * BudgetTab)側で検証済みのため、ここでは実ブラウザでの重要フローに絞る。事前データは別Workerで作り、
  * flush()でIndexedDBへ永続化してからreloadして反映する(journal-entry.spec.tsと同じ方針)。
@@ -69,7 +69,7 @@ test.describe('分析画面', () => {
     await expect(bs.getByText(/貸借が一致しています/)).toBeVisible()
   })
 
-  test('グラフ分析タブで内訳の行を固定表示し、押すと仕訳一覧へ移動する', async ({ page }) => {
+  test('グラフ分析タブでグラフを押すと内訳のダイアログが開き、行を押すと仕訳の詳細が出る', async ({ page }) => {
     await setupData(page)
     await openAnalysis(page)
     await page.getByRole('tab', { name: 'グラフ分析' }).click()
@@ -78,10 +78,18 @@ test.describe('分析画面', () => {
     const flow = page.getByRole('region', { name: '月次の収益と費用' })
     const thisMonth = new Date().getMonth() + 1
     await flow.getByRole('button', { name: new RegExp(`^${thisMonth}月`) }).click()
-    await flow.getByRole('region', { name: `${thisMonth}月の内訳` }).getByRole('button', { name: /分析用のスーパー/ }).click()
+    const list = page.getByRole('dialog', { name: `${thisMonth}月の内訳` })
+    await list.getByRole('button', { name: /分析用のスーパー/ }).click()
 
-    await expect(page.getByRole('heading', { name: '仕訳', level: 1 })).toBeVisible()
-    await expect(page.getByText('分析用のスーパー').first()).toBeVisible()
+    const detail = page.getByRole('dialog', { name: '仕訳の詳細' })
+    await expect(detail.getByText('分析用のスーパー')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '分析', level: 1 })).toBeVisible()
+    // 詳細を閉じると内訳のダイアログに戻り、もう一度閉じると画面に戻る
+    await page.keyboard.press('Escape')
+    await expect(detail).toBeHidden()
+    await expect(list).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(list).toBeHidden()
   })
 
   test('予算タブで入力した予算が、リロードしても残る', async ({ page }) => {

@@ -13,7 +13,7 @@ import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext
 import { buildCaseGroupRows } from './buildCaseGroupRows'
 import { CaseGroupHeaderRow, caseIndent } from './CaseGroupHeaderRow'
 import { closeSettlementBatch, reopenSettlementBatch } from './closeSettlementBatch'
-import { EntryDetailDialog } from './EntryDetailDialog'
+import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
 import { SettleBatchActionsDialog } from './SettleBatchActionsDialog'
 import { SettleWorkView } from './SettleWorkView'
 import type { SplitSettleData, SplitSettleDerived, SplitSettleRepositories } from './splitSettleData'

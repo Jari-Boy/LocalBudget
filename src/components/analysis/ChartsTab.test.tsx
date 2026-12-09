@@ -5,10 +5,10 @@
  * グループ別の費用の推移、月次の数値の表)に沿って次を検証する。
  * - 主要な数字(収益・費用・収支・貯蓄率・期末の純資産)と、比較があるときの前月比・前年同月比(期間を指定したときは前期比・前年同期比)
  * - 期間が12か月未満でも、推移のグラフは直近12か月を出す
- * - グラフにカーソルを合わせると、対象の仕訳行を金額順に上位5行出し、クリックで全行を固定表示する。
- *   固定表示の行の合計は、グラフの金額と一致する
+ * - グラフにカーソルを合わせると、対象の仕訳行を金額順に上位5行出し、クリックで全行をダイアログに出す。
+ *   ダイアログの行の合計は、グラフの金額と一致する
  * - 費用の内訳は、グループの行を押すとその場で下に開き、切り口(科目・取引先・プロジェクト・精算バッチ)を切り替えられる(計画Issue #339)
- * - 内訳の行から、仕訳一覧へ(その日・科目・選んだ条件を引き継いで)移動できる
+ * - 内訳の行を押すと、仕訳一覧へは移動せず、仕訳の詳細のダイアログを出す(計画Issue #339)
  * - グラフと同じ数値を、月次の表でも確認できる
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
@@ -149,31 +149,46 @@ describe('ChartsTab(グラフ)', () => {
     expect(within(tip).getByText(/ほか2行/)).toBeInTheDocument()
   })
 
-  it('クリックすると全行を固定表示し、費用の行の合計がグラフの金額と一致する', async () => {
+  /** グラフの月を押して、内訳のダイアログを開く */
+  const openMonth = (chartName: string, month: RegExp, dialogName: string) => {
+    fireEvent.click(within(chart(chartName)).getByRole('button', { name: month }))
+    return screen.getByRole('dialog', { name: dialogName })
+  }
+
+  it('クリックすると全行をダイアログに出し、費用の行の合計がグラフの金額と一致する', async () => {
     await openCharts()
-    const flow = chart('月次の収益と費用')
-    fireEvent.click(within(flow).getByRole('button', { name: /^7月/ }))
-    const detail = within(flow).getByRole('region', { name: '7月の内訳' })
-    expect(within(detail).getByText('費用 ￥9,100(7行)')).toBeInTheDocument()
-    expect(within(detail).getByText('収益 ￥250,000(1行)')).toBeInTheDocument()
-    expect(within(detail).getByText('シャンプー')).toBeInTheDocument()
+    const dialog = openMonth('月次の収益と費用', /^7月/, '7月の内訳')
+    expect(within(dialog).getByText('費用 ￥9,100(7行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('収益 ￥250,000(1行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('シャンプー')).toBeInTheDocument()
   })
 
-  it('固定表示した行を押すと、その日・科目・選んだ条件を引き継いで仕訳一覧へ移動する', async () => {
+  it('ダイアログの行を押すと、仕訳一覧へは移動せず、仕訳の詳細のダイアログを重ねて出す', async () => {
     const onOpenJournal = vi.fn()
     await openCharts(onOpenJournal)
-    const flow = chart('月次の収益と費用')
-    fireEvent.click(within(flow).getByRole('button', { name: /^7月/ }))
-    fireEvent.click(within(within(flow).getByRole('region', { name: '7月の内訳' })).getByRole('button', { name: /スーパー/ }))
-    expect(onOpenJournal).toHaveBeenCalledWith({ dateFrom: '2026-07-10', dateTo: '2026-07-10', accountIds: [foodId] })
+    const list = openMonth('月次の収益と費用', /^7月/, '7月の内訳')
+    fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
+    const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
+    expect(within(detail).getByText('2026-07-10')).toBeInTheDocument()
+    expect(within(detail).getByText('スーパー')).toBeInTheDocument()
+    expect(within(within(detail).getByRole('region', { name: '借方' })).getByText('食費')).toBeInTheDocument()
+    expect(within(within(detail).getByRole('region', { name: '貸方' })).getByText('現金')).toBeInTheDocument()
+    expect(onOpenJournal).not.toHaveBeenCalled()
   })
 
-  it('純資産の推移は、純資産の増減の内訳(収益・費用に加えて初期残高の仕訳)を固定表示できる', async () => {
+  it('仕訳の詳細を閉じると、内訳のダイアログに戻る(Escapeは一番上だけを閉じる)', async () => {
     await openCharts()
-    const equity = chart('純資産の推移')
-    fireEvent.click(within(equity).getByRole('button', { name: /^5月/ }))
-    const detail = within(equity).getByRole('region', { name: '5月の内訳' })
-    expect(within(detail).getByText('初期残高', { selector: '[data-testid="analysis-line-memo"]' })).toBeInTheDocument()
+    const list = openMonth('月次の収益と費用', /^7月/, '7月の内訳')
+    fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: '7月の内訳' })).toBeInTheDocument()
+  })
+
+  it('純資産の推移は、純資産の増減の内訳(収益・費用に加えて初期残高の仕訳)をダイアログに出せる', async () => {
+    await openCharts()
+    const dialog = openMonth('純資産の推移', /^5月/, '5月の内訳')
+    expect(within(dialog).getByText('初期残高', { selector: '[data-testid="analysis-line-memo"]' })).toBeInTheDocument()
   })
 
   const breakdownNames = (breakdown: HTMLElement) =>
@@ -202,14 +217,16 @@ describe('ChartsTab(グラフ)', () => {
     expect(breakdownNames(breakdown)).toEqual(['生活', '社会保険料'])
   })
 
-  it('費用の内訳の末端の行にカーソルを合わせると、その科目の仕訳行を出し、押すと全行を固定表示する', async () => {
+  it('費用の内訳の末端の行にカーソルを合わせると、その科目の仕訳行を出し、押すと全行をダイアログに出し、行から仕訳の詳細を開く', async () => {
     await openCharts()
     const breakdown = chart('費用の内訳')
     fireEvent.click(within(breakdown).getByRole('button', { name: /^生活/ }))
     fireEvent.mouseEnter(within(breakdown).getByRole('button', { name: /^食費/ }))
     expect(within(breakdown).getByRole('tooltip')).toHaveTextContent('スーパー')
     fireEvent.click(within(breakdown).getByRole('button', { name: /^食費/ }))
-    expect(within(breakdown).getByText('2026年7月 食費(2行)')).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /コンビニ/ }))
+    expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026-07-11')).toBeInTheDocument()
   })
 
   it('費用の内訳の切り口を、科目・取引先・プロジェクト・精算バッチに切り替えられる(最初は科目)', async () => {

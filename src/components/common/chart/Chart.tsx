@@ -11,6 +11,7 @@ import {
   type ChartSeriesData,
   type ChartType,
 } from './chartModel'
+import { ModalDialog } from '../modal-dialog/ModalDialog'
 import { useCursorTooltip } from './useCursorTooltip'
 import './Chart.css'
 
@@ -41,7 +42,7 @@ const MAX_DIRECT_LABELS = 4
 /**
  * SVGの自作グラフ(計画Issue #150)。縦棒・積み上げ・折れ線に対応し、縦軸は1本。
  * 2系列以上は凡例を出し、色だけに頼らないよう値は表(「数値を表で見る」)でも確認できる。
- * 各カテゴリの領域は、ホバー・フォーカスでツールチップ、クリック・Enterで内訳の固定表示、
+ * 各カテゴリの領域は、ホバー・フォーカスでツールチップ、クリック・Enterで内訳のダイアログ(計画Issue #339)、
  * ←→キーでカテゴリ間の移動ができる。グラフライブラリは使わない(ユーザー決定)。
  */
 export function Chart({
@@ -255,20 +256,9 @@ export function Chart({
       </div>
 
       {renderDetail && pinned !== null && (
-        <div role="region" aria-label={`${categories[pinned]}の内訳`} className="chart__detail">
-          <div className="chart__detail-head">
-            <span className="chart__detail-title">{categories[pinned]}</span>
-            <button
-              type="button"
-              className="chart__close"
-              aria-label="内訳を閉じる"
-              onClick={() => setPinned(null)}
-            >
-              ×
-            </button>
-          </div>
+        <ModalDialog title={`${categories[pinned]}の内訳`} onClose={() => setPinned(null)}>
           {renderDetail(pinned)}
-        </div>
+        </ModalDialog>
       )}
 
       {showTable && (

@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 /**
  * 仕訳の詳細ダイアログ(EntryDetailDialog、計画Issue #153)のコンポーネントテスト。
- * 割勘履歴・精算バッチの仕訳から、仕訳画面へ移動せずに仕訳の中身(日付・摘要・各行の科目と金額、
+ * 割勘履歴・精算バッチ・分析の内訳の仕訳から、仕訳画面へ移動せずに仕訳の中身(日付・摘要・各行の科目と金額、
  * 世帯メンバー・取引先・精算バッチ)を読み取り専用で確認できること、閉じる操作を、
  * 外部依存なしの固定データで検証する。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { JournalEntry } from '../../domain/journal/JournalEntry'
-import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
+import type { JournalEntry } from '../../../domain/journal/JournalEntry'
+import { formatCurrency } from '../../../infrastructure/i18n/formatCurrency'
 import { EntryDetailDialog } from './EntryDetailDialog'
 
 afterEach(cleanup)

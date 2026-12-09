@@ -41,7 +41,7 @@ export interface ChartsTabProps {
   filter: FinancialStatementFilter
   /** 期間の見出し(例: 「2026年7月」) */
   periodLabel: string
-  /** 内訳の行を押したときの移動(仕訳一覧へ、その日・科目・選んだ条件を引き継ぐ) */
+  /** 内訳のダイアログの行を押したとき(仕訳の詳細を出す) */
   onOpenLine: (line: AnalysisLine) => void
 }
 

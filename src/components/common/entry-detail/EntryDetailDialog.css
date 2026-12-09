@@ -1,0 +1,79 @@
+/* 仕訳の詳細ダイアログ(計画Issue #153)。ダイアログの枠は ModalDialog.css */
+.entry-detail__summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: var(--font-size-base);
+}
+
+.entry-detail__summary dt {
+  color: var(--color-text-muted);
+}
+
+.entry-detail__summary dd {
+  margin: 0;
+}
+
+.entry-detail__scroll {
+  overflow-x: auto;
+  flex: 0 0 auto;
+}
+
+/* 借方と貸方を横に並べ、横スクロールは1つを共有する */
+.entry-detail__sides {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 16px;
+  width: max-content;
+  min-width: 100%;
+}
+
+.entry-detail__side-pane {
+  min-width: 0;
+}
+
+.entry-detail__h3 {
+  margin: 0 0 6px;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.entry-detail__table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-base);
+}
+
+/* 行の高さをそろえて、借方と貸方の同じ位置の行が横に並ぶようにする */
+.entry-detail__table th,
+.entry-detail__table td {
+  height: 44px;
+  padding: 0 12px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.entry-detail__table th {
+  height: 36px;
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.entry-detail__table td {
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.entry-detail__table .entry-detail__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-detail__note {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

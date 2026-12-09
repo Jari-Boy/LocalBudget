@@ -611,22 +611,6 @@
   gap: 12px;
 }
 
-.split-settle__detail {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 16px;
-  margin: 0;
-  font-size: var(--font-size-base);
-}
-
-.split-settle__detail dt {
-  color: var(--color-text-muted);
-}
-
-.split-settle__detail dd {
-  margin: 0;
-}
-
 .split-settle__dialog-actions {
   display: flex;
   justify-content: flex-end;
@@ -682,17 +666,6 @@
 
 .split-settle__table--detail th {
   height: 36px;
-}
-
-/* 借方と貸方で横スクロールを共有する(別々にスクロールさせない)。それぞれの表は中身の幅で、横に並べる */
-.split-settle__sides--detail {
-  grid-template-columns: max-content max-content;
-  width: max-content;
-  min-width: 100%;
-}
-
-.split-settle__side-pane {
-  min-width: 0;
 }
 
 /* 精算バッチの紐づけの解除の確認 */
@@ -1070,7 +1043,6 @@
 .split-settle__dialog--small .split-settle__dialog-actions {
   gap: 8px;
 }
-
 
 /* 選んだ行の「(うち他のページN行)」(計画Issue #318)。見えない行が合計に入っていることに気づけるよう、色で目立たせる */
 .split-settle__other {

@@ -561,40 +561,6 @@
   pointer-events: none;
 }
 
-.analysis__pinned {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-border);
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-.analysis__pinned-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.analysis__pinned-title {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
-
-.analysis__close {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
 /* ---- 予算タブ ---- */
 .analysis__budget-head {
   display: flex;
