@@ -11,11 +11,12 @@ import type { Period } from '../../domain/financial-statement/Period'
 import { useCursorTooltip } from '../common/chart/useCursorTooltip'
 import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import type { AnalysisData } from './analysisData'
-import { yen } from './analysisFormat'
+import { percent, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 import { breakdownMasters, breakdownSelection } from './breakdownDimension'
 import { flattenVisible, useExpandedKeys } from './breakdownTree'
 import { DimensionSwitch } from './DimensionSwitch'
+import { useTreeContextMenu } from './useTreeContextMenu'
 
 export interface ExpenseBreakdownProps {
   data: AnalysisData
@@ -40,12 +41,13 @@ function largestAmount(nodes: readonly BreakdownNode[]): number {
  * 棒の長さと割合は、開いても変わらない全体の基準(棒は木の中の最大の金額、割合は費用の合計)で決める。
  * 費用の合計が0以下の期間は、割合を出さない(「—」)。
  * 返金でマイナスになった行は、棒を描かず金額と割合を出す。
+ * グループの行を右クリックすると、マスタと同じ「すべて展開・折りたたむ」のメニューを出す(計画Issue #339)。
  * 行にカーソルを合わせると、カーソルの横に仕訳行の上位を出し、末端の行を押すと全行をダイアログに出し、行を押すと仕訳の詳細を出す。
  */
 export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onOpenLine }: ExpenseBreakdownProps) {
   const { t } = useTranslation('analysis')
   const [dimension, setDimension] = useState<BreakdownDimension>('account')
-  const { expanded, toggle: toggleExpanded, collapseAll } = useExpandedKeys()
+  const { expanded, toggle: toggleExpanded, collapseAll, setOpen } = useExpandedKeys()
   const [hovered, setHovered] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
   const tooltip = useCursorTooltip(hovered)
@@ -63,6 +65,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
     [data, period, filter, dimension, t],
   )
   const rows = useMemo(() => flattenVisible(roots, expanded), [roots, expanded])
+  const { handlers: menuHandlers, menuElement } = useTreeContextMenu({ roots, setOpen })
   // 返金があると子がグループより大きくなりうるので、棒の基準は木の全体の最大にする(開いても変わらない)
   const maxAmount = largestAmount(roots)
   const hasGroup = rows.some(({ node }) => node.children !== undefined)
@@ -130,6 +133,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
                 if (tooltip.followFocus(event)) setHovered(node.key)
               }}
               onBlur={() => setHovered(null)}
+              {...(isGroup ? menuHandlers(node) : {})}
               onClick={() => {
                 if (isGroup) {
                   toggleExpanded(node.key)
@@ -160,7 +164,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
                 />
               </span>
               <span className="analysis__num">{yen(node.amount)}</span>
-              <span className="analysis__num analysis__num--muted">{total > 0 ? `${Math.round((node.amount / total) * 100)}%` : '—'}</span>
+              <span className="analysis__num analysis__num--muted">{total > 0 ? percent(Math.round((node.amount / total) * 100)) : '—'}</span>
             </button>
           </div>
         )
@@ -172,6 +176,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
         </p>
       )}
 
+      {menuElement}
       {hoveredNode && (
         <div role="tooltip" className="analysis__breakdown-tip" ref={tooltip.ref} style={tooltip.style}>
           {tooltipContent}

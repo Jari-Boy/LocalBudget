@@ -78,6 +78,16 @@ export function resolveTrendWindowMonths(period: Period): string[] {
 }
 
 /**
+ * 財務諸表のBSの科目から仕訳行を出すときの範囲(計画Issue #339)。残高の成り立ちを追えるよう、
+ * 選んだ期間が短くても、終了日の月を末尾にした12か月分(月初から)を出す。それより長い期間は選んだまま。
+ */
+export function resolveBalanceLinePeriod(period: Period): Period {
+  const start = fromYearMonthIndex(indexOfDate(period.to) - (TREND_WINDOW_MONTHS - 1))
+  const windowFrom = getFirstDayOfMonth(start.year, start.month)
+  return { from: period.from < windowFrom ? period.from : windowFrom, to: period.to }
+}
+
+/**
  * 基準ごとに選べる比較。月単位は前月・前年同月、年単位は前年(前年同期は前年と同じになるため出さない)、
  * 「期間を指定」は従来どおり前期・前年同期。値の名前(previousPeriod・previousYear)は基準に依らず共通。
  */

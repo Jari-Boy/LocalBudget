@@ -10,6 +10,7 @@
  * - 費用の内訳は、グループの行を押すとその場で下に開き、切り口(科目・取引先・プロジェクト・精算バッチ)を切り替えられる(計画Issue #339)
  * - 内訳の行を押すと、仕訳一覧へは移動せず、仕訳の詳細のダイアログを出す(計画Issue #339)
  * - グラフと同じ数値を、月次の表でも確認できる
+ * - 費用の内訳と月次の推移の表は、グループの行(表は合計の行も)を右クリックして、マスタと同じ「すべて展開・折りたたむ」ができる(計画Issue #339)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
@@ -101,11 +102,11 @@ const chart = (name: string) => screen.getByRole('region', { name })
 describe('ChartsTab(主要な数字と要約)', () => {
   it('主要な数字として、収益・費用・収支・貯蓄率・期末の純資産を出す', async () => {
     await openCharts()
-    expect(within(kpi('収益')).getByText('￥250,000')).toBeInTheDocument()
-    expect(within(kpi('費用')).getByText('￥9,100')).toBeInTheDocument()
-    expect(within(kpi('収支')).getByText('+￥240,900')).toBeInTheDocument()
+    expect(within(kpi('収益')).getByText('250,000')).toBeInTheDocument()
+    expect(within(kpi('費用')).getByText('9,100')).toBeInTheDocument()
+    expect(within(kpi('収支')).getByText('+240,900')).toBeInTheDocument()
     expect(within(kpi('貯蓄率')).getByText('96%')).toBeInTheDocument()
-    expect(within(kpi('純資産(期末)')).getByText('￥336,900')).toBeInTheDocument()
+    expect(within(kpi('純資産(期末)')).getByText('336,900')).toBeInTheDocument()
   })
 
   it('要約の一文は出さない(同じ内容は主要な数字と費用の内訳で分かる)', async () => {
@@ -116,7 +117,7 @@ describe('ChartsTab(主要な数字と要約)', () => {
   it('比較「前月」を選ぶと、主要な数字に前月比を出す', async () => {
     await openCharts()
     fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'previousPeriod' } })
-    expect(within(kpi('収益')).getByText('前月比 +￥250,000')).toBeInTheDocument()
+    expect(within(kpi('収益')).getByText('前月比 +250,000')).toBeInTheDocument()
   })
 })
 
@@ -156,8 +157,8 @@ describe('ChartsTab(グラフ)', () => {
   it('クリックすると全行をダイアログに出し、費用の行の合計がグラフの金額と一致する', async () => {
     await openCharts()
     const dialog = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
-    expect(within(dialog).getByText('費用 ￥9,100(7行)')).toBeInTheDocument()
-    expect(within(dialog).getByText('収益 ￥250,000(1行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('費用 9,100(7行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('収益 250,000(1行)')).toBeInTheDocument()
     expect(within(dialog).getByText('シャンプー')).toBeInTheDocument()
   })
 
@@ -270,21 +271,21 @@ describe('ChartsTab(費用の推移の切り口)', () => {
   it('最初は科目の切り口で、最上位のグループと科目を金額の大きい順に積み上げる', async () => {
     await openCharts()
     expect(within(trend()).getByRole('button', { name: '科目' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(trend()).getByRole('button', { name: '7月: 生活 ￥8,100、社会保険料 ￥1,000' })).toBeInTheDocument()
+    expect(within(trend()).getByRole('button', { name: '7月: 生活 8,100、社会保険料 1,000' })).toBeInTheDocument()
   })
 
   it('切り口を取引先にすると、取引先ごと(付いていない費用は「(取引先なし)」)の積み上げになる', async () => {
     await openCharts()
     fireEvent.click(within(trend()).getByRole('button', { name: '取引先' }))
-    expect(within(trend()).getByRole('button', { name: '7月: (取引先なし) ￥9,100' })).toBeInTheDocument()
+    expect(within(trend()).getByRole('button', { name: '7月: (取引先なし) 9,100' })).toBeInTheDocument()
   })
 
   it('月を押すと、系列ごとの仕訳行をダイアログに出す', async () => {
     await openCharts()
     fireEvent.click(within(trend()).getByRole('button', { name: /^7月/ }))
     const dialog = screen.getByRole('dialog', { name: '2026年7月の内訳' })
-    expect(within(dialog).getByText('生活 ￥8,100(6行)')).toBeInTheDocument()
-    expect(within(dialog).getByText('社会保険料 ￥1,000(1行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('生活 8,100(6行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('社会保険料 1,000(1行)')).toBeInTheDocument()
   })
 })
 
@@ -329,8 +330,8 @@ describe('ChartsTab(月次の推移の表)', () => {
 
   it('最初は費用の区分で、行が項目、列が月。区分の合計と内訳を出し、ほかの区分の行は出さない', async () => {
     await openCharts()
-    expect(cellOf('費用合計', '2026年7月')).toBe('￥9,100')
-    expect(cellOf('費用合計', '2026年6月')).toBe('￥4,000')
+    expect(cellOf('費用合計', '2026年7月')).toBe('9,100')
+    expect(cellOf('費用合計', '2026年6月')).toBe('4,000')
     expect(itemNames()).toEqual(['生活', '社会保険料'])
     for (const name of ['収益', '収支', '純資産']) {
       expect(within(table()).queryByRole('rowheader', { name })).toBeNull()
@@ -342,7 +343,7 @@ describe('ChartsTab(月次の推移の表)', () => {
     const buttons = within(within(table()).getByRole('group', { name: '科目の区分' })).getAllByRole('button')
     expect(buttons.map((b) => b.textContent)).toEqual(['費用', '収益', '資産', '負債', '資本'])
     pickCategory('収益')
-    expect(cellOf('収益合計', '2026年7月')).toBe('￥250,000')
+    expect(cellOf('収益合計', '2026年7月')).toBe('250,000')
     expect(itemNames()).toEqual(['給与'])
   })
 
@@ -350,26 +351,26 @@ describe('ChartsTab(月次の推移の表)', () => {
     await openCharts()
     pickCategory('資産')
     // 初期残高100,000 − 6月の食費4,000 = 96,000。7月は給料を受け取り費用9,100を払う
-    expect(cellOf('資産合計', '2026年6月')).toBe('￥96,000')
-    expect(cellOf('資産合計', '2026年7月')).toBe('￥336,900')
+    expect(cellOf('資産合計', '2026年6月')).toBe('96,000')
+    expect(cellOf('資産合計', '2026年7月')).toBe('336,900')
   })
 
   it('資本は、資本の科目と損益の累計を出し、合計は月末の純資産になる', async () => {
     await openCharts()
     pickCategory('資本')
-    expect(cellOf('純資産合計', '2026年7月')).toBe('￥336,900')
-    expect(cellOf(/初期残高$/, '2026年7月')).toBe('￥100,000')
-    expect(cellOf('損益の累計', '2026年7月')).toBe('￥236,900')
+    expect(cellOf('純資産合計', '2026年7月')).toBe('336,900')
+    expect(cellOf(/初期残高$/, '2026年7月')).toBe('100,000')
+    expect(cellOf('損益の累計', '2026年7月')).toBe('236,900')
   })
 
   it('右端に、表の月の合計と平均の列を出す(平均は表の月数で割って円未満を四捨五入)', async () => {
     await openCharts()
     expect(columnLabels().slice(-2)).toEqual(['合計', '平均'])
     // 表は直近12か月。費用は6月4,000+7月9,100
-    expect(cellOf('費用合計', '合計')).toBe('￥13,100')
-    expect(cellOf('費用合計', '平均')).toBe('￥1,092')
-    expect(cellOf(/社会保険料$/, '合計')).toBe('￥1,000')
-    expect(cellOf(/社会保険料$/, '平均')).toBe('￥83')
+    expect(cellOf('費用合計', '合計')).toBe('13,100')
+    expect(cellOf('費用合計', '平均')).toBe('1,092')
+    expect(cellOf(/社会保険料$/, '合計')).toBe('1,000')
+    expect(cellOf(/社会保険料$/, '平均')).toBe('83')
   })
 
   it('月末の残高の区分(資産・負債・資本)は、残高を足し合わせないので合計は「—」にし、平均は出す', async () => {
@@ -377,7 +378,7 @@ describe('ChartsTab(月次の推移の表)', () => {
     pickCategory('資産')
     expect(cellOf('資産合計', '合計')).toBe('—')
     // (5月100,000+6月96,000+7月336,900)÷12
-    expect(cellOf('資産合計', '平均')).toBe('￥44,408')
+    expect(cellOf('資産合計', '平均')).toBe('44,408')
     pickCategory('資本')
     expect(cellOf('損益の累計', '合計')).toBe('—')
   })
@@ -400,7 +401,7 @@ describe('ChartsTab(月次の推移の表)', () => {
     await openCharts()
     clickCell('費用合計', '2026年7月')
     const dialog = screen.getByRole('dialog', { name: '2026年7月 費用合計(7行)' })
-    expect(within(dialog).getByText('費用合計 ￥9,100(7行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('費用合計 9,100(7行)')).toBeInTheDocument()
   })
 
   it('合計の列のセルは、表の期間全体の仕訳を出す', async () => {
@@ -436,15 +437,15 @@ describe('ChartsTab(月次の推移の表)', () => {
     pickCategory('資本')
     clickCell('損益の累計', '2026年7月')
     const dialog = screen.getByRole('dialog', { name: '2026年7月 損益の累計の増減(8行)' })
-    expect(within(dialog).getByText('損益の累計 +￥240,900(8行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('損益の累計 +240,900(8行)')).toBeInTheDocument()
   })
 
   it('グループを開くと、その場で配下の科目の月ごとの金額が出る', async () => {
     await openCharts()
     fireEvent.click(within(table()).getByRole('button', { name: '生活を開閉' }))
     expect(itemNames()).toEqual(['生活', '食費', '日用品', '社会保険料'])
-    expect(cellOf(/食費$/, '2026年7月')).toBe('￥6,700')
-    expect(cellOf(/食費$/, '2026年6月')).toBe('￥4,000')
+    expect(cellOf(/食費$/, '2026年7月')).toBe('6,700')
+    expect(cellOf(/食費$/, '2026年6月')).toBe('4,000')
   })
 
   it('切り口を科目以外にすると、科目の区分の切り替えは出さず、費用を出す', async () => {
@@ -452,6 +453,58 @@ describe('ChartsTab(月次の推移の表)', () => {
     fireEvent.click(within(table()).getByRole('button', { name: '精算バッチ' }))
     expect(within(table()).queryByRole('group', { name: '科目の区分' })).toBeNull()
     expect(itemNames()).toEqual(['(精算バッチなし)'])
-    expect(cellOf('費用合計', '2026年7月')).toBe('￥9,100')
+    expect(cellOf('費用合計', '2026年7月')).toBe('9,100')
+  })
+})
+
+describe('ChartsTab(右クリックの展開・折りたたみ、計画Issue #339)', () => {
+  const menuItems = () => screen.getAllByRole('menuitem').map((i) => i.textContent)
+  const choose = (name: string) => fireEvent.click(screen.getByRole('menuitem', { name }))
+  const breakdownNames = (breakdown: HTMLElement) =>
+    within(breakdown).getAllByTestId('analysis-breakdown-name').map((n) => n.textContent)
+  const monthlyNames = (table: HTMLElement) => within(table).getAllByTestId('analysis-monthly-name').map((n) => n.textContent)
+
+  it('費用の内訳のグループの行を右クリックすると、そのグループと全体の展開・折りたたみのメニューが出て、選ぶと開閉する', async () => {
+    await openCharts()
+    const breakdown = chart('費用の内訳')
+    fireEvent.contextMenu(within(breakdown).getByRole('button', { name: /^生活/ }))
+    expect(screen.getByRole('menu', { name: '生活の展開・折りたたみ' })).toBeInTheDocument()
+    expect(menuItems()).toEqual(['すべて展開', 'すべて折りたたむ', 'すべてのグループを展開', 'すべてのグループを折りたたむ'])
+
+    choose('すべて展開')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(breakdownNames(breakdown)).toEqual(['生活', '食費', '日用品', '社会保険料'])
+
+    fireEvent.contextMenu(within(breakdown).getByRole('button', { name: /^生活/ }))
+    choose('すべてのグループを折りたたむ')
+    expect(breakdownNames(breakdown)).toEqual(['生活', '社会保険料'])
+  })
+
+  it('費用の内訳の末端の行の右クリックは、ブラウザの標準のメニューのままにする', async () => {
+    await openCharts()
+    const breakdown = chart('費用の内訳')
+    fireEvent.click(within(breakdown).getByRole('button', { name: /^生活/ }))
+    expect(fireEvent.contextMenu(within(breakdown).getByRole('button', { name: /^食費/ }))).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('費用の内訳のグループの行では、Shift+F10でもメニューを開ける', async () => {
+    await openCharts()
+    fireEvent.keyDown(within(chart('費用の内訳')).getByRole('button', { name: /^生活/ }), { key: 'F10', shiftKey: true })
+    expect(screen.getByRole('menu', { name: '生活の展開・折りたたみ' })).toBeInTheDocument()
+  })
+
+  it('月次の推移の表は、グループの行を右クリックして開閉でき、合計の行では全体の項目だけが出る', async () => {
+    await openCharts()
+    const table = chart('月次の推移')
+    fireEvent.contextMenu(within(table).getByText('生活').closest('tr')!)
+    expect(screen.getByRole('menu', { name: '生活の展開・折りたたみ' })).toBeInTheDocument()
+    choose('すべて展開')
+    expect(monthlyNames(table)).toEqual(['生活', '食費', '日用品', '社会保険料'])
+
+    fireEvent.contextMenu(within(table).getByText('費用合計').closest('tr')!)
+    expect(menuItems()).toEqual(['すべてのグループを展開', 'すべてのグループを折りたたむ'])
+    choose('すべてのグループを折りたたむ')
+    expect(monthlyNames(table)).toEqual(['生活', '社会保険料'])
   })
 })

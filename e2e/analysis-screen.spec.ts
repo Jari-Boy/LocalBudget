@@ -1,7 +1,7 @@
 /**
  * 分析画面(計画Issue #155)のE2Eテスト。実ブラウザ(Chromium)で、サイドナビの「分析」から
  * 「財務諸表」「グラフ分析」「予算」の3タブを操作し、Web Worker + RPC層を経由して以下を検証する:
- * (1)財務諸表タブにPLとBSが並び、貸借が一致する、(2)グラフ分析タブの主要な数字と、グラフの内訳の
+ * (1)財務諸表タブにPLとBSが並ぶ(貸借が合っていれば不一致の警告は出ない)、(2)グラフ分析タブの主要な数字と、グラフの内訳の
  * ダイアログの仕訳行から仕訳の詳細を開ける(仕訳一覧へは移動しない)、(3)予算タブで入力した予算がリロードしても
  * 残る(永続化される)。個々の集計・表示の詳細はコンポーネントテスト(AnalysisScreen・ChartsTab・
  * BudgetTab)側で検証済みのため、ここでは実ブラウザでの重要フローに絞る。事前データは別Workerで作り、
@@ -58,7 +58,7 @@ async function openAnalysis(page: Page) {
 }
 
 test.describe('分析画面', () => {
-  test('財務諸表タブにPLとBSが並び、貸借が一致する', async ({ page }) => {
+  test('財務諸表タブにPLとBSが並び、貸借の不一致の警告は出ない', async ({ page }) => {
     await setupData(page)
     await openAnalysis(page)
 
@@ -66,7 +66,7 @@ test.describe('分析画面', () => {
     await expect(pl.getByText('分析用食費')).toBeVisible()
     const bs = page.getByRole('region', { name: '貸借対照表(BS)' })
     await expect(bs.getByText('分析用現金')).toBeVisible()
-    await expect(bs.getByText(/貸借が一致しています/)).toBeVisible()
+    await expect(bs.getByText(/貸借が一致/)).toHaveCount(0)
   })
 
   test('グラフ分析タブでグラフを押すと内訳のダイアログが開き、行を押すと仕訳の詳細が出る', async ({ page }) => {
