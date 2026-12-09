@@ -1,23 +1,33 @@
 // @vitest-environment jsdom
 /**
- * 仕訳の詳細ダイアログ(EntryDetailDialog、計画Issue #153)のコンポーネントテスト。
- * 割勘履歴・精算バッチ・分析の内訳の仕訳から、仕訳画面へ移動せずに仕訳の中身(日付・摘要・各行の科目と金額、
- * 世帯メンバー・取引先・精算バッチ)を読み取り専用で確認できること、閉じる操作、
- * 「仕訳を編集」ボタン(編集先を渡したときだけ出す、計画Issue #339)を、
- * 外部依存なしの固定データで検証する。
+ * 仕訳の詳細ダイアログ(EntryDetailDialog、計画Issue #153・#351)のコンポーネントテスト。
+ * 割勘履歴・精算バッチ・分析の内訳の仕訳から、仕訳画面へ移動せずに仕訳の中身を読み取り専用で確認できること、
+ * 概要(日付・摘要・起票者と、下段に幅いっぱいのコメント)、借方・貸方を1つの表(仕訳一覧の明細行単位と同じ
+ * 「借方 | 貸方」の2段見出し・行番号で対応づけ・列はSIDE_COLUMNS)に出すこと、閉じる操作、
+ * 「仕訳を編集」ボタン(編集先を渡したときだけ出す、計画Issue #339)を、外部依存なしの固定データで検証する。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import '../../../infrastructure/i18n/i18n'
 import type { JournalEntry } from '../../../domain/journal/JournalEntry'
 import { EntryDetailDialog } from './EntryDetailDialog'
 
 afterEach(cleanup)
 
 const accounts = [
-  { id: 1, name: '食費', category: 'expense' },
-  { id: 3, name: '立替金', category: 'asset' },
-] as never
+  { id: 1, name: '食費' },
+  { id: 2, name: '日用品費' },
+  { id: 3, name: '立替金' },
+  { id: 4, name: '現金' },
+]
+
+const members = [
+  { id: 1, name: '夫' },
+  { id: 2, name: '妻' },
+]
+
+const projects = [{ id: 5, name: '年末年始' }]
 
 const entry = {
   id: 3,
@@ -28,36 +38,44 @@ const entry = {
   sourceType: 'expense_splitting',
   householdMemberId: 1,
   lines: [
-    { id: 31, accountId: 1, side: 'debit', amount: 600, householdMemberId: 2, counterpartyId: null, settlementBatchId: null },
-    { id: 32, accountId: 3, side: 'debit', amount: 600, householdMemberId: null, counterpartyId: 9, settlementBatchId: 7 },
+    { id: 31, accountId: 1, side: 'debit', amount: 600, householdMemberId: 2, counterpartyId: null, settlementBatchId: null, projectId: 5 },
+    { id: 32, accountId: 3, side: 'debit', amount: 600, householdMemberId: null, counterpartyId: 9, settlementBatchId: 7, projectId: null },
+    { id: 33, accountId: 4, side: 'credit', amount: 1200, householdMemberId: 1, counterpartyId: null, settlementBatchId: null, projectId: null },
   ],
 } as unknown as JournalEntry
 
-function renderDialog(onClose = vi.fn()) {
+function renderDialog(overrides: Partial<JournalEntry> = {}, onClose = vi.fn()) {
   render(
     <EntryDetailDialog
-      entry={entry}
+      entry={{ ...entry, ...overrides } as JournalEntry}
       accounts={accounts}
-      members={[{ id: 1, name: '夫' }, { id: 2, name: '妻' }]}
+      members={members}
       counterparties={[{ id: 9, name: '友人A' }]}
       batches={[{ id: 7, name: 'ランチの割勘' }]}
+      projects={projects}
       onClose={onClose}
     />,
   )
   return { onClose }
 }
 
+/** 本体の行(見出しの2行を除く)のセルの文字 */
+const bodyRows = () =>
+  within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .slice(2)
+    .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
+
 describe('EntryDetailDialog', () => {
-  it('横に長い借方・貸方の表の枠は、キーボードで移ってスクロールできる', () => {
+  it('横に長い表の枠は、キーボードで移ってスクロールできる', () => {
     renderDialog()
-    const frame = screen.getByRole('region', { name: '借方' }).parentElement!.parentElement as HTMLElement
-    expect(frame).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('table').parentElement).toHaveAttribute('tabindex', '0')
   })
 
   it('編集先(onEdit)を渡すと「仕訳を編集」ボタンを出し、押すとその仕訳のidで呼ぶ', () => {
     const onEdit = vi.fn()
     render(
-      <EntryDetailDialog entry={entry} accounts={accounts} members={[]} counterparties={[]} batches={[]} onClose={vi.fn()} onEdit={onEdit} />,
+      <EntryDetailDialog entry={entry} accounts={accounts} members={[]} counterparties={[]} batches={[]} projects={[]} onClose={vi.fn()} onEdit={onEdit} />,
     )
     fireEvent.click(screen.getByRole('button', { name: '仕訳を編集' }))
     expect(onEdit).toHaveBeenCalledWith(3)
@@ -68,78 +86,69 @@ describe('EntryDetailDialog', () => {
     expect(screen.queryByRole('button', { name: '仕訳を編集' })).toBeNull()
   })
 
-  it('日付・摘要・コメントを表示し、借方と貸方を別々の欄に分けて科目・金額・世帯メンバー・取引先・精算バッチを出す', () => {
-    renderDialog()
-
-    const dialog = screen.getByRole('dialog', { name: '仕訳の詳細' })
-    expect(dialog).toHaveTextContent('2026-10-30')
-    expect(dialog).toHaveTextContent('会社の同僚と')
-    const debit = within(dialog).getByRole('region', { name: '借方' })
-    const debitRows = within(debit).getAllByRole('row')
-    expect(debitRows).toHaveLength(3)
-    expect(debitRows[1]).toHaveTextContent('食費')
-    expect(debitRows[1]).toHaveTextContent('妻')
-    expect(debitRows[1]).toHaveTextContent('600')
-    expect(debitRows[2]).toHaveTextContent('友人A')
-    expect(debitRows[2]).toHaveTextContent('ランチの割勘')
-    const credit = within(dialog).getByRole('region', { name: '貸方' })
-    expect(within(credit).getAllByRole('row')).toHaveLength(2)
-    expect(within(credit).getByText('貸方の行はありません')).toBeInTheDocument()
-  })
-
-  it('行の列は、科目・精算バッチ・取引先・世帯メンバー・金額の順に並べる', () => {
-    renderDialog()
-
-    const debit = screen.getByRole('region', { name: '借方' })
-    const headers = within(within(debit).getAllByRole('row')[0]).getAllByRole('columnheader')
-    expect(headers.map((h) => h.textContent)).toEqual(['科目', '精算バッチ', '取引先', '世帯メンバー', '金額'])
-    const cells = within(within(debit).getAllByRole('row')[2]).getAllByRole('cell')
-    expect(cells.map((c) => c.textContent)).toEqual(['立替金', 'ランチの割勘', '友人A', '', '600'])
-  })
-
-  it('起票者(仕訳の世帯メンバー)とコメントを出す。コメントが空のときも欄は出し、「(なし)」と表示する', () => {
+  it('概要に日付・摘要・起票者・コメントを、この順で出す(日付は年/月/日)', () => {
     renderDialog()
     const dialog = screen.getByRole('dialog', { name: '仕訳の詳細' })
-    expect(dialog).toHaveTextContent('起票者')
+    expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(['日付', '摘要', '起票者', 'コメント'])
+    expect(dialog).toHaveTextContent('2026/10/30')
+    expect(dialog).toHaveTextContent('ランチの割勘')
     expect(dialog).toHaveTextContent('夫')
     expect(dialog).toHaveTextContent('会社の同僚と')
-    cleanup()
-
-    render(
-      <EntryDetailDialog
-        entry={{ ...entry, comment: null } as unknown as JournalEntry}
-        accounts={accounts}
-        members={[{ id: 1, name: '夫' }]}
-        counterparties={[]}
-        batches={[]}
-        onClose={vi.fn()}
-      />,
-    )
-    const terms = screen.getAllByRole('term').map((t) => t.textContent)
-    expect(terms).toEqual(['日付', '摘要', '起票者', 'コメント'])
-    expect(screen.getByRole('dialog', { name: '仕訳の詳細' })).toHaveTextContent('(なし)')
   })
 
-  it('貸方の行は貸方の欄に出る', () => {
-    render(
-      <EntryDetailDialog
-        entry={
-          {
-            ...entry,
-            lines: [{ id: 33, accountId: 1, side: 'credit', amount: 900, householdMemberId: null, counterpartyId: null, settlementBatchId: null }],
-          } as unknown as JournalEntry
-        }
-        accounts={accounts}
-        members={[]}
-        counterparties={[]}
-        batches={[]}
-        onClose={vi.fn()}
-      />,
-    )
+  it('コメントは、日付・摘要・起票者の下の段に、幅いっぱいで出す', () => {
+    renderDialog()
+    const comment = screen.getByText('コメント').parentElement as HTMLElement
+    expect(comment).toHaveClass('entry-detail__summary-item--full')
+    expect(screen.getByText('日付').parentElement).not.toHaveClass('entry-detail__summary-item--full')
+  })
 
-    const credit = screen.getByRole('region', { name: '貸方' })
-    expect(within(credit).getByText('食費')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: '借方' })).queryByText('食費')).not.toBeInTheDocument()
+  it('コメントが空のときも欄は出し、「(なし)」と表示する。摘要が空なら「(摘要なし)」', () => {
+    renderDialog({ comment: null, memo: null } as Partial<JournalEntry>)
+    const comment = screen.getByText('コメント').parentElement as HTMLElement
+    expect(comment).toHaveTextContent('(なし)')
+    expect(screen.getByRole('dialog', { name: '仕訳の詳細' })).toHaveTextContent('(摘要なし)')
+  })
+
+  it('借方と貸方を1つの表にして、「借方 | 貸方」の見出しの下に、科目・取引先・精算バッチ・プロジェクト・世帯メンバー・金額の順の列を並べる', () => {
+    renderDialog()
+    const rows = within(screen.getByRole('table')).getAllByRole('row')
+    expect(within(rows[0]).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['借方', '貸方'])
+    const columns = ['科目', '取引先・精算バッチ', 'プロジェクト', '世帯メンバー', '金額']
+    expect(within(rows[1]).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([...columns, ...columns])
+  })
+
+  it('借方と貸方の行は、行番号で対応づけて同じ行に並べる(足りない側は空欄)', () => {
+    renderDialog()
+    expect(bodyRows()).toEqual([
+      ['食費', '', '年末年始', '妻', '600', '現金', '', '', '夫', '1,200'],
+      ['立替金', '友人A', '', '', '600', '', '', '', '', ''],
+    ])
+  })
+
+  it('取引先と精算バッチは1列に出す(取引先が無く精算バッチだけの行は精算バッチ名)', () => {
+    renderDialog({
+      lines: [
+        { id: 41, accountId: 3, side: 'debit', amount: 100, householdMemberId: 1, counterpartyId: null, settlementBatchId: 7, projectId: null },
+      ],
+    } as unknown as Partial<JournalEntry>)
+    expect(bodyRows()[0].slice(0, 5)).toEqual(['立替金', 'ランチの割勘', '', '夫', '100'])
+  })
+
+  it('貸方だけの仕訳は、借方側を空欄にして貸方側に出す', () => {
+    renderDialog({
+      lines: [
+        { id: 51, accountId: 1, side: 'credit', amount: 900, householdMemberId: null, counterpartyId: null, settlementBatchId: null, projectId: null },
+      ],
+    } as unknown as Partial<JournalEntry>)
+    expect(bodyRows()).toEqual([['', '', '', '', '', '食費', '', '', '', '900']])
+  })
+
+  it('金額の列は右寄せにする', () => {
+    renderDialog()
+    const amountCells = within(within(screen.getByRole('table')).getAllByRole('row')[2]).getAllByRole('cell')
+    expect(amountCells[4]).toHaveClass('entry-detail__num')
+    expect(amountCells[9]).toHaveClass('entry-detail__num')
   })
 
   it('「閉じる」を押すと onClose を呼ぶ', () => {

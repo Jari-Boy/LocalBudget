@@ -167,10 +167,12 @@ describe('ChartsTab(グラフ)', () => {
     const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
     const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
-    expect(within(detail).getByText('2026-07-10')).toBeInTheDocument()
+    expect(within(detail).getByText('2026/07/10')).toBeInTheDocument()
     expect(within(detail).getByText('スーパー')).toBeInTheDocument()
-    expect(within(within(detail).getByRole('region', { name: '借方' })).getByText('食費')).toBeInTheDocument()
-    expect(within(within(detail).getByRole('region', { name: '貸方' })).getByText('現金')).toBeInTheDocument()
+    // 借方(左の5列)に食費、貸方(右の5列)に現金
+    const cells = within(within(detail).getAllByRole('row')[2]).getAllByRole('cell')
+    expect(cells[0]).toHaveTextContent('食費')
+    expect(cells[5]).toHaveTextContent('現金')
   })
 
   it('仕訳の詳細の「仕訳を編集」を押すと、その仕訳の編集先を開く', async () => {
@@ -233,7 +235,7 @@ describe('ChartsTab(グラフ)', () => {
     fireEvent.click(within(breakdown).getByRole('button', { name: /^食費/ }))
     const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })
     fireEvent.click(within(dialog).getByRole('button', { name: /コンビニ/ }))
-    expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026-07-11')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026/07/11')).toBeInTheDocument()
   })
 
   it('費用の内訳の切り口を、科目・取引先・プロジェクト・精算バッチに切り替えられる(最初は科目)', async () => {
@@ -392,7 +394,7 @@ describe('ChartsTab(月次の推移の表)', () => {
     clickCell(/生活$/, '2026年6月')
     const dialog = screen.getByRole('dialog', { name: '2026年6月 生活(1行)' })
     fireEvent.click(within(dialog).getByRole('button', { name: /食費\(前月\)/ }))
-    expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026-06-10')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026/06/10')).toBeInTheDocument()
   })
 
   it('合計の行の月のセルは、その区分の仕訳をすべて出す', async () => {

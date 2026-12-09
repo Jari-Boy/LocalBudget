@@ -596,7 +596,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /スーパー/ }))
     const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
-    expect(within(detail).getByText('2026-07-10')).toBeInTheDocument()
+    expect(within(detail).getByText('2026/07/10')).toBeInTheDocument()
   })
 
   it('BSの科目名を押すと、選んだ期間が1か月でも、直近12か月のその科目の仕訳行を年つきの日付で出す(計画Issue #339)', async () => {

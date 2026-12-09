@@ -248,7 +248,7 @@ describe('BudgetComparisonTab(月単位の主要な数字と一覧)', () => {
     expect(within(lines).queryByText('食費(6月)')).toBeNull()
     fireEvent.click(within(lines).getByRole('button', { name: /スーパー/ }))
     const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
-    expect(within(detail).getByText('2026-07-05')).toBeInTheDocument()
+    expect(within(detail).getByText('2026/07/05')).toBeInTheDocument()
     fireEvent.click(within(detail).getByRole('button', { name: '仕訳を編集' }))
     expect(onOpenEntry).toHaveBeenCalled()
   })
@@ -324,7 +324,7 @@ describe('BudgetComparisonTab(予算と実績の推移)', () => {
     const chart = screen.getByRole('region', { name: '予算と実績の推移' })
     fireEvent.click(within(chart).getByRole('button', { name: /^7月/ }))
     fireEvent.click(within(screen.getByRole('dialog', { name: '2026年7月の内訳' })).getByRole('button', { name: /スーパー/ }))
-    expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026-07-05')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026/07/05')).toBeInTheDocument()
   })
 
   it('月にカーソルを合わせると、予算のある科目の仕訳行を出す', async () => {

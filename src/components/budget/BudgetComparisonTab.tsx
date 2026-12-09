@@ -320,6 +320,7 @@ export function BudgetComparisonTab({ data, unit, anchor, onOpenEntry }: BudgetC
           members={data.members}
           counterparties={data.counterparties}
           batches={data.settlementBatches}
+          projects={data.projects}
           onClose={() => setDetailEntryId(null)}
           onEdit={onOpenEntry}
         />

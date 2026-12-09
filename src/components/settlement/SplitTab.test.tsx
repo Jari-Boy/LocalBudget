@@ -284,8 +284,8 @@ describe('SplitTab', () => {
     fireEvent.click(within(screen.getByRole('region', { name: '割勘する行' })).getByRole('button', { name: 'ランチ' }))
 
     const dialog = screen.getByRole('dialog', { name: '仕訳の詳細' })
-    expect(dialog).toHaveTextContent('2026-10-05')
-    expect(within(dialog).getByRole('region', { name: '借方' })).toHaveTextContent('食費')
+    expect(dialog).toHaveTextContent('2026/10/05')
+    expect(within(dialog).getByRole('table')).toHaveTextContent('食費')
     expect(debitBox('ランチ')).not.toBeChecked()
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()

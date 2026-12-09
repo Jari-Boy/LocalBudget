@@ -2,6 +2,27 @@
   "appName": "LocalBudget",
   "close": "閉じる",
   "loading": "読み込み中...",
+  "entryDetail": {
+    "title": "仕訳の詳細",
+    "edit": "仕訳を編集",
+    "date": "日付",
+    "memo": "摘要",
+    "bookkeeper": "起票者",
+    "comment": "コメント",
+    "none": "(なし)",
+    "noMemo": "(摘要なし)",
+    "side": {
+      "debit": "借方",
+      "credit": "貸方"
+    },
+    "columns": {
+      "account": "科目",
+      "partner": "取引先・精算バッチ",
+      "project": "プロジェクト",
+      "member": "世帯メンバー",
+      "amount": "金額"
+    }
+  },
   "nav": {
     "mainMenu": "メインメニュー",
     "areaTabs": "領域内のタブ",
