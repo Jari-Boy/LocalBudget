@@ -19,6 +19,7 @@ const line = (entryId: number, date: string, amount: number): AnalysisLine => ({
   lineId: entryId * 10,
   date,
   memo: `仕訳${entryId}`,
+  comment: null,
   accountId: 1,
   accountName: '食費',
   amount,

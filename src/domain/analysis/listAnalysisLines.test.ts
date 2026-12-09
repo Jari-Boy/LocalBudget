@@ -120,6 +120,15 @@ describe('listPeriodLines', () => {
     expect(member2.map((l) => l.accountName)).toEqual(['交通費'])
   })
 
+  it('仕訳のコメントを持つ(コメントが無い仕訳は null)。一覧の行にコメントを出す(計画Issue #351)', () => {
+    const withComment = entries.map((e) => (e.id === 3 ? { ...e, comment: '会社の同僚と' } : e))
+    const lines = listPeriodLines(withComment, accounts, OCTOBER, {}, { categories: ['expense'] })
+    expect(lines.map((l) => [l.memo, l.comment])).toEqual([
+      ['スーパー', '会社の同僚と'],
+      ['食費の返金', null],
+    ])
+  })
+
   it('仕訳のid・明細のidを持ち、仕訳一覧へ移動する手がかりにできる', () => {
     const [first] = listPeriodLines(entries, accounts, OCTOBER, {}, { categories: ['expense'] })
     expect(first.entryId).toBe(3)
