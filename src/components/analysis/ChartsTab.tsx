@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  periodOfMonth,
   resolveTrendWindowMonths,
   type AnalysisComparisonBasis,
   type AnalysisComparisonMode,
@@ -11,8 +12,6 @@ import type { FinancialStatementFilter } from '../../domain/financial-statement/
 import type { Period } from '../../domain/financial-statement/Period'
 import { generateFilteredBalanceSheet } from '../../domain/financial-statement/generateFilteredBalanceSheet'
 import { generateFilteredProfitAndLoss } from '../../domain/financial-statement/generateFilteredProfitAndLoss'
-import { getFirstDayOfMonth } from '../../domain/financial-statement/getFirstDayOfMonth'
-import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOfMonth'
 import { Chart } from '../common/chart/Chart'
 import type { AnalysisData } from './analysisData'
 import { compactYen, signedYen, trendAxisLabels, yen } from './analysisFormat'
@@ -40,12 +39,6 @@ export interface ChartsTabProps {
   periodLabel: string
   /** 内訳のダイアログの行を押したとき(仕訳の詳細を出す) */
   onOpenLine: (line: AnalysisLine) => void
-}
-
-function monthPeriod(month: string): Period {
-  const year = Number(month.slice(0, 4))
-  const monthNumber = Number(month.slice(5, 7))
-  return { from: getFirstDayOfMonth(year, monthNumber), to: getLastDayOfMonth(year, monthNumber) }
 }
 
 /** 横軸のラベル。最初の月と1月は年も添える(例: 「25年12月」)。 */
@@ -119,7 +112,7 @@ export function ChartsTab({
 
   // ---- 内訳の仕訳行(ホバー・クリックのときだけ計算する) ----
   const flowSections = (index: number): AnalysisLineSection[] => {
-    const month = monthPeriod(windowMonths[index])
+    const month = periodOfMonth(windowMonths[index])
     return [
       { key: 'revenue', name: t('charts.flow.revenue'), lines: listPeriodLines(entries, accounts, month, filter, { categories: ['revenue'] }) },
       { key: 'expense', name: t('charts.flow.expense'), lines: listPeriodLines(entries, accounts, month, filter, { categories: ['expense'] }) },
@@ -130,7 +123,7 @@ export function ChartsTab({
       key: 'equity',
       name: t('charts.equityTrend.change'),
       signed: true,
-      lines: listEquityChangeLines(entries, accounts, monthPeriod(windowMonths[index]), filter),
+      lines: listEquityChangeLines(entries, accounts, periodOfMonth(windowMonths[index]), filter),
     },
   ]
 
@@ -198,7 +191,7 @@ export function ChartsTab({
           months={windowMonths}
           categories={categories}
           axisLabels={axisLabels}
-          monthPeriod={monthPeriod}
+          monthPeriod={periodOfMonth}
           highlightRange={highlight}
           filter={filter}
           onOpenLine={onOpenLine}

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { colorForSeries } from './chartPalette'
 import {
   barPath,
@@ -26,7 +26,7 @@ export interface ChartProps {
   formatValue: (value: number) => string
   /** SVGのaria-label。グラフの要点を文章で渡す */
   summary: string
-  /** 渡すと、カテゴリのクリック・Enterでその内訳を下に固定表示する */
+  /** 渡すと、カテゴリを押したときに内訳をダイアログに出す */
   renderDetail?: (categoryIndex: number) => ReactNode
   /** 縦軸の目盛りだけの整形(例: 「10万」)。省略時はformatValue */
   formatAxis?: (value: number) => string
@@ -72,6 +72,8 @@ export function Chart({
   const [hovered, setHovered] = useState<number | null>(null)
   const [pinned, setPinned] = useState<number | null>(null)
   const tooltip = useCursorTooltip(hovered)
+  // ツールチップはカーソルを追って何度も描き直すので、内訳の中身は対象が変わったときだけ作る
+  const tooltipExtra = useMemo(() => (hovered === null ? null : renderTooltipExtra?.(hovered)), [hovered, renderTooltipExtra])
 
   const layout = layoutChart(type, categories.length, series)
   const rows = tableRows(categories, series, formatValue)
@@ -101,17 +103,16 @@ export function Chart({
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      togglePinned(categoryIndex)
-      return
+      openDetail(categoryIndex, event.currentTarget)
     }
-    if (event.key === 'Escape') setPinned(null)
   }
 
-  const togglePinned = (categoryIndex: number) => {
+  const openDetail = (categoryIndex: number, element: Element) => {
     if (!renderDetail) return
-    setPinned((current) => (current === categoryIndex ? null : categoryIndex))
+    // 閉じるとこの要素にフォーカスが戻る。そのときにツールチップを出さない
+    tooltip.skipFocusOnce(element)
+    setPinned(categoryIndex)
   }
-
 
   return (
     <section className="chart" aria-label={title}>
@@ -243,11 +244,10 @@ export function Chart({
               onMouseMove={tooltip.followMouse}
               onMouseLeave={() => setHovered(null)}
               onFocus={(event) => {
-                tooltip.followFocus(event)
-                setHovered(hit.categoryIndex)
+                if (tooltip.followFocus(event)) setHovered(hit.categoryIndex)
               }}
               onBlur={() => setHovered(null)}
-              onClick={() => togglePinned(hit.categoryIndex)}
+              onClick={(event) => openDetail(hit.categoryIndex, event.currentTarget)}
               onKeyDown={(event) => handleKeyDown(event, hit.categoryIndex)}
             />
           ))}
@@ -268,7 +268,7 @@ export function Chart({
                 </div>
               )
             })}
-            {renderTooltipExtra?.(hovered)}
+            {tooltipExtra}
           </div>
         )}
       </div>

@@ -6,6 +6,8 @@ import { placeTooltip } from './chartModel'
  * ツールチップは position: fixed で、カーソルの右下に置き、画面の端では反転する(placeTooltip)。
  * contentKey は表示内容が変わった(大きさが変わりうる)ことを知らせる値で、変わるたびに位置を測り直す。
  * キーボードのフォーカスで出すときは、フォーカスした要素の右下に出す。
+ * 押して内訳のダイアログを開くときは skipFocusOnce を呼ぶ。ダイアログを閉じるとフォーカスが戻るが、
+ * そのときにツールチップを出し直さないため。
  */
 export function useCursorTooltip(contentKey: unknown) {
   const ref = useRef<HTMLDivElement>(null)
@@ -21,11 +23,21 @@ export function useCursorTooltip(contentKey: unknown) {
   }, [pointer, contentKey])
 
   const followMouse = useCallback((event: MouseEvent) => setPointer({ x: event.clientX, y: event.clientY }), [])
+  const skipRef = useRef<Element | null>(null)
+  const skipFocusOnce = useCallback((element: Element) => {
+    skipRef.current = element
+  }, [])
+  /** フォーカスでツールチップを出すときに呼ぶ。出さない(閉じて戻ってきた)ときは false */
   const followFocus = useCallback((event: FocusEvent) => {
+    if (skipRef.current === event.currentTarget) {
+      skipRef.current = null
+      return false
+    }
     const box = event.currentTarget.getBoundingClientRect()
     setPointer({ x: box.left + box.width / 2, y: box.top + box.height / 2 })
+    return true
   }, [])
 
   const style: CSSProperties = { position: 'fixed', left: position.left, top: position.top }
-  return { ref, style, followMouse, followFocus }
+  return { ref, style, followMouse, followFocus, skipFocusOnce }
 }

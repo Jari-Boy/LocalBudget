@@ -17,12 +17,14 @@ const stack: string[] = []
 
 /**
  * 読み物を出すダイアログの土台(計画Issue #339)。閉じるボタン・Escape・背景のクリックで閉じる。
- * 重ねて開いたときは一番上だけがEscapeで閉じる。開くと「閉じる」にフォーカスを置き、閉じると
+ * 重ねて開いたときは一番上だけがEscapeで閉じる。Escapeはキャプチャ段階で受けて処理済みにし、背後の画面の
+ * 「Escで選択を全解除」に届かせない。Tabはダイアログの中を巡る。開くと「閉じる」にフォーカスを置き、閉じると
  * 開く前の要素へ戻す。仕訳の詳細(割勘・精算・分析)と、分析の「対象の仕訳行」で共用する。
  */
 export function ModalDialog({ title, children, onClose, width = 'medium', actions }: ModalDialogProps) {
   const id = useId()
   const closeRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
@@ -33,13 +35,25 @@ export function ModalDialog({ title, children, onClose, width = 'medium', action
     closeRef.current?.focus()
     stack.push(id)
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || stack[stack.length - 1] !== id) return
+      if (stack[stack.length - 1] !== id) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab' || dialogRef.current === null) return
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+      )
+      if (focusable.length === 0) return
       event.preventDefault()
-      onCloseRef.current()
+      const current = focusable.indexOf(document.activeElement as HTMLElement)
+      const next = event.shiftKey ? (current <= 0 ? focusable.length - 1 : current - 1) : (current + 1) % focusable.length
+      focusable[next].focus()
     }
-    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown, true)
     return () => {
-      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keydown', onKeyDown, true)
       stack.splice(stack.indexOf(id), 1)
       if (opener?.isConnected) opener.focus()
     }
@@ -53,7 +67,7 @@ export function ModalDialog({ title, children, onClose, width = 'medium', action
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={title} className={`modal-dialog modal-dialog--${width}`}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} className={`modal-dialog modal-dialog--${width}`}>
         <h2 className="modal-dialog__title">{title}</h2>
         <div className="modal-dialog__body">{children}</div>
         <div className="modal-dialog__actions">

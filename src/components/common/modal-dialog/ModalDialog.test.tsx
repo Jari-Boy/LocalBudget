@@ -3,12 +3,14 @@
  * 読み物を出すダイアログの土台(ModalDialog、計画Issue #339)のコンポーネントテスト。
  * 仕訳の詳細(割勘・精算・分析)と、分析の「対象の仕訳行」で共用する。
  * 名前つきの dialog であること、閉じる操作(閉じるボタン・Escape・背景のクリック)、
- * 重ねて開いたときは一番上だけが閉じること、閉じると開く前の要素にフォーカスが戻ることを検証する。外部依存なし。
+ * 重ねて開いたときは一番上だけが閉じること、閉じると開く前の要素にフォーカスが戻ること、
+ * Escapeが画面の「Escで選択を全解除」に届かないこと、Tabがダイアログの中を巡ることを検証する。外部依存なし。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useEscapeToClear } from '../range-selection/useEscapeToClear'
 import { ModalDialog } from './ModalDialog'
 
 afterEach(cleanup)
@@ -99,5 +101,42 @@ describe('ModalDialog', () => {
     fireEvent.click(opener)
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
     expect(opener).toHaveFocus()
+  })
+})
+
+describe('ModalDialog(背後の画面との切り分け)', () => {
+  it('フォーカスがbodyにあるときのEscapeでも、画面の「Escで選択を全解除」は動かさず、ダイアログだけを閉じる', () => {
+    const onClear = vi.fn()
+    const onClose = vi.fn()
+    function Screen() {
+      useEscapeToClear(onClear)
+      return (
+        <ModalDialog title="一覧" onClose={onClose}>
+          <p>中身</p>
+        </ModalDialog>
+      )
+    }
+    render(<Screen />)
+    ;(document.activeElement as HTMLElement).blur()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onClear).not.toHaveBeenCalled()
+  })
+
+  it('Tabはダイアログの中を巡り、背後の画面へ出ない', () => {
+    render(
+      <>
+        <button type="button">背後</button>
+        <ModalDialog title="一覧" onClose={() => {}}>
+          <button type="button">中の操作</button>
+        </ModalDialog>
+      </>,
+    )
+    const inner = screen.getByRole('button', { name: '中の操作' })
+    const close = screen.getByRole('button', { name: '閉じる' })
+    fireEvent.keyDown(close, { key: 'Tab' })
+    expect(inner).toHaveFocus()
+    fireEvent.keyDown(inner, { key: 'Tab', shiftKey: true })
+    expect(close).toHaveFocus()
   })
 })

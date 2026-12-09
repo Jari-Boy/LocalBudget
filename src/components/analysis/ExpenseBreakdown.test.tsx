@@ -8,7 +8,7 @@
  * 外部依存なし(DBを使わない)。
  */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
@@ -192,5 +192,47 @@ describe('ExpenseBreakdown(取引先・プロジェクト・精算バッチの�
   it('費用が無い期間は、その旨を出す', () => {
     renderBreakdown(emptyData)
     expect(screen.getByText('この期間の費用はありません')).toBeInTheDocument()
+  })
+})
+
+describe('ExpenseBreakdown(返金・ダイアログ・注記)', () => {
+  const refunded: AnalysisData = {
+    ...emptyData,
+    accounts: [account(1, '現金', 'asset'), account(2, '食費'), account(3, '日用品')],
+    entries: [
+      entry(1, '買い物', 2, 1000),
+      { ...entry(2, '返品', 3, 300), lines: entry(2, '返品', 3, 300).lines.map((l) => ({ ...l, side: l.accountId === 3 ? 'credit' : 'debit' }) as JournalLine) },
+    ],
+  }
+
+  it('返金でマイナスになった行も出し、棒は描かず、割合はマイナスで出す', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <ExpenseBreakdown data={refunded} period={PERIOD} filter={{}} periodLabel="2026年10月" total={700} onOpenLine={() => {}} />
+      </I18nextProvider>,
+    )
+    expect(names()).toEqual(['食費', '日用品'])
+    const row = screen.getByRole('button', { name: /^日用品/ })
+    expect(row).toHaveTextContent('-￥300')
+    expect(row).toHaveTextContent('-43%')
+    expect(row.querySelector<HTMLElement>('.analysis__breakdown-bar')!.style.width).toBe('0%')
+  })
+
+  it('注記は、棒の基準が一番大きい行、割合の基準が費用の合計であることを伝える。開ける行が無ければ▸の説明は出さない', () => {
+    renderBreakdown(manyAccountsData())
+    expect(screen.getByText(/棒の長さは一番大きい行、割合は費用の合計/)).toBeInTheDocument()
+    cleanup()
+    renderBreakdown(refunded)
+    expect(screen.queryByText(/▸の行は/)).toBeNull()
+  })
+
+  it('仕訳のダイアログを閉じてフォーカスが戻っても、ツールチップは出さない', () => {
+    renderBreakdown(refunded)
+    const row = screen.getByRole('button', { name: /^食費/ })
+    act(() => row.focus())
+    fireEvent.click(row)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '閉じる' }))
+    expect(row).toHaveFocus()
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })

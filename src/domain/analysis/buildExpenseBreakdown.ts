@@ -210,7 +210,8 @@ function buildTree(options: TreeOptions): BreakdownTrendNode[] {
 
 /**
  * 期間の費用を、切り口ごとに集計して、マスタのグループ階層の木にする(計画Issue #339)。
- * 金額は費用の増加側を正とした借方−貸方(PLの金額と同じ式)で、取消・返金で0以下になった行は出さない。
+ * 金額は費用の増加側を正とした借方−貸方(PLの金額と同じ式)。返金・取消でマイナスになった行も出して、
+ * 最上位の合計とグループの金額がPLと一致するようにする(ちょうど打ち消されて0になった末端は出さない)。
  * 実体が未設定の明細(取引先なしなど)は専用の末端にまとめ、一番下に並べる(科目は必ず設定されるので出ない)。
  * 並びは各階層とも金額の大きい順。最上位が上限(MAX_BREAKDOWN_ROOTS)を超えたら、上位の後ろに「その他」を置き、
  * 残りの最上位を子にする。DB非依存の純粋関数。
@@ -222,7 +223,7 @@ export function buildExpenseBreakdown(input: BuildExpenseBreakdownInput): Breakd
     category: 'expense',
     columns: 1,
     columnOf: (date) => (date >= period.from && date <= period.to ? 0 : -1),
-    keep: (row) => row[0] > 0,
+    keep: (row) => row[0] !== 0,
     maxRoots: MAX_BREAKDOWN_ROOTS,
   })
 }

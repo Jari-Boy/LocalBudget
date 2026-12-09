@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import {
   comparisonModesFor,
   listMonthsOfPeriod,
+  periodOfMonth,
   resolveComparisonPeriod,
   resolveTrendWindowMonths,
   resolveUnitPeriod,
@@ -157,5 +158,11 @@ describe('resolveComparisonPeriod', () => {
       from: '2025-07-10',
       to: '2025-07-16',
     })
+  })
+})
+
+describe('periodOfMonth', () => {
+  it("'YYYY-MM' の月初から月末までを返す(うるう年の2月)", () => {
+    expect(periodOfMonth('2028-02')).toEqual({ from: '2028-02-01', to: '2028-02-29' })
   })
 })

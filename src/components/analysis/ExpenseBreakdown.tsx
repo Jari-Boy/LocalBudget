@@ -14,6 +14,7 @@ import type { AnalysisData } from './analysisData'
 import { yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 import { breakdownMasters, breakdownSelection } from './breakdownDimension'
+import { flattenVisible, useExpandedKeys } from './breakdownTree'
 import { DimensionSwitch } from './DimensionSwitch'
 
 export interface ExpenseBreakdownProps {
@@ -27,30 +28,18 @@ export interface ExpenseBreakdownProps {
   onOpenLine: (line: AnalysisLine) => void
 }
 
-interface VisibleRow {
-  node: BreakdownNode
-  depth: number
-}
-
-/** 木のうち、開いているグループの子まで含めて、上から順に並べた行にする */
-function flatten(nodes: readonly BreakdownNode[], expanded: ReadonlySet<string>, depth = 0): VisibleRow[] {
-  return nodes.flatMap((node) => [
-    { node, depth },
-    ...(node.children && expanded.has(node.key) ? flatten(node.children, expanded, depth + 1) : []),
-  ])
-}
-
 /**
  * 「費用の内訳」(計画Issue #155、#339)。期間の費用を、切り口(科目・取引先・プロジェクト・精算バッチ)別に
  * 金額の大きい順に並べ、横棒と割合を出す。マスタのグループ階層は、グループの行を押すとその場で下に開く
  * (もう一度押すと閉じる)。最上位は上位7件までで、残りは「その他」の行にまとめ、同じように開くと出る。
- * 棒の長さと割合は、開いても変わらない全体の基準(最上位の最大の金額・費用の合計)で決める。
+ * 棒の長さと割合は、開いても変わらない全体の基準(棒は最上位の最大の金額、割合は費用の合計)で決める。
+ * 返金でマイナスになった行は、棒を描かず金額と割合を出す。
  * 行にカーソルを合わせると、カーソルの横に仕訳行の上位を出し、末端の行を押すと全行をダイアログに出し、行を押すと仕訳の詳細を出す。
  */
 export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onOpenLine }: ExpenseBreakdownProps) {
   const { t } = useTranslation('analysis')
   const [dimension, setDimension] = useState<BreakdownDimension>('account')
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const { expanded, toggle: toggleExpanded, collapseAll } = useExpandedKeys()
   const [hovered, setHovered] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
   const tooltip = useCursorTooltip(hovered)
@@ -67,8 +56,9 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
       }),
     [data, period, filter, dimension, t],
   )
-  const rows = useMemo(() => flatten(roots, expanded), [roots, expanded])
+  const rows = useMemo(() => flattenVisible(roots, expanded), [roots, expanded])
   const maxAmount = roots.reduce((max, node) => Math.max(max, node.amount), 1)
+  const hasGroup = rows.some(({ node }) => node.children !== undefined)
 
   const sectionOf = (node: BreakdownNode): AnalysisLineSection[] => [
     {
@@ -81,19 +71,20 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
   const hoveredNode = findNode(hovered)
   const pinnedNode = findNode(pinned)
 
+  // ツールチップはカーソルを追って何度も描き直すので、中身は対象が変わったときだけ作る
+  const tooltipContent = useMemo(
+    () => hoveredNode && <AnalysisLineSections sections={sectionOf(hoveredNode)} limit={TOOLTIP_LINE_COUNT} />,
+    // sectionOf は data・period・filter・dimension から決まる
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hoveredNode, data, period, filter, dimension],
+  )
+
   const changeDimension = (next: BreakdownDimension) => {
     setDimension(next)
-    setExpanded(new Set())
+    collapseAll()
     setHovered(null)
     setPinned(null)
   }
-  const toggleExpanded = (key: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
 
   return (
     <section className="analysis__card" aria-label={t('charts.breakdown.title')}>
@@ -129,11 +120,19 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
               onMouseMove={tooltip.followMouse}
               onMouseLeave={() => setHovered(null)}
               onFocus={(event) => {
-                tooltip.followFocus(event)
-                setHovered(node.key)
+                if (tooltip.followFocus(event)) setHovered(node.key)
               }}
               onBlur={() => setHovered(null)}
-              onClick={() => (isGroup ? toggleExpanded(node.key) : setPinned((current) => (current === node.key ? null : node.key)))}
+              onClick={(event) => {
+                if (isGroup) {
+                  toggleExpanded(node.key)
+                  return
+                }
+                // 閉じるとこの行にフォーカスが戻る。そのときにツールチップを出さない
+                tooltip.skipFocusOnce(event.currentTarget)
+                setHovered(null)
+                setPinned(node.key)
+              }}
             >
               <span className="analysis__name" style={{ paddingLeft: depth * 16 }}>
                 {isGroup ? (
@@ -146,7 +145,14 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
                 <span data-testid="analysis-breakdown-name">{node.name}</span>
               </span>
               <span className="analysis__breakdown-track">
-                <span className="analysis__breakdown-bar" style={{ width: `${Math.min((node.amount / maxAmount) * 100, 100)}%` }} />
+                {/* 返金でマイナスの行は、棒を描かない */}
+                <span
+                  className="analysis__breakdown-bar"
+                  style={{
+                    width: `${Math.min(Math.max(node.amount / maxAmount, 0) * 100, 100)}%`,
+                    minWidth: node.amount > 0 ? undefined : 0,
+                  }}
+                />
               </span>
               <span className="analysis__num">{yen(node.amount)}</span>
               <span className="analysis__num analysis__num--muted">{total > 0 ? Math.round((node.amount / total) * 100) : 0}%</span>
@@ -155,12 +161,15 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
         )
       })}
       {rows.length > 0 && (
-        <p className="analysis__card-note">{t('charts.breakdown.note', { total: yen(total) })}</p>
+        <p className="analysis__card-note">
+          {hasGroup && t('charts.breakdown.noteExpand')}
+          {t('charts.breakdown.note', { total: yen(total) })}
+        </p>
       )}
 
       {hoveredNode && (
         <div role="tooltip" className="analysis__breakdown-tip" ref={tooltip.ref} style={tooltip.style}>
-          <AnalysisLineSections sections={sectionOf(hoveredNode)} limit={TOOLTIP_LINE_COUNT} />
+          {tooltipContent}
         </div>
       )}
       {pinnedNode && (

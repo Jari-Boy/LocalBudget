@@ -27,7 +27,7 @@ export interface ExpenseTrendChartProps {
 /**
  * 「費用の推移」(計画Issue #155、#339)。月ごとの費用を、切り口の最上位(グループか実体)で積み上げる。
  * 系列は金額の大きい順に上位(系列色の数)まで、残りは「その他」、未設定は一番上に積む。
- * 取消・返金で月の金額が負になった区画は0として描く(数値は月次の表で確認できる)。
+ * 返金・取消で月の金額がマイナスの区画は、0の線より下に描く(数値は実際の値)。
  */
 export function ExpenseTrendChart({
   data,
@@ -61,7 +61,7 @@ export function ExpenseTrendChart({
     key: node.key,
     name: node.name,
     color: node.kind === 'none' ? CHART_NONE_COLOR : node.kind === 'other' ? CHART_OTHER_COLOR : colorForSeries(i),
-    values: node.amounts.map((amount) => Math.max(amount, 0)),
+    values: node.amounts,
   }))
 
   const sectionsOf = (index: number): AnalysisLineSection[] =>

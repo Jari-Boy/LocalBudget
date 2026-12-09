@@ -7,7 +7,7 @@
  * 外部依存なし(グラフライブラリは使わない)。
  */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Chart, type ChartProps } from './Chart'
 import { HorizontalBarChart } from './HorizontalBarChart'
@@ -93,7 +93,7 @@ describe('Chart(表示)', () => {
   })
 })
 
-describe('Chart(ホバー・フォーカス・固定表示)', () => {
+describe('Chart(ホバー・フォーカス・内訳のダイアログ)', () => {
   it('ツールチップは、カーソルの右下(間隔16px)に出し、棒の真上には重ねない(計画Issue #339)', () => {
     render(<Chart {...baseProps} />)
     fireEvent.mouseEnter(hitOf(/11月/), { clientX: 120, clientY: 80 })
@@ -154,6 +154,27 @@ describe('Chart(ホバー・フォーカス・固定表示)', () => {
     expect(screen.getByRole('dialog', { name: '12月の内訳' })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('内訳のダイアログを閉じてフォーカスが戻っても、ツールチップは出さない', () => {
+    render(<Chart {...baseProps} renderDetail={() => <p>内訳</p>} />)
+    const hit = hitOf(/11月/)
+    act(() => (hit as unknown as HTMLElement).focus())
+    fireEvent.click(hit)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '閉じる' }))
+    expect(hit).toHaveFocus()
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('閉じたあと、改めてフォーカスすればツールチップを出す', () => {
+    render(<Chart {...baseProps} renderDetail={() => <p>内訳</p>} />)
+    const hit = hitOf(/11月/)
+    act(() => (hit as unknown as HTMLElement).focus())
+    fireEvent.click(hit)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '閉じる' }))
+    fireEvent.blur(hit)
+    fireEvent.focus(hit)
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
   })
 
   it('内訳を渡さないときはクリックしてもダイアログは出ない', () => {

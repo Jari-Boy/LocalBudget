@@ -2,7 +2,8 @@
  * buildExpenseBreakdown(分析画面の「費用の内訳」の木、計画Issue #339)のユニットテスト。
  * 期間の費用を、切り口(科目・取引先・プロジェクト・精算バッチ)ごとに集計し、マスタのグループ階層で木にする。
  * - 末端(科目・取引先など)とグループ(配下の合計)を、金額の大きい順に並べる
- * - 金額が0以下の末端・グループは出さない(取消・返金で打ち消された分)
+ * - 返金・取消で金額がマイナスになった行も出し、どの切り口でも最上位の合計とグループの金額がPLと一致する。
+ *   ちょうど打ち消されて0になった末端は出さない
  * - 未設定(取引先なしなど)は専用の末端にし、金額に関係なく一番下に並べる(上位の件数にも数えない)
  * - 最上位の件数が上限(7)を超えたら、残りを「その他」のグループにまとめる(開くと残りが出る)
  * - 世帯メンバー等の絞り込み(FinancialStatementFilter)と期間が効く
@@ -13,6 +14,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Account } from '../account/Account'
 import type { JournalEntry, JournalLine } from '../journal/JournalEntry'
+import { generateFilteredProfitAndLoss } from '../financial-statement/generateFilteredProfitAndLoss'
 import {
   buildExpenseBreakdown,
   buildCategoryTrend,
@@ -152,15 +154,43 @@ describe('buildExpenseBreakdown(科目)', () => {
     expect([...nodes.find((n) => n.name === '生活')!.entityIds].sort()).toEqual([2, 3, 5])
   })
 
-  it('費用の貸方(取消・返金)で金額が0以下になった科目は出さず、グループの合計にも効く', () => {
-    const refunded = [
-      ...entries,
-      entry(5, '2026-10-06', [line(1, 'debit', 1000), line(3, 'credit', 1000)]),
-    ]
+  it('返金でマイナスになった科目も出し、グループの合計はPLのグループの金額と一致する', () => {
+    // 日用品は 1,000 − 1,300 = −300
+    const refunded = [...entries, entry(5, '2026-10-06', [line(1, 'debit', 1300), line(3, 'credit', 1300)])]
     const nodes = build(refunded, { accounts, accountGroups }, 'account')
     const living = nodes.find((n) => n.name === '生活')!
-    expect(living.amount).toBe(5000)
+    expect(living.amount).toBe(3000 - 300 + 2000)
+    expect(living.children!.find((n) => n.name === '日用品')!.amount).toBe(-300)
+    const pl = generateFilteredProfitAndLoss(refunded, accounts as Account[], PERIOD.from, PERIOD.to)
+    expect(nodes.reduce((sum, n) => sum + n.amount, 0)).toBe(pl.totalExpense)
+  })
+
+  it('返金でちょうど打ち消されて0になった科目は出さない', () => {
+    const cancelled = [...entries, entry(5, '2026-10-06', [line(1, 'debit', 1000), line(3, 'credit', 1000)])]
+    const living = build(cancelled, { accounts, accountGroups }, 'account').find((n) => n.name === '生活')!
     expect(living.children!.map((n) => n.name)).not.toContain('日用品')
+  })
+
+  it('取引先の切り口でも、返金だけの取引先を落とさず、合計が費用の合計と一致する', () => {
+    const withRefund = [
+      entry(1, '2026-10-02', [line(2, 'debit', 1000, { counterpartyId: 7 }), line(1, 'credit', 1000)]),
+      entry(2, '2026-10-03', [line(1, 'debit', 300), line(2, 'credit', 300, { counterpartyId: 8 })]),
+    ]
+    const nodes = build(
+      withRefund,
+      {
+        accounts,
+        counterparties: [
+          { id: 7, name: 'A', counterpartyGroupId: null },
+          { id: 8, name: 'B', counterpartyGroupId: null },
+        ],
+      },
+      'counterparty',
+    )
+    expect(summary(nodes)).toEqual([
+      ['A', 1000],
+      ['B', -300],
+    ])
   })
 
   it('金額が出る科目の無いグループは出さない', () => {

@@ -35,13 +35,13 @@ export interface AnalysisScreenProps {
   repositories: AnalysisRepositories
   /** テスト用に「今日」を注入できるようにする(最初に開く月の基準)。省略時は実際の今日の日付 */
   today?: string
-  /** 仕訳一覧へ移動する。期間と選んだ条件を引き継いだ検索条件を渡す */
+  /** 仕訳一覧へ移動する(予算タブの科目名から。その月と科目だけを渡し、条件バーの絞り込みは引き継がない) */
   onOpenJournal: (filter: JournalEntryFilter) => void
   /** 仕訳の詳細の「仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る。省略時はボタンを出さない */
   onOpenEntry?: (entryId: number) => void
 }
 
-/** 絞り込みなし(予算タブから仕訳一覧へ移るとき、予算に適用していない条件を引き継がない) */
+/** 条件バーの絞り込みの初期値(何も選んでいない) */
 const NO_CONDITIONS: AnalysisConditionValues = { member: '', project: '', counterparty: '', batch: '' }
 
 const TABS: AnalysisTab[] = ['statements', 'charts', 'budget']

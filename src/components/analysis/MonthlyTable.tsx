@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { buildCategoryTrend, type BreakdownDimension, type BreakdownTrendNode } from '../../domain/analysis/buildExpenseBreakdown'
+import { buildCategoryTrend, type BreakdownDimension } from '../../domain/analysis/buildExpenseBreakdown'
 import type { MonthlySummary } from '../../domain/analysis/buildMonthlySummaries'
 import type { AccountCategory } from '../../domain/account/Account'
+import { periodOfMonth } from '../../domain/analysis/analysisPeriod'
 import { listEquityChangeLines, listPeriodLines, type AnalysisLine } from '../../domain/analysis/listAnalysisLines'
-import { getFirstDayOfMonth } from '../../domain/financial-statement/getFirstDayOfMonth'
-import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOfMonth'
 import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
 import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import '../common/segmented/segmented.css'
@@ -13,6 +12,7 @@ import type { AnalysisData } from './analysisData'
 import { yen } from './analysisFormat'
 import { AnalysisLineSections } from './AnalysisLineList'
 import { breakdownMasters, breakdownSelection } from './breakdownDimension'
+import { flattenVisible, useExpandedKeys } from './breakdownTree'
 import { DimensionSwitch } from './DimensionSwitch'
 
 export interface MonthlyTableProps {
@@ -28,18 +28,6 @@ export interface MonthlyTableProps {
 interface OpenCell {
   row: { kind: 'total' } | { kind: 'cumulative' } | { kind: 'node'; name: string; entityIds: (number | null)[] }
   column: number | 'sum'
-}
-
-interface VisibleRow {
-  node: BreakdownTrendNode
-  depth: number
-}
-
-function flatten(nodes: readonly BreakdownTrendNode[], expanded: ReadonlySet<string>, depth = 0): VisibleRow[] {
-  return nodes.flatMap((node) => [
-    { node, depth },
-    ...(node.children && expanded.has(node.key) ? flatten(node.children, expanded, depth + 1) : []),
-  ])
 }
 
 /** 月の列を年ごとにまとめる(ヘッダーの上の段に出す年と、またがる列の数) */
@@ -68,7 +56,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
   const { t } = useTranslation('analysis')
   const [dimension, setDimension] = useState<BreakdownDimension>('account')
   const [accountCategory, setAccountCategory] = useState<AccountCategory>('expense')
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const { expanded, toggle, collapseAll } = useExpandedKeys()
   const [openCell, setOpenCell] = useState<OpenCell | null>(null)
 
   const category = dimension === 'account' ? accountCategory : 'expense'
@@ -86,17 +74,12 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
       }),
     [data, months, filter, dimension, category, t],
   )
-  const rows = flatten(roots, expanded)
+  const rows = flattenVisible(roots, expanded)
   const rootTotals = months.map((_, i) => roots.reduce((sum, node) => sum + node.amounts[i], 0))
   // 純資産の合計はBSと同じ(純資産の科目+損益の累計)
   const totals = category === 'equity' ? summaries.map((s) => s.equity) : rootTotals
   const isBalance = category !== 'revenue' && category !== 'expense'
 
-  const periodOfMonth = (month: string) => {
-    const year = Number(month.slice(0, 4))
-    const monthNumber = Number(month.slice(5, 7))
-    return { from: getFirstDayOfMonth(year, monthNumber), to: getLastDayOfMonth(year, monthNumber) }
-  }
   const monthName = (month: string) => t('yearMonthOption', { year: month.slice(0, 4), month: Number(month.slice(5, 7)) })
   const rowName = (row: OpenCell['row']) =>
     row.kind === 'total' ? t(`charts.table.total.${category}`) : row.kind === 'cumulative' ? t('statements.cumulativeNetIncome') : row.name
@@ -158,14 +141,6 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
 
   const openLines = openCell ? linesOf(openCell) : []
 
-  const toggle = (key: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-
   return (
     <section className="analysis__card" aria-label={t('charts.table.title')}>
       <div className="analysis__card-head">
@@ -176,7 +151,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
         value={dimension}
         onChange={(next) => {
           setDimension(next)
-          setExpanded(new Set())
+          collapseAll()
         }}
       />
       {dimension === 'account' && (
@@ -189,7 +164,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
               aria-pressed={accountCategory === key}
               onClick={() => {
                 setAccountCategory(key)
-                setExpanded(new Set())
+                collapseAll()
               }}
             >
               {t(`charts.table.category.${key}`)}

@@ -455,17 +455,6 @@
   background: var(--color-hover);
 }
 
-.analysis__table--monthly .analysis__row--section th {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-muted);
-  background: var(--color-bg);
-}
-
-.analysis__table--monthly .analysis__row--section td {
-  background: var(--color-bg);
-}
-
 .analysis__table--monthly .analysis__row--group th,
 .analysis__table--monthly .analysis__row--group td {
   font-weight: 600;
@@ -527,7 +516,7 @@
   background: var(--color-accent-soft);
 }
 
-/* ---- 内訳の仕訳行(ツールチップ・固定表示) ---- */
+/* ---- 内訳の仕訳行(ツールチップ・ダイアログ) ---- */
 .analysis-lines {
   display: flex;
   flex-direction: column;
