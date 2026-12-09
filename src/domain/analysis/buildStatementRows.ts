@@ -31,10 +31,9 @@ export interface BuildStatementRowsInput {
 
 /**
  * PL・BSの科目別の金額を、マスタの科目グループの階層で並べた行にする(分析画面の財務諸表タブ、
- * 計画Issue #155)。企業の財務諸表と同じく、内訳(科目・子グループ)を上に、グループの行をその下に置く
- * (計画Issue #339)。グループの行は入れ子を含む配下の科目の合計。当期も比較も0の科目・グループは
+ * 計画Issue #155)。グループの行は入れ子を含む配下の科目の合計。当期も比較も0の科目・グループは
  * 出さず、折りたたんだグループの配下は出さない(グループの行の金額は変わらない)。
- * グループに属さない科目は、グループのまとまりの後に最上位の行として並べる。DB非依存の純粋関数。
+ * グループに属さない科目は、グループの後に最上位の行として並べる。DB非依存の純粋関数。
  */
 export function buildStatementRows({
   accounts,
@@ -95,7 +94,6 @@ export function buildStatementRows({
       }
       const isCollapsed = collapsedGroupIds.has(node.group.id)
       return [
-        ...(isCollapsed ? [] : walk(node.children, depth + 1)),
         {
           kind: 'group',
           groupId: node.group.id,
@@ -104,6 +102,7 @@ export function buildStatementRows({
           isCollapsed,
           ...cells(totals.current, totals.compare),
         },
+        ...(isCollapsed ? [] : walk(node.children, depth + 1)),
       ]
     })
 

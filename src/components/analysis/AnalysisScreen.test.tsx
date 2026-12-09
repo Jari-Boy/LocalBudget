@@ -6,7 +6,7 @@
  * - 期間は「月｜年」の単位と◀▶・期間の一覧で動かし、「期間を指定」を開いたときだけ開始・終了(月、または日付)を入力する(計画Issue #339)
  * - 比較は単位に連動する(月: 前月・前年同月、年: 前年、期間を指定: 前期・前年同期)
  * - 精算バッチ(グループの階層、「なし」=未割当)で絞り込むと、BSに反映される
- * - マスタの科目グループで階層表示し、内訳の下にグループの合計の行(「◯◯合計」)を置き、折りたためる(合計は変わらない)
+ * - マスタの科目グループで階層表示し、グループを折りたためる(グループの合計は変わらない)
  * - 比較列と差額列、BSの基準日は期間の終了日、貸借が一致しないとき(行の絞り込みで起きる)だけの警告
  * - 純資産は初期残高(純資産科目)と損益の累計に分けて表示する
  * - 科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く(計画Issue #339。BSの科目は、期間が短くても直近12か月の増減)
@@ -466,18 +466,11 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
   it('PLに収益・費用を科目グループの階層で表示し、合計と当期純利益を出す', async () => {
     renderScreen()
     const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
-    expect(within(rowOf(pl, '生活合計')).getByText('8,300')).toBeInTheDocument()
-    expect(within(rowOf(pl, '食合計')).getByText('7,500')).toBeInTheDocument()
+    expect(within(rowOf(pl, '生活')).getByText('8,300')).toBeInTheDocument()
+    expect(within(rowOf(pl, '食')).getByText('7,500')).toBeInTheDocument()
     expect(within(rowOf(pl, '収益合計')).getByText('250,000')).toBeInTheDocument()
     expect(within(rowOf(pl, '費用合計')).getByText('8,300')).toBeInTheDocument()
     expect(within(rowOf(pl, '当期純利益')).getByText('+241,700')).toBeInTheDocument()
-  })
-
-  it('グループの合計の行は、内訳の科目と子グループより下に並ぶ(企業の財務諸表と同じ、計画Issue #339)', async () => {
-    renderScreen()
-    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
-    const names = Array.from(pl.querySelectorAll('tbody .analysis__name')).map((n) => n.textContent?.replace(/[▴▸]/, ''))
-    expect(names).toEqual(['給与', '収益合計', '食費', '外食', '食合計', '日用品', '生活合計', '費用合計', '当期純利益'])
   })
 
   it('グループの開閉ボタンで配下の科目を隠せて、グループの合計は変わらない', async () => {
@@ -486,7 +479,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(pl).getByText('外食')).toBeInTheDocument()
     fireEvent.click(within(pl).getByRole('button', { name: '食を開閉' }))
     expect(within(pl).queryByText('外食')).toBeNull()
-    expect(within(rowOf(pl, '食合計')).getByText('7,500')).toBeInTheDocument()
+    expect(within(rowOf(pl, '食')).getByText('7,500')).toBeInTheDocument()
   })
 
   it('BSの基準日は期間の終了日で、資産・負債・純資産を表示し、一致しているときの文は出さない', async () => {
@@ -518,8 +511,8 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
 
     // 生活(0段) > 食(1段) > 食費(2段)。科目は三角印の代わりに空きを持つ
     for (const [name, indent, hasSpacer] of [
-      ['生活合計', '0px', false],
-      ['食合計', '16px', false],
+      ['生活', '0px', false],
+      ['食', '16px', false],
       ['食費', '32px', true],
       ['日用品', '16px', true],
       ['給与', '0px', true],
@@ -543,9 +536,9 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
   it('グループの行は科目の行と区別し、入れ子のグループはさらに区別する(背景色、計画Issue #339)', async () => {
     renderScreen()
     const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
-    expect(rowOf(pl, '生活合計')).toHaveClass('analysis__row--group')
-    expect(rowOf(pl, '生活合計')).not.toHaveClass('analysis__row--nested')
-    expect(rowOf(pl, '食合計')).toHaveClass('analysis__row--group', 'analysis__row--nested')
+    expect(rowOf(pl, '生活')).toHaveClass('analysis__row--group')
+    expect(rowOf(pl, '生活')).not.toHaveClass('analysis__row--nested')
+    expect(rowOf(pl, '食')).toHaveClass('analysis__row--group', 'analysis__row--nested')
     expect(rowOf(pl, '食費')).not.toHaveClass('analysis__row--group')
   })
 

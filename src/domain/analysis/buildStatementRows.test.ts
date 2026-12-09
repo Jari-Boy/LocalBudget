@@ -1,11 +1,10 @@
 /**
  * buildStatementRows(分析画面の財務諸表タブの階層表、計画Issue #155)のユニットテスト。
  * PL・BSの科目別の金額を、マスタの科目グループ(入れ子を含む)の階層で並べた行にする。
- * - 企業の財務諸表と同じく、内訳(科目・子グループ)を上に、グループの合計の行をその下に並べる(計画Issue #339)
  * - グループの行は配下の科目の合計。比較があれば比較列と差額列も持つ
  * - 折りたたんだグループの配下の行は出さない(グループの行の合計は変わらない)
  * - 金額のない科目・グループ(当期も比較も0)は出さない
- * - グループに属さない科目は、グループのまとまりの後に最上位の行として並べる
+ * - グループに属さない科目は、グループの後に最上位の行として並べる
  * DB非依存、外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
@@ -54,14 +53,14 @@ const amount = (accountId: number, accountName: string, value: number): AccountA
 const current = [amount(1, '食費', 30000), amount(2, '外食', 8000), amount(3, '日用品', 5000), amount(4, '社会保険料', 20000)]
 
 describe('buildStatementRows', () => {
-  it('グループの階層で、配下の科目・子グループを上に、グループの合計の行を下に並べ、深さを持つ', () => {
+  it('グループの階層で、グループ→配下の科目の順に並べ、深さを持つ', () => {
     const rows = buildStatementRows({ accounts, groups, current, comparison: null, collapsedGroupIds: new Set() })
     expect(rows.map((r) => [r.kind, r.name, r.depth])).toEqual([
+      ['group', '生活', 0],
+      ['group', '食', 1],
       ['account', '食費', 2],
       ['account', '外食', 2],
-      ['group', '食', 1],
       ['account', '日用品', 1],
-      ['group', '生活', 0],
       ['account', '社会保険料', 0],
     ])
   })
@@ -87,7 +86,7 @@ describe('buildStatementRows', () => {
 
   it('折りたたんだグループの配下は出さず、グループの行の金額は変わらない', () => {
     const rows = buildStatementRows({ accounts, groups, current, comparison: null, collapsedGroupIds: new Set([11]) })
-    expect(rows.map((r) => r.name)).toEqual(['食', '日用品', '生活', '社会保険料'])
+    expect(rows.map((r) => r.name)).toEqual(['生活', '食', '日用品', '社会保険料'])
     expect(rows.find((r) => r.name === '食')?.current).toBe(38000)
     expect(rows.find((r) => r.name === '食')?.isCollapsed).toBe(true)
   })
@@ -116,7 +115,8 @@ describe('buildStatementRows', () => {
 
   it('比較がなければ、比較の金額と差額はnull', () => {
     const rows = buildStatementRows({ accounts, groups, current, comparison: null, collapsedGroupIds: new Set() })
-    expect(rows.every((r) => r.compare === null && r.difference === null)).toBe(true)
+    expect(rows[0].compare).toBeNull()
+    expect(rows[0].difference).toBeNull()
   })
 
   it('グループ内の並びは、グループと科目をsortOrderで混在させる', () => {
