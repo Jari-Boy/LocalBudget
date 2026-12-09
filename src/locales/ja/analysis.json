@@ -65,7 +65,6 @@
   },
   "loading": "読み込み中...",
   "charts": {
-    "insight": "{{period}}の収支は{{net}}です。費用で最も大きいのは{{name}}({{share}}%)で、期末の純資産は{{equity}}です。",
     "kpi": {
       "revenue": "収益",
       "expense": "費用",

@@ -55,7 +55,7 @@ function axisLabel(month: string, index: number): string {
 }
 
 /**
- * 「グラフ分析」タブ(計画Issue #155)。要約の一文、主要な数字(収益・費用・収支・貯蓄率・期末の純資産)、
+ * 「グラフ分析」タブ(計画Issue #155)。主要な数字(収益・費用・収支・貯蓄率・期末の純資産)、
  * 月次の収益と費用、純資産の推移、費用の内訳、費用の推移、月次の推移の表を出す。
  * 推移のグラフは、期間が12か月未満でも直近12か月を出し、選んだ期間を帯で示す。グラフにカーソルを
  * 合わせると対象の仕訳行を金額順に上位5行出し、クリックで全行をダイアログに出す(合計はグラフの金額と
@@ -117,18 +117,6 @@ export function ChartsTab({
     { key: 'equity', label: t('charts.kpi.equity'), value: yen(current.equity), delta: delta(current.equity, compare?.equity) },
   ]
 
-  const expenseItems = [...pl.expenses].filter((e) => e.amount > 0).sort((a, b) => b.amount - a.amount)
-  const insight =
-    pl.totalExpense > 0 && expenseItems.length > 0
-      ? t('charts.insight', {
-          period: periodLabel,
-          net: signedYen(pl.netIncome),
-          name: expenseItems[0].accountName,
-          share: Math.round((expenseItems[0].amount / pl.totalExpense) * 100),
-          equity: yen(current.equity),
-        })
-      : ''
-
   // ---- 内訳の仕訳行(ホバー・クリックのときだけ計算する) ----
   const flowSections = (index: number): AnalysisLineSection[] => {
     const month = monthPeriod(windowMonths[index])
@@ -152,8 +140,6 @@ export function ChartsTab({
 
   return (
     <div className="analysis__charts">
-      {insight && <p className="analysis__insight">{insight}</p>}
-
       <div className="analysis__kpis">
         {kpis.map((k) => (
           <div key={k.key} className="analysis__kpi">
