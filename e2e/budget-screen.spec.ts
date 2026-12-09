@@ -1,0 +1,101 @@
+/**
+ * 予算の領域(計画Issue #339 フェーズC。旧分析画面の予算タブ)のE2Eテスト。実ブラウザ(Chromium)で、サイドナビの
+ * 「予算」から「予算設定」「予実比較」の2タブを操作し、Web Worker + RPC層を経由して以下を検証する:
+ * (1)予算設定で入力した予算がリロードしても残る(永続化される)、(2)予算設定の「この月の予実比較へ」で、同じ月の
+ * 予実比較へ移り、入力した予算と実績の消化率が出る、(3)分析画面に「予算」タブはもう無い。
+ * 個々の集計・表示の詳細はコンポーネントテスト(BudgetSettingsScreen・BudgetComparisonScreen)側で検証済みのため、
+ * ここでは実ブラウザでの重要フローに絞る。事前データは別Workerで作り、flush()でIndexedDBへ永続化してから
+ * reloadして反映する(analysis-screen.spec.tsと同じ方針)。日付は実行時の「今月」を基準に動的に決める。
+ */
+import { test, expect, type Page } from '@playwright/test'
+
+function currentMonthDate(day: number): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+async function setupData(page: Page) {
+  await page.goto('/')
+  await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+  await page.evaluate(
+    async ({ entryDate }) => {
+      const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
+      const client = await createDbClient()
+      const [member] = await client.householdMember.findAll()
+      const cash = await client.account.create({ category: 'asset', name: '予算用現金', isReconcilable: false })
+      const food = await client.account.create({ category: 'expense', name: '予算用食費', isReconcilable: null })
+      await client.journalEntry.create({
+        entryDate,
+        memo: '予算用のスーパー',
+        householdMemberId: member.id,
+        lines: [
+          { householdMemberId: member.id, accountId: food.id, side: 'debit', amount: 3000 },
+          { householdMemberId: member.id, accountId: cash.id, side: 'credit', amount: 3000 },
+        ],
+      })
+      await client.autoSave.flush()
+    },
+    { entryDate: currentMonthDate(10) },
+  )
+  await page.reload()
+  await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+}
+
+async function openBudget(page: Page) {
+  await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '予算', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '予算', level: 1 })).toBeVisible()
+}
+
+test.describe('予算の領域', () => {
+  test('予算設定で入力した予算が、リロードしても残る', async ({ page }) => {
+    await setupData(page)
+    await openBudget(page)
+    await expect(page).toHaveURL(/#\/budget\/settings$/)
+
+    const input = page.getByLabel('予算用食費の予算')
+    await input.fill('5000')
+    await input.blur()
+
+    // 画面側のWorkerの保存はデバウンス(2秒)されるため、別Workerで読み直して保存されるまで待つ。
+    // 別Workerでflush()すると古い状態で上書きしてしまうため、ここでは呼ばない
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
+            const client = await createDbClient()
+            const budgets = await client.budget.findAll()
+            return budgets.map((b) => b.amount)
+          }),
+        { timeout: 10000 },
+      )
+      .toEqual([5000])
+    await page.reload()
+    await expect(page.getByLabel('予算用食費の予算')).toHaveValue('5000')
+  })
+
+  test('「この月の予実比較へ」で同じ月の予実比較へ移り、予算と実績の消化率が出る', async ({ page }) => {
+    await setupData(page)
+    await openBudget(page)
+    const input = page.getByLabel('予算用食費の予算')
+    await input.fill('5000')
+    await input.blur()
+    await expect(page.getByRole('region', { name: '科目別の予算' }).getByText('5,000').first()).toBeVisible()
+
+    await page.getByRole('button', { name: /この月の予実比較へ/ }).click()
+    await expect(page).toHaveURL(/#\/budget\/comparison\?month=\d{4}-\d{2}$/)
+    await expect(page.getByRole('navigation', { name: '領域内のタブ' }).getByRole('link', { name: '予実比較' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    // 予算5,000円に対して実績3,000円で、60%を消化している
+    await expect(page.getByRole('region', { name: '科目別の予算と実績' }).getByText('60%').first()).toBeVisible()
+  })
+
+  test('分析画面に「予算」タブは無い(予算の領域に移した)', async ({ page }) => {
+    await setupData(page)
+    await page.getByRole('link', { name: '分析', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '分析', level: 1 })).toBeVisible()
+    await expect(page.getByRole('tab', { name: '予算' })).toHaveCount(0)
+  })
+})

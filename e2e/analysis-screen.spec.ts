@@ -1,10 +1,10 @@
 /**
  * 分析画面(計画Issue #155)のE2Eテスト。実ブラウザ(Chromium)で、サイドナビの「分析」から
- * 「財務諸表」「グラフ分析」「予算」の3タブを操作し、Web Worker + RPC層を経由して以下を検証する:
+ * 「財務諸表」「グラフ分析」の2タブを操作し、Web Worker + RPC層を経由して以下を検証する:
  * (1)財務諸表タブにPLとBSが並ぶ(貸借が合っていれば不一致の警告は出ない)、(2)グラフ分析タブの主要な数字と、グラフの内訳の
- * ダイアログの仕訳行から仕訳の詳細を開ける(仕訳一覧へは移動しない)、(3)予算タブで入力した予算がリロードしても
- * 残る(永続化される)。個々の集計・表示の詳細はコンポーネントテスト(AnalysisScreen・ChartsTab・
- * BudgetTab)側で検証済みのため、ここでは実ブラウザでの重要フローに絞る。事前データは別Workerで作り、
+ * ダイアログの仕訳行から仕訳の詳細を開ける(仕訳一覧へは移動しない)。予算は予算の領域に移した(budget-screen.spec.ts)。
+ * 個々の集計・表示の詳細はコンポーネントテスト(AnalysisScreen・ChartsTab)側で検証済みのため、ここでは実ブラウザでの
+ * 重要フローに絞る。事前データは別Workerで作り、
  * flush()でIndexedDBへ永続化してからreloadして反映する(journal-entry.spec.tsと同じ方針)。
  * 日付は実行時の「今月」を基準に動的に決める(月の10日を使い、実行日に関わらず今月の範囲に収める)。
  */
@@ -97,35 +97,5 @@ test.describe('分析画面', () => {
     await detail.getByRole('button', { name: '仕訳を編集' }).click()
     await expect(page.getByRole('heading', { name: '仕訳', level: 1 })).toBeVisible()
     await expect(page).toHaveURL(/\/journal\/entries\/\d+$/)
-  })
-
-  test('予算タブで入力した予算が、リロードしても残る', async ({ page }) => {
-    await setupData(page)
-    await openAnalysis(page)
-    await page.getByRole('tab', { name: '予算' }).click()
-
-    const input = page.getByLabel('分析用食費の予算')
-    await input.fill('5000')
-    await input.blur()
-    await expect(page.getByRole('region', { name: '科目別の予算' }).getByText('60%').first()).toBeVisible()
-
-    // 画面側のWorkerの保存はデバウンス(2秒)されるため、別Workerで読み直して保存されるまで待つ。
-    // 別Workerでflush()すると古い状態で上書きしてしまうため、ここでは呼ばない
-    await expect
-      .poll(
-        () =>
-          page.evaluate(async () => {
-            const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
-            const client = await createDbClient()
-            const budgets = await client.budget.findAll()
-            return budgets.map((b) => b.amount)
-          }),
-        { timeout: 10000 },
-      )
-      .toEqual([5000])
-    await page.reload()
-    await openAnalysis(page)
-    await page.getByRole('tab', { name: '予算' }).click()
-    await expect(page.getByLabel('分析用食費の予算')).toHaveValue('5000')
   })
 })
