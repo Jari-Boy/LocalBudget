@@ -26,7 +26,7 @@ import { ChartsTab } from './ChartsTab'
 import { StatementsTab } from './StatementsTab'
 import type { AnalysisLine } from '../../domain/analysis/listAnalysisLines'
 import { loadAnalysisData, type AnalysisData, type AnalysisRepositories } from './analysisData'
-import { toJournalFilter, toStatementFilter, type AnalysisConditionValues } from './analysisConditionsModel'
+import { toStatementFilter, type AnalysisConditionValues } from './analysisConditionsModel'
 import './AnalysisScreen.css'
 
 export type AnalysisTab = 'statements' | 'charts' | 'budget'
@@ -127,8 +127,8 @@ const memberCategories = (members: readonly { id: number; name: string; isActive
 /**
  * 分析画面(計画Issue #155)。サイドナビの「分析」に置き、財務諸表・グラフ分析・予算の3つのタブを
  * 持つ。条件(期間の単位と前後移動・期間の指定、比較、世帯メンバー・プロジェクト・取引先・精算バッチ)は上に置き、
- * 全タブで共通にする。BSの基準は期間の終了日。科目名から仕訳一覧へ移動するときは、期間と選んだ条件を
- * 引き継ぐ。グラフ・内訳の仕訳行は、仕訳の詳細のダイアログで確認する。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
+ * 全タブで共通にする。BSの基準は期間の終了日。財務諸表の科目・グラフ・内訳は、仕訳行をダイアログに出して
+ * 仕訳の詳細を確認する(予算タブの科目名だけは、仕訳一覧へ移動する)。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
  */
 export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry }: AnalysisScreenProps) {
   const { t } = useTranslation('analysis')
@@ -251,15 +251,6 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
       return { ...prev, mode, fromMonth: toMonth(prev.fromDate), toMonth: toMonth(prev.toDate) }
     })
 
-  const masters = {
-    projects: data.projects,
-    projectGroups: data.projectGroups,
-    counterparties: data.counterparties,
-    counterpartyGroups: data.counterpartyGroups,
-    settlementBatches: data.settlementBatches,
-    settlementBatchGroups: data.settlementBatchGroups,
-  }
-
   /** 内訳の行を押したら、仕訳一覧へは移動せず、仕訳の詳細をダイアログで出す(計画Issue #339) */
   const openLine = (line: AnalysisLine) => setDetailEntryId(line.entryId)
   const detailEntry = data.entries.find((entry) => entry.id === detailEntryId)
@@ -316,7 +307,7 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
           filter={statementFilter}
           periodLabel={periodLabel}
           comparisonLabel={comparisonLabel}
-          onOpenAccount={(accountId) => onOpenJournal(toJournalFilter(period, values, { accountIds: [accountId], masters }))}
+          onOpenLine={openLine}
         />
       )}
 
@@ -340,7 +331,7 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
           budgetRepository={repositories.budgetRepository}
           onChanged={reload}
           // 予算タブには、世帯メンバーなどの絞り込みを適用しない(引き継がない)
-          onOpenAccount={(accountId, month) => onOpenJournal(toJournalFilter(month, NO_CONDITIONS, { accountIds: [accountId] }))}
+          onOpenAccount={(accountId, month) => onOpenJournal({ dateFrom: month.from, dateTo: month.to, accountIds: [accountId] })}
           onOpenLine={openLine}
         />
       )}

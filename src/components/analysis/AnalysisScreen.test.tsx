@@ -9,7 +9,7 @@
  * - マスタの科目グループで階層表示し、グループを折りたためる(グループの合計は変わらない)
  * - 比較列と差額列、BSの基準日は期間の終了日、貸借の一致表示
  * - 純資産は初期残高(純資産科目)と損益の累計に分けて表示する
- * - 科目名を押すと、期間と選んだ条件を引き継いで仕訳一覧へ移動する
+ * - 科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く(計画Issue #339。BSの科目は期間の増減)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
@@ -366,17 +366,13 @@ describe('AnalysisScreen(精算バッチの絞り込み)', () => {
     expect(within(bsSection()).getByText('現金')).toBeInTheDocument()
   })
 
-  it('選んだ精算バッチは、科目名を押して仕訳一覧へ移るときに引き継ぐ', async () => {
-    const onOpenJournal = vi.fn()
-    renderScreen(onOpenJournal)
+  it('選んだ精算バッチは、科目名を押して出る仕訳行にも適用する', async () => {
+    renderScreen()
     await pickBatch('忘年会')
     fireEvent.click(within(bsSection()).getByRole('button', { name: '立替金' }))
-    expect(onOpenJournal).toHaveBeenCalledWith({
-      dateFrom: '2026-07-01',
-      dateTo: '2026-07-31',
-      settlementBatchIds: [batchBId],
-      accountIds: [advanceId],
-    })
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 立替金の増減(1行)' })
+    expect(within(dialog).getByText('忘年会の立替')).toBeInTheDocument()
+    expect(within(dialog).queryByText('夏旅行の立替')).toBeNull()
   })
 })
 
@@ -449,15 +445,33 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(plSection()).queryByRole('columnheader', { name: '差額' })).toBeNull()
   })
 
-  it('科目名を押すと、期間と科目を引き継いで仕訳一覧へ移動する', async () => {
+  it('PLの科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出す', async () => {
     const onOpenJournal = vi.fn()
     renderScreen(onOpenJournal)
     const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
     fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
-    expect(onOpenJournal).toHaveBeenCalledWith({
-      dateFrom: '2026-07-01',
-      dateTo: '2026-07-31',
-      accountIds: [foodId],
-    })
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
+    expect(within(dialog).getByText('食費 ￥6,000(1行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('スーパー')).toBeInTheDocument()
+    expect(onOpenJournal).not.toHaveBeenCalled()
+  })
+
+  it('ダイアログの仕訳行を押すと、仕訳の詳細を重ねて出す', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /スーパー/ }))
+    const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
+    expect(within(detail).getByText('2026-07-10')).toBeInTheDocument()
+  })
+
+  it('BSの科目名を押すと、期間のその科目の増減の仕訳行を出す(合計は期間の増減)', async () => {
+    renderScreen()
+    const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
+    fireEvent.click(within(bs).getByRole('button', { name: '現金' }))
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 現金の増減(6行)' })
+    // 給料250,000 − 6,000 − 1,500 − 800 − 5,000 − 3,000
+    expect(within(dialog).getByText('現金 +￥233,700(6行)')).toBeInTheDocument()
+    expect(within(dialog).queryByText('初期残高')).toBeNull()
   })
 })

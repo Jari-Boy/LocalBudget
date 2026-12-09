@@ -60,7 +60,8 @@
     "liabilities": "負債",
     "equity": "純資産",
     "balanced": "貸借が一致しています(資産 {{assets}} = 負債・純資産 {{liabilityEquity}})",
-    "unbalanced": "貸借が一致していません(資産 {{assets}}、負債・純資産 {{liabilityEquity}})"
+    "unbalanced": "貸借が一致していません(資産 {{assets}}、負債・純資産 {{liabilityEquity}})",
+    "changeDialogTitle": "{{title}}の増減({{count}}行)"
   },
   "loading": "読み込み中...",
   "charts": {
