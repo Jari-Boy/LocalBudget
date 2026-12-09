@@ -72,17 +72,28 @@
   gap: 12px;
 }
 
+/* 内容の幅で並べるバーは、固定の高さにせず、内容に合わせて高さを決める。上下の余白を十分に取り、窮屈にしない */
+.bulk-bar--auto {
+  height: auto;
+}
+
+.bulk-bar--auto .bulk-bar__top {
+  flex-basis: 48px;
+}
+
 .bulk-bar__fields--auto {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 0 12px;
+  gap: 12px;
+  padding: 16px 16px 20px;
 }
 
 /* 内容の幅で並べるときは、各項目を枠線で囲み、別々のまとまりだと分かるようにする。理由の欄は使わないので詰める */
 .bulk-bar__fields--auto .bulk-bar__field {
   box-sizing: border-box;
-  padding: 4px 10px 8px;
+  gap: 6px;
+  padding: 10px 14px 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }

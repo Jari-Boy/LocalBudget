@@ -43,7 +43,7 @@ export function BulkBarFrame({
   children,
 }: BulkBarFrameProps) {
   return (
-    <section aria-label={ariaLabel} role={role} className="bulk-bar">
+    <section aria-label={ariaLabel} role={role} className={columns === 'auto' ? 'bulk-bar bulk-bar--auto' : 'bulk-bar'}>
       <div className="bulk-bar__top">
         <div className="bulk-bar__summary">{summary}</div>
         <button
