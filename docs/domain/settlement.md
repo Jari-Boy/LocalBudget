@@ -244,7 +244,7 @@ Bからの振込CSV(1:N):        (借) 資産・普通預金        50,000
 8. 貸方の費用・収益の行(返金・値引き)を割った割勘では、立替金が貸方残・未払金が借方残という負の残高になりうる(計画Issue #271、[expense-splitting.md 1.7](./expense-splitting.md))。負の残高の精算は、精算の仕訳・調整仕訳の一時勘定の向きを通常と逆(立替金は借方・未払金は貸方)にする(`submitSettlement`の`reversed`)。
 9. 作業画面の「このバッチの仕訳」(固定バーのボタンから開くダイアログ。`SettleRelatedDialog`)の、残高を減らす側の行(未収金(精算バッチ)の貸方・未払金の借方)は、「紐づけを解除」(2回押して確定)で`settlement_batch_id`を外せる(精算済みのバッチでも可)。仕訳は削除せず、行は候補に戻り、バッチの残高が増える。関連仕訳グループの所属は変えない。精算のために科目を変えた行は、科目が戻らない(仕訳画面で直す)。
 
-いずれの経路でタグ付け・作成した仕訳群も、既存のタグ付き仕訳と同じ関連仕訳グループへ参加させる(`JournalEntryLinkGroupRepository.joinOrCreateGroups`、[journal.md 1.8](./journal.md#18-関連仕訳グループjournal_entry_link_groups)、計画Issue #138)。書き込みは`submitSettlement`(`tagCandidatesToBatch`・`createSettlementEntry`)にまとめてある。
+いずれの経路でタグ付け・作成した仕訳群も、既存のタグ付き仕訳と同じ関連仕訳グループへ参加させる(`JournalEntryLinkGroupRepository.joinOrCreateGroups`、[journal.md 1.8](./journal.md#18-関連仕訳グループjournal_entry_link_groups)、計画Issue #138)。書き込みは`submitSettlement`(`tagCandidatesToBatch`・`createSettlementEntryFromInput`)にまとめてある。
 
 **差額の損益計上(調整仕訳)**
 
@@ -255,7 +255,7 @@ Bからの振込CSV(1:N):        (借) 資産・普通預金        50,000
 
 同じ「選択合計がバッチ残高より多い/少ない」という条件でも、資産/負債で損益の向きが反転する点に注意(資産側は相手からの受取額、負債側は自分からの支払額という向きの違いによる)。`resolveSettlementAdjustment`は、この判定と、`buildSettlementJournalEntryInput`の既存の借方/貸方ロジックをそのまま再利用するための実効区分(科目自体の区分を変更するものではない)を1つの純粋関数として提供する。
 
-「雑収入」・「雑損失」は、`is_system_managed = true`のシステム管理科目で、役割`system_role`(雑収入=`settlement_gain`・収益、雑損失=`settlement_loss`・費用)を持つ([accounts.md 3.1](./accounts.md#31-フィールド定義)参照、計画Issue #223)。Worker起動時に`seedSettlementAdjustmentAccounts`が`ensureSystemRoleAccount`で冪等にシードする。精算画面(`SettleTab`)の差額の計上先は、科目名ではなく役割で引く。そのため名前を変えても計上先は変わらず、改名後に再投入されることもない。役割の無い旧データ(スキーマv1のDB)には、スキーマv2の差分(`migrationV2SystemRole.ts`)が、名前が一致する通常科目に役割を付与する。一致する科目が無い(改名済み等の)ときは差分では何もせず、起動時のシードが新規に投入する。名前の変更のみ可能で、削除・統合・区分変更・非アクティブ化はできない。システム管理科目なので、手入力の仕訳・キーワードルール・明細取込の選択欄には出ない(残高調整と同じ扱い)。精算画面の差額計上(`createSettlementEntry`)は影響を受けない。
+「雑収入」・「雑損失」は、`is_system_managed = true`のシステム管理科目で、役割`system_role`(雑収入=`settlement_gain`・収益、雑損失=`settlement_loss`・費用)を持つ([accounts.md 3.1](./accounts.md#31-フィールド定義)参照、計画Issue #223)。Worker起動時に`seedSettlementAdjustmentAccounts`が`ensureSystemRoleAccount`で冪等にシードする。精算画面(`SettleTab`)の差額の計上先は、科目名ではなく役割で引く。そのため名前を変えても計上先は変わらず、改名後に再投入されることもない。役割の無い旧データ(スキーマv1のDB)には、スキーマv2の差分(`migrationV2SystemRole.ts`)が、名前が一致する通常科目に役割を付与する。一致する科目が無い(改名済み等の)ときは差分では何もせず、起動時のシードが新規に投入する。名前の変更のみ可能で、削除・統合・区分変更・非アクティブ化はできない。システム管理科目なので、手入力の仕訳・キーワードルール・明細取込の選択欄には出ない(残高調整と同じ扱い)。精算画面の差額計上(`tagCandidatesToBatch`の調整仕訳)は影響を受けない。
 
 旧データ(役割の無い、同名の通常科目の「雑収入」・「雑損失」)は、起動時のシードがその科目に役割を付与して引き継ぐ。同名の科目が非アクティブなときは触れず、新規に投入する。判断の記録は[decisions/2026-11-17-01.md](../decisions/2026-11-17-01.md)の2026-11-17を参照。
 
