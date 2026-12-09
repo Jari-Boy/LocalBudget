@@ -6,6 +6,7 @@ import { summarizeBudgetHistory } from '../../domain/budget/summarizeBudgetHisto
 import { summarizeBudgetProgress } from '../../domain/budget/summarizeBudgetProgress'
 import type { AnalysisData, AnalysisRepositories } from '../analysis/analysisData'
 import { yen } from '../analysis/analysisFormat'
+import { AmountInput } from '../common/amount-input/AmountInput'
 import { BulkBarField, BulkBarFrame } from '../common/bulk-bar/BulkBarFrame'
 import { ConfirmDialog } from '../common/confirm-dialog/ConfirmDialog'
 import { monthLabel, previousMonthOf } from './budgetMonth'
@@ -308,13 +309,13 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
         >
           <BulkBarField label={t('settings.bulk.amountLabel')}>
             <div className="budget__amount">
-              <input
+              <AmountInput
                 className="analysis__control budget__input"
                 inputMode="numeric"
                 aria-label={t('settings.bulk.amountInput')}
                 placeholder={t('settings.bulk.amountPlaceholder')}
                 value={amountText}
-                onChange={(e) => setAmountText(e.target.value)}
+                onChange={setAmountText}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && amountText.trim() !== '' && !busy) startAmountFill()
                 }}
@@ -409,13 +410,13 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
                   </td>
                   <td className="analysis__num">
                     {r.kind === 'account' ? (
-                      <input
+                      <AmountInput
                         className="analysis__control budget__input"
                         inputMode="numeric"
                         aria-label={t('inputLabel', { name: r.name })}
                         placeholder={t('placeholder')}
                         value={drafts[r.accountId!] ?? (r.values.budget === null ? '' : String(r.values.budget))}
-                        onChange={(e) => setDrafts((prev) => ({ ...prev, [r.accountId!]: e.target.value }))}
+                        onChange={(value) => setDrafts((prev) => ({ ...prev, [r.accountId!]: value }))}
                         onBlur={(e) => void commit(r.accountId!, e.target.value)}
                       />
                     ) : r.values.budget === null ? (

@@ -71,7 +71,7 @@ test.describe('予算の領域', () => {
       )
       .toEqual([5000])
     await page.reload()
-    await expect(page.getByLabel('予算用食費の予算')).toHaveValue('5000')
+    await expect(page.getByLabel('予算用食費の予算')).toHaveValue('5,000')
   })
 
   test('予実比較のタブへ切り替えると、同じ月の予算と実績の消化率が出る', async ({ page }) => {

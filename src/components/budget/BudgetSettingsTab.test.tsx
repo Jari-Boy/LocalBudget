@@ -120,7 +120,7 @@ describe('BudgetSettingsTab(表示)', () => {
   it('最初は今日の月を開き、その月の予算を入力欄に出す', async () => {
     await openSettings()
     expect(monthTrigger()).toHaveTextContent('2026年7月')
-    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('25000')
+    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('25,000')
     expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveValue('')
     expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveAttribute('placeholder', '未設定')
   })
@@ -128,7 +128,7 @@ describe('BudgetSettingsTab(表示)', () => {
   it('今日が別の月なら、その月を開く', async () => {
     await openSettings({ today: '2026-06-15' })
     expect(monthTrigger()).toHaveTextContent('2026年6月')
-    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('28000')
+    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('28,000')
   })
 
   it('費用の科目をグループで階層表示し、グループの行は配下の予算の合計を出す(入力欄は科目の行だけ)', async () => {
@@ -431,7 +431,7 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
     await waitFor(() => expect(transport()).toBe(6500))
     expect(food()).toBe(25000)
     expect(await screen.findByText('1件を設定しました(設定済みの1件はそのままです)')).toBeInTheDocument()
-    expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveValue('6500')
+    expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveValue('6,500')
   })
 
   it('「すべて上書きする」は、入力済みの予算も元の値に置き換え、未設定の科目にも設定する', async () => {
@@ -441,7 +441,7 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
     await waitFor(() => expect(food()).toBe(20000))
     expect(transport()).toBe(6500)
     expect(await screen.findByText('2件を設定しました')).toBeInTheDocument()
-    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('20000')
+    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('20,000')
     // 前月の実績が0の科目(日用品)の入力済みの予算は、そのまま残る
     expect(budgetRepository.findByAccountAndYearMonth(suppliesId, '2026-07')?.amount).toBe(5000)
   })
@@ -542,6 +542,13 @@ describe('BudgetSettingsTab(金額を指定した一括設定)', () => {
     expect(within(bar()).getByRole('button', { name: '保存' })).toBeEnabled()
   })
 
+  it('金額を指定する入力欄も、桁区切りのカンマを付けて表示する', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('交通費'))
+    type('1234567')
+    expect(amountInput()).toHaveValue('1,234,567')
+  })
+
   it('指定した金額を、チェックした科目の予算として設定する(確認は、入力済みと違う科目があるときだけ)', async () => {
     await openSettings()
     fireEvent.click(rowBox('交通費'))
@@ -551,7 +558,7 @@ describe('BudgetSettingsTab(金額を指定した一括設定)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(food()).toBe(25000)
     expect(await screen.findByText('1件を設定しました')).toBeInTheDocument()
-    expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveValue('3000')
+    expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveValue('3,000')
   })
 
   it('0円も設定できる', async () => {
@@ -623,7 +630,7 @@ describe('BudgetSettingsTab(金額を指定した一括設定)', () => {
     applyAmount()
     fireEvent.click(within(dialog()).getByRole('button', { name: 'キャンセル' }))
     expect(food()).toBe(25000)
-    expect(amountInput()).toHaveValue('9000')
+    expect(amountInput()).toHaveValue('9,000')
     expect(rowBox('食費').checked).toBe(true)
   })
 
@@ -714,7 +721,7 @@ describe('BudgetSettingsTab(月の移動)', () => {
     await openSettings()
     fireEvent.click(screen.getByRole('button', { name: '前へ' }))
     expect(monthTrigger()).toHaveTextContent('2026年6月')
-    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('28000')
+    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('28,000')
     fireEvent.click(screen.getByRole('button', { name: '次へ' }))
     expect(monthTrigger()).toHaveTextContent('2026年7月')
   })
@@ -761,6 +768,16 @@ describe('BudgetSettingsTab(予算の入力)', () => {
     await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount).toBe(6000))
     // 合計の行にも反映される(30,000 + 6,000)
     expect(await within(rowOf('合計')).findByText('36,000')).toBeInTheDocument()
+  })
+
+  it('予算の入力欄は、入力中も桁区切りのカンマを付けて表示し、保存する値はカンマなしの数字になる', async () => {
+    await openSettings()
+    const input = within(rowOf('交通費')).getByLabelText('交通費の予算')
+    fireEvent.change(input, { target: { value: '138067' } })
+    expect(input).toHaveValue('138,067')
+    fireEvent.blur(input)
+    await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount).toBe(138067))
+    expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveValue('138,067')
   })
 
   it('予算のある科目の金額を変えると、その予算を更新する', async () => {
