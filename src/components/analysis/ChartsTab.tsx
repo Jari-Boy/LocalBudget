@@ -5,11 +5,7 @@ import {
   type AnalysisComparisonBasis,
   type AnalysisComparisonMode,
 } from '../../domain/analysis/analysisPeriod'
-import {
-  buildMonthlySummaries,
-  OTHER_GROUP_KEY,
-  resolveTopExpenseGroups,
-} from '../../domain/analysis/buildMonthlySummaries'
+import { buildMonthlySummaries } from '../../domain/analysis/buildMonthlySummaries'
 import { listEquityChangeLines, listPeriodLines, type AnalysisLine } from '../../domain/analysis/listAnalysisLines'
 import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
 import type { Period } from '../../domain/financial-statement/Period'
@@ -18,11 +14,12 @@ import { generateFilteredProfitAndLoss } from '../../domain/financial-statement/
 import { getFirstDayOfMonth } from '../../domain/financial-statement/getFirstDayOfMonth'
 import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOfMonth'
 import { Chart } from '../common/chart/Chart'
-import { CHART_OTHER_COLOR, colorForSeries } from '../common/chart/chartPalette'
 import type { AnalysisData } from './analysisData'
 import { compactYen, signedYen, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 import { ExpenseBreakdown } from './ExpenseBreakdown'
+import { ExpenseTrendChart } from './ExpenseTrendChart'
+import { MonthlyTable } from './MonthlyTable'
 
 /** 比較の名前の文言キー(charts.compare.*)。基準が月なら前月比・前年同月比、年なら前年比、期間を指定したときは前期比・前年同期比 */
 function compareNameKey(basis: AnalysisComparisonBasis, mode: AnalysisComparisonMode): string {
@@ -57,11 +54,9 @@ function axisLabel(month: string, index: number): string {
   return monthNumber === 1 || index === 0 ? `${month.slice(2, 4)}年${monthNumber}月` : `${monthNumber}月`
 }
 
-const longMonthLabel = (month: string) => `${month.slice(0, 4)}年${Number(month.slice(5, 7))}月`
-
 /**
  * 「グラフ分析」タブ(計画Issue #155)。要約の一文、主要な数字(収益・費用・収支・貯蓄率・期末の純資産)、
- * 月次の収益と費用、純資産の推移、費用の内訳、グループ別の費用の推移、月次の数値の表を出す。
+ * 月次の収益と費用、純資産の推移、費用の内訳、費用の推移、月次の数値の表を出す。
  * 推移のグラフは、期間が12か月未満でも直近12か月を出し、選んだ期間を帯で示す。グラフにカーソルを
  * 合わせると対象の仕訳行を金額順に上位5行出し、クリックで全行を固定表示する(合計はグラフの金額と
  * 一致)。固定表示の行から、仕訳一覧へ移動できる。
@@ -79,11 +74,10 @@ export function ChartsTab({
   const { t } = useTranslation('analysis')
   const { entries, accounts } = data
 
-  const topGroups = useMemo(() => resolveTopExpenseGroups(data.accountGroups, accounts), [data.accountGroups, accounts])
   const windowMonths = useMemo(() => resolveTrendWindowMonths(period), [period])
   const summaries = useMemo(
-    () => buildMonthlySummaries(entries, accounts, windowMonths, filter, topGroups),
-    [entries, accounts, windowMonths, filter, topGroups],
+    () => buildMonthlySummaries(entries, accounts, windowMonths, filter),
+    [entries, accounts, windowMonths, filter],
   )
   const categories = windowMonths.map(axisLabel)
   const rangeStart = Math.max(windowMonths.indexOf(period.from.slice(0, 7)), 0)
@@ -135,15 +129,6 @@ export function ChartsTab({
       : ''
 
   // ---- 内訳の仕訳行(ホバー・クリックのときだけ計算する) ----
-  const expenseAccountIdsOfGroup = (groupKey: string) =>
-    accounts
-      .filter((a) => a.category === 'expense')
-      .filter((a) => {
-        const groupId = topGroups.groupIdByAccountId.get(a.id)
-        return groupKey === OTHER_GROUP_KEY ? groupId === undefined : groupId === Number(groupKey)
-      })
-      .map((a) => a.id)
-
   const flowSections = (index: number): AnalysisLineSection[] => {
     const month = monthPeriod(windowMonths[index])
     return [
@@ -159,21 +144,6 @@ export function ChartsTab({
       lines: listEquityChangeLines(entries, accounts, monthPeriod(windowMonths[index]), filter),
     },
   ]
-
-  const stackSeries = [
-    ...topGroups.series.map((g, i) => ({ key: String(g.groupId), name: g.name, color: colorForSeries(i) })),
-    { key: OTHER_GROUP_KEY, name: t('charts.stack.other'), color: CHART_OTHER_COLOR },
-  ].filter((s) => summaries.some((m) => (m.expenseByGroup[s.key] ?? 0) > 0))
-  const stackSections = (index: number): AnalysisLineSection[] =>
-    stackSeries
-      .filter((s) => (summaries[index].expenseByGroup[s.key] ?? 0) > 0)
-      .map((s) => ({
-        key: s.key,
-        name: s.name,
-        lines: listPeriodLines(entries, accounts, monthPeriod(windowMonths[index]), filter, {
-          accountIds: expenseAccountIdsOfGroup(s.key),
-        }),
-      }))
 
   const tooltipOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} limit={TOOLTIP_LINE_COUNT} />
   const detailOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} onOpenLine={onOpenLine} />
@@ -234,65 +204,18 @@ export function ChartsTab({
           total={pl.totalExpense}
           onOpenLine={onOpenLine}
         />
-        {stackSeries.length > 0 && (
-          <Chart
-            type="stacked"
-            title={t('charts.stack.title')}
-            categories={categories}
-            series={stackSeries.map((s) => ({
-              key: s.key,
-              name: s.name,
-              color: s.color,
-              values: summaries.map((m) => m.expenseByGroup[s.key] ?? 0),
-            }))}
-            formatValue={yen}
-            formatAxis={compactYen}
-            summary={t('charts.stack.summary')}
-            highlightRange={highlight}
-            renderTooltipExtra={(i) => tooltipOf(stackSections(i))}
-            renderDetail={(i) => detailOf(stackSections(i))}
-            showTable={false}
-          />
-        )}
+        <ExpenseTrendChart
+          data={data}
+          months={windowMonths}
+          categories={categories}
+          monthPeriod={monthPeriod}
+          highlightRange={highlight}
+          filter={filter}
+          onOpenLine={onOpenLine}
+        />
       </div>
 
-      <details className="analysis__card analysis__details">
-        <summary>{t('charts.table.summary')}</summary>
-        <div className="analysis__table-scroll">
-          <table className="analysis__table">
-            <thead>
-              <tr>
-                <th>{t('charts.table.month')}</th>
-                <th className="analysis__num">{t('charts.kpi.revenue')}</th>
-                <th className="analysis__num">{t('charts.kpi.expense')}</th>
-                <th className="analysis__num">{t('charts.kpi.net')}</th>
-                <th className="analysis__num">{t('charts.equityTrend.series')}</th>
-                {stackSeries.map((s) => (
-                  <th key={s.key} className="analysis__num">
-                    {s.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {summaries.map((m) => (
-                <tr key={m.month}>
-                  <td className="analysis__nowrap">{longMonthLabel(m.month)}</td>
-                  <td className="analysis__num">{yen(m.revenue)}</td>
-                  <td className="analysis__num">{yen(m.expense)}</td>
-                  <td className="analysis__num">{signedYen(m.net)}</td>
-                  <td className="analysis__num">{yen(m.equity)}</td>
-                  {stackSeries.map((s) => (
-                    <td key={s.key} className="analysis__num">
-                      {yen(m.expenseByGroup[s.key] ?? 0)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+      <MonthlyTable data={data} filter={filter} summaries={summaries} />
     </div>
   )
 }

@@ -5,7 +5,7 @@ import {
   type BreakdownDimension,
   type BreakdownNode,
 } from '../../domain/analysis/buildExpenseBreakdown'
-import { listPeriodLines, type AnalysisLine, type PeriodLineSelection } from '../../domain/analysis/listAnalysisLines'
+import { listPeriodLines, type AnalysisLine } from '../../domain/analysis/listAnalysisLines'
 import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
 import type { Period } from '../../domain/financial-statement/Period'
 import { useCursorTooltip } from '../common/chart/useCursorTooltip'
@@ -13,8 +13,8 @@ import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import type { AnalysisData } from './analysisData'
 import { yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
-
-const DIMENSIONS: BreakdownDimension[] = ['account', 'counterparty', 'project', 'settlementBatch']
+import { breakdownMasters, breakdownSelection } from './breakdownDimension'
+import { DimensionSwitch } from './DimensionSwitch'
 
 export interface ExpenseBreakdownProps {
   data: AnalysisData
@@ -40,20 +40,6 @@ function flatten(nodes: readonly BreakdownNode[], expanded: ReadonlySet<string>,
   ])
 }
 
-/** 仕訳行を取り出す条件。切り口の実体(未設定=null を含む)で絞る */
-function selectionOf(dimension: BreakdownDimension, entityIds: (number | null)[]): PeriodLineSelection {
-  switch (dimension) {
-    case 'account':
-      return { categories: ['expense'], accountIds: entityIds.filter((id): id is number => id !== null) }
-    case 'counterparty':
-      return { categories: ['expense'], counterpartyIds: entityIds }
-    case 'project':
-      return { categories: ['expense'], projectIds: entityIds }
-    case 'settlementBatch':
-      return { categories: ['expense'], settlementBatchIds: entityIds }
-  }
-}
-
 /**
  * 「費用の内訳」(計画Issue #155、#339)。期間の費用を、切り口(科目・取引先・プロジェクト・精算バッチ)別に
  * 金額の大きい順に並べ、横棒と割合を出す。マスタのグループ階層は、グループの行を押すとその場で下に開く
@@ -76,16 +62,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
         period,
         filter,
         dimension,
-        masters: {
-          accounts: data.accounts,
-          accountGroups: data.accountGroups.filter((g) => g.category === 'expense'),
-          counterparties: data.counterparties,
-          counterpartyGroups: data.counterpartyGroups,
-          projects: data.projects,
-          projectGroups: data.projectGroups,
-          settlementBatches: data.settlementBatches,
-          settlementBatchGroups: data.settlementBatchGroups,
-        },
+        masters: breakdownMasters(data),
         labels: { none: t(`charts.breakdown.none.${dimension}`), other: t('charts.breakdown.other') },
       }),
     [data, period, filter, dimension, t],
@@ -97,7 +74,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
     {
       key: node.key,
       name: node.name,
-      lines: listPeriodLines(data.entries, data.accounts, period, filter, selectionOf(dimension, node.entityIds)),
+      lines: listPeriodLines(data.entries, data.accounts, period, filter, breakdownSelection(dimension, node.entityIds)),
     },
   ]
   const findNode = (key: string | null) => (key === null ? undefined : rows.find((row) => row.node.key === key)?.node)
@@ -125,19 +102,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
         <span className="analysis__card-note">{periodLabel}</span>
       </div>
 
-      <div className="analysis__presets" role="group" aria-label={t('charts.breakdown.dimensionLabel')}>
-        {DIMENSIONS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            className="analysis__preset"
-            aria-pressed={dimension === key}
-            onClick={() => changeDimension(key)}
-          >
-            {t(`charts.breakdown.dimension.${key}`)}
-          </button>
-        ))}
-      </div>
+      <DimensionSwitch value={dimension} onChange={changeDimension} />
 
       {rows.length === 0 && <p className="analysis__card-note">{t('charts.breakdown.empty')}</p>}
       {rows.map(({ node, depth }) => {

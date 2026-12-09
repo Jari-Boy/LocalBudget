@@ -21,6 +21,14 @@ export interface BreakdownNode {
   entityIds: (number | null)[]
   /** グループのとき、配下の行(金額の大きい順) */
   children?: BreakdownNode[]
+  /** まとめの行の種類。'other'は上位の件数を超えた分、'none'は未設定。通常の実体・グループは省略 */
+  kind?: 'other' | 'none'
+}
+
+/** 推移の1行。amounts は指定した月の順の金額、amount はその合計 */
+export interface BreakdownTrendNode extends BreakdownNode {
+  amounts: number[]
+  children?: BreakdownTrendNode[]
 }
 
 interface BreakdownGroup {
@@ -97,73 +105,132 @@ function entitiesAndGroups(dimension: BreakdownDimension, masters: BreakdownMast
 
 const byAmountDesc = (a: BreakdownNode, b: BreakdownNode) => b.amount - a.amount || a.name.localeCompare(b.name, 'ja')
 
-/**
- * 期間の費用を、切り口ごとに集計して、マスタのグループ階層の木にする(計画Issue #339)。
- * 金額は費用の増加側を正とした借方−貸方(PLの金額と同じ式)で、取消・返金で0以下になった行は出さない。
- * 実体が未設定の明細(取引先なしなど)は専用の末端にまとめる(科目は必ず設定されるので出ない)。
- * 並びは各階層とも金額の大きい順。最上位が上限(MAX_BREAKDOWN_ROOTS)を超えたら、上位の後ろに「その他」を置き、
- * 残りの最上位を子にする。DB非依存の純粋関数。
- */
-export function buildExpenseBreakdown(input: BuildExpenseBreakdownInput): BreakdownNode[] {
-  const { entries, period, filter, dimension, masters, labels } = input
+const sumOf = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0)
+
+const addColumns = (nodes: readonly BreakdownTrendNode[], length: number) =>
+  Array.from({ length }, (_, i) => nodes.reduce((sum, n) => sum + n.amounts[i], 0))
+
+interface TreeOptions {
+  entries: readonly JournalEntry[]
+  filter: FinancialStatementFilter
+  dimension: BreakdownDimension
+  masters: BreakdownMasters
+  labels: { none: string; other: string }
+  /** 列の数と、仕訳の日付が入る列(対象外は-1) */
+  columns: number
+  columnOf: (entryDate: string) => number
+  /** 末端の行を残すか(列ごとの金額から決める) */
+  keep: (amounts: readonly number[]) => boolean
+  maxRoots: number
+}
+
+/** 費用の木を、列(期間なら1列、推移なら月の数)ごとの金額で組み立てる */
+function buildTree(options: TreeOptions): BreakdownTrendNode[] {
+  const { entries, filter, dimension, masters, labels, columns, columnOf, keep, maxRoots } = options
   const accountsById = new Map(masters.accounts.map((a) => [a.id, a]))
 
-  // 実体(null=未設定)ごとの金額
-  const amounts = new Map<number | null, number>()
-  const entriesInPeriod = entries.filter((e) => e.entryDate >= period.from && e.entryDate <= period.to)
-  for (const line of filterJournalLinesByFinancialStatementFilter(entriesInPeriod, filter)) {
-    if (accountsById.get(line.accountId)?.category !== 'expense') continue
-    const id = entityIdOf(dimension, line)
-    const signed = line.side === 'debit' ? line.amount : -line.amount
-    amounts.set(id, (amounts.get(id) ?? 0) + signed)
+  // 実体(null=未設定)ごと・列ごとの金額
+  const amounts = new Map<number | null, number[]>()
+  for (const entry of entries) {
+    const column = columnOf(entry.entryDate)
+    if (column < 0) continue
+    for (const line of filterJournalLinesByFinancialStatementFilter([entry], filter)) {
+      if (accountsById.get(line.accountId)?.category !== 'expense') continue
+      const id = entityIdOf(dimension, line)
+      const row = amounts.get(id) ?? Array<number>(columns).fill(0)
+      row[column] += line.side === 'debit' ? line.amount : -line.amount
+      amounts.set(id, row)
+    }
   }
 
   const { entities, groups } = entitiesAndGroups(dimension, masters)
   const groupIds = new Set(groups.map((g) => g.id))
 
-  const leafOf = (entity: Entity): BreakdownNode | null => {
-    const amount = amounts.get(entity.id) ?? 0
-    return amount > 0 ? { key: `${dimension}:${entity.id}`, name: entity.name, amount, entityIds: [entity.id] } : null
+  const leafOf = (entity: Entity): BreakdownTrendNode | null => {
+    const row = amounts.get(entity.id)
+    if (!row || !keep(row)) return null
+    return { key: `${dimension}:${entity.id}`, name: entity.name, amount: sumOf(row), amounts: row, entityIds: [entity.id] }
   }
 
-  const buildGroup = (group: BreakdownGroup): BreakdownNode | null => {
+  const combine = (key: string, name: string, children: BreakdownTrendNode[]): BreakdownTrendNode => {
+    const total = addColumns(children, columns)
+    return { key, name, amount: sumOf(total), amounts: total, entityIds: children.flatMap((c) => c.entityIds), children }
+  }
+
+  const buildGroup = (group: BreakdownGroup): BreakdownTrendNode | null => {
     const children = [
       ...groups.filter((g) => g.parentGroupId === group.id).map(buildGroup),
       ...entities.filter((e) => e.groupId === group.id).map(leafOf),
-    ].filter((n): n is BreakdownNode => n !== null)
+    ].filter((n): n is BreakdownTrendNode => n !== null)
     if (children.length === 0) return null
     children.sort(byAmountDesc)
-    return {
-      key: `${dimension}:group:${group.id}`,
-      name: group.name,
-      amount: children.reduce((sum, c) => sum + c.amount, 0),
-      entityIds: children.flatMap((c) => c.entityIds),
-      children,
-    }
+    return combine(`${dimension}:group:${group.id}`, group.name, children)
   }
 
   // 最上位: 親の無いグループと、グループに属さない(または存在しないグループに属する)実体
   const roots = [
     ...groups.filter((g) => g.parentGroupId === null || !groupIds.has(g.parentGroupId)).map(buildGroup),
     ...entities.filter((e) => e.groupId === null || !groupIds.has(e.groupId)).map(leafOf),
-  ].filter((n): n is BreakdownNode => n !== null)
-
-  const unassigned = amounts.get(null) ?? 0
-  if (unassigned > 0) roots.push({ key: `${dimension}:none`, name: labels.none, amount: unassigned, entityIds: [null] })
-
+  ].filter((n): n is BreakdownTrendNode => n !== null)
   roots.sort(byAmountDesc)
-  if (roots.length <= MAX_BREAKDOWN_ROOTS) return roots
 
-  const top = roots.slice(0, MAX_BREAKDOWN_ROOTS)
-  const rest = roots.slice(MAX_BREAKDOWN_ROOTS)
-  return [
-    ...top,
-    {
-      key: `${dimension}:other`,
-      name: labels.other,
-      amount: rest.reduce((sum, n) => sum + n.amount, 0),
-      entityIds: rest.flatMap((n) => n.entityIds),
-      children: rest,
-    },
-  ]
+  const result =
+    roots.length <= maxRoots
+      ? roots
+      : [...roots.slice(0, maxRoots), { ...combine(`${dimension}:other`, labels.other, roots.slice(maxRoots)), kind: 'other' as const }]
+
+  // 未設定は、金額に関係なく一番下(上位の件数にも「その他」にも含めない)
+  const unassigned = amounts.get(null)
+  if (unassigned && keep(unassigned)) {
+    result.push({
+      key: `${dimension}:none`,
+      name: labels.none,
+      amount: sumOf(unassigned),
+      amounts: unassigned,
+      entityIds: [null],
+      kind: 'none',
+    })
+  }
+  return result
+}
+
+/**
+ * 期間の費用を、切り口ごとに集計して、マスタのグループ階層の木にする(計画Issue #339)。
+ * 金額は費用の増加側を正とした借方−貸方(PLの金額と同じ式)で、取消・返金で0以下になった行は出さない。
+ * 実体が未設定の明細(取引先なしなど)は専用の末端にまとめ、一番下に並べる(科目は必ず設定されるので出ない)。
+ * 並びは各階層とも金額の大きい順。最上位が上限(MAX_BREAKDOWN_ROOTS)を超えたら、上位の後ろに「その他」を置き、
+ * 残りの最上位を子にする。DB非依存の純粋関数。
+ */
+export function buildExpenseBreakdown(input: BuildExpenseBreakdownInput): BreakdownNode[] {
+  const { period } = input
+  return buildTree({
+    ...input,
+    columns: 1,
+    columnOf: (date) => (date >= period.from && date <= period.to ? 0 : -1),
+    keep: (row) => row[0] > 0,
+    maxRoots: MAX_BREAKDOWN_ROOTS,
+  })
+}
+
+export interface BuildExpenseTrendInput extends Omit<BuildExpenseBreakdownInput, 'period'> {
+  /** 列にする月('YYYY-MM')。この順の金額の列を返す */
+  months: readonly string[]
+  /** 最上位の件数の上限。省略時は内訳と同じ */
+  maxRoots?: number
+}
+
+/**
+ * 費用の月ごとの推移を、内訳と同じ木(切り口・グループ階層・「その他」・未設定は一番下)で返す
+ * (計画Issue #339。費用の推移グラフと月次の表の元データ)。並びは月の合計の大きい順。
+ * どこかの月に金額があれば行を残すので、各月の合計はその月の費用と一致する。DB非依存の純粋関数。
+ */
+export function buildExpenseTrend({ months, maxRoots = MAX_BREAKDOWN_ROOTS, ...input }: BuildExpenseTrendInput): BreakdownTrendNode[] {
+  const columnByMonth = new Map(months.map((month, i) => [month, i]))
+  return buildTree({
+    ...input,
+    columns: months.length,
+    columnOf: (date) => columnByMonth.get(date.slice(0, 7)) ?? -1,
+    keep: (row) => row.some((v) => v !== 0),
+    maxRoots,
+  })
 }

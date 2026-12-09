@@ -2,7 +2,7 @@
 /**
  * 分析画面の「グラフ分析」タブ(ChartsTab、計画Issue #155)のコンポーネントテスト。
  * 承認済みモックアップの構成(要約の一文、主要な数字、月次の収益と費用、純資産の推移、費用の内訳、
- * グループ別の費用の推移、月次の数値の表)に沿って次を検証する。
+ * 費用の推移、月次の数値の表)に沿って次を検証する。
  * - 主要な数字(収益・費用・収支・貯蓄率・期末の純資産)と、比較があるときの前月比・前年同月比(期間を指定したときは前期比・前年同期比)
  * - 期間が12か月未満でも、推移のグラフは直近12か月を出す
  * - グラフにカーソルを合わせると、対象の仕訳行を金額順に上位5行出し、クリックで全行をダイアログに出す。
@@ -123,9 +123,9 @@ describe('ChartsTab(主要な数字と要約)', () => {
 })
 
 describe('ChartsTab(グラフ)', () => {
-  it('月次の収益と費用・純資産の推移・費用の内訳・費用の推移(グループ別)の4つを出す', async () => {
+  it('月次の収益と費用・純資産の推移・費用の内訳・費用の推移の4つを出す', async () => {
     await openCharts()
-    for (const name of ['月次の収益と費用', '純資産の推移', '費用の内訳', '費用の推移(グループ別)']) {
+    for (const name of ['月次の収益と費用', '純資産の推移', '費用の内訳', '費用の推移']) {
       expect(chart(name)).toBeInTheDocument()
     }
   })
@@ -266,15 +266,61 @@ describe('ChartsTab(グラフ)', () => {
   })
 })
 
-describe('ChartsTab(月次の数値の表)', () => {
-  it('グラフと同じ数値を、月次の表(収益・費用・収支・純資産・グループ別)でも確認できる', async () => {
+describe('ChartsTab(費用の推移の切り口)', () => {
+  const trend = () => chart('費用の推移')
+
+  it('最初は科目の切り口で、最上位のグループと科目を金額の大きい順に積み上げる', async () => {
     await openCharts()
-    const details = screen.getByText('月次の数値を表で見る').closest('details') as HTMLElement
-    const july = within(details).getByText('2026年7月').closest('tr') as HTMLElement
-    expect(within(july).getByText('￥250,000')).toBeInTheDocument()
-    expect(within(july).getByText('￥9,100')).toBeInTheDocument()
-    expect(within(july).getByText('+￥240,900')).toBeInTheDocument()
-    expect(within(july).getByText('￥336,900')).toBeInTheDocument()
-    expect(within(details).getByRole('columnheader', { name: '生活' })).toBeInTheDocument()
+    expect(within(trend()).getByRole('button', { name: '科目' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(trend()).getByRole('button', { name: '7月: 生活 ￥8,100、社会保険料 ￥1,000' })).toBeInTheDocument()
+  })
+
+  it('切り口を取引先にすると、取引先ごと(付いていない費用は「(取引先なし)」)の積み上げになる', async () => {
+    await openCharts()
+    fireEvent.click(within(trend()).getByRole('button', { name: '取引先' }))
+    expect(within(trend()).getByRole('button', { name: '7月: (取引先なし) ￥9,100' })).toBeInTheDocument()
+  })
+
+  it('月を押すと、系列ごとの仕訳行をダイアログに出す', async () => {
+    await openCharts()
+    fireEvent.click(within(trend()).getByRole('button', { name: /^7月/ }))
+    const dialog = screen.getByRole('dialog', { name: '7月の内訳' })
+    expect(within(dialog).getByText('生活 ￥8,100(6行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('社会保険料 ￥1,000(1行)')).toBeInTheDocument()
+  })
+})
+
+describe('ChartsTab(月次の数値の表)', () => {
+  const table = () => screen.getByText('月次の数値を表で見る').closest('details') as HTMLElement
+  const monthIndex = (name: string) =>
+    within(table()).getAllByRole('columnheader').findIndex((th) => th.textContent === name)
+  const cellOf = (rowName: string | RegExp, month: string) => {
+    const row = within(table()).getByRole('rowheader', { name: rowName }).closest('tr') as HTMLElement
+    return row.children[monthIndex(month)].textContent
+  }
+  const itemNames = () => within(table()).getAllByTestId('analysis-monthly-name').map((n) => n.textContent)
+
+  it('行が項目、列が月で、収益・費用・収支・純資産と、費用の内訳を金額で並べる', async () => {
+    await openCharts()
+    expect(cellOf('収益', '2026年7月')).toBe('￥250,000')
+    expect(cellOf('費用', '2026年7月')).toBe('￥9,100')
+    expect(cellOf('収支', '2026年7月')).toBe('+￥240,900')
+    expect(cellOf('純資産', '2026年7月')).toBe('￥336,900')
+    expect(cellOf('費用', '2026年6月')).toBe('￥4,000')
+    expect(itemNames()).toEqual(['生活', '社会保険料'])
+  })
+
+  it('グループを開くと、その場で配下の科目の月ごとの金額が出る', async () => {
+    await openCharts()
+    fireEvent.click(within(table()).getByRole('button', { name: '生活を開閉' }))
+    expect(itemNames()).toEqual(['生活', '食費', '日用品', '社会保険料'])
+    expect(cellOf(/食費$/, '2026年7月')).toBe('￥6,700')
+    expect(cellOf(/食費$/, '2026年6月')).toBe('￥4,000')
+  })
+
+  it('切り口を切り替えられる', async () => {
+    await openCharts()
+    fireEvent.click(within(table()).getByRole('button', { name: '精算バッチ' }))
+    expect(itemNames()).toEqual(['(精算バッチなし)'])
   })
 })

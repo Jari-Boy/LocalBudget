@@ -34,6 +34,8 @@ export interface ChartProps {
   renderTooltipExtra?: (categoryIndex: number) => ReactNode
   /** falseで、グラフごとの「数値を表で見る」を出さない(画面側で1つの表にまとめるとき) */
   showTable?: boolean
+  /** 見出しの下に置く操作(切り口の切り替えなど) */
+  toolbar?: ReactNode
 }
 
 /** 直接ラベル(線の端の系列名)を出す系列数の上限。これを超えると凡例だけにする。 */
@@ -57,6 +59,7 @@ export function Chart({
   highlightRange,
   renderTooltipExtra,
   showTable = true,
+  toolbar,
 }: ChartProps) {
   const [hovered, setHovered] = useState<number | null>(null)
   const [pinned, setPinned] = useState<number | null>(null)
@@ -114,6 +117,8 @@ export function Chart({
           </ul>
         )}
       </div>
+
+      {toolbar}
 
       <div className="chart__plot">
         <svg viewBox={`0 0 ${PLOT.width} ${PLOT.height}`} role="img" aria-label={summary} className="chart__svg">

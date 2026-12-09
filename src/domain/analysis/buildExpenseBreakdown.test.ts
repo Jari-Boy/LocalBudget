@@ -3,9 +3,10 @@
  * 期間の費用を、切り口(科目・取引先・プロジェクト・精算バッチ)ごとに集計し、マスタのグループ階層で木にする。
  * - 末端(科目・取引先など)とグループ(配下の合計)を、金額の大きい順に並べる
  * - 金額が0以下の末端・グループは出さない(取消・返金で打ち消された分)
- * - 未設定(取引先なしなど)は専用の末端にする
+ * - 未設定(取引先なしなど)は専用の末端にし、金額に関係なく一番下に並べる(上位の件数にも数えない)
  * - 最上位の件数が上限(7)を超えたら、残りを「その他」のグループにまとめる(開くと残りが出る)
  * - 世帯メンバー等の絞り込み(FinancialStatementFilter)と期間が効く
+ * - buildExpenseTrend は同じ木を、月ごとの金額の列で作る(費用の推移グラフと月次の表の元データ)
  * DB非依存、外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
@@ -13,6 +14,7 @@ import type { Account } from '../account/Account'
 import type { JournalEntry, JournalLine } from '../journal/JournalEntry'
 import {
   buildExpenseBreakdown,
+  buildExpenseTrend,
   MAX_BREAKDOWN_ROOTS,
   type BreakdownMasters,
   type BreakdownNode,
@@ -292,5 +294,92 @@ describe('buildExpenseBreakdown(取引先・プロジェクト・精算バッチ
     }
     const total = build(entries, masters, 'counterparty').reduce((sum, n) => sum + n.amount, 0)
     expect(total).toBe(5500)
+  })
+})
+
+describe('buildExpenseBreakdown(未設定は一番下)', () => {
+  const accounts = [cash, expense(2, '食費')]
+  const counterparties = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, name: `店${i + 1}`, counterpartyGroupId: null }))
+
+  it('未設定の金額が一番大きくても、一番下に並べる', () => {
+    const entries = [
+      entry(1, '2026-10-02', [line(2, 'debit', 100, { counterpartyId: 1 }), line(1, 'credit', 100)]),
+      entry(2, '2026-10-03', [line(2, 'debit', 9000), line(1, 'credit', 9000)]),
+    ]
+    expect(summary(build(entries, { accounts, counterparties }, 'counterparty'))).toEqual([
+      ['店1', 100],
+      ['(なし)', 9000],
+    ])
+  })
+
+  it('未設定は上位の件数に数えず、「その他」よりも下に並べる', () => {
+    const entries = [
+      ...counterparties.map((c, i) =>
+        entry(i + 1, '2026-10-02', [line(2, 'debit', 1000 - i, { counterpartyId: c.id }), line(1, 'credit', 1000 - i)]),
+      ),
+      entry(100, '2026-10-03', [line(2, 'debit', 50000), line(1, 'credit', 50000)]),
+    ]
+    const nodes = build(entries, { accounts, counterparties }, 'counterparty')
+    expect(nodes.map((n) => n.name)).toEqual(['店1', '店2', '店3', '店4', '店5', '店6', '店7', 'その他', '(なし)'])
+    expect(nodes[7].children!.map((n) => n.name)).toEqual(['店8', '店9'])
+  })
+})
+
+describe('buildExpenseTrend(月ごとの推移)', () => {
+  const accounts = [cash, expense(2, '食費', 10), expense(3, '日用品', 10), expense(4, '住居費')]
+  const accountGroups = [group(10, '生活')]
+  const MONTHS = ['2026-09', '2026-10', '2026-11']
+  const entries = [
+    entry(1, '2026-09-05', [line(2, 'debit', 1000), line(1, 'credit', 1000)]),
+    entry(2, '2026-10-05', [line(2, 'debit', 2000), line(1, 'credit', 2000)]),
+    entry(3, '2026-10-06', [line(3, 'debit', 500), line(1, 'credit', 500)]),
+    entry(4, '2026-11-07', [line(4, 'debit', 9000), line(1, 'credit', 9000)]),
+    entry(5, '2026-08-07', [line(4, 'debit', 7777), line(1, 'credit', 7777)]),
+  ]
+  const trend = (months = MONTHS, source = entries, maxRoots?: number) =>
+    buildExpenseTrend({
+      entries: source,
+      months,
+      filter: {},
+      dimension: 'account',
+      masters: { ...emptyMasters, accounts, accountGroups },
+      labels: LABELS,
+      maxRoots,
+    })
+
+  it('指定した月の順に、行ごとの金額の列を返す(範囲外の月は含めない)', () => {
+    const nodes = trend()
+    expect(nodes.map((n) => [n.name, n.amounts])).toEqual([
+      ['住居費', [0, 0, 9000]],
+      ['生活', [1000, 2500, 0]],
+    ])
+  })
+
+  it('並びは、月の合計(期間全体)の大きい順', () => {
+    expect(trend().map((n) => n.amount)).toEqual([9000, 3500])
+  })
+
+  it('グループは配下の月ごとの合計を持ち、子も月ごとの列を持つ', () => {
+    const living = trend()[1]
+    expect(living.children!.map((n) => [n.name, n.amounts])).toEqual([
+      ['食費', [1000, 2000, 0]],
+      ['日用品', [0, 500, 0]],
+    ])
+  })
+
+  it('期間の合計が0以下でも、どこかの月に金額があれば行を残す(月の費用の合計と一致させるため)', () => {
+    const refunded = [
+      entry(1, '2026-09-05', [line(4, 'debit', 300), line(1, 'credit', 300)]),
+      entry(2, '2026-10-05', [line(1, 'debit', 300), line(4, 'credit', 300)]),
+    ]
+    expect(trend(MONTHS, refunded).map((n) => [n.name, n.amounts])).toEqual([['住居費', [300, -300, 0]]])
+  })
+
+  it('最上位の件数の上限を指定でき、超えた分は「その他」の月ごとの合計にする', () => {
+    const nodes = trend(MONTHS, entries, 1)
+    expect(nodes.map((n) => [n.name, n.amounts, n.kind])).toEqual([
+      ['住居費', [0, 0, 9000], undefined],
+      ['その他', [1000, 2500, 0], 'other'],
+    ])
   })
 })

@@ -1,0 +1,96 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { buildExpenseTrend, type BreakdownDimension } from '../../domain/analysis/buildExpenseBreakdown'
+import { listPeriodLines, type AnalysisLine } from '../../domain/analysis/listAnalysisLines'
+import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
+import type { Period } from '../../domain/financial-statement/Period'
+import { Chart } from '../common/chart/Chart'
+import { CHART_NONE_COLOR, CHART_OTHER_COLOR, CHART_SERIES_COLORS, colorForSeries } from '../common/chart/chartPalette'
+import type { AnalysisData } from './analysisData'
+import { compactYen, yen } from './analysisFormat'
+import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
+import { breakdownMasters, breakdownSelection } from './breakdownDimension'
+import { DimensionSwitch } from './DimensionSwitch'
+
+export interface ExpenseTrendChartProps {
+  data: AnalysisData
+  /** 横軸の月('YYYY-MM')とラベル(同じ順) */
+  months: readonly string[]
+  categories: readonly string[]
+  monthPeriod: (month: string) => Period
+  highlightRange: readonly [number, number]
+  filter: FinancialStatementFilter
+  onOpenLine: (line: AnalysisLine) => void
+}
+
+/**
+ * 「費用の推移」(計画Issue #155、#339)。月ごとの費用を、切り口の最上位(グループか実体)で積み上げる。
+ * 系列は金額の大きい順に上位(系列色の数)まで、残りは「その他」、未設定は一番上に積む。
+ * 取消・返金で月の金額が負になった区画は0として描く(数値は月次の表で確認できる)。
+ */
+export function ExpenseTrendChart({
+  data,
+  months,
+  categories,
+  monthPeriod,
+  highlightRange,
+  filter,
+  onOpenLine,
+}: ExpenseTrendChartProps) {
+  const { t } = useTranslation('analysis')
+  const [dimension, setDimension] = useState<BreakdownDimension>('account')
+
+  const roots = useMemo(
+    () =>
+      buildExpenseTrend({
+        entries: data.entries,
+        months,
+        filter,
+        dimension,
+        masters: breakdownMasters(data),
+        labels: { none: t(`charts.breakdown.none.${dimension}`), other: t('charts.breakdown.other') },
+        maxRoots: CHART_SERIES_COLORS.length,
+      }),
+    [data, months, filter, dimension, t],
+  )
+  if (roots.length === 0) return null
+
+  const series = roots.map((node, i) => ({
+    key: node.key,
+    name: node.name,
+    color: node.kind === 'none' ? CHART_NONE_COLOR : node.kind === 'other' ? CHART_OTHER_COLOR : colorForSeries(i),
+    values: node.amounts.map((amount) => Math.max(amount, 0)),
+  }))
+
+  const sectionsOf = (index: number): AnalysisLineSection[] =>
+    roots
+      .filter((node) => node.amounts[index] !== 0)
+      .map((node) => ({
+        key: node.key,
+        name: node.name,
+        lines: listPeriodLines(
+          data.entries,
+          data.accounts,
+          monthPeriod(months[index]),
+          filter,
+          breakdownSelection(dimension, node.entityIds),
+        ),
+      }))
+
+  return (
+    <Chart
+      type="stacked"
+      title={t('charts.stack.title')}
+      toolbar={<DimensionSwitch value={dimension} onChange={setDimension} />}
+      categories={categories}
+      series={series}
+      formatValue={yen}
+      formatAxis={compactYen}
+      summary={t('charts.stack.summary')}
+      highlightRange={highlightRange}
+      renderTooltipExtra={(i) => <AnalysisLineSections sections={sectionsOf(i)} limit={TOOLTIP_LINE_COUNT} />}
+      renderDetail={(i) => <AnalysisLineSections sections={sectionsOf(i)} onOpenLine={onOpenLine} />}
+      showTable={false}
+    />
+  )
+}

@@ -444,6 +444,53 @@
   white-space: nowrap;
 }
 
+/* ---- 月次の表(行が項目、列が月)。横にスクロールしても項目の列は残す ---- */
+.analysis__table--monthly th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 160px;
+  white-space: nowrap;
+  background: var(--color-surface);
+}
+
+.analysis__table--monthly tbody th {
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--color-text);
+}
+
+.analysis__table--monthly .analysis__row--summary th {
+  font-weight: 700;
+  background: var(--color-hover);
+}
+
+.analysis__table--monthly .analysis__row--section th {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+}
+
+.analysis__table--monthly .analysis__row--section td {
+  background: var(--color-bg);
+}
+
+.analysis__table--monthly .analysis__row--group th,
+.analysis__table--monthly .analysis__row--group td {
+  font-weight: 600;
+  background: #f1f7f5;
+}
+
+.analysis__table--monthly .analysis__row--nested th,
+.analysis__table--monthly .analysis__row--nested td {
+  background: #f7faf9;
+}
+
+.analysis__details > .analysis__presets {
+  margin-top: 8px;
+}
+
 /* ---- 内訳の仕訳行(ツールチップ・固定表示) ---- */
 .analysis-lines {
   display: flex;
