@@ -127,7 +127,13 @@
       "sectionTitle": "{{name}} {{amount}}({{count}}行)",
       "titleWithCount": "{{title}}({{count}}行)",
       "close": "内訳を閉じる",
-      "none": "該当する仕訳はありません"
+      "none": "該当する仕訳はありません",
+      "columns": {
+        "date": "日付",
+        "memo": "摘要",
+        "comment": "コメント",
+        "amount": "金額"
+      }
     },
     "table": {
       "title": "月次の推移",
