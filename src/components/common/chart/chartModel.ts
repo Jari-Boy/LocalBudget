@@ -267,14 +267,15 @@ export function tableRows(
   }))
 }
 
-/** 横軸のラベルを間引かずに出せるカテゴリ数の上限(超えたら末尾から1つおきに出す) */
+/** 横軸に出すラベルの数の上限(超えるカテゴリ数では、重ならないよう末尾から等間隔に間引く) */
 const MAX_ALL_LABELS = 12
 
-/** 横軸にラベルを出すカテゴリの番号。13個以上は、重ならないよう末尾から1つおきにする。 */
+/** 横軸にラベルを出すカテゴリの番号。上限を超えるときは、末尾を必ず出して等間隔に間引く。 */
 export function visibleLabelIndexes(categoryCount: number): number[] {
   const all = Array.from({ length: categoryCount }, (_, i) => i)
   if (categoryCount <= MAX_ALL_LABELS) return all
-  return all.filter((i) => i % 2 === (categoryCount - 1) % 2)
+  const step = Math.ceil(categoryCount / MAX_ALL_LABELS)
+  return all.filter((i) => (categoryCount - 1 - i) % step === 0)
 }
 
 /**

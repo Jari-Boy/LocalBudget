@@ -15,7 +15,7 @@ import { getFirstDayOfMonth } from '../../domain/financial-statement/getFirstDay
 import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOfMonth'
 import { Chart } from '../common/chart/Chart'
 import type { AnalysisData } from './analysisData'
-import { compactYen, signedYen, yen } from './analysisFormat'
+import { compactYen, signedYen, trendAxisLabels, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 import { ExpenseBreakdown } from './ExpenseBreakdown'
 import { ExpenseTrendChart } from './ExpenseTrendChart'
@@ -80,6 +80,7 @@ export function ChartsTab({
     [entries, accounts, windowMonths, filter],
   )
   const categories = windowMonths.map(axisLabel)
+  const axisLabels = trendAxisLabels(windowMonths)
   const rangeStart = Math.max(windowMonths.indexOf(period.from.slice(0, 7)), 0)
   const rangeEnd = Math.max(windowMonths.indexOf(period.to.slice(0, 7)), rangeStart)
 
@@ -168,6 +169,7 @@ export function ChartsTab({
           type="bar"
           title={t('charts.flow.title')}
           categories={categories}
+          axisLabels={axisLabels}
           series={[
             { key: 'revenue', name: t('charts.flow.revenue'), values: summaries.map((m) => m.revenue) },
             { key: 'expense', name: t('charts.flow.expense'), values: summaries.map((m) => m.expense) },
@@ -184,6 +186,7 @@ export function ChartsTab({
           type="line"
           title={t('charts.equityTrend.title')}
           categories={categories}
+          axisLabels={axisLabels}
           series={[{ key: 'equity', name: t('charts.equityTrend.series'), values: summaries.map((m) => m.equity) }]}
           formatValue={yen}
           formatAxis={compactYen}
@@ -208,6 +211,7 @@ export function ChartsTab({
           data={data}
           months={windowMonths}
           categories={categories}
+          axisLabels={axisLabels}
           monthPeriod={monthPeriod}
           highlightRange={highlight}
           filter={filter}

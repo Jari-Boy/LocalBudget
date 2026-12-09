@@ -165,6 +165,15 @@ describe('visibleLabelIndexes', () => {
     expect(visibleLabelIndexes(12)).toEqual(Array.from({ length: 12 }, (_, i) => i))
   })
 
+  it('カテゴリが多いほど間引きを粗くして、ラベルは12個以下にする(末尾は必ず出す)', () => {
+    for (const count of [25, 36, 72, 145]) {
+      const indexes = visibleLabelIndexes(count)
+      expect(indexes.length).toBeLessThanOrEqual(12)
+      expect(indexes[indexes.length - 1]).toBe(count - 1)
+    }
+    expect(visibleLabelIndexes(36)).toEqual([2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35])
+  })
+
   it('13個以上のカテゴリは、重ならないよう末尾から1つおきにラベルを出す', () => {
     expect(visibleLabelIndexes(14)).toEqual([1, 3, 5, 7, 9, 11, 13])
     expect(visibleLabelIndexes(13)).toEqual([0, 2, 4, 6, 8, 10, 12])

@@ -163,6 +163,28 @@ describe('Chart(ホバー・フォーカス・固定表示)', () => {
   })
 })
 
+describe('Chart(横軸のラベル)', () => {
+  const axisTexts = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('.chart__axis-label--x')).map((el) => el.textContent)
+  const props: ChartProps = {
+    ...baseProps,
+    categories: ['4月', '5月', '4月', '5月'],
+    series: [{ key: 'a', name: 'A', values: [1, 2, 3, 4] }],
+  }
+
+  it('同じ名前のカテゴリ(年の違う同じ月)があっても、ラベルを1つずつ出し、描き直しても増えない', () => {
+    const { container, rerender } = render(<Chart {...props} />)
+    rerender(<Chart {...props} categories={['6月', '4月', '6月', '4月']} />)
+    expect(axisTexts(container)).toEqual(['6月', '4月', '6月', '4月'])
+  })
+
+  it('axisLabelsを渡すと横軸にはそれを出し、空文字の列はラベルを出さない(ホバーの名前はカテゴリのまま)', () => {
+    const { container } = render(<Chart {...props} axisLabels={['25年4月', '', '26年4月', '']} />)
+    expect(axisTexts(container)).toEqual(['25年4月', '26年4月'])
+    expect(screen.getAllByRole('button', { name: /^5月: A / })).toHaveLength(2)
+  })
+})
+
 describe('HorizontalBarChart', () => {
   const items = [
     { key: 'food', name: '食費', value: 60000 },

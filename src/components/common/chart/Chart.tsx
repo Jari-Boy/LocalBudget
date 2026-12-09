@@ -36,6 +36,11 @@ export interface ChartProps {
   showTable?: boolean
   /** 見出しの下に置く操作(切り口の切り替えなど) */
   toolbar?: ReactNode
+  /**
+   * 横軸に出すラベル(categoriesと同じ長さ、空文字の列は出さない)。省略時はcategoriesを自動で間引いて出す。
+   * ツールチップ・内訳の名前は、categoriesのまま
+   */
+  axisLabels?: readonly string[]
 }
 
 /** 直接ラベル(線の端の系列名)を出す系列数の上限。これを超えると凡例だけにする。 */
@@ -60,6 +65,7 @@ export function Chart({
   renderTooltipExtra,
   showTable = true,
   toolbar,
+  axisLabels,
 }: ChartProps) {
   const [hovered, setHovered] = useState<number | null>(null)
   const [pinned, setPinned] = useState<number | null>(null)
@@ -70,7 +76,9 @@ export function Chart({
   const labelPoints = series.length <= MAX_DIRECT_LABELS
   const colorOf = (index: number) => series[index]?.color ?? colorForSeries(index)
   const band = highlightRange ? selectionBand(categories.length, highlightRange[0], highlightRange[1]) : null
-  const labelIndexes = new Set(visibleLabelIndexes(categories.length))
+  const labelIndexes = new Set(
+    axisLabels ? axisLabels.flatMap((label, i) => (label === '' ? [] : [i])) : visibleLabelIndexes(categories.length),
+  )
 
   const hitLabel = (categoryIndex: number) =>
     `${categories[categoryIndex]}: ${series
@@ -198,12 +206,14 @@ export function Chart({
           {categories.map((category, index) =>
             labelIndexes.has(index) ? (
             <text
-              key={category}
+              // 年の違う同じ月など、名前が重なるカテゴリがあるため、番号で識別する
+              // oxlint-disable-next-line react/no-array-index-key
+              key={index}
               x={layout.hits[index].x + layout.hits[index].width / 2}
               y={PLOT.labelY}
               className="chart__axis-label chart__axis-label--x"
             >
-              {category}
+              {axisLabels ? axisLabels[index] : category}
             </text>
             ) : null,
           )}
@@ -282,8 +292,9 @@ export function Chart({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.category}>
+              {rows.map((row, rowIndex) => (
+                // oxlint-disable-next-line react/no-array-index-key
+                <tr key={rowIndex}>
                   <th scope="row">{row.category}</th>
                   {row.cells.map((cell, i) => (
                     <td key={series[i].key} className="chart__num">
