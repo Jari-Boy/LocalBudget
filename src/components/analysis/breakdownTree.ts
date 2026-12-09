@@ -29,5 +29,15 @@ export function useExpandedKeys() {
       return next
     })
   const collapseAll = () => setExpanded(new Set())
-  return { expanded, toggle, collapseAll }
+  /** 指定した行をまとめて開く・閉じる(右クリックのメニュー用) */
+  const setOpen = (keys: readonly string[], open: boolean) =>
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      for (const key of keys) {
+        if (open) next.add(key)
+        else next.delete(key)
+      }
+      return next
+    })
+  return { expanded, toggle, collapseAll, setOpen }
 }

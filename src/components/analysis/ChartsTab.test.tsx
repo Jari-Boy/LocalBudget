@@ -10,6 +10,7 @@
  * - 費用の内訳は、グループの行を押すとその場で下に開き、切り口(科目・取引先・プロジェクト・精算バッチ)を切り替えられる(計画Issue #339)
  * - 内訳の行を押すと、仕訳一覧へは移動せず、仕訳の詳細のダイアログを出す(計画Issue #339)
  * - グラフと同じ数値を、月次の表でも確認できる
+ * - 費用の内訳と月次の推移の表は、グループの行(表は合計の行も)を右クリックして、マスタと同じ「すべて展開・折りたたむ」ができる(計画Issue #339)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
@@ -453,5 +454,57 @@ describe('ChartsTab(月次の推移の表)', () => {
     expect(within(table()).queryByRole('group', { name: '科目の区分' })).toBeNull()
     expect(itemNames()).toEqual(['(精算バッチなし)'])
     expect(cellOf('費用合計', '2026年7月')).toBe('9,100')
+  })
+})
+
+describe('ChartsTab(右クリックの展開・折りたたみ、計画Issue #339)', () => {
+  const menuItems = () => screen.getAllByRole('menuitem').map((i) => i.textContent)
+  const choose = (name: string) => fireEvent.click(screen.getByRole('menuitem', { name }))
+  const breakdownNames = (breakdown: HTMLElement) =>
+    within(breakdown).getAllByTestId('analysis-breakdown-name').map((n) => n.textContent)
+  const monthlyNames = (table: HTMLElement) => within(table).getAllByTestId('analysis-monthly-name').map((n) => n.textContent)
+
+  it('費用の内訳のグループの行を右クリックすると、そのグループと全体の展開・折りたたみのメニューが出て、選ぶと開閉する', async () => {
+    await openCharts()
+    const breakdown = chart('費用の内訳')
+    fireEvent.contextMenu(within(breakdown).getByRole('button', { name: /^生活/ }))
+    expect(screen.getByRole('menu', { name: '生活の展開・折りたたみ' })).toBeInTheDocument()
+    expect(menuItems()).toEqual(['すべて展開', 'すべて折りたたむ', 'すべてのグループを展開', 'すべてのグループを折りたたむ'])
+
+    choose('すべて展開')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(breakdownNames(breakdown)).toEqual(['生活', '食費', '日用品', '社会保険料'])
+
+    fireEvent.contextMenu(within(breakdown).getByRole('button', { name: /^生活/ }))
+    choose('すべてのグループを折りたたむ')
+    expect(breakdownNames(breakdown)).toEqual(['生活', '社会保険料'])
+  })
+
+  it('費用の内訳の末端の行の右クリックは、ブラウザの標準のメニューのままにする', async () => {
+    await openCharts()
+    const breakdown = chart('費用の内訳')
+    fireEvent.click(within(breakdown).getByRole('button', { name: /^生活/ }))
+    expect(fireEvent.contextMenu(within(breakdown).getByRole('button', { name: /^食費/ }))).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('費用の内訳のグループの行では、Shift+F10でもメニューを開ける', async () => {
+    await openCharts()
+    fireEvent.keyDown(within(chart('費用の内訳')).getByRole('button', { name: /^生活/ }), { key: 'F10', shiftKey: true })
+    expect(screen.getByRole('menu', { name: '生活の展開・折りたたみ' })).toBeInTheDocument()
+  })
+
+  it('月次の推移の表は、グループの行を右クリックして開閉でき、合計の行では全体の項目だけが出る', async () => {
+    await openCharts()
+    const table = chart('月次の推移')
+    fireEvent.contextMenu(within(table).getByText('生活').closest('tr')!)
+    expect(screen.getByRole('menu', { name: '生活の展開・折りたたみ' })).toBeInTheDocument()
+    choose('すべて展開')
+    expect(monthlyNames(table)).toEqual(['生活', '食費', '日用品', '社会保険料'])
+
+    fireEvent.contextMenu(within(table).getByText('費用合計').closest('tr')!)
+    expect(menuItems()).toEqual(['すべてのグループを展開', 'すべてのグループを折りたたむ'])
+    choose('すべてのグループを折りたたむ')
+    expect(monthlyNames(table)).toEqual(['生活', '社会保険料'])
   })
 })
