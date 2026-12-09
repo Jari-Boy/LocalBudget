@@ -223,7 +223,7 @@ describe('BudgetComparisonTab(月単位の主要な数字と一覧)', () => {
   it('読み取り専用で、予算の入力欄は無い', async () => {
     await openComparison()
     expect(within(table()).queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: '先月の内容をコピー' })).toBeNull()
+    expect(screen.queryByRole('group', { name: '予算の一括設定' })).toBeNull()
   })
 
   it('月単位のときは「予算のある月」の列を出さない', async () => {

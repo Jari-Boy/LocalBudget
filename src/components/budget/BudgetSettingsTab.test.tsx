@@ -5,9 +5,9 @@
  * - 共通の期間バーで月を選び(◀▶・選択欄・今月。先の月も選べる)、その月の予算を費用の科目ごとに入力する。最初は今日の月
  * - 費用の科目をマスタのグループで階層表示し、グループの行は配下の合計。前月の予算・前月の実績・直近3か月の平均・12か月の平均の列と合計の行を出す
  * - 入力で作成・変更し、空にすると削除する(不正な入力は理由を出して入力を戻さない。全角数字・桁区切りは直して受け付ける)
- * - 「先月の内容をコピー」は、対象月にすでにある予算を上書きせず、まだ無い科目だけを作る
- * - 一括設定(前月の実績・直近3か月の平均・12か月の平均)は、表示中の月にまだ予算が無い科目だけに、金額が正のものを設定する
- * - 「予算の一括設定」の見出しの下に、「先月の内容をコピー」と3つの一括設定のボタンをまとめる
+ * - 一括設定(前月の予算・前月の実績・直近3か月の平均・直近12か月の平均)のボタンは、ラベルが元の値だけを示す。押したとき、
+ *   すでに入力済みの予算と中身が変わる科目が1つでもあれば、「すべて上書きする」「残す」「キャンセル」の確認を出す
+ *   (無ければ確認なしで設定する)。「残す」は未設定の科目だけに設定し、「すべて上書きする」は入力済みも元の値に置き換える
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
@@ -218,65 +218,143 @@ describe('BudgetSettingsTab(前月・平均の列)', () => {
 describe('BudgetSettingsTab(予算の一括設定)', () => {
   const bulk = () => screen.getByRole('group', { name: '予算の一括設定' })
   const press = (name: string) => fireEvent.click(within(bulk()).getByRole('button', { name }))
+  const dialog = () => screen.getByRole('dialog', { name: 'すでに予算が入力されています' })
+  const choose = (name: string) => fireEvent.click(within(dialog()).getByRole('button', { name }))
+  const food = () => budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount
+  const transport = () => budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount
 
-  it('「予算の一括設定」の見出しの下に、先月の内容をコピーと、前月の実績・直近3か月の平均・直近12か月の平均で設定する3つのボタンを出す', async () => {
+  it('ボタンは4つで、ラベルは置き換える先の値だけを示す(「で設定」「コピー」は付けない)', async () => {
     await openSettings()
-    for (const name of ['前月の実績で設定', '直近3か月の平均で設定', '直近12か月の平均で設定']) {
-      expect(within(bulk()).getByRole('button', { name })).toBeInTheDocument()
-    }
-    expect(within(bulk()).getByRole('button', { name: '先月の内容をコピー' })).toBeInTheDocument()
-    expect(bulk()).toHaveTextContent('未設定の科目だけ')
+    const labels = within(bulk())
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+    expect(labels).toEqual(['前月の予算', '前月の実績', '直近3か月の平均', '直近12か月の平均'])
   })
 
-  it('「前月の実績で設定」は、予算が未設定で前月の実績が正の科目に、その実績を予算として作る(設定済みは上書きしない)', async () => {
+  it('すでに入力済みの予算と中身が変わる科目が無ければ、確認なしですぐ設定する', async () => {
     await openSettings()
-    press('前月の実績で設定')
-    await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount).toBe(6500))
-    // 食費は設定済み(25,000)のまま、日用品は前月の実績が無いので作らない
-    expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount).toBe(25000)
+    // 2026-08には予算が無い。前月(7月)の実績は食費 30,000
+    fireEvent.click(screen.getByRole('button', { name: '次へ' }))
+    press('前月の実績')
+    await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-08')?.amount).toBe(30000))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText('1件を設定しました')).toBeInTheDocument()
+  })
+
+  it('すでに入力済みの科目に、違う金額を設定しようとすると、確認ダイアログを出す(まだ何も変えない)', async () => {
+    await openSettings()
+    press('前月の実績')
+    // 食費は入力済み(25,000)で、前月の実績(20,000)と違う
+    expect(dialog()).toBeInTheDocument()
+    expect(within(dialog()).getByText(/1件の科目に、すでに予算が入力されています/)).toBeInTheDocument()
+    expect(within(dialog()).getAllByRole('button').map((b) => b.textContent)).toEqual(['キャンセル', '残す', 'すべて上書きする'])
+    expect(food()).toBe(25000)
+    expect(transport()).toBeUndefined()
+  })
+
+  it('「キャンセル」は、何も変えずにダイアログを閉じる', async () => {
+    await openSettings()
+    press('前月の実績')
+    choose('キャンセル')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(food()).toBe(25000)
+    expect(transport()).toBeUndefined()
+    expect(screen.queryByText(/件を設定しました/)).toBeNull()
+  })
+
+  it('Escapeでも、何も変えずにダイアログを閉じる(キャンセルと同じ)', async () => {
+    await openSettings()
+    press('前月の実績')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(transport()).toBeUndefined()
+  })
+
+  it('「残す」は、入力済みの予算を変えず、未設定の科目だけに設定する', async () => {
+    await openSettings()
+    press('前月の実績')
+    choose('残す')
+    await waitFor(() => expect(transport()).toBe(6500))
+    expect(food()).toBe(25000)
     expect(await screen.findByText('1件を設定しました(設定済みの1件はそのままです)')).toBeInTheDocument()
-    // 画面の入力欄にも反映される
     expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveValue('6500')
   })
 
-  it('「直近3か月の平均で設定」は、直近3か月の平均を予算として作る', async () => {
-    addHistory()
+  it('「すべて上書きする」は、入力済みの予算も元の値に置き換え、未設定の科目にも設定する', async () => {
     await openSettings()
-    press('直近3か月の平均で設定')
-    await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount).toBe(2167))
-    expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount).toBe(25000)
+    press('前月の実績')
+    choose('すべて上書きする')
+    await waitFor(() => expect(food()).toBe(20000))
+    expect(transport()).toBe(6500)
+    expect(await screen.findByText('2件を設定しました')).toBeInTheDocument()
+    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('20000')
+    // 前月の実績が0の科目(日用品)の入力済みの予算は、そのまま残る
+    expect(budgetRepository.findByAccountAndYearMonth(suppliesId, '2026-07')?.amount).toBe(5000)
   })
 
-  it('「直近12か月の平均で設定」は、直近12か月の平均を予算として作る', async () => {
-    addHistory()
+  it('「前月の予算」は、前月の予算を元にする(上書きすると食費は28,000、残すと交通費だけ7,000が入る)', async () => {
     await openSettings()
-    press('直近12か月の平均で設定')
-    await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount).toBe(722))
+    press('前月の予算')
+    choose('残す')
+    await waitFor(() => expect(transport()).toBe(7000))
+    expect(food()).toBe(25000)
+    cleanup()
+    await openSettings()
+    press('前月の予算')
+    choose('すべて上書きする')
+    await waitFor(() => expect(food()).toBe(28000))
   })
 
-  it('金額が0以下の科目(実績が無い)には予算を作らず、作るものが無いときはその旨を表示する', async () => {
+  it('「直近3か月の平均」「直近12か月の平均」は、その平均を元にする', async () => {
+    addHistory()
+    await openSettings()
+    press('直近3か月の平均')
+    choose('すべて上書きする')
+    // 食費 (6,000+4,000+20,000)/3 = 10,000、交通費 6,500/3 = 2,167
+    await waitFor(() => expect(food()).toBe(10000))
+    expect(transport()).toBe(2167)
+    press('直近12か月の平均')
+    // 食費は入力済み(10,000)と違う → 確認。交通費も入力済み(2,167)と違う
+    choose('すべて上書きする')
+    // 食費 39,000/9 = 4,333、交通費 6,500/9 = 722
+    await waitFor(() => expect(food()).toBe(4333))
+    expect(transport()).toBe(722)
+  })
+
+  it('元の金額が0以下の科目(実績が無い)しか無く、作るものが無いときは、確認なしでその旨を表示する', async () => {
     // 2026-05は、最も古い仕訳(2026-06)より前なので、前月(4月)の実績が無く、すべて0
     await openSettings({ today: '2026-05-15' })
-    press('前月の実績で設定')
-    expect(await screen.findByText('設定する予算はありません(実績が無いか、すべて設定済みです)')).toBeInTheDocument()
+    press('前月の実績')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText('設定する予算はありません(元の金額が無いか、すべて設定済みです)')).toBeInTheDocument()
     expect(budgetRepository.findByYearMonth('2026-05')).toEqual([])
   })
 
-  it('別の月を開いているときは、その月の直前の月の実績で、その月の予算を作る', async () => {
+  it('前月の予算が1件も無いときは、確認なしで「先月の予算がありません」と表示し、何も変えない', async () => {
+    for (const b of budgetRepository.findByYearMonth('2026-06')) budgetRepository.delete(b.id)
+    await openSettings()
+    press('前月の予算')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText('先月の予算がありません')).toBeInTheDocument()
+    expect(transport()).toBeUndefined()
+  })
+
+  it('別の月を開いているときは、その月の直前の月を元に、その月の予算を作る', async () => {
     await openSettings()
     fireEvent.click(screen.getByRole('button', { name: '次へ' }))
-    press('前月の実績で設定')
-    // 8月の前月(7月)の実績: 食費 30,000(日用品・交通費は7月の実績なし)
-    await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-08')?.amount).toBe(30000))
-    expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-08')).toBeNull()
+    press('前月の予算')
+    // 8月の前月(7月)の予算(食費25,000・日用品5,000)が、8月に作られる
+    await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-08')?.amount).toBe(25000))
+    expect(budgetRepository.findByAccountAndYearMonth(suppliesId, '2026-08')?.amount).toBe(5000)
   })
 
   it('連打しても、2回目は実行せず、エラーを出さずに結果を表示する', async () => {
     await openSettings()
-    const button = within(bulk()).getByRole('button', { name: '前月の実績で設定' })
+    fireEvent.click(screen.getByRole('button', { name: '次へ' }))
+    const button = within(bulk()).getByRole('button', { name: '前月の実績' })
     fireEvent.click(button)
     fireEvent.click(button)
-    expect(await screen.findByText('1件を設定しました(設定済みの1件はそのままです)')).toBeInTheDocument()
+    expect(await screen.findByText('1件を設定しました')).toBeInTheDocument()
     expect(screen.queryByText('予算を保存できませんでした')).toBeNull()
   })
 })
@@ -397,41 +475,5 @@ describe('BudgetSettingsTab(予算の入力)', () => {
     fireEvent.blur(input)
     await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-06')?.amount).toBe(29000))
     expect(monthTrigger()).toHaveTextContent('2026年6月')
-  })
-})
-
-describe('BudgetSettingsTab(先月の内容をコピー)', () => {
-  it('先月の予算のうち、対象月にまだ無い科目だけをコピーし、すでにある予算は上書きしない', async () => {
-    await openSettings()
-    fireEvent.click(screen.getByRole('button', { name: '先月の内容をコピー' }))
-    await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount).toBe(7000))
-    expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount).toBe(25000)
-    expect(screen.getByText('1件をコピーしました(設定済みの1件はそのままです)')).toBeInTheDocument()
-  })
-
-  it('連打しても、2回目は実行せず、エラーを出さずにコピーの結果を表示する', async () => {
-    await openSettings()
-    const button = screen.getByRole('button', { name: '先月の内容をコピー' })
-    fireEvent.click(button)
-    fireEvent.click(button)
-    expect(await screen.findByText('1件をコピーしました(設定済みの1件はそのままです)')).toBeInTheDocument()
-    expect(screen.queryByText('予算を保存できませんでした')).toBeNull()
-  })
-
-  it('先月の予算がないときは、その旨を表示して何も作らない', async () => {
-    for (const b of budgetRepository.findByYearMonth('2026-06')) budgetRepository.delete(b.id)
-    await openSettings()
-    fireEvent.click(screen.getByRole('button', { name: '先月の内容をコピー' }))
-    expect(await screen.findByText('先月の予算がありません')).toBeInTheDocument()
-    expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')).toBeNull()
-  })
-
-  it('別の月を開いているときは、その月の前の月からコピーする', async () => {
-    await openSettings()
-    fireEvent.click(screen.getByRole('button', { name: '次へ' }))
-    fireEvent.click(screen.getByRole('button', { name: '先月の内容をコピー' }))
-    // 8月の先月(7月)の予算(食費25,000・日用品5,000)が、8月に作られる
-    await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-08')?.amount).toBe(25000))
-    expect(budgetRepository.findByAccountAndYearMonth(suppliesId, '2026-08')?.amount).toBe(5000)
   })
 })

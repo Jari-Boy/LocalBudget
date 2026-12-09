@@ -18,20 +18,22 @@
       "average12": "直近12か月の平均"
     },
     "total": "合計",
-    "copyPrevious": "先月の内容をコピー",
-    "copied": "{{count}}件をコピーしました",
-    "copiedWithSkipped": "{{count}}件をコピーしました(設定済みの{{skipped}}件はそのままです)",
     "noPrevious": "先月の予算がありません",
-    "nothingToCopy": "コピーする予算はありません(すべて設定済みです)",
     "bulk": {
       "label": "予算の一括設定",
-      "note": "未設定の科目だけ",
-      "previousActual": "前月の実績で設定",
-      "average3": "直近3か月の平均で設定",
-      "average12": "直近12か月の平均で設定",
+      "previousBudget": "前月の予算",
+      "previousActual": "前月の実績",
+      "average3": "直近3か月の平均",
+      "average12": "直近12か月の平均",
       "filled": "{{count}}件を設定しました",
       "filledWithSkipped": "{{count}}件を設定しました(設定済みの{{skipped}}件はそのままです)",
-      "nothing": "設定する予算はありません(実績が無いか、すべて設定済みです)"
+      "nothing": "設定する予算はありません(元の金額が無いか、すべて設定済みです)",
+      "confirm": {
+        "title": "すでに予算が入力されています",
+        "message": "{{count}}件の科目に、すでに予算が入力されています。すべて上書きするか、入力済みの予算を残して未設定の科目だけ設定するか、選んでください。",
+        "overwrite": "すべて上書きする",
+        "keep": "残す"
+      }
     }
   },
   "comparison": {
