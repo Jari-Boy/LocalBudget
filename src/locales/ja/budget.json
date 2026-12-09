@@ -34,7 +34,12 @@
         "overwrite": "すべて上書きする",
         "keep": "未設定の科目だけ設定"
       },
-      "hint": "チェックした科目に設定します(選択中 {{count}}件)"
+      "selected": "{{count}}科目を選択中",
+      "sourceLabel": "元の値で設定",
+      "amountLabel": "金額を指定",
+      "amountInput": "一括で設定する金額",
+      "amountPlaceholder": "金額",
+      "amountApply": "設定"
     },
     "select": {
       "all": "すべての科目を選択",

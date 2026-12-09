@@ -7,7 +7,8 @@
  * - 入力で作成・変更し、空にすると削除する(不正な入力は理由を出して入力を戻さない。全角数字・桁区切りは直して受け付ける)
  * - 科目・グループの行の左にチェックボックス(列見出しに「すべて選択」)を置き、一括設定は**チェックした科目だけ**が対象。
  *   グループをチェックすると配下の科目(畳んでいる分も)がすべて選ばれ、一部だけ選ばれているグループは中間表示になる。
- *   何も選んでいないときは、一括設定のボタンを押せない
+ *   何も選んでいないときは、一括設定のバーを出さない(1科目でもチェックすると出る)
+ * - 一括設定のバーには、元の値で設定する4つのボタンのほかに、具体的な金額(0円も可)を指定して設定する入力欄がある
  * - 一括設定(前月の予算・前月の実績・直近3か月の平均・直近12か月の平均)のボタンは、ラベルが元の値だけを示す。押したとき、
  *   すでに入力済みの予算と中身が変わる科目が1つでもあれば、「未設定の科目だけ設定」「すべて上書きする」「キャンセル」の確認を出す
  *   (無ければ確認なしで設定する)。「未設定の科目だけ設定」は入力済みを残して未設定の科目だけに設定し、「すべて上書きする」は入力済みも元の値に置き換える
@@ -225,8 +226,9 @@ describe('BudgetSettingsTab(前月・平均の列)', () => {
 })
 
 describe('BudgetSettingsTab(科目の選択)', () => {
-  const buttons = () => within(screen.getByRole('group', { name: '予算の一括設定' })).getAllByRole('button') as HTMLButtonElement[]
-  const hint = () => within(screen.getByRole('group', { name: '予算の一括設定' }))
+  const bar = () => screen.getByRole('region', { name: '予算の一括設定' })
+  const buttons = () => within(bar()).getAllByRole('button') as HTMLButtonElement[]
+  const hint = () => within(bar())
 
   it('科目とグループの行に、チェックボックスを置く(列見出しに「すべての科目を選択」。合計の行には置かない)', async () => {
     await openSettings()
@@ -237,20 +239,34 @@ describe('BudgetSettingsTab(科目の選択)', () => {
     expect(within(rowOf('合計')).queryByRole('checkbox')).toBeNull()
   })
 
-  it('最初は何も選ばれておらず、一括設定のボタンは押せない(選ぶよう案内を出す)', async () => {
+  it('最初は何も選ばれておらず、一括設定のバーは出さない', async () => {
     await openSettings()
     expect(rowBox('食費').checked).toBe(false)
     expect(selectAllBox().checked).toBe(false)
-    expect(buttons().every((b) => b.disabled)).toBe(true)
-    expect(hint().getByText('チェックした科目に設定します(選択中 0件)')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '予算の一括設定' })).toBeNull()
   })
 
-  it('科目を選ぶと、一括設定のボタンが押せるようになり、選んだ件数を出す', async () => {
+  it('科目を1つでもチェックすると、一括設定のバーが出て、選んだ件数を出す。チェックを外すとバーも消える', async () => {
     await openSettings()
     fireEvent.click(rowBox('交通費'))
     expect(rowBox('交通費').checked).toBe(true)
-    expect(buttons().every((b) => !b.disabled)).toBe(true)
-    expect(hint().getByText('チェックした科目に設定します(選択中 1件)')).toBeInTheDocument()
+    expect(bar()).toBeInTheDocument()
+    expect(within(bar()).getByText('1科目を選択中')).toBeInTheDocument()
+    // 元の値で設定するボタンは押せる(金額を指定する「設定」は、金額を入れるまで押せない)
+    expect(buttons().filter((b) => b.textContent !== '設定').every((b) => !b.disabled)).toBe(true)
+    fireEvent.click(rowBox('交通費'))
+    expect(screen.queryByRole('region', { name: '予算の一括設定' })).toBeNull()
+  })
+
+  it('バーの「選択を解除」で、チェックがすべて外れ、バーも消える', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('生活'))
+    fireEvent.click(rowBox('交通費'))
+    fireEvent.click(within(bar()).getByRole('button', { name: '選択を解除' }))
+    expect(rowBox('食費').checked).toBe(false)
+    expect(rowBox('交通費').checked).toBe(false)
+    expect(selectAllBox().checked).toBe(false)
+    expect(screen.queryByRole('region', { name: '予算の一括設定' })).toBeNull()
   })
 
   it('グループを選ぶと、配下の科目がすべて選ばれ、もう一度押すとすべて外れる', async () => {
@@ -260,7 +276,7 @@ describe('BudgetSettingsTab(科目の選択)', () => {
     expect(rowBox('食費').checked).toBe(true)
     expect(rowBox('日用品').checked).toBe(true)
     expect(rowBox('交通費').checked).toBe(false)
-    expect(hint().getByText('チェックした科目に設定します(選択中 2件)')).toBeInTheDocument()
+    expect(hint().getByText('2科目を選択中')).toBeInTheDocument()
     fireEvent.click(rowBox('生活'))
     expect(rowBox('食費').checked).toBe(false)
     expect(rowBox('日用品').checked).toBe(false)
@@ -290,7 +306,7 @@ describe('BudgetSettingsTab(科目の選択)', () => {
     fireEvent.click(screen.getByRole('button', { name: '生活を開閉' }))
     expect(within(table()).queryByText('食費')).toBeNull()
     fireEvent.click(rowBox('生活'))
-    expect(hint().getByText('チェックした科目に設定します(選択中 2件)')).toBeInTheDocument()
+    expect(hint().getByText('2科目を選択中')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '生活を開閉' }))
     expect(rowBox('食費').checked).toBe(true)
     expect(rowBox('日用品').checked).toBe(true)
@@ -319,7 +335,7 @@ describe('BudgetSettingsTab(科目の選択)', () => {
   it('一括設定は、チェックした科目だけが対象(選んでいない科目は、入力済みでも未設定でも変えない)', async () => {
     await openSettings()
     fireEvent.click(rowBox('交通費'))
-    fireEvent.click(within(screen.getByRole('group', { name: '予算の一括設定' })).getByRole('button', { name: '前月の実績' }))
+    fireEvent.click(within(screen.getByRole('region', { name: '予算の一括設定' })).getByRole('button', { name: '前月の実績' }))
     // 交通費は未設定で、前月の実績 6,500 が入る。確認は出ない(食費の入力済みは選んでいない)
     await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount).toBe(6500))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -330,7 +346,7 @@ describe('BudgetSettingsTab(科目の選択)', () => {
   it('確認を出すかどうかは、チェックした科目の入力済みだけで決まる', async () => {
     await openSettings()
     fireEvent.click(rowBox('食費'))
-    fireEvent.click(within(screen.getByRole('group', { name: '予算の一括設定' })).getByRole('button', { name: '前月の実績' }))
+    fireEvent.click(within(screen.getByRole('region', { name: '予算の一括設定' })).getByRole('button', { name: '前月の実績' }))
     expect(screen.getByRole('dialog', { name: 'すでに予算が入力されています' })).toBeInTheDocument()
     expect(screen.getByText(/1件の科目に、すでに予算が入力されています/)).toBeInTheDocument()
   })
@@ -338,7 +354,7 @@ describe('BudgetSettingsTab(科目の選択)', () => {
   it('グループを選んで一括設定すると、配下の科目が対象になり、選んでいない科目は変わらない', async () => {
     await openSettings()
     fireEvent.click(rowBox('生活'))
-    fireEvent.click(within(screen.getByRole('group', { name: '予算の一括設定' })).getByRole('button', { name: '前月の実績' }))
+    fireEvent.click(within(screen.getByRole('region', { name: '予算の一括設定' })).getByRole('button', { name: '前月の実績' }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'すべて上書きする' }))
     // 食費は前月の実績 20,000 に置き換わる。選んでいない交通費は未設定のまま
     await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount).toBe(20000))
@@ -347,7 +363,7 @@ describe('BudgetSettingsTab(科目の選択)', () => {
 })
 
 describe('BudgetSettingsTab(予算の一括設定)', () => {
-  const bulk = () => screen.getByRole('group', { name: '予算の一括設定' })
+  const bulk = () => screen.getByRole('region', { name: '予算の一括設定' })
   /** 全科目を選んでから押す(一括設定の対象はチェックした科目だけ) */
   const press = (name: string) => {
     selectAll()
@@ -360,10 +376,12 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
 
   it('ボタンは4つで、ラベルは置き換える先の値だけを示す(「で設定」「コピー」は付けない)', async () => {
     await openSettings()
+    selectAll()
     const labels = within(bulk())
       .getAllByRole('button')
       .map((b) => b.textContent)
-    expect(labels).toEqual(['前月の予算', '前月の実績', '直近3か月の平均', '直近12か月の平均'])
+    // 選択を解除・元の値で設定する4つ・金額を指定して設定
+    expect(labels).toEqual(['選択を解除', '前月の予算', '前月の実績', '直近3か月の平均', '直近12か月の平均', '設定'])
   })
 
   it('すでに入力済みの予算と中身が変わる科目が無ければ、確認なしですぐ設定する', async () => {
@@ -492,6 +510,128 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
     fireEvent.click(button)
     expect(await screen.findByText('1件を設定しました')).toBeInTheDocument()
     expect(screen.queryByText('予算を保存できませんでした')).toBeNull()
+  })
+})
+
+describe('BudgetSettingsTab(金額を指定した一括設定)', () => {
+  const bar = () => screen.getByRole('region', { name: '予算の一括設定' })
+  const amountInput = () => within(bar()).getByLabelText('一括で設定する金額')
+  const applyAmount = () => fireEvent.click(within(bar()).getByRole('button', { name: '設定' }))
+  const type = (value: string) => fireEvent.change(amountInput(), { target: { value } })
+  const dialog = () => screen.getByRole('dialog', { name: 'すでに予算が入力されています' })
+  const food = () => budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount
+  const transport = () => budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount
+
+  it('バーに、元の値で設定する項目と、金額を指定する項目(入力欄と設定ボタン)を出す', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('交通費'))
+    expect(within(bar()).getByText('元の値で設定')).toBeInTheDocument()
+    expect(within(bar()).getByText('金額を指定')).toBeInTheDocument()
+    expect(amountInput()).toHaveValue('')
+  })
+
+  it('金額が空のあいだは、「設定」を押せない', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('交通費'))
+    expect(within(bar()).getByRole('button', { name: '設定' })).toBeDisabled()
+    type('3000')
+    expect(within(bar()).getByRole('button', { name: '設定' })).toBeEnabled()
+  })
+
+  it('指定した金額を、チェックした科目の予算として設定する(確認は、入力済みと違う科目があるときだけ)', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('交通費'))
+    type('3000')
+    applyAmount()
+    await waitFor(() => expect(transport()).toBe(3000))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(food()).toBe(25000)
+    expect(await screen.findByText('1件を設定しました')).toBeInTheDocument()
+    expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveValue('3000')
+  })
+
+  it('0円も設定できる', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('交通費'))
+    type('0')
+    applyAmount()
+    await waitFor(() => expect(transport()).toBe(0))
+  })
+
+  it('全角数字や桁区切りのカンマは、数字に直して設定する', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('交通費'))
+    type('１,２００')
+    applyAmount()
+    await waitFor(() => expect(transport()).toBe(1200))
+  })
+
+  it('入力欄でEnterを押しても設定できる', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('交通費'))
+    type('800')
+    fireEvent.keyDown(amountInput(), { key: 'Enter' })
+    await waitFor(() => expect(transport()).toBe(800))
+  })
+
+  it('数字として読めない金額・負の金額は、理由を表示して何も設定しない', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('交通費'))
+    type('abc')
+    applyAmount()
+    expect(await screen.findByText('予算は0以上の整数で入力してください')).toBeInTheDocument()
+    type('-5')
+    applyAmount()
+    expect(transport()).toBeUndefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('チェックした科目に入力済みで違う金額があれば確認を出し、「未設定の科目だけ設定」は入力済みを残す', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('食費'))
+    fireEvent.click(rowBox('交通費'))
+    type('9000')
+    applyAmount()
+    expect(within(dialog()).getByText(/1件の科目に、すでに予算が入力されています/)).toBeInTheDocument()
+    expect(food()).toBe(25000)
+    fireEvent.click(within(dialog()).getByRole('button', { name: '未設定の科目だけ設定' }))
+    await waitFor(() => expect(transport()).toBe(9000))
+    expect(food()).toBe(25000)
+    expect(await screen.findByText('1件を設定しました(設定済みの1件はそのままです)')).toBeInTheDocument()
+  })
+
+  it('「すべて上書きする」は、入力済みも指定した金額に置き換える', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('食費'))
+    fireEvent.click(rowBox('交通費'))
+    type('9000')
+    applyAmount()
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'すべて上書きする' }))
+    await waitFor(() => expect(food()).toBe(9000))
+    expect(transport()).toBe(9000)
+    expect(await screen.findByText('2件を設定しました')).toBeInTheDocument()
+  })
+
+  it('「キャンセル」は、何も変えずに閉じる(入力した金額と選択は残る)', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('食費'))
+    type('9000')
+    applyAmount()
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'キャンセル' }))
+    expect(food()).toBe(25000)
+    expect(amountInput()).toHaveValue('9000')
+    expect(rowBox('食費').checked).toBe(true)
+  })
+
+  it('グループを選んで金額を指定すると、配下のすべての科目に設定する', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('生活'))
+    type('4000')
+    applyAmount()
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'すべて上書きする' }))
+    await waitFor(() => expect(food()).toBe(4000))
+    expect(budgetRepository.findByAccountAndYearMonth(suppliesId, '2026-07')?.amount).toBe(4000)
+    expect(transport()).toBeUndefined()
   })
 })
 

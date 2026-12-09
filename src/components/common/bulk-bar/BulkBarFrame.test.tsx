@@ -101,3 +101,35 @@ describe('BulkBarField', () => {
     expect(why).toHaveTextContent('')
   })
 })
+
+describe('BulkBarFrame(適用ボタンを省略する・項目の幅、計画Issue #339 フェーズC)', () => {
+  it('applyLabel と onApply を渡さなければ、適用のボタンを出さない(項目のボタンが直接実行する使い方)', () => {
+    render(
+      <BulkBarFrame ariaLabel="予算の一括設定" summary="2科目を選択中" onClearSelection={() => {}} columns={4}>
+        <BulkBarField label="元の値で設定">
+          <button type="button">前月の実績</button>
+        </BulkBarField>
+      </BulkBarFrame>,
+    )
+    const bar = screen.getByRole('region', { name: '予算の一括設定' })
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['選択を解除', '前月の実績'])
+  })
+
+  it('列数に4を指定でき、項目は span で複数の列にまたがれる', () => {
+    render(
+      <BulkBarFrame ariaLabel="予算の一括設定" summary="2科目を選択中" onClearSelection={() => {}} columns={4}>
+        <BulkBarField label="広い項目" span={3}>
+          <span>中身</span>
+        </BulkBarField>
+        <BulkBarField label="狭い項目">
+          <span>中身</span>
+        </BulkBarField>
+      </BulkBarFrame>,
+    )
+    const fields = screen.getByRole('region', { name: '予算の一括設定' }).querySelector('.bulk-bar__fields')
+    expect(fields).toHaveClass('bulk-bar__fields--4')
+    const wide = screen.getByText('広い項目').closest('.bulk-bar__field') as HTMLElement
+    expect(wide.style.gridColumn).toBe('span 3')
+    expect((screen.getByText('狭い項目').closest('.bulk-bar__field') as HTMLElement).style.gridColumn).toBe('')
+  })
+})

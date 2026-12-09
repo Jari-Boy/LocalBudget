@@ -6,6 +6,7 @@ import { summarizeBudgetHistory } from '../../domain/budget/summarizeBudgetHisto
 import { summarizeBudgetProgress } from '../../domain/budget/summarizeBudgetProgress'
 import type { AnalysisData, AnalysisRepositories } from '../analysis/analysisData'
 import { yen } from '../analysis/analysisFormat'
+import { BulkBarField, BulkBarFrame } from '../common/bulk-bar/BulkBarFrame'
 import { ConfirmDialog } from '../common/confirm-dialog/ConfirmDialog'
 import { monthLabel, previousMonthOf } from './budgetMonth'
 import { parseBudgetInput } from './parseBudgetInput'
@@ -43,6 +44,9 @@ function SelectBox({ checked, partial, label, onChange }: { checked: boolean; pa
 type FillSource = 'previousBudget' | 'previousActual' | 'average3' | 'average12'
 const FILL_SOURCES: FillSource[] = ['previousBudget', 'previousActual', 'average3', 'average12']
 
+/** 一括設定の依頼: 元の値(前月の予算・実績・平均)で設定するか、具体的な金額を指定して設定するか */
+type FillRequest = { kind: 'source'; source: FillSource } | { kind: 'amount'; amount: number }
+
 const sumOrNull = (values: readonly (number | null)[]): number | null =>
   values.some((v) => v !== null) ? values.reduce<number>((sum, v) => sum + (v ?? 0), 0) : null
 
@@ -60,9 +64,10 @@ const mergeValues = (values: readonly SettingsValues[]): SettingsValues => ({
  * 表示するだけ(グループ単位の予算は作らない)。参考値は前月の予算・前月の実績・直近3か月の平均・直近12か月の平均と、
  * 合計の行。入力欄を離れたときに保存し、空にするとその月のその科目の予算を削除する(不正な入力は理由を出して入力を戻さない)。
  * 科目・グループの行の左のチェックボックス(列見出しに「すべて選択」)で一括設定の対象を選ぶ。グループを選ぶと配下の科目
- * (畳んでいる分も)がすべて選ばれ、一部だけ選ばれているグループは中間表示になる。「予算の一括設定」の見出しの下の4つのボタン
- * (前月の予算・前月の実績・直近3か月の平均・直近12か月の平均)は、チェックした科目だけが対象で、何も選んでいないときは押せない。
- * ラベルは置き換える先の値だけを示す。押したとき、対象月にすでに入力済みで元の値と違う科目が1つでもあれば、「すべて上書きする」
+ * (畳んでいる分も)がすべて選ばれ、一部だけ選ばれているグループは中間表示になる。1科目でもチェックすると「予算の一括設定」の
+ * バー(共通部品BulkBarFrame)が出て、何も選んでいないときは出さない。バーには、元の値で設定する4つのボタン(前月の予算・前月の実績・
+ * 直近3か月の平均・直近12か月の平均。ラベルは置き換える先の値だけ)と、具体的な金額(0円も可)を指定して設定する入力欄があり、
+ * どれもチェックした科目だけが対象。押したとき、対象月にすでに入力済みで元の値と違う科目が1つでもあれば、「すべて上書きする」
  * 「残す」「キャンセル」を確認する(無ければ確認なしで設定する)。「残す」は未設定の科目だけに設定し、「すべて上書きする」は
  * 入力済みも元の値に置き換える。実績が元のときは金額が正のものだけを設定する(planBudgetFill)。世帯メンバーなどの絞り込みは
  * 適用しない(docs/domain/budgets.md 1.4)。実績との比較は「予実比較」タブで行う。
@@ -78,7 +83,9 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
   /** 確認ダイアログで答えを待っている一括設定(元の値の種類と、入力済みで中身が変わる科目の数) */
   /** 一括設定の対象に選んだ科目のid */
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
-  const [pending, setPending] = useState<{ source: FillSource; conflictCount: number } | null>(null)
+  const [pending, setPending] = useState<{ request: FillRequest; conflictCount: number } | null>(null)
+  /** 一括設定の「金額を指定」の入力欄 */
+  const [amountText, setAmountText] = useState('')
 
   const previousMonth = previousMonthOf(month)
 
@@ -191,27 +198,36 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
   const monthBudgets = data.budgets.filter((b) => b.yearMonth === month)
 
   /** 一括設定の元にする、チェックした科目ごとの金額 */
-  const amountsFor = (source: FillSource): Map<number, number> => {
+  const amountsFor = (request: FillRequest): Map<number, number> => {
     const amounts = new Map<number, number>()
-    if (source === 'previousBudget') {
+    if (request.kind === 'amount') {
+      for (const accountId of valuesByAccount.keys()) {
+        if (selected.has(accountId)) amounts.set(accountId, request.amount)
+      }
+      return amounts
+    }
+    if (request.source === 'previousBudget') {
       for (const b of data.budgets) {
         if (b.yearMonth === previousMonth && selected.has(b.accountId)) amounts.set(b.accountId, b.amount)
       }
       return amounts
     }
     for (const [accountId, past] of history) {
-      if (valuesByAccount.has(accountId) && selected.has(accountId)) amounts.set(accountId, past[source])
+      if (valuesByAccount.has(accountId) && selected.has(accountId)) amounts.set(accountId, past[request.source])
     }
     return amounts
   }
 
-  const planFor = (source: FillSource, overwrite: boolean): BudgetFillPlan =>
-    // 前月の予算は0円も引き継ぐ。実績・平均は金額が正のものだけ
-    planBudgetFill(amountsFor(source), monthBudgets, month, { overwrite, allowZero: source === 'previousBudget' })
+  const planFor = (request: FillRequest, overwrite: boolean): BudgetFillPlan =>
+    // 前月の予算と、指定した金額は0円も設定する。実績・平均は金額が正のものだけ
+    planBudgetFill(amountsFor(request), monthBudgets, month, {
+      overwrite,
+      allowZero: request.kind === 'amount' || request.source === 'previousBudget',
+    })
 
   /** 一括設定を実行する(overwrite: すでにある予算も元の値に置き換える) */
-  const applyFill = async (source: FillSource, overwrite: boolean) => {
-    const plan = planFor(source, overwrite)
+  const applyFill = async (request: FillRequest, overwrite: boolean) => {
+    const plan = planFor(request, overwrite)
     try {
       for (const input of plan.toCreate) await budgetRepository.create(input)
       for (const update of plan.toUpdate) await budgetRepository.update(update.id, { amount: update.amount })
@@ -229,46 +245,83 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
     }
   }
 
-  /** 一括設定のボタン。入力済みで元の値と違う科目があれば、確認を出す(無ければすぐ設定する) */
-  const startFill = (source: FillSource) => {
-    if (source === 'previousBudget' && amountsFor(source).size === 0) {
+  /** 一括設定の依頼。入力済みで元の値と違う科目があれば、確認を出す(無ければすぐ設定する) */
+  const startFill = (request: FillRequest) => {
+    if (request.kind === 'source' && request.source === 'previousBudget' && amountsFor(request).size === 0) {
       setMessage(t('settings.noPrevious'))
       return
     }
-    const { conflictCount } = planFor(source, false)
-    if (conflictCount > 0) setPending({ source, conflictCount })
-    else void runExclusive(() => applyFill(source, false))
+    const { conflictCount } = planFor(request, false)
+    if (conflictCount > 0) setPending({ request, conflictCount })
+    else void runExclusive(() => applyFill(request, false))
+  }
+
+  /** 「金額を指定」の設定。数字として読めない金額は、理由を出して何も設定しない */
+  const startAmountFill = () => {
+    const amount = parseBudgetInput(amountText)
+    if (amount === null || amount === undefined) {
+      setMessage(t('invalidInput'))
+      return
+    }
+    startFill({ kind: 'amount', amount })
   }
 
   const answerFill = (overwrite: boolean) => {
     if (pending === null) return
-    const { source } = pending
+    const { request } = pending
     setPending(null)
-    void runExclusive(() => applyFill(source, overwrite))
+    void runExclusive(() => applyFill(request, overwrite))
   }
 
   return (
     <div className="budget__tab">
-      <div className="analysis__conditions">
-        <div role="group" aria-label={t('settings.bulk.label')} className="analysis__field">
-          <span className="analysis__label">
-            {t('settings.bulk.label')}
-            <span className="budget__hint">{t('settings.bulk.hint', { count: selectedCount })}</span>
-          </span>
-          <div className="budget__buttons">
-            {FILL_SOURCES.map((source) => (
-              <button key={source} type="button" className="budget__button" disabled={busy || selectedCount === 0} onClick={() => startFill(source)}>
-                {t(`settings.bulk.${source}`)}
+      {selectedCount > 0 && (
+        <BulkBarFrame
+          ariaLabel={t('settings.bulk.label')}
+          summary={<span className="bulk-bar__count">{t('settings.bulk.selected', { count: selectedCount })}</span>}
+          onClearSelection={() => setSelected(new Set())}
+          columns={4}
+        >
+          <BulkBarField label={t('settings.bulk.sourceLabel')} span={3}>
+            <div className="budget__buttons">
+              {FILL_SOURCES.map((source) => (
+                <button
+                  key={source}
+                  type="button"
+                  className="budget__button"
+                  disabled={busy}
+                  onClick={() => startFill({ kind: 'source', source })}
+                >
+                  {t(`settings.bulk.${source}`)}
+                </button>
+              ))}
+            </div>
+          </BulkBarField>
+          <BulkBarField label={t('settings.bulk.amountLabel')}>
+            <div className="budget__amount">
+              <input
+                className="analysis__control budget__input"
+                inputMode="numeric"
+                aria-label={t('settings.bulk.amountInput')}
+                placeholder={t('settings.bulk.amountPlaceholder')}
+                value={amountText}
+                onChange={(e) => setAmountText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && amountText.trim() !== '' && !busy) startAmountFill()
+                }}
+              />
+              <button type="button" className="budget__button" disabled={busy || amountText.trim() === ''} onClick={startAmountFill}>
+                {t('settings.bulk.amountApply')}
               </button>
-            ))}
-          </div>
-        </div>
-        <span role="status" className="budget__message">
-          {message}
-        </span>
-      </div>
+            </div>
+          </BulkBarField>
+        </BulkBarFrame>
+      )}
 
       <p className="budget__note">{t('settings.note')}</p>
+      <p role="status" className="budget__message">
+        {message}
+      </p>
 
       <section className="analysis__card" aria-label={t('tableLabel')}>
         <h2 className="analysis__card-title">{t('settings.sectionTitle', { month: monthLabel(month) })}</h2>

@@ -14,12 +14,12 @@ export interface BulkBarFrameProps {
    * ボタンの文言を「選択をすべて解除」にし、表示中の行だけを外す普通の解除と見分けられる色にする
    */
   clearAll?: boolean
-  /** 適用ボタンの文言(「N行に適用」など) */
-  applyLabel: string
-  applyDisabled: boolean
-  onApply: () => void
+  /** 適用ボタンの文言(「N行に適用」など)。applyLabel と onApply の両方を省略すると、適用ボタンを出さない(項目のボタンが直接実行する使い方、計画Issue #339 フェーズC) */
+  applyLabel?: string
+  applyDisabled?: boolean
+  onApply?: () => void
   /** 2段目の項目数。列数になる(幅が狭いときの折り返しは CSS が行う) */
-  columns: 5 | 6
+  columns: 4 | 5 | 6
   /** 2段目の項目(BulkBarField)。確認ダイアログなど、領域の外に出すものも子として渡せる */
   children: ReactNode
 }
@@ -37,7 +37,7 @@ export function BulkBarFrame({
   onClearSelection,
   clearAll = false,
   applyLabel,
-  applyDisabled,
+  applyDisabled = false,
   onApply,
   columns,
   children,
@@ -53,9 +53,11 @@ export function BulkBarFrame({
         >
           {clearAll ? '選択をすべて解除' : '選択を解除'}
         </button>
-        <button type="button" className="bulk-bar__button bulk-bar__button--primary" disabled={applyDisabled} onClick={onApply}>
-          {applyLabel}
-        </button>
+        {applyLabel !== undefined && onApply && (
+          <button type="button" className="bulk-bar__button bulk-bar__button--primary" disabled={applyDisabled} onClick={onApply}>
+            {applyLabel}
+          </button>
+        )}
       </div>
       <div className={`bulk-bar__fields bulk-bar__fields--${columns}`}>{children}</div>
     </section>
@@ -64,15 +66,17 @@ export function BulkBarFrame({
 
 export interface BulkBarFieldProps {
   label: string
+  /** 何列分の幅を取るか。省略は1列(広い中身を入れる項目に使う) */
+  span?: number
   /** 選べない理由。項目の下に1行で出す。無いときも場所は空ける(2段目の高さを変えない) */
   reason?: string
   children: ReactNode
 }
 
 /** 一括編集バーの1項目: ラベル・選択欄・理由の欄を縦に並べる */
-export function BulkBarField({ label, reason, children }: BulkBarFieldProps) {
+export function BulkBarField({ label, span, reason, children }: BulkBarFieldProps) {
   return (
-    <div className="bulk-bar__field">
+    <div className="bulk-bar__field" style={span && span > 1 ? { gridColumn: `span ${span}` } : undefined}>
       <span className="bulk-bar__label">{label}</span>
       {children}
       <span className="bulk-bar__why">{reason ?? ''}</span>

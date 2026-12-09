@@ -34,6 +34,10 @@
   color: var(--color-text-muted);
 }
 
+.budget__message:empty {
+  display: none;
+}
+
 .budget__message {
   font-size: var(--font-size-sm);
   color: var(--color-accent);
@@ -77,9 +81,15 @@
   cursor: pointer;
 }
 
-.budget__hint {
-  margin-left: 8px;
-  color: var(--color-text-muted);
+.budget__amount {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.budget__amount .budget__input {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .budget__col-input {
