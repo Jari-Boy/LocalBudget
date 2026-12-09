@@ -367,7 +367,7 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
         <StickyHeaderTable
           frameClassName="analysis__table-scroll"
           tableClassName="analysis__table"
-          floatingClassName="floating-table-header--bare"
+          floatingClassName="floating-table-header--bare budget__floating-header"
           head={
             <thead>
               <tr>

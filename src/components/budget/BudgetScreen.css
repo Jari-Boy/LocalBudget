@@ -68,6 +68,29 @@
   text-align: right;
 }
 
+/*
+ * 予算の表は、カードの内側の余白を取り除いて、カードの左右の罫線から罫線まで広げる。スクロールで固定した見出し(表の枠に合わせて出る)が、
+ * カードの罫線との間に段差を作らず、カードの端から端まで帯になる。文字の位置は変えないよう、両端の列の余白でカードの余白(16px)を補う。
+ */
+.budget .analysis__table-scroll {
+  margin: 0 -16px;
+}
+
+.budget .analysis__table th:first-child,
+.budget .analysis__table td:first-child {
+  padding-left: 24px;
+}
+
+.budget .analysis__table th:last-child,
+.budget .analysis__table td:last-child {
+  padding-right: 24px;
+}
+
+/* 固定した見出しの影は、下にだけ出す(左右・上ににじませない) */
+.budget__floating-header .floating-table-header__clip {
+  clip-path: inset(0 0 -8px 0);
+}
+
 /* チェックの列とチェックボックスは、マスタの一覧(tree-table__check)と同じ: 列幅28px・チェックボックスは標準の大きさ */
 .budget__col-check {
   width: 28px;

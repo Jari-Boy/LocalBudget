@@ -208,7 +208,7 @@ export function BudgetComparisonTab({ data, unit, anchor, onOpenEntry }: BudgetC
         <StickyHeaderTable
           frameClassName="analysis__table-scroll"
           tableClassName="analysis__table"
-          floatingClassName="floating-table-header--bare"
+          floatingClassName="floating-table-header--bare budget__floating-header"
           head={
             <thead>
               <tr>
