@@ -39,8 +39,10 @@ export interface AnalysisConditionBarProps {
   onAnchorPick: (anchor: AnalysisAnchor) => void
   /** 今月・今年へ戻る */
   onToday: () => void
-  /** 今日が属する年月。これより先には進めない */
+  /** 今日が属する年月(「今月」「今年」の移動先) */
   todayAnchor: AnalysisAnchor
+  /** 進める上限の年月(今日と最も新しい仕訳の遅いほう) */
+  maxAnchor: AnalysisAnchor
   onCustomToggle: () => void
   onPeriodChange: (next: Partial<AnalysisPeriodInput>) => void
   onModeChange: (mode: 'month' | 'date') => void
@@ -68,11 +70,13 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
   const { period, comparison, comparisonBasis, values, onValuesChange } = props
   const { t } = useTranslation('analysis')
   const { anchor, unit, custom } = period
-  const todayIndex = props.todayAnchor.year * 12 + props.todayAnchor.month
-  const atLatest = unit === 'year' ? anchor.year >= props.todayAnchor.year : anchor.year * 12 + anchor.month >= todayIndex
+  const maxIndex = props.maxAnchor.year * 12 + props.maxAnchor.month
+  const atLatest = unit === 'year' ? anchor.year >= props.maxAnchor.year : anchor.year * 12 + anchor.month >= maxIndex
+  const atToday =
+    anchor.year === props.todayAnchor.year && (unit === 'year' || anchor.month === props.todayAnchor.month)
   const monthValue = (anchorValue: AnalysisAnchor) => `${anchorValue.year}-${String(anchorValue.month).padStart(2, '0')}`
 
-  // 月の選択欄は仕訳の絞り込みと同じ作り(年のグループつきの選択ツリー・検索窓)。新しい年・月が上で、今日より先は出さない。
+  // 月の選択欄は仕訳の絞り込みと同じ作り(年のグループつきの選択ツリー・検索窓)。新しい年・月が上で、上限(今日と最も新しい仕訳の遅いほう)より先は出さない。
   // 年単位のときは、年を並べた選択欄にする
   const monthCategories = useMemo(
     () => buildMonthCategories([...props.monthOptions].reverse()),
@@ -81,16 +85,16 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
   const pickableMonthCategories = useMemo(
     () =>
       buildMonthCategories(
-        [...props.monthOptions].reverse().filter((m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) <= todayIndex),
+        [...props.monthOptions].reverse().filter((m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) <= maxIndex),
       ),
-    [props.monthOptions, todayIndex],
+    [props.monthOptions, maxIndex],
   )
   const yearCategories = useMemo<TreeSelectCategory[]>(() => {
-    const years = [...new Set(props.monthOptions.map((m) => m.slice(0, 4)))].reverse().filter((y) => Number(y) <= props.todayAnchor.year)
+    const years = [...new Set(props.monthOptions.map((m) => m.slice(0, 4)))].reverse().filter((y) => Number(y) <= props.maxAnchor.year)
     return [
       { key: 'years', name: '', nodes: years.map((y) => ({ kind: 'item' as const, value: y, name: t('yearOption', { year: y }), isActive: true })) },
     ]
-  }, [props.monthOptions, props.todayAnchor.year, t])
+  }, [props.monthOptions, props.maxAnchor.year, t])
 
   const comparisonModes = comparisonModesFor(comparisonBasis)
 
@@ -199,7 +203,7 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
                 <button type="button" className="analysis__preset" aria-label={t('period.next')} disabled={atLatest} onClick={() => props.onShift(1)}>
                   ▶
                 </button>
-                <button type="button" className="analysis__preset" disabled={atLatest} onClick={props.onToday}>
+                <button type="button" className="analysis__preset" disabled={atToday} onClick={props.onToday}>
                   {t(unit === 'year' ? 'period.thisYear' : 'period.thisMonth')}
                 </button>
               </div>

@@ -128,10 +128,10 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-function renderScreen(onOpenJournal: (filter: unknown) => void = () => {}) {
+function renderScreen(onOpenJournal: (filter: unknown) => void = () => {}, today = '2026-07-15') {
   return render(
     <I18nextProvider i18n={i18n}>
-      <AnalysisScreen repositories={repositories} today="2026-07-15" onOpenJournal={onOpenJournal} />
+      <AnalysisScreen repositories={repositories} today={today} onOpenJournal={onOpenJournal} />
     </I18nextProvider>,
   )
 }
@@ -162,7 +162,7 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     expect(screen.getByRole('tab', { name: '財務諸表' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('最初は単位「月」で、今日が属する月を表示する。始点・終点の入力と、プリセットのボタンは出さない', async () => {
+  it('最初は単位「月」で、最も新しい仕訳の月を表示する。始点・終点の入力と、プリセットのボタンは出さない', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     expect(periodButton('月')).toHaveAttribute('aria-pressed', 'true')
@@ -172,7 +172,7 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     expect(screen.queryByRole('button', { name: '直近3か月' })).toBeNull()
   })
 
-  it('今日の月では▶と「今月」を押せない(未来には進めない)', async () => {
+  it('今日と最も新しい仕訳の月が同じなら、▶と「今月」を押せない', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     expect(periodButton('次へ')).toBeDisabled()
@@ -328,6 +328,43 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     fireEvent.click(periodButton('年'))
     expect(screen.getByLabelText('比較')).toHaveValue('none')
     expect(within(plSection()).queryByRole('columnheader', { name: '差額' })).toBeNull()
+  })
+})
+
+describe('AnalysisScreen(最初に開く期間)', () => {
+  it('今日の月に仕訳が無くても、最も新しい仕訳の月を開く', async () => {
+    renderScreen(() => {}, '2026-10-15')
+    await screen.findByRole('heading', { name: '分析' })
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
+    expect(within(rowOf(plSection(), '食費')).getByText('￥6,000')).toBeInTheDocument()
+  })
+
+  it('そこから▶と「今月」で、今日の月まで進める', async () => {
+    renderScreen(() => {}, '2026-10-15')
+    await screen.findByRole('heading', { name: '分析' })
+    expect(periodButton('次へ')).toBeEnabled()
+    fireEvent.click(periodButton('今月'))
+    expect(trigger('期間')).toHaveTextContent('2026年10月')
+    expect(periodButton('次へ')).toBeDisabled()
+    expect(periodButton('今月')).toBeDisabled()
+  })
+
+  it('今日より先の日付の仕訳があるときは、その月を開き、「今月」で今日の月へ戻れる', async () => {
+    renderScreen(() => {}, '2026-05-15')
+    await screen.findByRole('heading', { name: '分析' })
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
+    expect(periodButton('次へ')).toBeDisabled()
+    fireEvent.click(periodButton('今月'))
+    expect(trigger('期間')).toHaveTextContent('2026年5月')
+    expect(periodButton('次へ')).toBeEnabled()
+  })
+
+  it('仕訳が1件も無ければ、今日の月を開く', async () => {
+    db.run('DELETE FROM journal_lines')
+    db.run('DELETE FROM journal_entries')
+    renderScreen(() => {}, '2026-10-15')
+    await screen.findByRole('heading', { name: '分析' })
+    expect(trigger('期間')).toHaveTextContent('2026年10月')
   })
 })
 

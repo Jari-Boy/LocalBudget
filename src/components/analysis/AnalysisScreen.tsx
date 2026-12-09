@@ -65,9 +65,20 @@ function anchorOf(date: string): AnalysisAnchor {
   return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) }
 }
 
-/** 最初の期間は、今日が属する月(月単位)。「期間を指定」の入力も、その月で埋めておく。 */
-function initialPeriodInput(today: string): AnalysisPeriodInput {
-  const anchor = anchorOf(today)
+/** 端末の現地時刻の今日(YYYY-MM-DD) */
+function localToday(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+/** 最も新しい仕訳の日付。仕訳が無ければnull */
+function latestEntryDate(entries: readonly { entryDate: string }[]): string | null {
+  return entries.reduce<string | null>((latest, e) => (latest === null || e.entryDate > latest ? e.entryDate : latest), null)
+}
+
+/** 指定した日が属する月を開く(月単位)。「期間を指定」の入力も、その月で埋めておく。 */
+function initialPeriodInput(date: string): AnalysisPeriodInput {
+  const anchor = anchorOf(date)
   const period = resolveUnitPeriod('month', anchor)
   return {
     unit: 'month',
@@ -132,7 +143,7 @@ const memberCategories = (members: readonly { id: number; name: string; isActive
  */
 export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry }: AnalysisScreenProps) {
   const { t } = useTranslation('analysis')
-  const todayDate = today ?? new Date().toISOString().slice(0, 10)
+  const todayDate = today ?? localToday()
 
   const [data, setData] = useState<AnalysisData | null>(null)
   /** グラフ・内訳の行から開く、仕訳の詳細(仕訳id) */
@@ -145,12 +156,15 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
   useEffect(() => {
     let cancelled = false
     void loadAnalysisData(repositories).then((loaded) => {
-      if (!cancelled) setData(loaded)
+      if (cancelled) return
+      // 最初に開く期間は、今日ではなく最も新しい仕訳の月(記録がまだ追いついていなくても、数字が見えるように)
+      setPeriodInput(initialPeriodInput(latestEntryDate(loaded.entries) ?? todayDate))
+      setData(loaded)
     })
     return () => {
       cancelled = true
     }
-  }, [repositories])
+  }, [repositories, todayDate])
 
   /** 予算を変更したあとなど、データを読み直す */
   const reload = async () => setData(await loadAnalysisData(repositories))
@@ -174,7 +188,8 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
     const anchorMonth = `${periodInput.anchor.year}-${String(periodInput.anchor.month).padStart(2, '0')}`
     const selected = [periodInput.fromMonth, periodInput.toMonth, anchorMonth].map(monthIndex)
     const first = Math.min(start, ...selected)
-    const last = Math.max(current, ...selected)
+    const latestEntry = latestEntryDate(data?.entries ?? [])
+    const last = Math.max(current, latestEntry ? monthIndex(toMonth(latestEntry)) : current, ...selected)
     return Array.from({ length: last - first + 1 }, (_, i) => monthFromIndex(first + i))
   }, [data, todayDate, periodInput.fromMonth, periodInput.toMonth, periodInput.anchor])
 
@@ -217,6 +232,10 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
   }, [data])
 
   if (data === null || categories === null) return <p role="status">{t('loading')}</p>
+
+  // 進めるのは、今日と最も新しい仕訳の遅いほうの月まで
+  const latest = latestEntryDate(data.entries)
+  const maxDate = latest !== null && latest > todayDate ? latest : todayDate
 
   const changePeriod = (next: Partial<AnalysisPeriodInput>) => setPeriodInput((prev) => ({ ...prev, ...next }))
 
@@ -269,6 +288,7 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
         onAnchorPick={(anchor) => changePeriod({ anchor })}
         onToday={() => changePeriod({ anchor: anchorOf(todayDate) })}
         todayAnchor={anchorOf(todayDate)}
+        maxAnchor={anchorOf(maxDate)}
         onCustomToggle={toggleCustom}
         onPeriodChange={changePeriod}
         onModeChange={changeMode}
