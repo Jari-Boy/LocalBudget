@@ -37,6 +37,8 @@ export interface AnalysisScreenProps {
   today?: string
   /** 仕訳一覧へ移動する。期間と選んだ条件を引き継いだ検索条件を渡す */
   onOpenJournal: (filter: JournalEntryFilter) => void
+  /** 仕訳の詳細の「仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る。省略時はボタンを出さない */
+  onOpenEntry?: (entryId: number) => void
 }
 
 /** 絞り込みなし(予算タブから仕訳一覧へ移るとき、予算に適用していない条件を引き継がない) */
@@ -128,7 +130,7 @@ const memberCategories = (members: readonly { id: number; name: string; isActive
  * 全タブで共通にする。BSの基準は期間の終了日。科目名から仕訳一覧へ移動するときは、期間と選んだ条件を
  * 引き継ぐ。グラフ・内訳の仕訳行は、仕訳の詳細のダイアログで確認する。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
  */
-export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisScreenProps) {
+export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry }: AnalysisScreenProps) {
   const { t } = useTranslation('analysis')
   const todayDate = today ?? new Date().toISOString().slice(0, 10)
 
@@ -352,6 +354,7 @@ export function AnalysisScreen({ repositories, today, onOpenJournal }: AnalysisS
           counterparties={data.counterparties}
           batches={data.settlementBatches}
           onClose={() => setDetailEntryId(null)}
+          onEdit={onOpenEntry}
         />
       )}
     </div>

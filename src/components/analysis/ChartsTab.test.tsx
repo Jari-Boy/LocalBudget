@@ -86,10 +86,10 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-async function openCharts(onOpenJournal: (filter: unknown) => void = () => {}) {
+async function openCharts(onOpenJournal: (filter: unknown) => void = () => {}, onOpenEntry?: (entryId: number) => void) {
   render(
     <I18nextProvider i18n={i18n}>
-      <AnalysisScreen repositories={repositories} today="2026-07-20" onOpenJournal={onOpenJournal} />
+      <AnalysisScreen repositories={repositories} today="2026-07-20" onOpenJournal={onOpenJournal} onOpenEntry={onOpenEntry} />
     </I18nextProvider>,
   )
   fireEvent.click(await screen.findByRole('tab', { name: 'グラフ分析' }))
@@ -174,6 +174,16 @@ describe('ChartsTab(グラフ)', () => {
     expect(within(within(detail).getByRole('region', { name: '借方' })).getByText('食費')).toBeInTheDocument()
     expect(within(within(detail).getByRole('region', { name: '貸方' })).getByText('現金')).toBeInTheDocument()
     expect(onOpenJournal).not.toHaveBeenCalled()
+  })
+
+  it('仕訳の詳細の「仕訳を編集」を押すと、その仕訳の編集先を開く', async () => {
+    const onOpenEntry = vi.fn()
+    await openCharts(() => {}, onOpenEntry)
+    const list = openMonth('月次の収益と費用', /^7月/, '7月の内訳')
+    fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
+    fireEvent.click(screen.getByRole('button', { name: '仕訳を編集' }))
+    const supermarket = (await repositories.journalEntryRepository.findAll()).find((e) => e.memo === 'スーパー')!
+    expect(onOpenEntry).toHaveBeenCalledWith(supermarket.id)
   })
 
   it('仕訳の詳細を閉じると、内訳のダイアログに戻る(Escapeは一番上だけを閉じる)', async () => {

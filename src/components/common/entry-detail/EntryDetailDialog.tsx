@@ -11,18 +11,31 @@ export interface EntryDetailDialogProps {
   counterparties: readonly { id: number; name: string }[]
   batches: readonly { id: number; name: string }[]
   onClose: () => void
+  /** 渡すと「仕訳を編集」ボタンを出す。押すと、その仕訳を編集できる仕訳画面へ移る(計画Issue #339) */
+  onEdit?: (entryId: number) => void
 }
 
 /**
  * 仕訳の詳細ダイアログ(計画Issue #153)。割勘履歴・精算バッチ・分析の内訳の仕訳を、仕訳画面へ移動せずに
- * 読み取り専用で確認する(計画Issue #339で共通部品にした)。編集は仕訳画面で行う。借方と貸方は別の表だが、行の高さをそろえて同じ位置の行が横に並び、横スクロールは1つを共有する(CSS)。
+ * 読み取り専用で確認する(計画Issue #339で共通部品にした)。編集は仕訳画面で行う(「仕訳を編集」で移る)。借方と貸方は別の表だが、行の高さをそろえて同じ位置の行が横に並び、横スクロールは1つを共有する(CSS)。
  */
-export function EntryDetailDialog({ entry, accounts, members, counterparties, batches, onClose }: EntryDetailDialogProps) {
+export function EntryDetailDialog({ entry, accounts, members, counterparties, batches, onClose, onEdit }: EntryDetailDialogProps) {
   const nameOf = (list: readonly { id: number; name: string }[], id: number | null) =>
     list.find((item) => item.id === id)?.name ?? ''
 
   return (
-    <ModalDialog title="仕訳の詳細" width="wide" onClose={onClose}>
+    <ModalDialog
+      title="仕訳の詳細"
+      width="wide"
+      onClose={onClose}
+      actions={
+        onEdit && (
+          <button type="button" className="modal-dialog__button" onClick={() => onEdit(entry.id)}>
+            仕訳を編集
+          </button>
+        )
+      }
+    >
       <dl className="entry-detail__summary">
         <dt>日付</dt>
         <dd>{entry.entryDate}</dd>

@@ -68,6 +68,8 @@ export interface SplitTabProps {
   /** 絞り込み欄を開いているか。初期は閉 */
   filterOpen: boolean
   onFilterOpenChange: (open: boolean) => void
+  /** 仕訳の詳細の「仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る(計画Issue #339)。省略時はボタンを出さない */
+  onOpenEntry?: (entryId: number) => void
 }
 
 const ERROR_TEXT: Record<SubmitExpenseSplitError, string> = {
@@ -144,6 +146,7 @@ export function SplitTab({
   onFilterChange,
   filterOpen,
   onFilterOpenChange,
+  onOpenEntry,
 }: SplitTabProps) {
   /** 絞り込み欄(開いているときだけある)の要素と高さ。右のパネルの追従位置に足す(計画Issue #266) */
   const [filterElement, setFilterElement] = useState<HTMLDivElement | null>(null)
@@ -1110,6 +1113,7 @@ export function SplitTab({
           counterparties={data.counterparties}
           batches={data.batches}
           onClose={() => setDetailEntryId(null)}
+          onEdit={onOpenEntry}
         />
       )}
 

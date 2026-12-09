@@ -590,6 +590,7 @@ type SplitSettleScreenRouteProps = SplitSettleRepositories
  */
 function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
   const location = useLocation()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
   const initialTab: SplitSettleTab = tabParam === 'settle' || tabParam === 'history' ? tabParam : 'split'
@@ -617,6 +618,7 @@ function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
     <SplitSettleScreen
       key={screenKey.current}
       repositories={repositories}
+      onOpenEntry={(entryId) => navigate(`/journal/entries/${entryId}`)}
       initialTab={initialTab}
       initialCheckedEntryIds={entryIds}
       initialSettleBatchId={initialSettleBatchId}
@@ -645,6 +647,7 @@ function AnalysisScreenRoute(props: AnalysisRepositories) {
     <AnalysisScreen
       repositories={repositories}
       onOpenJournal={(filter) => navigate('/journal/entries', { state: { filter } })}
+      onOpenEntry={(entryId) => navigate(`/journal/entries/${entryId}`)}
     />
   )
 }

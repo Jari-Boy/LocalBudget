@@ -43,6 +43,8 @@ export interface SettleTabProps {
   onFilterChange: (filter: JournalEntryFilter) => void
   filterOpen: boolean
   onFilterOpenChange: (open: boolean) => void
+  /** 仕訳の詳細の「仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る(計画Issue #339)。省略時はボタンを出さない */
+  onOpenEntry?: (entryId: number) => void
 }
 
 const matchesStatus = (summary: SettlementBatchSummary, key: StatusFilter) =>
@@ -73,6 +75,7 @@ export function SettleTab({
   onFilterChange,
   filterOpen,
   onFilterOpenChange,
+  onOpenEntry,
 }: SettleTabProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('open')
   const [submitting, setSubmitting] = useState(false)
@@ -395,6 +398,7 @@ export function SettleTab({
           counterparties={data.counterparties}
           batches={data.batches}
           onClose={() => setDetailEntryId(null)}
+          onEdit={onOpenEntry}
         />
       )}
     </>
