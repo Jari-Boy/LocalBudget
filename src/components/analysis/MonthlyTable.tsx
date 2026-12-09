@@ -9,7 +9,7 @@ import type { FinancialStatementFilter } from '../../domain/financial-statement/
 import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import '../common/segmented/segmented.css'
 import type { AnalysisData } from './analysisData'
-import { yen } from './analysisFormat'
+import { yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections } from './AnalysisLineList'
 import { breakdownMasters, breakdownSelection } from './breakdownDimension'
 import { flattenVisible, useExpandedKeys } from './breakdownTree'
@@ -80,7 +80,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
   const totals = category === 'equity' ? summaries.map((s) => s.equity) : rootTotals
   const isBalance = category !== 'revenue' && category !== 'expense'
 
-  const monthName = (month: string) => t('yearMonthOption', { year: month.slice(0, 4), month: Number(month.slice(5, 7)) })
+  const monthName = (month: string) => yearMonthLabel(t, month)
   const rowName = (row: OpenCell['row']) =>
     row.kind === 'total' ? t(`charts.table.total.${category}`) : row.kind === 'cumulative' ? t('statements.cumulativeNetIncome') : row.name
   const columnName = (column: OpenCell['column']) =>

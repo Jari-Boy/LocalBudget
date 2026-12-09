@@ -49,6 +49,12 @@ function renderDialog(onClose = vi.fn()) {
 }
 
 describe('EntryDetailDialog', () => {
+  it('横に長い借方・貸方の表の枠は、キーボードで移ってスクロールできる', () => {
+    renderDialog()
+    const frame = screen.getByRole('region', { name: '借方' }).parentElement!.parentElement as HTMLElement
+    expect(frame).toHaveAttribute('tabindex', '0')
+  })
+
   it('編集先(onEdit)を渡すと「仕訳を編集」ボタンを出し、押すとその仕訳のidで呼ぶ', () => {
     const onEdit = vi.fn()
     render(

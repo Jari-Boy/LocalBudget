@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   comparisonModesFor,
@@ -33,7 +33,7 @@ export type AnalysisTab = 'statements' | 'charts' | 'budget'
 
 export interface AnalysisScreenProps {
   repositories: AnalysisRepositories
-  /** テスト用に「今日」を注入できるようにする(最初に開く月の基準)。省略時は実際の今日の日付 */
+  /** テスト用に「今日」を注入できるようにする(「今月」の移動先、仕訳が無いときに開く月)。省略時は端末の今日の日付 */
   today?: string
   /** 仕訳一覧へ移動する(予算タブの科目名から。その月と科目だけを渡し、条件バーの絞り込みは引き継がない) */
   onOpenJournal: (filter: JournalEntryFilter) => void
@@ -60,7 +60,7 @@ function monthFromIndex(index: number): string {
   return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`
 }
 
-/** 今日が属する年月 */
+/** 日付が属する年月 */
 function anchorOf(date: string): AnalysisAnchor {
   return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) }
 }
@@ -144,6 +144,10 @@ const memberCategories = (members: readonly { id: number; name: string; isActive
 export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry }: AnalysisScreenProps) {
   const { t } = useTranslation('analysis')
   const todayDate = today ?? localToday()
+  /** 開いた時点の今日。期間の初期化に使い、日付が変わっても読み直さない */
+  const [openedOn] = useState(todayDate)
+  /** 期間の初期化は最初の読み込みの1回だけ。あとから利用者が選んだ期間を上書きしない */
+  const periodInitialized = useRef(false)
 
   const [data, setData] = useState<AnalysisData | null>(null)
   /** グラフ・内訳の行から開く、仕訳の詳細(仕訳id) */
@@ -158,13 +162,16 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
     void loadAnalysisData(repositories).then((loaded) => {
       if (cancelled) return
       // 最初に開く期間は、今日ではなく最も新しい仕訳の月(記録がまだ追いついていなくても、数字が見えるように)
-      setPeriodInput(initialPeriodInput(latestEntryDate(loaded.entries) ?? todayDate))
+      if (!periodInitialized.current) {
+        periodInitialized.current = true
+        setPeriodInput(initialPeriodInput(latestEntryDate(loaded.entries) ?? openedOn))
+      }
       setData(loaded)
     })
     return () => {
       cancelled = true
     }
-  }, [repositories, todayDate])
+  }, [repositories, openedOn])
 
   /** 予算を変更したあとなど、データを読み直す */
   const reload = async () => setData(await loadAnalysisData(repositories))
@@ -239,7 +246,13 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
 
   const changePeriod = (next: Partial<AnalysisPeriodInput>) => setPeriodInput((prev) => ({ ...prev, ...next }))
 
-  const changeUnit = (unit: AnalysisPeriodUnit) => changePeriod({ unit })
+  /** 年単位で先の年へ進んでから月に戻したときは、上限より先の月にならないよう上限の月にする */
+  const changeUnit = (unit: AnalysisPeriodUnit) =>
+    setPeriodInput((prev) => {
+      const max = anchorOf(maxDate)
+      const beyond = unit === 'month' && prev.anchor.year * 12 + prev.anchor.month > max.year * 12 + max.month
+      return { ...prev, unit, anchor: beyond ? max : prev.anchor }
+    })
 
   const shift = (delta: number) =>
     setPeriodInput((prev) => ({ ...prev, anchor: shiftUnitAnchor(prev.unit, prev.anchor, delta) }))

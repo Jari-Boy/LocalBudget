@@ -46,7 +46,8 @@ export function EntryDetailDialog({ entry, accounts, members, counterparties, ba
         <dt>コメント</dt>
         <dd>{entry.comment === null || entry.comment === '' ? '(なし)' : entry.comment}</dd>
       </dl>
-      <div className="entry-detail__scroll">
+      {/* 横に長いので、キーボードでもスクロールできるようにする */}
+      <div className="entry-detail__scroll" tabIndex={0}>
         <div className="entry-detail__sides">
           {(['debit', 'credit'] as const).map((side) => {
             const label = side === 'debit' ? '借方' : '貸方'

@@ -14,7 +14,7 @@ import { generateFilteredBalanceSheet } from '../../domain/financial-statement/g
 import { generateFilteredProfitAndLoss } from '../../domain/financial-statement/generateFilteredProfitAndLoss'
 import { Chart } from '../common/chart/Chart'
 import type { AnalysisData } from './analysisData'
-import { compactYen, signedYen, trendAxisLabels, yen } from './analysisFormat'
+import { compactYen, signedYen, trendAxisLabels, yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 import { ExpenseBreakdown } from './ExpenseBreakdown'
 import { ExpenseTrendChart } from './ExpenseTrendChart'
@@ -74,7 +74,7 @@ export function ChartsTab({
   )
   const categories = windowMonths.map(axisLabel)
   const axisLabels = trendAxisLabels(windowMonths)
-  const headings = windowMonths.map((month) => t('yearMonthOption', { year: month.slice(0, 4), month: Number(month.slice(5, 7)) }))
+  const headings = windowMonths.map((month) => yearMonthLabel(t, month))
   const rangeStart = Math.max(windowMonths.indexOf(period.from.slice(0, 7)), 0)
   const rangeEnd = Math.max(windowMonths.indexOf(period.to.slice(0, 7)), rangeStart)
 

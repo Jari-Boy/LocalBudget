@@ -21,7 +21,8 @@ const stack: string[] = []
 /**
  * 読み物を出すダイアログの土台(計画Issue #339)。閉じるボタン・Escape・背景のクリックで閉じる。
  * 重ねて開いたときは一番上だけがEscapeで閉じる。Escapeはキャプチャ段階で受けて処理済みにし、背後の画面の
- * 「Escで選択を全解除」に届かせない。Tabはダイアログの中を巡る。開くと「閉じる」にフォーカスを置き、閉じると
+ * 「Escで選択を全解除」に届かせない。Tabはダイアログの中を巡る。長い中身をキーボードでスクロールできるよう、
+ * 本体もフォーカスできる。開くと「閉じる」にフォーカスを置き、閉じると
  * 開く前の要素へ戻す。仕訳の詳細(割勘・精算・分析)と、分析の「対象の仕訳行」で共用する。
  */
 export function ModalDialog({ title, children, onClose, width = 'medium', actions }: ModalDialogProps) {
@@ -77,7 +78,9 @@ export function ModalDialog({ title, children, onClose, width = 'medium', action
     >
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} className={`modal-dialog modal-dialog--${width}`}>
         <h2 className="modal-dialog__title">{title}</h2>
-        <div className="modal-dialog__body">{children}</div>
+        <div className="modal-dialog__body" tabIndex={0}>
+          {children}
+        </div>
         <div className="modal-dialog__actions">
           {actions}
           <button ref={closeRef} type="button" className="modal-dialog__button" onClick={onClose}>

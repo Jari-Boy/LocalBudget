@@ -10,7 +10,7 @@ import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOf
 import { Chart } from '../common/chart/Chart'
 import { CHART_OTHER_COLOR, colorForSeries } from '../common/chart/chartPalette'
 import type { AnalysisData, AnalysisRepositories } from './analysisData'
-import { compactYen, signedYen, trendAxisLabels, yen } from './analysisFormat'
+import { compactYen, signedYen, trendAxisLabels, yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 
 export interface BudgetTabProps {
@@ -370,7 +370,7 @@ export function BudgetTab({ data, period, budgetRepository, onChanged, onOpenAcc
           title={t('budget.chart.title')}
           categories={windowMonths.map(axisLabel)}
           axisLabels={trendAxisLabels(windowMonths)}
-          headings={windowMonths.map((m) => t('yearMonthOption', { year: m.slice(0, 4), month: Number(m.slice(5, 7)) }))}
+          headings={windowMonths.map((m) => yearMonthLabel(t, m))}
           series={[
             { key: 'budget', name: t('budget.chart.budget'), color: CHART_OTHER_COLOR, values: monthlySummaries.map((s) => s.totals.budget) },
             { key: 'actual', name: t('budget.chart.actual'), color: colorForSeries(0), values: monthlySummaries.map((s) => s.totals.budgetedActual) },

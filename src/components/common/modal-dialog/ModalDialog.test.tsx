@@ -134,9 +134,26 @@ describe('ModalDialog(背後の画面との切り分け)', () => {
     )
     const inner = screen.getByRole('button', { name: '中の操作' })
     const close = screen.getByRole('button', { name: '閉じる' })
+    const body = inner.parentElement as HTMLElement
     fireEvent.keyDown(close, { key: 'Tab' })
+    expect(body).toHaveFocus()
+    fireEvent.keyDown(body, { key: 'Tab' })
     expect(inner).toHaveFocus()
-    fireEvent.keyDown(inner, { key: 'Tab', shiftKey: true })
+    fireEvent.keyDown(inner, { key: 'Tab' })
     expect(close).toHaveFocus()
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
+    expect(inner).toHaveFocus()
+  })
+
+  it('操作の無い長い中身でも、Tabで本体に移れる(キーボードでスクロールできる)', () => {
+    render(
+      <ModalDialog title="一覧" onClose={() => {}}>
+        <p>長い中身</p>
+      </ModalDialog>,
+    )
+    const body = screen.getByText('長い中身').parentElement as HTMLElement
+    expect(body).toHaveAttribute('tabindex', '0')
+    fireEvent.keyDown(screen.getByRole('button', { name: '閉じる' }), { key: 'Tab', shiftKey: true })
+    expect(body).toHaveFocus()
   })
 })

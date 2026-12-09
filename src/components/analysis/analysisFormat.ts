@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 
 export const yen = (value: number) => formatCurrency(value, 'JPY')
@@ -11,6 +12,10 @@ export const compactYen = (value: number) => {
   const text = abs >= 10000 ? `${(abs / 10000).toLocaleString('ja-JP')}万` : String(abs)
   return value < 0 ? `-${text}` : text
 }
+
+/** 年つきの月の見出し(「2026年7月」)。t は分析画面の名前空間 */
+export const yearMonthLabel = (t: TFunction, month: string): string =>
+  t('yearMonthOption', { year: month.slice(0, 4), month: Number(month.slice(5, 7)) })
 
 /** 横軸に出すラベルの数の上限 */
 const MAX_AXIS_LABELS = 12
