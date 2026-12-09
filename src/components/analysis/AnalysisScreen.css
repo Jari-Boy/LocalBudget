@@ -555,7 +555,7 @@
 
 .analysis-lines__row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(36px, max-content) minmax(0, 1fr) auto;
   gap: 6px;
   align-items: baseline;
   padding: 0;

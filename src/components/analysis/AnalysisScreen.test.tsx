@@ -9,7 +9,7 @@
  * - マスタの科目グループで階層表示し、グループを折りたためる(グループの合計は変わらない)
  * - 比較列と差額列、BSの基準日は期間の終了日、貸借が一致しないとき(行の絞り込みで起きる)だけの警告
  * - 純資産は初期残高(純資産科目)と損益の累計に分けて表示する
- * - 科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く(計画Issue #339。BSの科目は期間の増減)
+ * - 科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く(計画Issue #339。BSの科目は、期間が短くても直近12か月の増減)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
@@ -456,7 +456,7 @@ describe('AnalysisScreen(精算バッチの絞り込み)', () => {
     renderScreen()
     await pickBatch('忘年会')
     fireEvent.click(within(bsSection()).getByRole('button', { name: '立替金' }))
-    const dialog = screen.getByRole('dialog', { name: '2026年7月 立替金の増減(1行)' })
+    const dialog = screen.getByRole('dialog', { name: '2025年8月〜2026年7月 立替金の増減(1行)' })
     expect(within(dialog).getByText('忘年会の立替')).toBeInTheDocument()
     expect(within(dialog).queryByText('夏旅行の立替')).toBeNull()
   })
@@ -608,13 +608,21 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(detail).getByText('2026-07-10')).toBeInTheDocument()
   })
 
-  it('BSの科目名を押すと、期間のその科目の増減の仕訳行を出す(合計は期間の増減)', async () => {
+  it('BSの科目名を押すと、選んだ期間が1か月でも、直近12か月のその科目の仕訳行を年つきの日付で出す(計画Issue #339)', async () => {
     renderScreen()
     const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
     fireEvent.click(within(bs).getByRole('button', { name: '現金' }))
-    const dialog = screen.getByRole('dialog', { name: '2026年7月 現金の増減(6行)' })
-    // 給料250,000 − 6,000 − 1,500 − 800 − 5,000 − 3,000
-    expect(within(dialog).getByText('現金 +￥233,700(6行)')).toBeInTheDocument()
-    expect(within(dialog).queryByText('初期残高')).toBeNull()
+    const dialog = screen.getByRole('dialog', { name: '2025年8月〜2026年7月 現金の増減(8行)' })
+    // 5月の初期残高100,000と6月の食費4,000も含む。7月は +233,700
+    expect(within(dialog).getByText('現金 +￥329,700(8行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('2026/05/01')).toBeInTheDocument()
+  })
+
+  it('PLの科目名は、これまでどおり選んだ期間の仕訳行を出す', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
+    expect(within(dialog).getByText('07/10')).toBeInTheDocument()
   })
 })

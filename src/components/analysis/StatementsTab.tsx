@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountCategory } from '../../domain/account/Account'
+import { isWholeMonthPeriod, resolveBalanceLinePeriod } from '../../domain/analysis/analysisPeriod'
 import { buildStatementRows, type StatementRow } from '../../domain/analysis/buildStatementRows'
 import { listPeriodLines, type AnalysisLine } from '../../domain/analysis/listAnalysisLines'
 import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
@@ -9,7 +10,7 @@ import { generateFilteredBalanceSheet } from '../../domain/financial-statement/g
 import { generateFilteredProfitAndLoss } from '../../domain/financial-statement/generateFilteredProfitAndLoss'
 import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import type { AnalysisData } from './analysisData'
-import { signedYen, yen } from './analysisFormat'
+import { signedYen, yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections } from './AnalysisLineList'
 
 export interface StatementsTabProps {
@@ -56,7 +57,8 @@ const summary = (key: string, name: string, current: number, compare: number | n
  * 純資産は、初期残高(純資産の科目)と損益の累計に分けて出す。
  * 貸借が合わないとき(絞り込みで明細行の片側だけが残ると起きる)は、警告を出す(合っているときは何も出さない)。
  * 科目名を押すと、期間のその科目の仕訳行をダイアログに出す(グラフ分析と同じ動き、計画Issue #339)。
- * BSの科目の金額は期末の残高だが、ダイアログに出すのは期間の増減の仕訳行(見出しに「増減」と書く)。
+ * BSの科目の金額は期末の残高だが、ダイアログに出すのは増減の仕訳行(見出しに範囲と「増減」と書く)。
+ * その範囲は、選んだ期間が短くても直近12か月(resolveBalanceLinePeriod)。
  */
 export function StatementsTab({
   data,
@@ -214,8 +216,15 @@ export function StatementsTab({
 
   const openAccount = data.accounts.find((a) => a.id === openAccountId)
   const isBalanceAccount = openAccount !== undefined && openAccount.category !== 'revenue' && openAccount.category !== 'expense'
+  // BSの科目は残高の成り立ちを追えるよう、選んだ期間が短くても直近12か月を出す(見出しにその範囲を書く)
+  const linePeriod = isBalanceAccount ? resolveBalanceLinePeriod(period) : period
+  const lineLabel = !isBalanceAccount
+    ? periodLabel
+    : isWholeMonthPeriod(linePeriod)
+      ? `${yearMonthLabel(t, linePeriod.from)}〜${yearMonthLabel(t, linePeriod.to)}`
+      : `${linePeriod.from}〜${linePeriod.to}`
   const openLines = openAccount
-    ? listPeriodLines(data.entries, data.accounts, period, filter, { accountIds: [openAccount.id] })
+    ? listPeriodLines(data.entries, data.accounts, linePeriod, filter, { accountIds: [openAccount.id] })
     : []
 
   const positive = (n: number) => Math.max(n, 0)
@@ -275,13 +284,21 @@ export function StatementsTab({
       {openAccount && (
         <ModalDialog
           title={t(isBalanceAccount ? 'statements.changeDialogTitle' : 'charts.lines.titleWithCount', {
-            title: `${periodLabel} ${openAccount.name}`,
+            title: `${lineLabel} ${openAccount.name}`,
             count: openLines.length,
           })}
           onClose={() => setOpenAccountId(null)}
         >
           <AnalysisLineSections
-            sections={[{ key: String(openAccount.id), name: openAccount.name, lines: openLines, signed: isBalanceAccount }]}
+            sections={[
+              {
+                key: String(openAccount.id),
+                name: openAccount.name,
+                lines: openLines,
+                signed: isBalanceAccount,
+                withYear: isBalanceAccount,
+              },
+            ]}
             onOpenLine={onOpenLine}
           />
         </ModalDialog>

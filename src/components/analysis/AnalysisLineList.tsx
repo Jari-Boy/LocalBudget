@@ -9,6 +9,8 @@ export interface AnalysisLineSection {
   lines: readonly AnalysisLine[]
   /** 符号つきで表示する(純資産の増減など) */
   signed?: boolean
+  /** 日付に年も出す(行が年をまたぐとき)。省略時は月/日だけ */
+  withYear?: boolean
 }
 
 /** ホバーで出す行の数(金額の大きい順) */
@@ -21,15 +23,17 @@ const total = (lines: readonly AnalysisLine[]) => lines.reduce((sum, l) => sum +
 function LineRow({
   line,
   signed,
+  withYear,
   onOpen,
 }: {
   line: AnalysisLine
   signed: boolean
+  withYear: boolean
   onOpen?: (line: AnalysisLine) => void
 }) {
   const content = (
     <>
-      <span className="analysis-lines__date">{line.date.slice(5).replace('-', '/')}</span>
+      <span className="analysis-lines__date">{(withYear ? line.date : line.date.slice(5)).replaceAll('-', '/')}</span>
       <span className="analysis-lines__memo-cell">
         <span data-testid="analysis-line-memo">{line.memo ?? ''}</span>
         <span className="analysis-lines__account"> ・{line.accountName}</span>
@@ -77,7 +81,13 @@ export function AnalysisLineSections({ sections, limit, onOpenLine }: AnalysisLi
               })}
             </div>
             {shown.map((line) => (
-              <LineRow key={line.lineId} line={line} signed={section.signed ?? false} onOpen={onOpenLine} />
+              <LineRow
+                key={line.lineId}
+                line={line}
+                signed={section.signed ?? false}
+                withYear={section.withYear ?? false}
+                onOpen={onOpenLine}
+              />
             ))}
             {sorted.length === 0 && <div className="analysis-lines__none">{t('charts.lines.none')}</div>}
             {limit !== undefined && sorted.length > 0 && (
