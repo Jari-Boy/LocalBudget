@@ -6,8 +6,8 @@
  * - 費用の科目をマスタのグループで階層表示し、グループの行は配下の合計。前月の予算・前月の実績・直近3か月の平均・12か月の平均の列と合計の行を出す
  * - 入力で作成・変更し、空にすると削除する(不正な入力は理由を出して入力を戻さない。全角数字・桁区切りは直して受け付ける)
  * - 一括設定(前月の予算・前月の実績・直近3か月の平均・直近12か月の平均)のボタンは、ラベルが元の値だけを示す。押したとき、
- *   すでに入力済みの予算と中身が変わる科目が1つでもあれば、「すべて上書きする」「残す」「キャンセル」の確認を出す
- *   (無ければ確認なしで設定する)。「残す」は未設定の科目だけに設定し、「すべて上書きする」は入力済みも元の値に置き換える
+ *   すでに入力済みの予算と中身が変わる科目が1つでもあれば、「未設定の科目だけ設定」「すべて上書きする」「キャンセル」の確認を出す
+ *   (無ければ確認なしで設定する)。「未設定の科目だけ設定」は入力済みを残して未設定の科目だけに設定し、「すべて上書きする」は入力済みも元の値に置き換える
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
@@ -247,7 +247,7 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
     // 食費は入力済み(25,000)で、前月の実績(20,000)と違う
     expect(dialog()).toBeInTheDocument()
     expect(within(dialog()).getByText(/1件の科目に、すでに予算が入力されています/)).toBeInTheDocument()
-    expect(within(dialog()).getAllByRole('button').map((b) => b.textContent)).toEqual(['キャンセル', '残す', 'すべて上書きする'])
+    expect(within(dialog()).getAllByRole('button').map((b) => b.textContent)).toEqual(['未設定の科目だけ設定', 'すべて上書きする', 'キャンセル'])
     expect(food()).toBe(25000)
     expect(transport()).toBeUndefined()
   })
@@ -270,10 +270,10 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
     expect(transport()).toBeUndefined()
   })
 
-  it('「残す」は、入力済みの予算を変えず、未設定の科目だけに設定する', async () => {
+  it('「未設定の科目だけ設定」は、入力済みの予算を変えず、未設定の科目だけに設定する', async () => {
     await openSettings()
     press('前月の実績')
-    choose('残す')
+    choose('未設定の科目だけ設定')
     await waitFor(() => expect(transport()).toBe(6500))
     expect(food()).toBe(25000)
     expect(await screen.findByText('1件を設定しました(設定済みの1件はそのままです)')).toBeInTheDocument()
@@ -292,10 +292,10 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
     expect(budgetRepository.findByAccountAndYearMonth(suppliesId, '2026-07')?.amount).toBe(5000)
   })
 
-  it('「前月の予算」は、前月の予算を元にする(上書きすると食費は28,000、残すと交通費だけ7,000が入る)', async () => {
+  it('「前月の予算」は、前月の予算を元にする(上書きすると食費は28,000、未設定の科目だけだと交通費の7,000だけが入る)', async () => {
     await openSettings()
     press('前月の予算')
-    choose('残す')
+    choose('未設定の科目だけ設定')
     await waitFor(() => expect(transport()).toBe(7000))
     expect(food()).toBe(25000)
     cleanup()
