@@ -38,9 +38,6 @@ interface DisplayRow {
   row?: StatementRow
 }
 
-/** 5分類(収益・費用・資産・負債・純資産)の合計の行のkey。ほかの合計の行と色を分ける */
-const CATEGORY_TOTAL_KEYS = new Set(['revenue-total', 'expense-total', 'asset-total', 'liability-total', 'equity-total'])
-
 const summary = (key: string, name: string, current: number, compare: number | null, signed = false): DisplayRow => ({
   key,
   name,
@@ -56,7 +53,8 @@ const summary = (key: string, name: string, current: number, compare: number | n
  * 「財務諸表」タブ(計画Issue #155)。PLとBSを並べ、マスタの科目グループで階層表示して折りたためる。
  * グループの行は薄い緑の背景で科目の行と区別し、科目の行は三角印の幅を空けて階層どおりに字下げする(計画Issue #339)。
  * 比較があれば比較列と差額列を出す。BSの基準は期間の終了日(比較は比較期間の終了日)。
- * 純資産は、初期残高(純資産の科目)と損益の累計に分けて出し、貸借の一致を表示する。
+ * 純資産は、初期残高(純資産の科目)と損益の累計に分けて出す。
+ * 貸借が合わないとき(絞り込みで明細行の片側だけが残ると起きる)は、警告を出す(合っているときは何も出さない)。
  * 科目名を押すと、期間のその科目の仕訳行をダイアログに出す(グラフ分析と同じ動き、計画Issue #339)。
  * BSの科目の金額は期末の残高だが、ダイアログに出すのは期間の増減の仕訳行(見出しに「増減」と書く)。
  */
@@ -148,13 +146,11 @@ export function StatementsTab({
   ]
   const balanced = bs.totalAssets === liabilitiesAndEquity
 
-  /** 行の見た目: 合計の行(5分類の合計は濃い緑)、グループの行(入れ子はさらに薄く)。収益合計は下の太い罫線で費用の行と区切る */
+  /** 行の見た目: 合計の行(緑の背景に白い文字)、グループの行(入れ子はさらに薄く)。収益合計は下の太い罫線で費用の行と区切る */
   const rowClassName = (r: DisplayRow): string | undefined => {
     if (r.isSummary) {
-      const classNames = ['analysis__row--summary']
-      if (CATEGORY_TOTAL_KEYS.has(r.key)) classNames.push('analysis__row--category-total')
-      if (r.key === 'revenue-total') classNames.push('analysis__row--strong')
-      return classNames.join(' ')
+      const total = 'analysis__row--summary analysis__row--total'
+      return r.key === 'revenue-total' ? `${total} analysis__row--strong` : total
     }
     if (r.row?.kind !== 'group') return undefined
     return r.depth > 0 ? 'analysis__row--group analysis__row--nested' : 'analysis__row--group'
@@ -268,11 +264,11 @@ export function StatementsTab({
             {t('statements.equity')} {yen(bs.totalEquity)}
           </li>
         </ul>
-        <p className={balanced ? 'analysis__identity' : 'analysis__identity analysis__identity--error'} role="status">
-          {balanced
-            ? `✓ ${t('statements.balanced', { assets: yen(bs.totalAssets), liabilityEquity: yen(liabilitiesAndEquity) })}`
-            : `✕ ${t('statements.unbalanced', { assets: yen(bs.totalAssets), liabilityEquity: yen(liabilitiesAndEquity) })}`}
-        </p>
+        {!balanced && (
+          <p className="analysis__identity analysis__identity--error" role="status">
+            {`✕ ${t('statements.unbalanced', { assets: yen(bs.totalAssets), liabilityEquity: yen(liabilitiesAndEquity) })}`}
+          </p>
+        )}
         {renderTable(bsRows)}
       </section>
 

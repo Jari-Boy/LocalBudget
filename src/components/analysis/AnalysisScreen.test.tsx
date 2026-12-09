@@ -7,7 +7,7 @@
  * - 比較は単位に連動する(月: 前月・前年同月、年: 前年、期間を指定: 前期・前年同期)
  * - 精算バッチ(グループの階層、「なし」=未割当)で絞り込むと、BSに反映される
  * - マスタの科目グループで階層表示し、グループを折りたためる(グループの合計は変わらない)
- * - 比較列と差額列、BSの基準日は期間の終了日、貸借の一致表示
+ * - 比較列と差額列、BSの基準日は期間の終了日、貸借が一致しないとき(行の絞り込みで起きる)だけの警告
  * - 純資産は初期残高(純資産科目)と損益の累計に分けて表示する
  * - 科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く(計画Issue #339。BSの科目は期間の増減)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
@@ -445,6 +445,13 @@ describe('AnalysisScreen(精算バッチの絞り込み)', () => {
     expect(within(bsSection()).getByText('現金')).toBeInTheDocument()
   })
 
+  it('明細行を絞り込んで貸借が合わなくなるときは、不一致の警告を出す(計画Issue #339)', async () => {
+    renderScreen()
+    // 忘年会のタグが付くのは立替金の行だけなので、資産だけが残る
+    await pickBatch('忘年会')
+    expect(within(bsSection()).getByRole('status')).toHaveTextContent('貸借が一致していません')
+  })
+
   it('選んだ精算バッチは、科目名を押して出る仕訳行にも適用する', async () => {
     renderScreen()
     await pickBatch('忘年会')
@@ -475,7 +482,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(rowOf(pl, '食')).getByText('￥7,500')).toBeInTheDocument()
   })
 
-  it('BSの基準日は期間の終了日で、資産・負債・純資産と、貸借の一致を表示する', async () => {
+  it('BSの基準日は期間の終了日で、資産・負債・純資産を表示し、一致しているときの文は出さない', async () => {
     renderScreen()
     const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
     expect(within(bs).getByText('2026-07-31時点')).toBeInTheDocument()
@@ -483,7 +490,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(rowOf(bs, '現金')).getByText('￥329,700')).toBeInTheDocument()
     expect(within(rowOf(bs, '立替金')).getByText('￥8,000')).toBeInTheDocument()
     expect(within(rowOf(bs, '資産合計')).getByText('￥337,700')).toBeInTheDocument()
-    expect(within(bs).getByText(/貸借が一致しています/)).toBeInTheDocument()
+    expect(within(bs).queryByText(/貸借が一致/)).toBeNull()
   })
 
   it('BSの純資産は、初期残高と損益の累計に分けて表示する', async () => {
@@ -542,13 +549,13 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(document.querySelectorAll('.analysis__row--strong')).toHaveLength(1)
   })
 
-  it('5分類の合計の行だけを、専用の色で区別する(当期純利益と負債・純資産合計は含めない、計画Issue #339)', async () => {
+  it('合計の行(5分類の合計・当期純利益・負債・純資産合計)を、緑の背景と白い文字にする(計画Issue #339)', async () => {
     renderScreen()
     await screen.findByRole('region', { name: '損益計算書(PL)' })
-    const names = Array.from(document.querySelectorAll('.analysis__row--category-total')).map(
+    const names = Array.from(document.querySelectorAll('.analysis__row--total')).map(
       (row) => row.querySelector('.analysis__name')?.textContent,
     )
-    expect(names).toEqual(['収益合計', '費用合計', '資産合計', '負債合計', '純資産合計'])
+    expect(names).toEqual(['収益合計', '費用合計', '当期純利益', '資産合計', '負債合計', '純資産合計', '負債・純資産合計'])
   })
 
   it('期間を前の月へ動かすと、BSの基準日も変わる', async () => {
