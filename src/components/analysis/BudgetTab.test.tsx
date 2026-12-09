@@ -294,4 +294,24 @@ describe('BudgetTab(実績が負のとき)', () => {
     const fill = rowOf('交通費').querySelector('.analysis__meter-fill') as HTMLElement
     expect(fill.style.width).toBe('0%')
   })
+
+  it('予算のある科目の実績の合計が負のとき、主要な数字の「消化」の割合は「-」でなく「△」で出す(計画Issue #339)', async () => {
+    const entries = repositories.journalEntryRepository as unknown as SqlJsJournalEntryRepository
+    const [member] = (repositories.householdMemberRepository as unknown as SqlJsHouseholdMemberRepository).findAll()
+    const accounts = (repositories.accountRepository as unknown as SqlJsAccountRepository).findAll()
+    const cash = accounts.find((a) => a.name === '現金')!.id
+    entries.create({
+      householdMemberId: member.id,
+      entryDate: '2026-07-15',
+      memo: '大きな返金',
+      lines: [
+        { householdMemberId: member.id, accountId: cash, side: 'debit', amount: 90000 },
+        { householdMemberId: member.id, accountId: transportId, side: 'credit', amount: 90000 },
+      ],
+    })
+    budgetRepository.create({ accountId: transportId, yearMonth: '2026-07', amount: 5000 })
+    await openBudget()
+    expect(kpi('実績(予算のある科目)')).toHaveTextContent(/△\d+%を消化/)
+    expect(kpi('実績(予算のある科目)')).not.toHaveTextContent('-')
+  })
 })

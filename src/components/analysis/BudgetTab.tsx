@@ -10,7 +10,7 @@ import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOf
 import { Chart } from '../common/chart/Chart'
 import { CHART_OTHER_COLOR, colorForSeries } from '../common/chart/chartPalette'
 import type { AnalysisData, AnalysisRepositories } from './analysisData'
-import { compactYen, signedYen, trendAxisLabels, yearMonthLabel, yen } from './analysisFormat'
+import { compactYen, percent, signedYen, trendAxisLabels, yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 
 export interface BudgetTabProps {
@@ -205,7 +205,7 @@ export function BudgetTab({ data, period, budgetRepository, onChanged, onOpenAcc
       key: 'actual',
       label: t('budget.kpi.actual'),
       value: yen(totals.budgetedActual),
-      note: totals.budget ? t('budget.kpi.consumed', { percent: Math.round((totals.budgetedActual / totals.budget) * 100) }) : t('budget.kpi.notSet'),
+      note: totals.budget ? t('budget.kpi.consumed', { percent: percent(Math.round((totals.budgetedActual / totals.budget) * 100)) }) : t('budget.kpi.notSet'),
     },
     {
       key: 'remaining',
