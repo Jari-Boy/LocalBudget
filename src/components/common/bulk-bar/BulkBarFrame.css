@@ -86,16 +86,22 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 12px;
-  padding: 16px 16px 20px;
+  padding: 12px 16px;
 }
 
 /* 内容の幅で並べるときは、各項目を枠線で囲み、別々のまとまりだと分かるようにする。理由の欄は使わないので詰める */
 .bulk-bar__fields--auto .bulk-bar__field {
   box-sizing: border-box;
   gap: 6px;
-  padding: 10px 14px 14px;
+  padding: 10px 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+}
+
+/* 項目のラベルは、枠の中の見出しとして読める大きさにする(固定高さのバーの11pxより大きく) */
+.bulk-bar__fields--auto .bulk-bar__label {
+  font-size: var(--font-size-sm);
+  line-height: 18px;
 }
 
 .bulk-bar__fields--auto .bulk-bar__why {
