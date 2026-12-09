@@ -511,6 +511,27 @@
   border-top: 1px solid var(--color-border);
 }
 
+/* 金額のセルは押すと仕訳一覧が出る。見た目は数字のままで、重ねたときだけ押せることを示す */
+.analysis__cell-button {
+  width: 100%;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  text-align: right;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.analysis__cell-button:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+  background: var(--color-accent-soft);
+}
+
 /* ---- 内訳の仕訳行(ツールチップ・固定表示) ---- */
 .analysis-lines {
   display: flex;

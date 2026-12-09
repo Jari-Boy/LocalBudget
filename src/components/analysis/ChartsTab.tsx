@@ -219,7 +219,7 @@ export function ChartsTab({
         />
       </div>
 
-      <MonthlyTable data={data} filter={filter} summaries={summaries} />
+      <MonthlyTable data={data} filter={filter} summaries={summaries} onOpenLine={onOpenLine} />
     </div>
   )
 }

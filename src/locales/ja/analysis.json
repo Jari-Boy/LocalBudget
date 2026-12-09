@@ -151,7 +151,8 @@
       },
       "sum": "合計",
       "average": "平均",
-      "month": "{{month}}月"
+      "month": "{{month}}月",
+      "cellLabel": "{{name}} {{period}} {{amount}}の仕訳を表示"
     }
   },
   "budget": {

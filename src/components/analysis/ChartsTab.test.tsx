@@ -384,6 +384,63 @@ describe('ChartsTab(月次の推移の表)', () => {
     expect(cellOf('損益の累計', '合計')).toBe('—')
   })
 
+  /** セルを押す(行の名前と列の名前で指定する) */
+  const clickCell = (rowName: string | RegExp, column: string) => {
+    const row = within(table()).getByRole('rowheader', { name: rowName }).closest('tr') as HTMLElement
+    fireEvent.click(within(row.children[monthIndex(column)] as HTMLElement).getByRole('button'))
+  }
+
+  it('月のセルを押すと、その行・その月の仕訳一覧をダイアログに出し、行から仕訳の詳細を開く', async () => {
+    await openCharts()
+    clickCell(/生活$/, '2026年6月')
+    const dialog = screen.getByRole('dialog', { name: '2026年6月 生活(1行)' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /食費\(前月\)/ }))
+    expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026-06-10')).toBeInTheDocument()
+  })
+
+  it('合計の行の月のセルは、その区分の仕訳をすべて出す', async () => {
+    await openCharts()
+    clickCell('費用合計', '2026年7月')
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 費用合計(7行)' })
+    expect(within(dialog).getByText('費用合計 ￥9,100(7行)')).toBeInTheDocument()
+  })
+
+  it('合計の列のセルは、表の期間全体の仕訳を出す', async () => {
+    await openCharts()
+    clickCell(/社会保険料$/, '合計')
+    expect(screen.getByRole('dialog', { name: '2025年8月〜2026年7月 社会保険料(1行)' })).toBeInTheDocument()
+  })
+
+  it('平均の列と、残高の区分の合計(「—」)のセルは押せない', async () => {
+    await openCharts()
+    const cellAt = (rowName: string, column: string) => {
+      const row = within(table()).getByRole('rowheader', { name: rowName }).closest('tr') as HTMLElement
+      return row.children[monthIndex(column)] as HTMLElement
+    }
+    expect(within(cellAt('費用合計', '平均')).queryByRole('button')).toBeNull()
+    pickCategory('資産')
+    expect(within(cellAt('資産合計', '合計')).queryByRole('button')).toBeNull()
+  })
+
+  it('残高の区分のセルは、その月の増減の仕訳を出す(動きが無い月は、仕訳が無いと表示する)', async () => {
+    await openCharts()
+    pickCategory('資産')
+    clickCell('資産合計', '2026年6月')
+    expect(screen.getByRole('dialog', { name: '2026年6月 資産合計の増減(1行)' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    clickCell('資産合計', '2025年8月')
+    const empty = screen.getByRole('dialog', { name: '2025年8月 資産合計の増減(0行)' })
+    expect(within(empty).getByText('該当する仕訳はありません')).toBeInTheDocument()
+  })
+
+  it('損益の累計のセルは、その月の収益と費用の仕訳を、純資産への影響額で出す', async () => {
+    await openCharts()
+    pickCategory('資本')
+    clickCell('損益の累計', '2026年7月')
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 損益の累計の増減(8行)' })
+    expect(within(dialog).getByText('損益の累計 +￥240,900(8行)')).toBeInTheDocument()
+  })
+
   it('グループを開くと、その場で配下の科目の月ごとの金額が出る', async () => {
     await openCharts()
     fireEvent.click(within(table()).getByRole('button', { name: '生活を開閉' }))
