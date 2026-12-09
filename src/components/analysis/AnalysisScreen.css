@@ -302,68 +302,6 @@
   text-decoration: underline;
 }
 
-/* ---- BSの帯 ---- */
-.analysis__bs-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.analysis__bs-bar {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-}
-
-.analysis__bs-segments {
-  display: flex;
-  gap: 2px;
-  height: 14px;
-}
-
-.analysis__bs-segment {
-  min-width: 2px;
-}
-
-.analysis__bs-segment--assets {
-  background: #2a78d6;
-}
-
-.analysis__bs-segment--liabilities {
-  background: #eb6834;
-}
-
-.analysis__bs-segment--equity {
-  background: #1baf7a;
-}
-
-.analysis__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.analysis__legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.analysis__swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
-
 .analysis__identity {
   margin: 0;
   font-size: var(--font-size-sm);

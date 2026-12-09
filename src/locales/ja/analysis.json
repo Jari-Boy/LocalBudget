@@ -63,10 +63,6 @@
     "cumulativeNetIncome": "損益の累計",
     "equityTotal": "純資産合計",
     "liabilityEquityTotal": "負債・純資産合計",
-    "assets": "資産",
-    "liabilityEquity": "負債・純資産",
-    "liabilities": "負債",
-    "equity": "純資産",
     "unbalanced": "貸借が一致していません(資産 {{assets}}、負債・純資産 {{liabilityEquity}})",
     "changeDialogTitle": "{{title}}の増減({{count}}行)"
   },

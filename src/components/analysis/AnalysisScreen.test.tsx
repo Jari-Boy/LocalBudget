@@ -494,6 +494,13 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(bs).queryByText(/貸借が一致/)).toBeNull()
   })
 
+  it('BSには、資産と負債・純資産の棒グラフと凡例を出さない(表と同じ数字なので、計画Issue #339)', async () => {
+    renderScreen()
+    const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
+    expect(bs.querySelector('.analysis__bs-bars')).toBeNull()
+    expect(bs.querySelector('.analysis__legend')).toBeNull()
+  })
+
   it('BSの純資産は、初期残高と損益の累計に分けて表示する', async () => {
     renderScreen()
     const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })

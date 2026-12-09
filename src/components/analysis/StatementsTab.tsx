@@ -284,8 +284,6 @@ export function StatementsTab({
     ? listPeriodLines(data.entries, data.accounts, linePeriod, filter, { accountIds: [openAccount.id] })
     : []
 
-  const positive = (n: number) => Math.max(n, 0)
-
   return (
     <div className="analysis__statements">
       <section className="analysis__card" aria-label={t('statements.pl')}>
@@ -301,35 +299,6 @@ export function StatementsTab({
           <h2 className="analysis__card-title">{t('statements.bs')}</h2>
           <span className="analysis__card-note">{t('statements.asOf', { date: period.to })}</span>
         </div>
-        <div className="analysis__bs-bars" aria-hidden="true">
-          <div className="analysis__bs-bar">
-            <span>{t('statements.assets')}</span>
-            <div className="analysis__bs-segments">
-              <div className="analysis__bs-segment analysis__bs-segment--assets" style={{ flex: positive(bs.totalAssets) || 1 }} />
-            </div>
-          </div>
-          <div className="analysis__bs-bar">
-            <span>{t('statements.liabilityEquity')}</span>
-            <div className="analysis__bs-segments">
-              <div className="analysis__bs-segment analysis__bs-segment--liabilities" style={{ flex: positive(bs.totalLiabilities) || 1 }} />
-              <div className="analysis__bs-segment analysis__bs-segment--equity" style={{ flex: positive(bs.totalEquity) || 1 }} />
-            </div>
-          </div>
-        </div>
-        <ul className="analysis__legend">
-          <li>
-            <span aria-hidden="true" className="analysis__swatch analysis__bs-segment--assets" />
-            {t('statements.assets')} {yen(bs.totalAssets)}
-          </li>
-          <li>
-            <span aria-hidden="true" className="analysis__swatch analysis__bs-segment--liabilities" />
-            {t('statements.liabilities')} {yen(bs.totalLiabilities)}
-          </li>
-          <li>
-            <span aria-hidden="true" className="analysis__swatch analysis__bs-segment--equity" />
-            {t('statements.equity')} {yen(bs.totalEquity)}
-          </li>
-        </ul>
         {!balanced && (
           <p className="analysis__identity analysis__identity--error" role="status">
             {`✕ ${t('statements.unbalanced', { assets: yen(bs.totalAssets), liabilityEquity: yen(liabilitiesAndEquity) })}`}
