@@ -2,12 +2,15 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountCategory } from '../../domain/account/Account'
 import { buildStatementRows, type StatementRow } from '../../domain/analysis/buildStatementRows'
+import { listPeriodLines, type AnalysisLine } from '../../domain/analysis/listAnalysisLines'
 import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
 import type { Period } from '../../domain/financial-statement/Period'
 import { generateFilteredBalanceSheet } from '../../domain/financial-statement/generateFilteredBalanceSheet'
 import { generateFilteredProfitAndLoss } from '../../domain/financial-statement/generateFilteredProfitAndLoss'
+import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import type { AnalysisData } from './analysisData'
 import { signedYen, yen } from './analysisFormat'
+import { AnalysisLineSections } from './AnalysisLineList'
 
 export interface StatementsTabProps {
   data: AnalysisData
@@ -17,7 +20,8 @@ export interface StatementsTabProps {
   /** 期間の見出し(例: 「2026年7月」「2026年5月〜2026年7月」) */
   periodLabel: string
   comparisonLabel: string
-  onOpenAccount: (accountId: number) => void
+  /** 科目の仕訳行のダイアログで行を押したとき(仕訳の詳細を出す) */
+  onOpenLine: (line: AnalysisLine) => void
 }
 
 interface DisplayRow {
@@ -49,6 +53,8 @@ const summary = (key: string, name: string, current: number, compare: number | n
  * 「財務諸表」タブ(計画Issue #155)。PLとBSを並べ、マスタの科目グループで階層表示して折りたためる。
  * 比較があれば比較列と差額列を出す。BSの基準は期間の終了日(比較は比較期間の終了日)。
  * 純資産は、初期残高(純資産の科目)と損益の累計に分けて出し、貸借の一致を表示する。
+ * 科目名を押すと、期間のその科目の仕訳行をダイアログに出す(グラフ分析と同じ動き、計画Issue #339)。
+ * BSの科目の金額は期末の残高だが、ダイアログに出すのは期間の増減の仕訳行(見出しに「増減」と書く)。
  */
 export function StatementsTab({
   data,
@@ -57,9 +63,11 @@ export function StatementsTab({
   filter,
   periodLabel,
   comparisonLabel,
-  onOpenAccount,
+  onOpenLine,
 }: StatementsTabProps) {
   const { t } = useTranslation('analysis')
+  /** 仕訳行のダイアログを開いている科目 */
+  const [openAccountId, setOpenAccountId] = useState<number | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set())
   const toggle = (groupId: number) =>
     setCollapsed((prev) => {
@@ -167,7 +175,7 @@ export function StatementsTab({
                   </button>
                 )}
                 {r.row?.kind === 'account' ? (
-                  <button type="button" className="analysis__link" onClick={() => onOpenAccount(r.row!.accountId!)}>
+                  <button type="button" className="analysis__link" onClick={() => setOpenAccountId(r.row!.accountId!)}>
                     {r.name}
                   </button>
                 ) : (
@@ -189,6 +197,12 @@ export function StatementsTab({
       </tbody>
     </table>
   )
+
+  const openAccount = data.accounts.find((a) => a.id === openAccountId)
+  const isBalanceAccount = openAccount !== undefined && openAccount.category !== 'revenue' && openAccount.category !== 'expense'
+  const openLines = openAccount
+    ? listPeriodLines(data.entries, data.accounts, period, filter, { accountIds: [openAccount.id] })
+    : []
 
   const positive = (n: number) => Math.max(n, 0)
 
@@ -243,6 +257,21 @@ export function StatementsTab({
         </p>
         {renderTable(bsRows)}
       </section>
+
+      {openAccount && (
+        <ModalDialog
+          title={t(isBalanceAccount ? 'statements.changeDialogTitle' : 'charts.lines.titleWithCount', {
+            title: `${periodLabel} ${openAccount.name}`,
+            count: openLines.length,
+          })}
+          onClose={() => setOpenAccountId(null)}
+        >
+          <AnalysisLineSections
+            sections={[{ key: String(openAccount.id), name: openAccount.name, lines: openLines, signed: isBalanceAccount }]}
+            onOpenLine={onOpenLine}
+          />
+        </ModalDialog>
+      )}
     </div>
   )
 }

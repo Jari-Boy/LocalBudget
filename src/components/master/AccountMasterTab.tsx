@@ -48,6 +48,7 @@ import { DefaultMemberChangeDialog } from './DefaultMemberChangeDialog'
 import { buildAccountTree, groupNodeId, leafNodeId, parseNodeId } from './masterTreeNodes'
 import type { MaybeAsync } from './maybeAsync'
 import { StickyToolbar } from '../common/sticky/StickyToolbar'
+import '../common/segmented/segmented.css'
 import './master.css'
 
 export interface AccountMasterTabProps {
@@ -324,14 +325,14 @@ export function AccountMasterTab({
   return (
     <div className="master-split">
       <div className="master-split__main">
-        <div role="tablist" aria-label={t('accountTab.categoryTabs')} className="master-subtabs">
+        <div role="tablist" aria-label={t('accountTab.categoryTabs')} className="segmented master-subtabs">
           {CATEGORY_TAB_ORDER.map((category) => (
             <button
               key={category}
               type="button"
               role="tab"
               aria-selected={category === activeCategory}
-              className={`master-subtabs__tab${category === activeCategory ? ' master-subtabs__tab--active' : ''}`}
+              className={`segmented__item master-subtabs__tab${category === activeCategory ? ' segmented__item--active master-subtabs__tab--active' : ''}`}
               onClick={() => pickCategory(category)}
             >
               {categoryName(category)}

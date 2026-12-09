@@ -246,6 +246,8 @@ test.describe('割勘タブ', () => {
     await row.getByRole('button', { name: '履歴テストの食事代' }).click()
     const dialog = page.getByRole('dialog', { name: '仕訳の詳細' })
     await expect(dialog).toContainText('履歴テストの食事代の割勘')
+    // 割勘・精算の詳細には「仕訳を編集」を出さない(分析画面だけ、計画Issue #339)
+    await expect(dialog.getByRole('button', { name: '仕訳を編集' })).toHaveCount(0)
     await expect(page).toHaveURL(/\/journal\/splitting/)
     await dialog.getByRole('button', { name: '閉じる' }).click()
     await expect(dialog).toHaveCount(0)

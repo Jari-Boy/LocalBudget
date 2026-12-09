@@ -2,12 +2,12 @@
 /**
  * グラフ(Chart・HorizontalBarChart)のコンポーネントテスト(計画Issue #150)。
  * SVGの自作で、縦棒・積み上げ・折れ線・横棒を描く。縦軸は1本、2系列以上は凡例を出す。
- * ホバーとフォーカスでツールチップ、クリックで内訳を固定表示、←→キーでカテゴリ間を移動でき、
+ * ホバーとフォーカスでツールチップ、クリックで内訳のダイアログ、←→キーでカテゴリ間を移動でき、
  * 同じ数値を表でも確認できることを検証する(色の検証は chartPalette.test.ts)。
  * 外部依存なし(グラフライブラリは使わない)。
  */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Chart, type ChartProps } from './Chart'
 import { HorizontalBarChart } from './HorizontalBarChart'
@@ -93,7 +93,16 @@ describe('Chart(表示)', () => {
   })
 })
 
-describe('Chart(ホバー・フォーカス・固定表示)', () => {
+describe('Chart(ホバー・フォーカス・内訳のダイアログ)', () => {
+  it('ツールチップは、カーソルの右下(間隔16px)に出し、棒の真上には重ねない(計画Issue #339)', () => {
+    render(<Chart {...baseProps} />)
+    fireEvent.mouseEnter(hitOf(/11月/), { clientX: 120, clientY: 80 })
+    const tip = screen.getByRole('tooltip')
+    expect(tip).toHaveStyle({ position: 'fixed', left: '136px', top: '96px' })
+    fireEvent.mouseMove(hitOf(/11月/), { clientX: 200, clientY: 150 })
+    expect(screen.getByRole('tooltip')).toHaveStyle({ left: '216px', top: '166px' })
+  })
+
   it('カテゴリの領域にホバーまたはフォーカスすると、系列ごとの値をツールチップで表示し、外れると消える', () => {
     render(<Chart {...baseProps} />)
     expect(screen.queryByRole('tooltip')).toBeNull()
@@ -132,32 +141,94 @@ describe('Chart(ホバー・フォーカス・固定表示)', () => {
     expect(hitOf(/11月/)).toHaveFocus()
   })
 
-  it('内訳(renderDetail)があるときは、クリックまたはEnterで固定表示し、閉じるボタンとEscで閉じる', () => {
+  it('内訳(renderDetail)があるときは、クリックまたはEnterでダイアログに出し、閉じるボタンとEscで閉じる', () => {
     render(<Chart {...baseProps} renderDetail={(i) => <p>{`内訳の本文${i}`}</p>} />)
-    expect(screen.queryByRole('region', { name: '11月の内訳' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: '11月の内訳' })).toBeNull()
     fireEvent.click(hitOf(/11月/))
-    const region = screen.getByRole('region', { name: '11月の内訳' })
-    expect(region).toHaveTextContent('内訳の本文1')
-    fireEvent.click(within(region).getByRole('button', { name: '内訳を閉じる' }))
-    expect(screen.queryByRole('region', { name: /の内訳$/ })).toBeNull()
+    const dialog = screen.getByRole('dialog', { name: '11月の内訳' })
+    expect(dialog).toHaveTextContent('内訳の本文1')
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
 
     fireEvent.keyDown(hitOf(/12月/), { key: 'Enter' })
-    expect(screen.getByRole('region', { name: '12月の内訳' })).toBeInTheDocument()
-    fireEvent.keyDown(hitOf(/12月/), { key: 'Escape' })
-    expect(screen.queryByRole('region', { name: /の内訳$/ })).toBeNull()
+    expect(screen.getByRole('dialog', { name: '12月の内訳' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('同じカテゴリをもう一度クリックすると固定表示を解除する', () => {
+  it('内訳のダイアログを閉じてフォーカスが戻っても、ツールチップは出さない', () => {
     render(<Chart {...baseProps} renderDetail={() => <p>内訳</p>} />)
-    fireEvent.click(hitOf(/10月/))
-    fireEvent.click(hitOf(/10月/))
-    expect(screen.queryByRole('region', { name: /の内訳$/ })).toBeNull()
+    const hit = hitOf(/11月/)
+    act(() => (hit as unknown as HTMLElement).focus())
+    fireEvent.click(hit)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '閉じる' }))
+    expect(hit).toHaveFocus()
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
-  it('内訳を渡さないときはクリックしても固定表示は出ない', () => {
+  it('閉じたあと、改めてフォーカスすればツールチップを出す', () => {
+    render(<Chart {...baseProps} renderDetail={() => <p>内訳</p>} />)
+    const hit = hitOf(/11月/)
+    act(() => (hit as unknown as HTMLElement).focus())
+    fireEvent.click(hit)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '閉じる' }))
+    fireEvent.blur(hit)
+    fireEvent.focus(hit)
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+  })
+
+  it('内訳を渡さないときはクリックしてもダイアログは出ない', () => {
     render(<Chart {...baseProps} />)
     fireEvent.click(hitOf(/10月/))
-    expect(screen.queryByRole('region', { name: /の内訳$/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('Chart(横軸のラベル)', () => {
+  const axisTexts = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('.chart__axis-label--x')).map((el) => el.textContent)
+  const props: ChartProps = {
+    ...baseProps,
+    categories: ['4月', '5月', '4月', '5月'],
+    series: [{ key: 'a', name: 'A', values: [1, 2, 3, 4] }],
+  }
+
+  it('同じ名前のカテゴリ(年の違う同じ月)があっても、ラベルを1つずつ出し、描き直しても増えない', () => {
+    const { container, rerender } = render(<Chart {...props} />)
+    rerender(<Chart {...props} categories={['6月', '4月', '6月', '4月']} />)
+    expect(axisTexts(container)).toEqual(['6月', '4月', '6月', '4月'])
+  })
+
+  it('axisLabelsを渡すと横軸にはそれを出し、空文字の列はラベルを出さない(ホバーの名前はカテゴリのまま)', () => {
+    const { container } = render(<Chart {...props} axisLabels={['25年4月', '', '26年4月', '']} />)
+    expect(axisTexts(container)).toEqual(['25年4月', '26年4月'])
+    expect(screen.getAllByRole('button', { name: /^5月: A / })).toHaveLength(2)
+  })
+})
+
+describe('Chart(縦軸のラベル)', () => {
+  const viewBoxOf = (container: HTMLElement) => container.querySelector('.chart__svg')!.getAttribute('viewBox')!.split(' ').map(Number)
+
+  it('長い縦軸のラベルがあるときは、描画範囲を左に広げて隠れないようにする', () => {
+    const { container } = render(<Chart {...baseProps} formatAxis={(n) => `${n.toLocaleString('ja-JP')}万円`} />)
+    const [minX, , width] = viewBoxOf(container)
+    expect(minX).toBeLessThan(0)
+    expect(width + minX).toBe(640)
+  })
+
+  it('短いラベルなら、描画範囲は広げない', () => {
+    const { container } = render(<Chart {...baseProps} formatAxis={() => '0'} />)
+    expect(viewBoxOf(container)).toEqual([0, 0, 640, 236])
+  })
+})
+
+describe('Chart(見出し)', () => {
+  it('headingsを渡すと、ツールチップと内訳のダイアログの見出しに使う(横軸と当たり判定の名前はcategoriesのまま)', () => {
+    render(<Chart {...baseProps} headings={['2026年10月', '2026年11月', '2026年12月']} renderDetail={() => <p>内訳</p>} />)
+    fireEvent.mouseEnter(hitOf(/^11月/))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('2026年11月')
+    fireEvent.click(hitOf(/^11月/))
+    expect(screen.getByRole('dialog', { name: '2026年11月の内訳' })).toBeInTheDocument()
   })
 })
 

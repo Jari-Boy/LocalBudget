@@ -60,11 +60,11 @@
     "liabilities": "負債",
     "equity": "純資産",
     "balanced": "貸借が一致しています(資産 {{assets}} = 負債・純資産 {{liabilityEquity}})",
-    "unbalanced": "貸借が一致していません(資産 {{assets}}、負債・純資産 {{liabilityEquity}})"
+    "unbalanced": "貸借が一致していません(資産 {{assets}}、負債・純資産 {{liabilityEquity}})",
+    "changeDialogTitle": "{{title}}の増減({{count}}行)"
   },
   "loading": "読み込み中...",
   "charts": {
-    "insight": "{{period}}の収支は{{net}}です。費用で最も大きいのは{{name}}({{share}}%)で、期末の純資産は{{equity}}です。",
     "kpi": {
       "revenue": "収益",
       "expense": "費用",
@@ -83,25 +83,41 @@
     },
     "flow": {
       "title": "月次の収益と費用",
-      "summary": "月ごとの収益と費用の縦棒グラフ。数値は月次の表でも確認できます",
+      "summary": "月ごとの収益と費用の縦棒グラフ。数値は月次の推移の表でも確認できます",
       "revenue": "収益",
       "expense": "費用"
     },
     "equityTrend": {
       "title": "純資産の推移",
-      "summary": "月末の純資産の折れ線グラフ。数値は月次の表でも確認できます",
+      "summary": "月末の純資産の折れ線グラフ。数値は月次の推移の表でも確認できます",
       "series": "純資産",
       "change": "純資産の増減"
     },
     "breakdown": {
       "title": "費用の内訳",
       "other": "その他",
-      "label": "{{name}} {{amount}}。Enterで仕訳行を表示"
+      "label": "{{name}} {{amount}}。Enterで仕訳行を表示",
+      "dimensionLabel": "切り口",
+      "dimension": {
+        "account": "科目",
+        "counterparty": "取引先",
+        "project": "プロジェクト",
+        "settlementBatch": "精算バッチ"
+      },
+      "none": {
+        "account": "(科目なし)",
+        "counterparty": "(取引先なし)",
+        "project": "(プロジェクトなし)",
+        "settlementBatch": "(精算バッチなし)"
+      },
+      "groupLabel": "{{name}} {{amount}}。Enterで開閉",
+      "empty": "この期間の費用はありません",
+      "note": "棒の長さは一番大きい行、割合は費用の合計({{total}})が基準です。",
+      "noteExpand": "▸の行は押すと、その場で下に開きます。"
     },
     "stack": {
-      "title": "費用の推移(グループ別)",
-      "summary": "月ごとの費用をグループ別に積み上げた縦棒グラフ。数値は月次の表でも確認できます",
-      "other": "その他"
+      "title": "費用の推移",
+      "summary": "月ごとの費用を切り口ごとに積み上げた縦棒グラフ。数値は月次の推移の表でも確認できます"
     },
     "lines": {
       "more": "ほか{{count}}行",
@@ -112,8 +128,31 @@
       "none": "該当する仕訳はありません"
     },
     "table": {
-      "summary": "月次の数値を表で見る",
-      "month": "月"
+      "title": "月次の推移",
+      "item": "項目",
+      "categoryLabel": "科目の区分",
+      "category": {
+        "asset": "資産",
+        "liability": "負債",
+        "equity": "資本",
+        "revenue": "収益",
+        "expense": "費用"
+      },
+      "total": {
+        "asset": "資産合計",
+        "liability": "負債合計",
+        "equity": "純資産合計",
+        "revenue": "収益合計",
+        "expense": "費用合計"
+      },
+      "basis": {
+        "flow": "月ごとの金額",
+        "balance": "月末の残高"
+      },
+      "sum": "合計",
+      "average": "平均",
+      "month": "{{month}}月",
+      "cellLabel": "{{name}} {{period}} {{amount}}の仕訳を表示"
     }
   },
   "budget": {

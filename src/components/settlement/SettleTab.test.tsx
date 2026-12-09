@@ -751,6 +751,16 @@ describe('SettleTab: このバッチの仕訳(ダイアログ)と紐づけの解
 })
 
 describe('SettleTab: 作業画面の「バッチの操作」ダイアログ(バッチ名の変更・クローズ・再オープン・削除)', () => {
+  it('作業画面からダイアログを開いても、Reactのkeyの重複の警告を出さない', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    setup(makeData(), { initialBatchId: 1 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'バッチの操作' }))
+
+    expect(error.mock.calls.filter((call) => String(call[0]).includes('same key'))).toEqual([])
+    error.mockRestore()
+  })
+
   /** 一覧のバッチを開き、作業画面のバーの「バッチの操作」からダイアログを開く */
   const openActions = (name: string) => {
     openBatch(name)

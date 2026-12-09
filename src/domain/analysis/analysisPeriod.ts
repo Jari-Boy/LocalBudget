@@ -51,6 +51,11 @@ export function shiftUnitAnchor(unit: AnalysisPeriodUnit, anchor: AnalysisAnchor
   return fromYearMonthIndex(toYearMonthIndex(anchor.year, anchor.month) + delta)
 }
 
+/** 'YYYY-MM' の月の、月初から月末まで */
+export function periodOfMonth(month: string): Period {
+  return resolveUnitPeriod('month', { year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) })
+}
+
 /** 期間の開始日・終了日を含む月('YYYY-MM')を古い順に列挙する。 */
 export function listMonthsOfPeriod(period: Period): string[] {
   const start = indexOfDate(period.from)

@@ -263,6 +263,10 @@
 }
 
 .analysis__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 22px;
   width: 22px;
   height: 22px;
   padding: 0;
@@ -276,6 +280,12 @@
 
 .analysis__toggle:hover {
   background: var(--color-hover);
+}
+
+.analysis__toggle-spacer {
+  display: inline-block;
+  flex: 0 0 22px;
+  width: 22px;
 }
 
 .analysis__link {
@@ -372,11 +382,6 @@
   gap: 16px;
 }
 
-.analysis__insight {
-  margin: 0;
-  font-size: var(--font-size-base);
-}
-
 .analysis__kpis {
   display: flex;
   flex-wrap: wrap;
@@ -420,12 +425,6 @@
   flex: 1 1 440px;
 }
 
-.analysis__details summary {
-  cursor: pointer;
-  font-size: var(--font-size-base);
-  font-weight: 600;
-}
-
 .analysis__table-scroll {
   overflow-x: auto;
 }
@@ -434,7 +433,91 @@
   white-space: nowrap;
 }
 
-/* ---- 内訳の仕訳行(ツールチップ・固定表示) ---- */
+/* ---- 月次の表(行が項目、列が月)。横にスクロールしても項目の列は残す ---- */
+.analysis__table--monthly th.analysis__col-item,
+.analysis__table--monthly tbody th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 160px;
+  white-space: nowrap;
+  background: var(--color-surface);
+}
+
+.analysis__table--monthly tbody th {
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--color-text);
+}
+
+.analysis__table--monthly .analysis__row--summary th {
+  font-weight: 700;
+  background: var(--color-hover);
+}
+
+.analysis__table--monthly .analysis__row--group th,
+.analysis__table--monthly .analysis__row--group td {
+  font-weight: 600;
+  background: #f1f7f5;
+}
+
+.analysis__table--monthly .analysis__row--nested th,
+.analysis__table--monthly .analysis__row--nested td {
+  background: #f7faf9;
+}
+
+/* 月の列と、右端の合計・平均の列の境目 */
+.analysis__table--monthly .analysis__col-total {
+  border-left: 2px solid var(--color-border-strong);
+}
+
+/* ヘッダーは2段になるので、1段の高さを詰める */
+.analysis__table--monthly thead th {
+  /* 和文フォントは文字が行の上寄りに見えるので、上の余白を多くして中央に見せる(高さの合計は上下3pxと同じ) */
+  padding-top: 5px;
+  padding-bottom: 1px;
+  line-height: 1.3;
+  vertical-align: middle;
+}
+
+/* 年の見出しは月の列にまたがる。年の変わり目を細い線で区切る */
+.analysis__table--monthly th.analysis__col-year {
+  text-align: center;
+  border-left: 1px solid var(--color-border);
+}
+
+/* ヘッダーの下の段(月)は、月の区切りに縦の罫線を引く */
+.analysis__table--monthly thead tr:last-child th {
+  border-left: 1px solid var(--color-border);
+}
+
+/* ヘッダーの上端に罫線を引き、表の始まりを示す */
+.analysis__table--monthly thead tr:first-child th {
+  border-top: 1px solid var(--color-border);
+}
+
+/* 金額のセルは押すと仕訳一覧が出る。見た目は数字のままで、重ねたときだけ押せることを示す */
+.analysis__cell-button {
+  width: 100%;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  text-align: right;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.analysis__cell-button:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+  background: var(--color-accent-soft);
+}
+
+/* ---- 内訳の仕訳行(ツールチップ・ダイアログ) ---- */
 .analysis-lines {
   display: flex;
   flex-direction: column;
@@ -488,11 +571,11 @@
 /* ---- 費用の内訳 ---- */
 .analysis__breakdown-row {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) 86px 44px;
+  grid-template-columns: minmax(110px, 190px) minmax(0, 1fr) 86px 44px;
   gap: 8px;
   align-items: center;
   width: 100%;
-  min-height: 26px;
+  min-height: 28px;
   padding: 0 4px;
   border: 0;
   border-radius: var(--radius-sm);
@@ -509,9 +592,24 @@
   background: var(--color-hover);
 }
 
+/* グループの行は薄い緑の背景(入れ子はさらに薄く)、名前は太字。末端の行は背景なし */
+.analysis__breakdown-row--group {
+  font-weight: 600;
+  background: #f1f7f5;
+}
+
+.analysis__breakdown-row--group.analysis__breakdown-row--nested {
+  background: #f7faf9;
+}
+
+.analysis__breakdown-row--group:hover {
+  background: var(--color-hover);
+}
+
 .analysis__breakdown-track {
   display: block;
   height: 14px;
+  min-width: 0;
 }
 
 .analysis__breakdown-bar {
@@ -522,46 +620,18 @@
   border-radius: 0 4px 4px 0;
 }
 
+/* カーソルの横に出す(位置は useCursorTooltip が決める。画面の端では反転する) */
 .analysis__breakdown-tip {
+  z-index: 50;
+  box-sizing: border-box;
+  width: 290px;
+  max-width: 80vw;
   padding: 8px 10px;
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-popup);
-}
-
-.analysis__pinned {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-border);
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-.analysis__pinned-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.analysis__pinned-title {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
-
-.analysis__close {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text-muted);
-  font: inherit;
-  cursor: pointer;
+  pointer-events: none;
 }
 
 /* ---- 予算タブ ---- */

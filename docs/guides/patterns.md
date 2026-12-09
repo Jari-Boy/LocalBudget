@@ -165,6 +165,8 @@ tags: [guide, patterns, history]
 
 **再発（計画Issue #138）**: 新設した`RelatedEntriesDialog`（`role="dialog"` `aria-modal="true"`）でも、初回実装では同じフォーカストラップの実装（自動フォーカス・Tab循環・Escapeクローズ）が漏れており、evaluatorレビューで再度指摘された。`IosInstallPrompt`と同じ`FOCUSABLE_SELECTOR`・`onCloseRef`パターンをそのまま移植して修正した（`src/components/journal-entry/RelatedEntriesDialog.tsx`、`docs/decisions/`該当なし・本パターンへの追記のみで対応）。aria-modalなダイアログを新設するたびに本パターンが個別に再発しうるため、新規ダイアログ実装時は本節の3点（自動フォーカス・Tab循環・Escapeクローズ）をチェックリストとして確認すること。
 
+**共通部品化（計画Issue #339）**: 読み物を出すダイアログは、3点を個別に実装せず`ModalDialog`(`src/components/common/modal-dialog/`)を使う。重ねて開いたときは一番上だけがEscapeで閉じ、Escapeはキャプチャ段階で処理して背後の画面に届かせず、閉じると開く前の要素へフォーカスを戻す。戻ったフォーカスでツールチップなどを出し直さないようにするには、`ModalDialog`が付ける目印の属性(`RESTORING_FOCUS_ATTRIBUTE`)を見る（1回きりのフラグはStrictModeで効かない）。
+
 ## 複数のposition: fixedコンポーネントが同時に表示されうる設計で、z-indexをDOM配置順任せにしてしまう
 
 **症状**: `UpdateBanner`（非モーダル）・`IosInstallPrompt`（モーダル）はいずれも独立した`position: fixed`のコンポーネントで、共に`z-index: 1000`のまま実装されていた。両者が同時に表示される条件（例: iOS Safariで新しいService Workerを検出した場合）での重なり順は、z-indexの数値ではなく`App.tsx`内でのDOM配置順にのみ依存する不安定な状態だった。同じz-indexの要素はDOM順で後に配置された方が前面に表示されるため、たまたま意図通りの見た目になっていても、コンポーネントの配置順を変更した途端に重なり順が崩れる。
@@ -530,3 +532,17 @@ tags: [guide, patterns, history]
 **症状**: マスタの並べ替えを続けてドロップすると、「並べ替えに失敗しました」がたまに出る。2回目のドロップが、1回目の保存と再読み込みの前の古い一覧から並びを計算し、DBの循環参照の検証などで弾かれる。
 **対策**: 二重実行の判定は、再描画を待たず同期的に読み書きできる`useRef`(`savingRef`)で行い、保存中のドロップは捨てる。`busy`のstateは表示の無効化に使い、判定には使わない。失敗は画面上部のメッセージではなく、共通部品`ErrorDialog`(原因は折りたたみ)で知らせる。再現は実DBのテスト(`GroupedMasterTab.dropWhileBusy.test.tsx`)で行う。
 **該当箇所(例)**: `src/components/master/GroupedMasterTab.tsx`、`src/components/master/AccountMasterTab.tsx`、`docs/decisions/2026-11-30-06.md`
+
+## 「今日」を`new Date().toISOString().slice(0, 10)`で求めると、UTCの日付になる(計画Issue #339)
+
+**症状**: 日本時間の0時から9時の間は「今日」が前日になり、月初・年初には「今月」「今年」が前の月・年を指す。
+**原因**: `toISOString()`はUTCで文字列にする。端末の現地の日付ではない。
+**対策**: 利用者にとっての「今日」は、`getFullYear`・`getMonth`・`getDate`で端末の現地時刻から組み立てる(`AnalysisScreen`の`localToday`)。日付文字列どうしをUTCで解釈して日数を足し引きする計算は、この問題の対象外。テストは`today`を注入できるようにする。
+**該当箇所(例)**: `src/components/analysis/AnalysisScreen.tsx`、`docs/decisions/2026-12-09-01.md`
+
+## 兄弟の部品に同じIDをそのまま`key`にすると重複する(計画Issue #339)
+
+**症状**: 精算タブで、作業画面と「バッチの操作」ダイアログが同じ親の下で同じバッチidを`key`にしていて、ダイアログを開くとReactのkey重複の警告が出る。
+**原因**: `key`は部品の種類が違っても、兄弟の間で一意である必要がある。対象が変わったら作り直す目的でIDを`key`にすると、同じ対象を扱う部品が並んだときに衝突する。
+**対策**: 用途の接頭辞を付ける(`work-<id>`・`actions-<id>`)。テストは`console.error`に"same key"が出ないことを確認する。
+**該当箇所(例)**: `src/components/settlement/SettleTab.tsx`、`SettleTab.test.tsx`

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { colorForSeries } from './chartPalette'
 import {
   barPath,
@@ -8,9 +8,13 @@ import {
   selectionBand,
   tableRows,
   visibleLabelIndexes,
+  yAxisOverflow,
+  Y_LABEL_GAP,
   type ChartSeriesData,
   type ChartType,
 } from './chartModel'
+import { ModalDialog } from '../modal-dialog/ModalDialog'
+import { useCursorTooltip } from './useCursorTooltip'
 import './Chart.css'
 
 export interface ChartProps {
@@ -22,7 +26,7 @@ export interface ChartProps {
   formatValue: (value: number) => string
   /** SVGのaria-label。グラフの要点を文章で渡す */
   summary: string
-  /** 渡すと、カテゴリのクリック・Enterでその内訳を下に固定表示する */
+  /** 渡すと、カテゴリを押したときに内訳をダイアログに出す */
   renderDetail?: (categoryIndex: number) => ReactNode
   /** 縦軸の目盛りだけの整形(例: 「10万」)。省略時はformatValue */
   formatAxis?: (value: number) => string
@@ -32,6 +36,15 @@ export interface ChartProps {
   renderTooltipExtra?: (categoryIndex: number) => ReactNode
   /** falseで、グラフごとの「数値を表で見る」を出さない(画面側で1つの表にまとめるとき) */
   showTable?: boolean
+  /** 見出しの下に置く操作(切り口の切り替えなど) */
+  toolbar?: ReactNode
+  /**
+   * 横軸に出すラベル(categoriesと同じ長さ、空文字の列は出さない)。省略時はcategoriesを自動で間引いて出す。
+   * ツールチップ・内訳の名前は、categoriesのまま
+   */
+  axisLabels?: readonly string[]
+  /** ツールチップと内訳のダイアログの見出し(categoriesと同じ長さ)。省略時はcategories。年をまたぐグラフで年を添える */
+  headings?: readonly string[]
 }
 
 /** 直接ラベル(線の端の系列名)を出す系列数の上限。これを超えると凡例だけにする。 */
@@ -40,7 +53,7 @@ const MAX_DIRECT_LABELS = 4
 /**
  * SVGの自作グラフ(計画Issue #150)。縦棒・積み上げ・折れ線に対応し、縦軸は1本。
  * 2系列以上は凡例を出し、色だけに頼らないよう値は表(「数値を表で見る」)でも確認できる。
- * 各カテゴリの領域は、ホバー・フォーカスでツールチップ、クリック・Enterで内訳の固定表示、
+ * 各カテゴリの領域は、ホバー・フォーカスでツールチップ、クリック・Enterで内訳のダイアログ(計画Issue #339)、
  * ←→キーでカテゴリ間の移動ができる。グラフライブラリは使わない(ユーザー決定)。
  */
 export function Chart({
@@ -55,16 +68,25 @@ export function Chart({
   highlightRange,
   renderTooltipExtra,
   showTable = true,
+  toolbar,
+  axisLabels,
+  headings = categories,
 }: ChartProps) {
   const [hovered, setHovered] = useState<number | null>(null)
   const [pinned, setPinned] = useState<number | null>(null)
+  const tooltip = useCursorTooltip(hovered)
+  // ツールチップはカーソルを追って何度も描き直すので、内訳の中身は対象が変わったときだけ作る
+  const tooltipExtra = useMemo(() => (hovered === null ? null : renderTooltipExtra?.(hovered)), [hovered, renderTooltipExtra])
 
   const layout = layoutChart(type, categories.length, series)
   const rows = tableRows(categories, series, formatValue)
   const labelPoints = series.length <= MAX_DIRECT_LABELS
+  const axisOverflow = yAxisOverflow(layout.scale.ticks.map(formatAxis))
   const colorOf = (index: number) => series[index]?.color ?? colorForSeries(index)
   const band = highlightRange ? selectionBand(categories.length, highlightRange[0], highlightRange[1]) : null
-  const labelIndexes = new Set(visibleLabelIndexes(categories.length))
+  const labelIndexes = new Set(
+    axisLabels ? axisLabels.flatMap((label, i) => (label === '' ? [] : [i])) : visibleLabelIndexes(categories.length),
+  )
 
   const hitLabel = (categoryIndex: number) =>
     `${categories[categoryIndex]}: ${series
@@ -84,18 +106,13 @@ export function Chart({
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      togglePinned(categoryIndex)
-      return
+      openDetail(categoryIndex)
     }
-    if (event.key === 'Escape') setPinned(null)
   }
 
-  const togglePinned = (categoryIndex: number) => {
-    if (!renderDetail) return
-    setPinned((current) => (current === categoryIndex ? null : categoryIndex))
+  const openDetail = (categoryIndex: number) => {
+    if (renderDetail) setPinned(categoryIndex)
   }
-
-  const tipLeft = hovered === null ? 0 : ((layout.hits[hovered].x + layout.hits[hovered].width / 2) / PLOT.width) * 100
 
   return (
     <section className="chart" aria-label={title}>
@@ -113,8 +130,10 @@ export function Chart({
         )}
       </div>
 
+      {toolbar}
+
       <div className="chart__plot">
-        <svg viewBox={`0 0 ${PLOT.width} ${PLOT.height}`} role="img" aria-label={summary} className="chart__svg">
+        <svg viewBox={`${-axisOverflow} 0 ${PLOT.width + axisOverflow} ${PLOT.height}`} role="img" aria-label={summary} className="chart__svg">
           {band && (
             <rect
               x={band.x}
@@ -135,7 +154,7 @@ export function Chart({
                   y2={y}
                   className={tick === 0 ? 'chart__baseline' : 'chart__grid'}
                 />
-                <text x={PLOT.left - 6} y={y + 4} data-axis="y" className="chart__axis-label chart__axis-label--y">
+                <text x={PLOT.left - Y_LABEL_GAP} y={y + 4} data-axis="y" className="chart__axis-label chart__axis-label--y">
                   {formatAxis(tick)}
                 </text>
               </g>
@@ -191,12 +210,14 @@ export function Chart({
           {categories.map((category, index) =>
             labelIndexes.has(index) ? (
             <text
-              key={category}
+              // 年の違う同じ月など、名前が重なるカテゴリがあるため、番号で識別する
+              // oxlint-disable-next-line react/no-array-index-key
+              key={index}
               x={layout.hits[index].x + layout.hits[index].width / 2}
               y={PLOT.labelY}
               className="chart__axis-label chart__axis-label--x"
             >
-              {category}
+              {axisLabels ? axisLabels[index] : category}
             </text>
             ) : null,
           )}
@@ -216,19 +237,25 @@ export function Chart({
               aria-label={hitLabel(hit.categoryIndex)}
               aria-pressed={renderDetail ? pinned === hit.categoryIndex : undefined}
               data-hit={hit.categoryIndex}
-              onMouseEnter={() => setHovered(hit.categoryIndex)}
+              onMouseEnter={(event) => {
+                tooltip.followMouse(event)
+                setHovered(hit.categoryIndex)
+              }}
+              onMouseMove={tooltip.followMouse}
               onMouseLeave={() => setHovered(null)}
-              onFocus={() => setHovered(hit.categoryIndex)}
+              onFocus={(event) => {
+                if (tooltip.followFocus(event)) setHovered(hit.categoryIndex)
+              }}
               onBlur={() => setHovered(null)}
-              onClick={() => togglePinned(hit.categoryIndex)}
+              onClick={() => openDetail(hit.categoryIndex)}
               onKeyDown={(event) => handleKeyDown(event, hit.categoryIndex)}
             />
           ))}
         </svg>
 
         {hovered !== null && (
-          <div role="tooltip" className="chart__tooltip" style={{ left: `${tipLeft}%` }}>
-            <div className="chart__tooltip-title">{categories[hovered]}</div>
+          <div role="tooltip" className="chart__tooltip" ref={tooltip.ref} style={tooltip.style}>
+            <div className="chart__tooltip-title">{headings[hovered]}</div>
             {series.map((s, index) => {
               const value = s.values[hovered] ?? null
               return (
@@ -241,26 +268,15 @@ export function Chart({
                 </div>
               )
             })}
-            {renderTooltipExtra?.(hovered)}
+            {tooltipExtra}
           </div>
         )}
       </div>
 
       {renderDetail && pinned !== null && (
-        <div role="region" aria-label={`${categories[pinned]}の内訳`} className="chart__detail">
-          <div className="chart__detail-head">
-            <span className="chart__detail-title">{categories[pinned]}</span>
-            <button
-              type="button"
-              className="chart__close"
-              aria-label="内訳を閉じる"
-              onClick={() => setPinned(null)}
-            >
-              ×
-            </button>
-          </div>
+        <ModalDialog title={`${headings[pinned]}の内訳`} onClose={() => setPinned(null)}>
           {renderDetail(pinned)}
-        </div>
+        </ModalDialog>
       )}
 
       {showTable && (
@@ -279,8 +295,9 @@ export function Chart({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.category}>
+              {rows.map((row, rowIndex) => (
+                // oxlint-disable-next-line react/no-array-index-key
+                <tr key={rowIndex}>
                   <th scope="row">{row.category}</th>
                   {row.cells.map((cell, i) => (
                     <td key={series[i].key} className="chart__num">

@@ -50,14 +50,14 @@ export interface AnalysisLineSectionsProps {
   sections: readonly AnalysisLineSection[]
   /** 渡すと、金額の大きい順にこの行数だけを出し、残りは「ほかN行」にする(ホバー用) */
   limit?: number
-  /** 渡すと、行を押せるボタンにする(固定表示用。仕訳一覧へ移動する) */
+  /** 渡すと、行を押せるボタンにする(ダイアログ用。押すと仕訳の詳細を出す) */
   onOpenLine?: (line: AnalysisLine) => void
 }
 
 /**
  * グラフ・内訳の「対象の仕訳行」(計画Issue #155)。区画ごとに見出し(名前・合計・行数)と行を出す。
- * ホバー用はlimit行(金額順の上位)と「ほかN行・クリックで全行を表示」、固定表示用は全行で、
- * 行から仕訳一覧へ移動できる。DB非依存。
+ * ホバー用はlimit行(金額順の上位)と「ほかN行・クリックで全行を表示」、ダイアログ用は全行で、
+ * 行を押すと仕訳の詳細を出す(計画Issue #339。仕訳一覧へは移動しない)。DB非依存。
  */
 export function AnalysisLineSections({ sections, limit, onOpenLine }: AnalysisLineSectionsProps) {
   const { t } = useTranslation('analysis')

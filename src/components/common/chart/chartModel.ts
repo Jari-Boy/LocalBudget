@@ -267,14 +267,15 @@ export function tableRows(
   }))
 }
 
-/** 横軸のラベルを間引かずに出せるカテゴリ数の上限(超えたら末尾から1つおきに出す) */
+/** 横軸に出すラベルの数の上限(超えるカテゴリ数では、重ならないよう末尾から等間隔に間引く) */
 const MAX_ALL_LABELS = 12
 
-/** 横軸にラベルを出すカテゴリの番号。13個以上は、重ならないよう末尾から1つおきにする。 */
+/** 横軸にラベルを出すカテゴリの番号。上限を超えるときは、末尾を必ず出して等間隔に間引く。 */
 export function visibleLabelIndexes(categoryCount: number): number[] {
   const all = Array.from({ length: categoryCount }, (_, i) => i)
   if (categoryCount <= MAX_ALL_LABELS) return all
-  return all.filter((i) => i % 2 === (categoryCount - 1) % 2)
+  const step = Math.ceil(categoryCount / MAX_ALL_LABELS)
+  return all.filter((i) => (categoryCount - 1 - i) % step === 0)
 }
 
 /**
@@ -287,4 +288,47 @@ export function selectionBand(categoryCount: number, start: number, end: number)
   if (first <= 0 && last >= categoryCount - 1) return null
   const band = (PLOT.right - PLOT.left) / categoryCount
   return { x: PLOT.left + band * first, width: band * (last - first + 1) }
+}
+
+/** ツールチップとカーソルの間隔(px) */
+export const TOOLTIP_GAP = 16
+/** ツールチップが画面の端に寄れる限界の余白(px) */
+export const TOOLTIP_MARGIN = 8
+
+/**
+ * ツールチップの位置(画面上の座標、計画Issue #339)。カーソルの右下(間隔 TOOLTIP_GAP)に置き、
+ * 右端・下端に収まらないときはカーソルの左・上へ反転する。反転しても外に出るときは、画面の内側(余白 TOOLTIP_MARGIN)に収める。
+ * カーソルの真上や真下に重ねず、肝心のグラフを隠さないための配置。DOM非依存の純粋関数。
+ */
+export function placeTooltip(
+  pointer: { x: number; y: number },
+  size: { width: number; height: number },
+  viewport: { width: number; height: number },
+): { left: number; top: number } {
+  let left = pointer.x + TOOLTIP_GAP
+  if (left + size.width > viewport.width - TOOLTIP_MARGIN) left = pointer.x - TOOLTIP_GAP - size.width
+  let top = pointer.y + TOOLTIP_GAP
+  if (top + size.height > viewport.height - TOOLTIP_MARGIN) top = pointer.y - TOOLTIP_GAP - size.height
+  return {
+    left: Math.max(TOOLTIP_MARGIN, Math.min(left, viewport.width - size.width - TOOLTIP_MARGIN)),
+    top: Math.max(TOOLTIP_MARGIN, Math.min(top, viewport.height - size.height - TOOLTIP_MARGIN)),
+  }
+}
+
+/** 縦軸のラベルの右端の位置(プロット領域の左端との間隔) */
+export const Y_LABEL_GAP = 6
+
+/** 軸のラベル(12px)のおおよその幅。全角は12、カンマ・ピリオドは4、ほかの半角は7.5 */
+function labelWidth(label: string): number {
+  return Array.from(label).reduce((width, ch) => width + (ch.charCodeAt(0) > 0xff ? 12 : ch === ',' || ch === '.' ? 4 : 7.5), 0)
+}
+
+/**
+ * 縦軸のラベルが左の余白(PLOT.left)に収まらないときに、描画範囲を左へ広げる幅(計画Issue #339)。
+ * 金額の桁が大きいグラフ(「1,500万」など)で、ラベルの左端が隠れないようにする。収まれば0。DOM非依存の純粋関数。
+ */
+export function yAxisOverflow(labels: readonly string[]): number {
+  const widest = labels.reduce((max, label) => Math.max(max, labelWidth(label)), 0)
+  const space = PLOT.left - Y_LABEL_GAP
+  return widest + 2 <= space ? 0 : Math.ceil(widest + 2 - space)
 }

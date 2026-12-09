@@ -9,11 +9,11 @@
  * - マスタの科目グループで階層表示し、グループを折りたためる(グループの合計は変わらない)
  * - 比較列と差額列、BSの基準日は期間の終了日、貸借の一致表示
  * - 純資産は初期残高(純資産科目)と損益の累計に分けて表示する
- * - 科目名を押すと、期間と選んだ条件を引き継いで仕訳一覧へ移動する
+ * - 科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く(計画Issue #339。BSの科目は期間の増減)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Database } from 'sql.js'
 import { I18nextProvider } from 'react-i18next'
@@ -128,10 +128,10 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-function renderScreen(onOpenJournal: (filter: unknown) => void = () => {}) {
+function renderScreen(onOpenJournal: (filter: unknown) => void = () => {}, today = '2026-07-15') {
   return render(
     <I18nextProvider i18n={i18n}>
-      <AnalysisScreen repositories={repositories} today="2026-07-15" onOpenJournal={onOpenJournal} />
+      <AnalysisScreen repositories={repositories} today={today} onOpenJournal={onOpenJournal} />
     </I18nextProvider>,
   )
 }
@@ -162,7 +162,7 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     expect(screen.getByRole('tab', { name: '財務諸表' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('最初は単位「月」で、今日が属する月を表示する。始点・終点の入力と、プリセットのボタンは出さない', async () => {
+  it('最初は単位「月」で、最も新しい仕訳の月を表示する。始点・終点の入力と、プリセットのボタンは出さない', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     expect(periodButton('月')).toHaveAttribute('aria-pressed', 'true')
@@ -172,7 +172,7 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
     expect(screen.queryByRole('button', { name: '直近3か月' })).toBeNull()
   })
 
-  it('今日の月では▶と「今月」を押せない(未来には進めない)', async () => {
+  it('今日と最も新しい仕訳の月が同じなら、▶と「今月」を押せない', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
     expect(periodButton('次へ')).toBeDisabled()
@@ -331,6 +331,85 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
   })
 })
 
+describe('AnalysisScreen(最初に開く期間)', () => {
+  it('今日の月に仕訳が無くても、最も新しい仕訳の月を開く', async () => {
+    renderScreen(() => {}, '2026-10-15')
+    await screen.findByRole('heading', { name: '分析' })
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
+    expect(within(rowOf(plSection(), '食費')).getByText('￥6,000')).toBeInTheDocument()
+  })
+
+  it('そこから▶と「今月」で、今日の月まで進める', async () => {
+    renderScreen(() => {}, '2026-10-15')
+    await screen.findByRole('heading', { name: '分析' })
+    expect(periodButton('次へ')).toBeEnabled()
+    fireEvent.click(periodButton('今月'))
+    expect(trigger('期間')).toHaveTextContent('2026年10月')
+    expect(periodButton('次へ')).toBeDisabled()
+    expect(periodButton('今月')).toBeDisabled()
+  })
+
+  it('今日より先の日付の仕訳があるときは、その月を開き、「今月」で今日の月へ戻れる', async () => {
+    renderScreen(() => {}, '2026-05-15')
+    await screen.findByRole('heading', { name: '分析' })
+    expect(trigger('期間')).toHaveTextContent('2026年7月')
+    expect(periodButton('次へ')).toBeDisabled()
+    fireEvent.click(periodButton('今月'))
+    expect(trigger('期間')).toHaveTextContent('2026年5月')
+    expect(periodButton('次へ')).toBeEnabled()
+  })
+
+  it('仕訳が1件も無ければ、今日の月を開く', async () => {
+    db.run('DELETE FROM journal_lines')
+    db.run('DELETE FROM journal_entries')
+    renderScreen(() => {}, '2026-10-15')
+    await screen.findByRole('heading', { name: '分析' })
+    expect(trigger('期間')).toHaveTextContent('2026年10月')
+  })
+})
+
+describe('AnalysisScreen(選んだ期間を保つ)', () => {
+  it('日付が変わって描き直しても、選んだ期間は最初の月に戻らない', async () => {
+    const onOpenJournal = () => {}
+    const ui = (today: string) => (
+      <I18nextProvider i18n={i18n}>
+        <AnalysisScreen repositories={repositories} today={today} onOpenJournal={onOpenJournal} />
+      </I18nextProvider>
+    )
+    const { rerender } = render(ui('2026-07-15'))
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('前へ'))
+    rerender(ui('2026-07-16'))
+    // 読み直しが起きる場合は、終わるのを待ってから確かめる
+    await act(async () => {})
+    expect(trigger('期間')).toHaveTextContent('2026年6月')
+  })
+
+  it('予算を保存してデータを読み直しても、選んだ期間は変わらない', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('前へ'))
+    fireEvent.click(screen.getByRole('tab', { name: '予算' }))
+    const input = screen.getByLabelText('食費の予算')
+    fireEvent.change(input, { target: { value: '5000' } })
+    fireEvent.blur(input)
+    await waitFor(async () => expect((await repositories.budgetRepository.findAll()).length).toBe(1))
+    await act(async () => {})
+    expect(trigger('期間')).toHaveTextContent('2026年6月')
+  })
+
+  it('年単位で先の年へ進んでから月に戻しても、上限より先の月にはならない', async () => {
+    // 最も新しい仕訳は2026年7月、今日は2027年3月
+    renderScreen(() => {}, '2027-03-15')
+    await screen.findByRole('heading', { name: '分析' })
+    fireEvent.click(periodButton('年'))
+    fireEvent.click(periodButton('次へ'))
+    fireEvent.click(periodButton('月'))
+    expect(trigger('期間')).toHaveTextContent('2027年3月')
+    expect(periodButton('次へ')).toBeDisabled()
+  })
+})
+
 describe('AnalysisScreen(精算バッチの絞り込み)', () => {
   const bsRow = (name: string) => within(rowOf(bsSection(), name))
 
@@ -366,17 +445,13 @@ describe('AnalysisScreen(精算バッチの絞り込み)', () => {
     expect(within(bsSection()).getByText('現金')).toBeInTheDocument()
   })
 
-  it('選んだ精算バッチは、科目名を押して仕訳一覧へ移るときに引き継ぐ', async () => {
-    const onOpenJournal = vi.fn()
-    renderScreen(onOpenJournal)
+  it('選んだ精算バッチは、科目名を押して出る仕訳行にも適用する', async () => {
+    renderScreen()
     await pickBatch('忘年会')
     fireEvent.click(within(bsSection()).getByRole('button', { name: '立替金' }))
-    expect(onOpenJournal).toHaveBeenCalledWith({
-      dateFrom: '2026-07-01',
-      dateTo: '2026-07-31',
-      settlementBatchIds: [batchBId],
-      accountIds: [advanceId],
-    })
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 立替金の増減(1行)' })
+    expect(within(dialog).getByText('忘年会の立替')).toBeInTheDocument()
+    expect(within(dialog).queryByText('夏旅行の立替')).toBeNull()
   })
 })
 
@@ -449,15 +524,33 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(plSection()).queryByRole('columnheader', { name: '差額' })).toBeNull()
   })
 
-  it('科目名を押すと、期間と科目を引き継いで仕訳一覧へ移動する', async () => {
+  it('PLの科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出す', async () => {
     const onOpenJournal = vi.fn()
     renderScreen(onOpenJournal)
     const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
     fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
-    expect(onOpenJournal).toHaveBeenCalledWith({
-      dateFrom: '2026-07-01',
-      dateTo: '2026-07-31',
-      accountIds: [foodId],
-    })
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
+    expect(within(dialog).getByText('食費 ￥6,000(1行)')).toBeInTheDocument()
+    expect(within(dialog).getByText('スーパー')).toBeInTheDocument()
+    expect(onOpenJournal).not.toHaveBeenCalled()
+  })
+
+  it('ダイアログの仕訳行を押すと、仕訳の詳細を重ねて出す', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /スーパー/ }))
+    const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
+    expect(within(detail).getByText('2026-07-10')).toBeInTheDocument()
+  })
+
+  it('BSの科目名を押すと、期間のその科目の増減の仕訳行を出す(合計は期間の増減)', async () => {
+    renderScreen()
+    const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
+    fireEvent.click(within(bs).getByRole('button', { name: '現金' }))
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 現金の増減(6行)' })
+    // 給料250,000 − 6,000 − 1,500 − 800 − 5,000 − 3,000
+    expect(within(dialog).getByText('現金 +￥233,700(6行)')).toBeInTheDocument()
+    expect(within(dialog).queryByText('初期残高')).toBeNull()
   })
 })

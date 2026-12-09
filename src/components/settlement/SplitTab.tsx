@@ -19,7 +19,7 @@ import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
-import { EntryDetailDialog } from './EntryDetailDialog'
+import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
 import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
 import {
   type ExpenseSplittingAllocationMode,

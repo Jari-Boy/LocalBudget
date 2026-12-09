@@ -14,6 +14,8 @@
 export const CHART_SERIES_COLORS = ['#2A78D6', '#EB6834', '#1BAF7A', '#EDA100', '#E87BA4'] as const
 
 export const CHART_OTHER_COLOR = '#898781'
+/** 「未設定」(取引先なしなど)の系列の色。「その他」より薄いグレーにして区別する(計画Issue #339) */
+export const CHART_NONE_COLOR = '#C3C2BD'
 
 export function colorForSeries(index: number): string {
   return CHART_SERIES_COLORS[index] ?? CHART_OTHER_COLOR

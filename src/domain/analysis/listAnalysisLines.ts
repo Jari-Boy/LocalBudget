@@ -1,5 +1,5 @@
 import type { Account, AccountCategory } from '../account/Account'
-import type { JournalEntry } from '../journal/JournalEntry'
+import type { JournalEntry, JournalLine } from '../journal/JournalEntry'
 import type { FinancialStatementFilter } from '../financial-statement/FinancialStatementFilter'
 import type { Period } from '../financial-statement/Period'
 import { filterJournalLinesByFinancialStatementFilter } from '../financial-statement/filterJournalLinesByFinancialStatementFilter'
@@ -19,6 +19,13 @@ export interface AnalysisLine {
 export interface PeriodLineSelection {
   categories?: readonly AccountCategory[]
   accountIds?: readonly number[]
+  /**
+   * 明細行の取引先・プロジェクト・精算バッチで絞る(費用の内訳の切り口、計画Issue #339)。数値はそのid、
+   * nullは「未設定」(その明細行に付いていない)。複数指定はいずれかに一致すればよい(OR)。
+   */
+  counterpartyIds?: readonly (number | null)[]
+  projectIds?: readonly (number | null)[]
+  settlementBatchIds?: readonly (number | null)[]
 }
 
 function collect(
@@ -28,6 +35,7 @@ function collect(
   filter: FinancialStatementFilter,
   amountOf: (account: Account, side: 'debit' | 'credit', amount: number) => number | null,
   accountPredicate: (account: Account) => boolean,
+  linePredicate: (line: JournalLine) => boolean = () => true,
 ): AnalysisLine[] {
   const accountsById = new Map(accounts.map((account) => [account.id, account]))
   const entriesInPeriod = entries
@@ -38,7 +46,7 @@ function collect(
     const lines = filterJournalLinesByFinancialStatementFilter([entry], filter)
     for (const line of lines) {
       const account = accountsById.get(line.accountId)
-      if (!account || !accountPredicate(account)) continue
+      if (!account || !accountPredicate(account) || !linePredicate(line)) continue
       const amount = amountOf(account, line.side, line.amount)
       if (amount === null) continue
       result.push({
@@ -69,6 +77,9 @@ export function listPeriodLines(
 ): AnalysisLine[] {
   const categories = selection.categories ? new Set(selection.categories) : null
   const accountIds = selection.accountIds ? new Set(selection.accountIds) : null
+  const counterpartyIds = selection.counterpartyIds ? new Set(selection.counterpartyIds) : null
+  const projectIds = selection.projectIds ? new Set(selection.projectIds) : null
+  const settlementBatchIds = selection.settlementBatchIds ? new Set(selection.settlementBatchIds) : null
   return collect(
     entries,
     accounts,
@@ -79,6 +90,10 @@ export function listPeriodLines(
       return (side === 'debit') === increasesOnDebit ? amount : -amount
     },
     (account) => (categories === null || categories.has(account.category)) && (accountIds === null || accountIds.has(account.id)),
+    (line) =>
+      (counterpartyIds === null || counterpartyIds.has(line.counterpartyId)) &&
+      (projectIds === null || projectIds.has(line.projectId)) &&
+      (settlementBatchIds === null || settlementBatchIds.has(line.settlementBatchId)),
   )
 }
 

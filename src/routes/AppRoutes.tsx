@@ -630,8 +630,9 @@ function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
 }
 
 /**
- * 分析画面のルート(/reports/analysis)。科目の行・グラフの内訳の行から仕訳一覧へ移るときは、
- * 期間と選んだ条件(JournalEntryFilter)を`navigate()`の`state`で渡す(計画Issue #155)。
+ * 分析画面のルート(/reports/analysis)。予算タブの科目名からは、その月と科目の検索条件(JournalEntryFilter)を
+ * `navigate()`の`state`で渡して仕訳一覧へ移る(計画Issue #155)。仕訳の詳細の「仕訳を編集」は、
+ * その仕訳を選んだ仕訳画面(/journal/entries/:id)へ移る(計画Issue #339)。
  * 画面は渡されたRepositoryが変わるとデータを読み直すため、オブジェクトは作り直さない。
  */
 function AnalysisScreenRoute(props: AnalysisRepositories) {
@@ -645,6 +646,7 @@ function AnalysisScreenRoute(props: AnalysisRepositories) {
     <AnalysisScreen
       repositories={repositories}
       onOpenJournal={(filter) => navigate('/journal/entries', { state: { filter } })}
+      onOpenEntry={(entryId) => navigate(`/journal/entries/${entryId}`)}
     />
   )
 }

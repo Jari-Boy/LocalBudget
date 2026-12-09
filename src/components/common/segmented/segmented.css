@@ -1,0 +1,43 @@
+/*
+ * 区分の切り替え(計画Issue #322の科目マスタのサブタブを、#339で共通にした)。色は付けず、薄い灰色の帯の中に
+ * 枠なしの低い項目を並べる。選んでいる項目は白地に既存のアクセントの文字で示す。
+ * 科目マスタの区分と、分析画面の月次の推移の科目の区分で使う。
+ */
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--color-border-soft);
+}
+
+.segmented__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.segmented__item:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.segmented__item--active,
+.segmented__item--active:hover {
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgba(23, 35, 31, 0.18);
+  color: var(--color-accent);
+  font-weight: 700;
+}

@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 /**
  * 仕訳の詳細ダイアログ(EntryDetailDialog、計画Issue #153)のコンポーネントテスト。
- * 割勘履歴・精算バッチの仕訳から、仕訳画面へ移動せずに仕訳の中身(日付・摘要・各行の科目と金額、
- * 世帯メンバー・取引先・精算バッチ)を読み取り専用で確認できること、閉じる操作を、
+ * 割勘履歴・精算バッチ・分析の内訳の仕訳から、仕訳画面へ移動せずに仕訳の中身(日付・摘要・各行の科目と金額、
+ * 世帯メンバー・取引先・精算バッチ)を読み取り専用で確認できること、閉じる操作、
+ * 「仕訳を編集」ボタン(編集先を渡したときだけ出す、計画Issue #339)を、
  * 外部依存なしの固定データで検証する。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { JournalEntry } from '../../domain/journal/JournalEntry'
-import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
+import type { JournalEntry } from '../../../domain/journal/JournalEntry'
+import { formatCurrency } from '../../../infrastructure/i18n/formatCurrency'
 import { EntryDetailDialog } from './EntryDetailDialog'
 
 afterEach(cleanup)
@@ -48,6 +49,26 @@ function renderDialog(onClose = vi.fn()) {
 }
 
 describe('EntryDetailDialog', () => {
+  it('横に長い借方・貸方の表の枠は、キーボードで移ってスクロールできる', () => {
+    renderDialog()
+    const frame = screen.getByRole('region', { name: '借方' }).parentElement!.parentElement as HTMLElement
+    expect(frame).toHaveAttribute('tabindex', '0')
+  })
+
+  it('編集先(onEdit)を渡すと「仕訳を編集」ボタンを出し、押すとその仕訳のidで呼ぶ', () => {
+    const onEdit = vi.fn()
+    render(
+      <EntryDetailDialog entry={entry} accounts={accounts} members={[]} counterparties={[]} batches={[]} onClose={vi.fn()} onEdit={onEdit} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '仕訳を編集' }))
+    expect(onEdit).toHaveBeenCalledWith(3)
+  })
+
+  it('編集先を渡さないと「仕訳を編集」ボタンは出さない', () => {
+    renderDialog()
+    expect(screen.queryByRole('button', { name: '仕訳を編集' })).toBeNull()
+  })
+
   it('日付・摘要・コメントを表示し、借方と貸方を別々の欄に分けて科目・金額・世帯メンバー・取引先・精算バッチを出す', () => {
     renderDialog()
 
