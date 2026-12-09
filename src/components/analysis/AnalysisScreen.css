@@ -458,12 +458,22 @@
 .analysis__table--monthly .analysis__row--group th,
 .analysis__table--monthly .analysis__row--group td {
   font-weight: 600;
+}
+
+/* グループの行は薄い緑(入れ子はさらに薄く)。財務諸表と月次の推移の表で同じ */
+.analysis__table .analysis__row--group th,
+.analysis__table .analysis__row--group td {
   background: #f1f7f5;
 }
 
-.analysis__table--monthly .analysis__row--nested th,
-.analysis__table--monthly .analysis__row--nested td {
+.analysis__table .analysis__row--nested th,
+.analysis__table .analysis__row--nested td {
   background: #f7faf9;
+}
+
+/* 財務諸表の収益合計と費用の行の区切り */
+.analysis__table .analysis__row--strong td {
+  border-bottom: 2px solid var(--color-border-strong);
 }
 
 /* 月の列と、右端の合計・平均の列の境目 */

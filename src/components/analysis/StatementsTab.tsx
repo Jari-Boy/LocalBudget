@@ -51,6 +51,7 @@ const summary = (key: string, name: string, current: number, compare: number | n
 
 /**
  * 「財務諸表」タブ(計画Issue #155)。PLとBSを並べ、マスタの科目グループで階層表示して折りたためる。
+ * グループの行は薄い緑の背景で科目の行と区別し、科目の行は三角印の幅を空けて階層どおりに字下げする(計画Issue #339)。
  * 比較があれば比較列と差額列を出す。BSの基準は期間の終了日(比較は比較期間の終了日)。
  * 純資産は、初期残高(純資産の科目)と損益の累計に分けて出し、貸借の一致を表示する。
  * 科目名を押すと、期間のその科目の仕訳行をダイアログに出す(グラフ分析と同じ動き、計画Issue #339)。
@@ -129,7 +130,7 @@ export function StatementsTab({
     {
       key: 'cumulative',
       name: t('statements.cumulativeNetIncome'),
-      depth: 1,
+      depth: 0,
       current: bs.cumulativeNetIncome,
       compare: bsCompare?.cumulativeNetIncome ?? null,
       difference: bsCompare ? bs.cumulativeNetIncome - bsCompare.cumulativeNetIncome : null,
@@ -143,6 +144,13 @@ export function StatementsTab({
     ),
   ]
   const balanced = bs.totalAssets === liabilitiesAndEquity
+
+  /** 行の見た目: 合計の行、グループの行(入れ子はさらに薄く)。収益合計は下の太い罫線で費用の行と区切る */
+  const rowClassName = (r: DisplayRow): string | undefined => {
+    if (r.isSummary) return r.key === 'revenue-total' ? 'analysis__row--summary analysis__row--strong' : 'analysis__row--summary'
+    if (r.row?.kind !== 'group') return undefined
+    return r.depth > 0 ? 'analysis__row--group analysis__row--nested' : 'analysis__row--group'
+  }
 
   const renderTable = (rows: DisplayRow[]) => (
     <table className="analysis__table">
@@ -160,7 +168,7 @@ export function StatementsTab({
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.key} className={r.isSummary ? 'analysis__row--summary' : undefined}>
+          <tr key={r.key} className={rowClassName(r)}>
             <td className={r.row?.kind === 'group' ? 'analysis__cell--group' : undefined}>
               <div className="analysis__name" style={{ paddingLeft: r.depth * 16 }}>
                 {r.row?.kind === 'group' && (
@@ -174,6 +182,8 @@ export function StatementsTab({
                     {r.row.isCollapsed ? '▸' : '▾'}
                   </button>
                 )}
+                {/* 三角印の無い行も同じ幅を空けて、子の名前が親の名前より深くなるようにする */}
+                {!r.isSummary && r.row?.kind !== 'group' && <span className="analysis__toggle-spacer" aria-hidden="true" />}
                 {r.row?.kind === 'account' ? (
                   <button type="button" className="analysis__link" onClick={() => setOpenAccountId(r.row!.accountId!)}>
                     {r.name}

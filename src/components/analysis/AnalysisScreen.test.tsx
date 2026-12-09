@@ -494,6 +494,54 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(rowOf(bs, '純資産合計')).getByText('￥337,700')).toBeInTheDocument()
   })
 
+  /** 行の名前欄(字下げと、三角印の幅の空きを持つ) */
+  const nameCellOf = (section: HTMLElement, name: string) =>
+    rowOf(section, name).querySelector('.analysis__name') as HTMLElement
+
+  it('科目の行は、三角印と同じ幅の空きを持ち、子が親の名前より深く字下げされる(計画Issue #339)', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+
+    // 生活(0段) > 食(1段) > 食費(2段)。科目は三角印の代わりに空きを持つ
+    for (const [name, indent, hasSpacer] of [
+      ['生活', '0px', false],
+      ['食', '16px', false],
+      ['食費', '32px', true],
+      ['日用品', '16px', true],
+      ['給与', '0px', true],
+    ] as const) {
+      const cell = nameCellOf(pl, name)
+      expect(cell.style.paddingLeft).toBe(indent)
+      expect(cell.querySelector('.analysis__toggle-spacer') !== null).toBe(hasSpacer)
+    }
+    // 合計の行には空きを入れない
+    expect(nameCellOf(pl, '費用合計').querySelector('.analysis__toggle-spacer')).toBeNull()
+  })
+
+  it('損益の累計は、純資産の科目と同じ深さに並べる(計画Issue #339)', async () => {
+    renderScreen()
+    const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
+    const cell = nameCellOf(bs, '損益の累計')
+    expect(cell.style.paddingLeft).toBe(nameCellOf(bs, '初期残高').style.paddingLeft)
+    expect(cell.querySelector('.analysis__toggle-spacer')).not.toBeNull()
+  })
+
+  it('グループの行は科目の行と区別し、入れ子のグループはさらに区別する(背景色、計画Issue #339)', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    expect(rowOf(pl, '生活')).toHaveClass('analysis__row--group')
+    expect(rowOf(pl, '生活')).not.toHaveClass('analysis__row--nested')
+    expect(rowOf(pl, '食')).toHaveClass('analysis__row--group', 'analysis__row--nested')
+    expect(rowOf(pl, '食費')).not.toHaveClass('analysis__row--group')
+  })
+
+  it('下側の太い罫線は、収益合計の行だけに引く(計画Issue #339)', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    expect(rowOf(pl, '収益合計')).toHaveClass('analysis__row--strong')
+    expect(document.querySelectorAll('.analysis__row--strong')).toHaveLength(1)
+  })
+
   it('期間を前の月へ動かすと、BSの基準日も変わる', async () => {
     renderScreen()
     await screen.findByRole('region', { name: '貸借対照表(BS)' })
