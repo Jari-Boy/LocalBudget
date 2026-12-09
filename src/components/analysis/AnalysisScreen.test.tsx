@@ -542,6 +542,15 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(document.querySelectorAll('.analysis__row--strong')).toHaveLength(1)
   })
 
+  it('5分類の合計の行だけを、専用の色で区別する(当期純利益と負債・純資産合計は含めない、計画Issue #339)', async () => {
+    renderScreen()
+    await screen.findByRole('region', { name: '損益計算書(PL)' })
+    const names = Array.from(document.querySelectorAll('.analysis__row--category-total')).map(
+      (row) => row.querySelector('.analysis__name')?.textContent,
+    )
+    expect(names).toEqual(['収益合計', '費用合計', '資産合計', '負債合計', '純資産合計'])
+  })
+
   it('期間を前の月へ動かすと、BSの基準日も変わる', async () => {
     renderScreen()
     await screen.findByRole('region', { name: '貸借対照表(BS)' })

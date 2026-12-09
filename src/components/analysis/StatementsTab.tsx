@@ -38,6 +38,9 @@ interface DisplayRow {
   row?: StatementRow
 }
 
+/** 5分類(収益・費用・資産・負債・純資産)の合計の行のkey。ほかの合計の行と色を分ける */
+const CATEGORY_TOTAL_KEYS = new Set(['revenue-total', 'expense-total', 'asset-total', 'liability-total', 'equity-total'])
+
 const summary = (key: string, name: string, current: number, compare: number | null, signed = false): DisplayRow => ({
   key,
   name,
@@ -145,9 +148,14 @@ export function StatementsTab({
   ]
   const balanced = bs.totalAssets === liabilitiesAndEquity
 
-  /** 行の見た目: 合計の行、グループの行(入れ子はさらに薄く)。収益合計は下の太い罫線で費用の行と区切る */
+  /** 行の見た目: 合計の行(5分類の合計は濃い緑)、グループの行(入れ子はさらに薄く)。収益合計は下の太い罫線で費用の行と区切る */
   const rowClassName = (r: DisplayRow): string | undefined => {
-    if (r.isSummary) return r.key === 'revenue-total' ? 'analysis__row--summary analysis__row--strong' : 'analysis__row--summary'
+    if (r.isSummary) {
+      const classNames = ['analysis__row--summary']
+      if (CATEGORY_TOTAL_KEYS.has(r.key)) classNames.push('analysis__row--category-total')
+      if (r.key === 'revenue-total') classNames.push('analysis__row--strong')
+      return classNames.join(' ')
+    }
     if (r.row?.kind !== 'group') return undefined
     return r.depth > 0 ? 'analysis__row--group analysis__row--nested' : 'analysis__row--group'
   }
