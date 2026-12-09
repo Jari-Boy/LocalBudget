@@ -70,8 +70,9 @@ const mergeValues = (values: readonly SettingsValues[]): SettingsValues => ({
  * (畳んでいる分も)がすべて選ばれ、一部だけ選ばれているグループは中間表示になる。1科目でもチェックすると「予算の一括設定」の
  * バー(共通部品BulkBarFrame)が出て、何も選んでいないときは出さない。バーには、左から、具体的な金額(0円も可)を指定して設定する入力欄、
  * 元の値で設定する4つのボタン(前月の予算・前月の実績・直近3か月の平均・直近12か月の平均。ラベルは置き換える先の値だけ)、
- * チェックした科目の予算を一括で削除するボタン(確認つき)があり、どれもチェックした科目だけが対象。設定を押したとき、対象月にすでに入力済みで元の値と違う科目が1つでもあれば、「すべて上書きする」
- * 「残す」「キャンセル」を確認する(無ければ確認なしで設定する)。「残す」は未設定の科目だけに設定し、「すべて上書きする」は
+ * チェックした科目の予算を一括で削除するボタン(確認つき)があり、どれもチェックした科目だけが対象。設定を押したとき、
+ * 対象にすでに入力済みで元の値と違う科目が1つでもあれば、「未設定の科目だけ設定」「すべて上書きする」「キャンセル」を確認する
+ * (無ければ確認なしで設定する)。「未設定の科目だけ設定」は入力済みを残して未設定の科目だけに設定し、「すべて上書きする」は
  * 入力済みも元の値に置き換える。実績が元のときは金額が正のものだけを設定する(planBudgetFill)。世帯メンバーなどの絞り込みは
  * 適用しない(docs/domain/budgets.md 1.4)。実績との比較は「予実比較」タブで行う。
  */
@@ -83,9 +84,9 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
   /** 一括設定の実行中(連打で2回目が走らないよう、描画を待たずに同期で判定する) */
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
-  /** 確認ダイアログで答えを待っている一括設定(元の値の種類と、入力済みで中身が変わる科目の数) */
   /** 一括設定の対象に選んだ科目のid */
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
+  /** 確認ダイアログで答えを待っている一括設定(依頼の内容と、入力済みで中身が変わる科目の数) */
   const [pending, setPending] = useState<{ request: FillRequest; conflictCount: number } | null>(null)
   /** 一括削除の確認待ち(削除する予算のid) */
   const [pendingDelete, setPendingDelete] = useState<number[] | null>(null)

@@ -4,8 +4,7 @@ import './ConfirmDialog.css'
 export interface ConfirmDialogProps {
   /** ダイアログの名前(見出し) */
   title: string
-  /** 説明文。文字列に改行(
-)があれば、その位置で行を分けて表示する */
+  /** 説明文。文字列に改行コード(バックスラッシュn)があれば、その位置で行を分けて表示する */
   message: ReactNode
   /** 実行ボタンの文言(「破棄する」「上書きする」など、押すと何が起きるかが分かる動詞) */
   confirmLabel: string
