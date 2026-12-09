@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   listMonthsOfPeriod,
@@ -75,6 +75,10 @@ export function BudgetComparisonScreen({ repositories, today, initialMonth, onOp
   const { t } = useTranslation('budget')
   const { t: tAnalysis } = useTranslation('analysis')
   const todayDate = today ?? localToday()
+  /** 開いた時点の今日。期間の初期化に使い、日付が変わっても読み直さない */
+  const [openedOn] = useState(todayDate)
+  /** 期間の初期化は最初の読み込みの1回だけ。あとから利用者が選んだ期間を上書きしない */
+  const periodInitialized = useRef(false)
 
   const [data, setData] = useState<AnalysisData | null>(null)
   const [unit, setUnit] = useState<AnalysisPeriodUnit>('month')
@@ -90,13 +94,16 @@ export function BudgetComparisonScreen({ repositories, today, initialMonth, onOp
     void loadAnalysisData(repositories).then((loaded) => {
       if (cancelled) return
       // 最初に開く期間は、今日ではなく最も新しい仕訳の月(記録がまだ追いついていなくても、数字が見えるように)
-      if (initialMonth === undefined) setAnchor(anchorOfMonth(monthOfDate(latestEntryDate(loaded.entries) ?? todayDate)))
+      if (!periodInitialized.current) {
+        periodInitialized.current = true
+        if (initialMonth === undefined) setAnchor(anchorOfMonth(monthOfDate(latestEntryDate(loaded.entries) ?? openedOn)))
+      }
       setData(loaded)
     })
     return () => {
       cancelled = true
     }
-  }, [repositories, todayDate, initialMonth])
+  }, [repositories, openedOn, initialMonth])
 
   const period = useMemo(() => resolveUnitPeriod(unit, anchor), [unit, anchor])
   const months = useMemo(() => listMonthsOfPeriod(period), [period])

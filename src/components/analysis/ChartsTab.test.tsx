@@ -87,10 +87,10 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-async function openCharts(onOpenJournal: (filter: unknown) => void = () => {}, onOpenEntry?: (entryId: number) => void) {
+async function openCharts(onOpenEntry?: (entryId: number) => void) {
   render(
     <I18nextProvider i18n={i18n}>
-      <AnalysisScreen repositories={repositories} today="2026-07-20" onOpenJournal={onOpenJournal} onOpenEntry={onOpenEntry} />
+      <AnalysisScreen repositories={repositories} today="2026-07-20" onOpenEntry={onOpenEntry} />
     </I18nextProvider>,
   )
   fireEvent.click(await screen.findByRole('tab', { name: 'グラフ分析' }))
@@ -163,8 +163,7 @@ describe('ChartsTab(グラフ)', () => {
   })
 
   it('ダイアログの行を押すと、仕訳一覧へは移動せず、仕訳の詳細のダイアログを重ねて出す', async () => {
-    const onOpenJournal = vi.fn()
-    await openCharts(onOpenJournal)
+    await openCharts()
     const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
     const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
@@ -172,12 +171,11 @@ describe('ChartsTab(グラフ)', () => {
     expect(within(detail).getByText('スーパー')).toBeInTheDocument()
     expect(within(within(detail).getByRole('region', { name: '借方' })).getByText('食費')).toBeInTheDocument()
     expect(within(within(detail).getByRole('region', { name: '貸方' })).getByText('現金')).toBeInTheDocument()
-    expect(onOpenJournal).not.toHaveBeenCalled()
   })
 
   it('仕訳の詳細の「仕訳を編集」を押すと、その仕訳の編集先を開く', async () => {
     const onOpenEntry = vi.fn()
-    await openCharts(() => {}, onOpenEntry)
+    await openCharts(onOpenEntry)
     const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
     fireEvent.click(screen.getByRole('button', { name: '仕訳を編集' }))

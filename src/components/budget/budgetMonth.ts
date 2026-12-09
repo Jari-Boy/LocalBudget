@@ -44,3 +44,7 @@ export function listMonthRange(start: string, end: string, selected: string): st
     return `${String(Math.floor(index / 12)).padStart(4, '0')}-${pad2((index % 12) + 1)}`
   })
 }
+
+/** URLの月のパラメータ(month)を月('YYYY-MM')として読む。形が違うときはundefined(最初に開く月の既定に任せる) */
+export const parseMonthParam = (value: string | null): string | undefined =>
+  value !== null && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : undefined
