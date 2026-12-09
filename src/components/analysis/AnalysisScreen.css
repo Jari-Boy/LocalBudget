@@ -471,9 +471,9 @@
   background: #f7faf9;
 }
 
-/* 財務諸表の合計の行は、緑の背景に白い文字。ほかの行の淡い緑に合わせて彩度を抑え、白い文字が読める濃さにする */
+/* 財務諸表の合計の行は、緑の背景に白い文字。ほかの行の淡い緑に合わせて彩度を抑える */
 .analysis__table .analysis__row--total td {
-  background: #4a7c70;
+  background: #6a968a;
   color: #fff;
 }
 
