@@ -78,7 +78,7 @@ test.describe('分析画面', () => {
     const flow = page.getByRole('region', { name: '月次の収益と費用' })
     const thisMonth = new Date().getMonth() + 1
     await flow.getByRole('button', { name: new RegExp(`^${thisMonth}月`) }).click()
-    const list = page.getByRole('dialog', { name: `${thisMonth}月の内訳` })
+    const list = page.getByRole('dialog', { name: `${new Date().getFullYear()}年${thisMonth}月の内訳` })
     await list.getByRole('button', { name: /分析用のスーパー/ }).click()
 
     const detail = page.getByRole('dialog', { name: '仕訳の詳細' })

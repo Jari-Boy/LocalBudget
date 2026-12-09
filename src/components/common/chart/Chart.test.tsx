@@ -222,6 +222,16 @@ describe('Chart(縦軸のラベル)', () => {
   })
 })
 
+describe('Chart(見出し)', () => {
+  it('headingsを渡すと、ツールチップと内訳のダイアログの見出しに使う(横軸と当たり判定の名前はcategoriesのまま)', () => {
+    render(<Chart {...baseProps} headings={['2026年10月', '2026年11月', '2026年12月']} renderDetail={() => <p>内訳</p>} />)
+    fireEvent.mouseEnter(hitOf(/^11月/))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('2026年11月')
+    fireEvent.click(hitOf(/^11月/))
+    expect(screen.getByRole('dialog', { name: '2026年11月の内訳' })).toBeInTheDocument()
+  })
+})
+
 describe('HorizontalBarChart', () => {
   const items = [
     { key: 'food', name: '食費', value: 60000 },

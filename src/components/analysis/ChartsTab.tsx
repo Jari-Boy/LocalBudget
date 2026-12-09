@@ -74,6 +74,7 @@ export function ChartsTab({
   )
   const categories = windowMonths.map(axisLabel)
   const axisLabels = trendAxisLabels(windowMonths)
+  const headings = windowMonths.map((month) => t('yearMonthOption', { year: month.slice(0, 4), month: Number(month.slice(5, 7)) }))
   const rangeStart = Math.max(windowMonths.indexOf(period.from.slice(0, 7)), 0)
   const rangeEnd = Math.max(windowMonths.indexOf(period.to.slice(0, 7)), rangeStart)
 
@@ -149,6 +150,7 @@ export function ChartsTab({
           title={t('charts.flow.title')}
           categories={categories}
           axisLabels={axisLabels}
+          headings={headings}
           series={[
             { key: 'revenue', name: t('charts.flow.revenue'), values: summaries.map((m) => m.revenue) },
             { key: 'expense', name: t('charts.flow.expense'), values: summaries.map((m) => m.expense) },
@@ -166,6 +168,7 @@ export function ChartsTab({
           title={t('charts.equityTrend.title')}
           categories={categories}
           axisLabels={axisLabels}
+          headings={headings}
           series={[{ key: 'equity', name: t('charts.equityTrend.series'), values: summaries.map((m) => m.equity) }]}
           formatValue={yen}
           formatAxis={compactYen}
@@ -191,6 +194,7 @@ export function ChartsTab({
           months={windowMonths}
           categories={categories}
           axisLabels={axisLabels}
+          headings={headings}
           monthPeriod={periodOfMonth}
           highlightRange={highlight}
           filter={filter}

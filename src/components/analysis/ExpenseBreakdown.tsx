@@ -28,11 +28,17 @@ export interface ExpenseBreakdownProps {
   onOpenLine: (line: AnalysisLine) => void
 }
 
+/** 木の全体で一番大きい金額(棒の長さの基準)。正の金額が無ければ1 */
+function largestAmount(nodes: readonly BreakdownNode[]): number {
+  return nodes.reduce((max, node) => Math.max(max, node.amount, node.children ? largestAmount(node.children) : 0), 1)
+}
+
 /**
  * 「費用の内訳」(計画Issue #155、#339)。期間の費用を、切り口(科目・取引先・プロジェクト・精算バッチ)別に
  * 金額の大きい順に並べ、横棒と割合を出す。マスタのグループ階層は、グループの行を押すとその場で下に開く
  * (もう一度押すと閉じる)。最上位は上位7件までで、残りは「その他」の行にまとめ、同じように開くと出る。
- * 棒の長さと割合は、開いても変わらない全体の基準(棒は最上位の最大の金額、割合は費用の合計)で決める。
+ * 棒の長さと割合は、開いても変わらない全体の基準(棒は木の中の最大の金額、割合は費用の合計)で決める。
+ * 費用の合計が0以下の期間は、割合を出さない(「—」)。
  * 返金でマイナスになった行は、棒を描かず金額と割合を出す。
  * 行にカーソルを合わせると、カーソルの横に仕訳行の上位を出し、末端の行を押すと全行をダイアログに出し、行を押すと仕訳の詳細を出す。
  */
@@ -57,7 +63,8 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
     [data, period, filter, dimension, t],
   )
   const rows = useMemo(() => flattenVisible(roots, expanded), [roots, expanded])
-  const maxAmount = roots.reduce((max, node) => Math.max(max, node.amount), 1)
+  // 返金があると子がグループより大きくなりうるので、棒の基準は木の全体の最大にする(開いても変わらない)
+  const maxAmount = largestAmount(roots)
   const hasGroup = rows.some(({ node }) => node.children !== undefined)
 
   const sectionOf = (node: BreakdownNode): AnalysisLineSection[] => [
@@ -123,13 +130,11 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
                 if (tooltip.followFocus(event)) setHovered(node.key)
               }}
               onBlur={() => setHovered(null)}
-              onClick={(event) => {
+              onClick={() => {
                 if (isGroup) {
                   toggleExpanded(node.key)
                   return
                 }
-                // 閉じるとこの行にフォーカスが戻る。そのときにツールチップを出さない
-                tooltip.skipFocusOnce(event.currentTarget)
                 setHovered(null)
                 setPinned(node.key)
               }}
@@ -155,7 +160,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
                 />
               </span>
               <span className="analysis__num">{yen(node.amount)}</span>
-              <span className="analysis__num analysis__num--muted">{total > 0 ? Math.round((node.amount / total) * 100) : 0}%</span>
+              <span className="analysis__num analysis__num--muted">{total > 0 ? `${Math.round((node.amount / total) * 100)}%` : '—'}</span>
             </button>
           </div>
         )

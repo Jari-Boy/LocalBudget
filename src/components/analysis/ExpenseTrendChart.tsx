@@ -18,6 +18,8 @@ export interface ExpenseTrendChartProps {
   months: readonly string[]
   categories: readonly string[]
   axisLabels: readonly string[]
+  /** ツールチップ・ダイアログの見出し(年つきの月) */
+  headings?: readonly string[]
   monthPeriod: (month: string) => Period
   highlightRange: readonly [number, number]
   filter: FinancialStatementFilter
@@ -34,6 +36,7 @@ export function ExpenseTrendChart({
   months,
   categories,
   axisLabels,
+  headings,
   monthPeriod,
   highlightRange,
   filter,
@@ -86,6 +89,7 @@ export function ExpenseTrendChart({
       toolbar={<DimensionSwitch value={dimension} onChange={setDimension} />}
       categories={categories}
       axisLabels={axisLabels}
+      headings={headings}
       series={series}
       formatValue={yen}
       formatAxis={compactYen}

@@ -370,6 +370,7 @@ export function BudgetTab({ data, period, budgetRepository, onChanged, onOpenAcc
           title={t('budget.chart.title')}
           categories={windowMonths.map(axisLabel)}
           axisLabels={trendAxisLabels(windowMonths)}
+          headings={windowMonths.map((m) => t('yearMonthOption', { year: m.slice(0, 4), month: Number(m.slice(5, 7)) }))}
           series={[
             { key: 'budget', name: t('budget.chart.budget'), color: CHART_OTHER_COLOR, values: monthlySummaries.map((s) => s.totals.budget) },
             { key: 'actual', name: t('budget.chart.actual'), color: colorForSeries(0), values: monthlySummaries.map((s) => s.totals.budgetedActual) },

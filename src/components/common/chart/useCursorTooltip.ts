@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from 'react'
+import { RESTORING_FOCUS_ATTRIBUTE } from '../modal-dialog/ModalDialog'
 import { placeTooltip } from './chartModel'
 
 /**
@@ -6,8 +7,7 @@ import { placeTooltip } from './chartModel'
  * ツールチップは position: fixed で、カーソルの右下に置き、画面の端では反転する(placeTooltip)。
  * contentKey は表示内容が変わった(大きさが変わりうる)ことを知らせる値で、変わるたびに位置を測り直す。
  * キーボードのフォーカスで出すときは、フォーカスした要素の右下に出す。
- * 押して内訳のダイアログを開くときは skipFocusOnce を呼ぶ。ダイアログを閉じるとフォーカスが戻るが、
- * そのときにツールチップを出し直さないため。
+ * 内訳のダイアログを閉じるとフォーカスが戻るが、そのときはツールチップを出し直さない(ModalDialogの目印で見分ける)。
  */
 export function useCursorTooltip(contentKey: unknown) {
   const ref = useRef<HTMLDivElement>(null)
@@ -23,21 +23,14 @@ export function useCursorTooltip(contentKey: unknown) {
   }, [pointer, contentKey])
 
   const followMouse = useCallback((event: MouseEvent) => setPointer({ x: event.clientX, y: event.clientY }), [])
-  const skipRef = useRef<Element | null>(null)
-  const skipFocusOnce = useCallback((element: Element) => {
-    skipRef.current = element
-  }, [])
-  /** フォーカスでツールチップを出すときに呼ぶ。出さない(閉じて戻ってきた)ときは false */
+  /** フォーカスでツールチップを出すときに呼ぶ。ダイアログを閉じて戻ってきたフォーカスでは出さず、false を返す */
   const followFocus = useCallback((event: FocusEvent) => {
-    if (skipRef.current === event.currentTarget) {
-      skipRef.current = null
-      return false
-    }
+    if (event.currentTarget.hasAttribute(RESTORING_FOCUS_ATTRIBUTE)) return false
     const box = event.currentTarget.getBoundingClientRect()
     setPointer({ x: box.left + box.width / 2, y: box.top + box.height / 2 })
     return true
   }, [])
 
   const style: CSSProperties = { position: 'fixed', left: position.left, top: position.top }
-  return { ref, style, followMouse, followFocus, skipFocusOnce }
+  return { ref, style, followMouse, followFocus }
 }

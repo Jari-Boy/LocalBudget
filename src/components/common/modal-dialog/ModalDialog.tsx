@@ -12,6 +12,9 @@ export interface ModalDialogProps {
   actions?: ReactNode
 }
 
+/** ダイアログを閉じてフォーカスを戻している間だけ、戻し先の要素に付ける属性 */
+export const RESTORING_FOCUS_ATTRIBUTE = 'data-restoring-focus'
+
 /** 開いているダイアログの順(末尾が一番上)。Escapeは一番上だけが受け取る */
 const stack: string[] = []
 
@@ -55,7 +58,12 @@ export function ModalDialog({ title, children, onClose, width = 'medium', action
     return () => {
       window.removeEventListener('keydown', onKeyDown, true)
       stack.splice(stack.indexOf(id), 1)
-      if (opener?.isConnected) opener.focus()
+      if (opener?.isConnected) {
+        // 閉じて戻すフォーカスであることを示す(受け取る側が、ツールチップを出し直さないようにするため)
+        opener.setAttribute(RESTORING_FOCUS_ATTRIBUTE, '')
+        opener.focus()
+        opener.removeAttribute(RESTORING_FOCUS_ATTRIBUTE)
+      }
     }
   }, [id])
 

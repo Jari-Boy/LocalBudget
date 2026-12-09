@@ -10,6 +10,7 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { StrictMode } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
 import type { Account } from '../../domain/account/Account'
@@ -233,6 +234,57 @@ describe('ExpenseBreakdown(返金・ダイアログ・注記)', () => {
     fireEvent.click(row)
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '閉じる' }))
     expect(row).toHaveFocus()
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+})
+
+describe('ExpenseBreakdown(返金の端の場合とStrictMode)', () => {
+  /** 食費1,000円と返金900円が同じグループで、グループは100円。住居費は200円 */
+  const data: AnalysisData = {
+    ...emptyData,
+    accounts: [account(1, '現金', 'asset'), { ...account(2, '食費'), accountGroupId: 1 }, { ...account(3, '日用品'), accountGroupId: 1 }, account(4, '住居費')],
+    accountGroups: [{ id: 1, name: '生活', category: 'expense', parentGroupId: null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }],
+    entries: [
+      entry(1, '買い物', 2, 1000),
+      { ...entry(2, '返品', 3, 900), lines: entry(2, '返品', 3, 900).lines.map((l) => ({ ...l, side: l.accountId === 3 ? 'credit' : 'debit' }) as JournalLine) },
+      entry(3, '家賃', 4, 200),
+    ],
+  }
+  const width = (name: string) =>
+    Number.parseFloat(screen.getByRole('button', { name: new RegExp(`^${name}`) }).querySelector<HTMLElement>('.analysis__breakdown-bar')!.style.width)
+
+  it('グループより大きい子があるときも、棒は同じ基準で長さが比べられる(開いても変わらない)', () => {
+    renderBreakdown(data)
+    const housing = width('住居費')
+    expect(housing).toBeCloseTo(20, 1)
+    fireEvent.click(screen.getByRole('button', { name: /^生活/ }))
+    expect(width('住居費')).toBe(housing)
+    expect(width('食費')).toBe(100)
+    expect(width('生活')).toBeCloseTo(10, 1)
+  })
+
+  it('期間の費用の合計が0以下のときは、割合を「—」にする', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <ExpenseBreakdown data={data} period={PERIOD} filter={{}} periodLabel="2026年10月" total={-300} onOpenLine={() => {}} />
+      </I18nextProvider>,
+    )
+    expect(screen.getByRole('button', { name: /^住居費/ })).toHaveTextContent('—')
+    expect(screen.getByRole('button', { name: /^住居費/ })).not.toHaveTextContent('%')
+  })
+
+  it('StrictModeでも、仕訳のダイアログを閉じたあとにツールチップは出さない', () => {
+    render(
+      <StrictMode>
+        <I18nextProvider i18n={i18n}>
+          <ExpenseBreakdown data={data} period={PERIOD} filter={{}} periodLabel="2026年10月" total={300} onOpenLine={() => {}} />
+        </I18nextProvider>
+      </StrictMode>,
+    )
+    const row = screen.getByRole('button', { name: /^住居費/ })
+    act(() => row.focus())
+    fireEvent.click(row)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })

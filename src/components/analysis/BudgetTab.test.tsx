@@ -260,7 +260,7 @@ describe('BudgetTab(予算と実績の推移)', () => {
     await openBudget(onOpenJournal)
     const chart = screen.getByRole('region', { name: '予算と実績の推移' })
     fireEvent.click(within(chart).getByRole('button', { name: /^7月/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '7月の内訳' })).getByRole('button', { name: /スーパー/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '2026年7月の内訳' })).getByRole('button', { name: /スーパー/ }))
     expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026-07-05')).toBeInTheDocument()
     expect(onOpenJournal).not.toHaveBeenCalled()
   })

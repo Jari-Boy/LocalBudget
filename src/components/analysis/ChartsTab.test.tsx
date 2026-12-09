@@ -155,7 +155,7 @@ describe('ChartsTab(グラフ)', () => {
 
   it('クリックすると全行をダイアログに出し、費用の行の合計がグラフの金額と一致する', async () => {
     await openCharts()
-    const dialog = openMonth('月次の収益と費用', /^7月/, '7月の内訳')
+    const dialog = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     expect(within(dialog).getByText('費用 ￥9,100(7行)')).toBeInTheDocument()
     expect(within(dialog).getByText('収益 ￥250,000(1行)')).toBeInTheDocument()
     expect(within(dialog).getByText('シャンプー')).toBeInTheDocument()
@@ -164,7 +164,7 @@ describe('ChartsTab(グラフ)', () => {
   it('ダイアログの行を押すと、仕訳一覧へは移動せず、仕訳の詳細のダイアログを重ねて出す', async () => {
     const onOpenJournal = vi.fn()
     await openCharts(onOpenJournal)
-    const list = openMonth('月次の収益と費用', /^7月/, '7月の内訳')
+    const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
     const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
     expect(within(detail).getByText('2026-07-10')).toBeInTheDocument()
@@ -177,7 +177,7 @@ describe('ChartsTab(グラフ)', () => {
   it('仕訳の詳細の「仕訳を編集」を押すと、その仕訳の編集先を開く', async () => {
     const onOpenEntry = vi.fn()
     await openCharts(() => {}, onOpenEntry)
-    const list = openMonth('月次の収益と費用', /^7月/, '7月の内訳')
+    const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
     fireEvent.click(screen.getByRole('button', { name: '仕訳を編集' }))
     const supermarket = (await repositories.journalEntryRepository.findAll()).find((e) => e.memo === 'スーパー')!
@@ -186,16 +186,16 @@ describe('ChartsTab(グラフ)', () => {
 
   it('仕訳の詳細を閉じると、内訳のダイアログに戻る(Escapeは一番上だけを閉じる)', async () => {
     await openCharts()
-    const list = openMonth('月次の収益と費用', /^7月/, '7月の内訳')
+    const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).toBeNull()
-    expect(screen.getByRole('dialog', { name: '7月の内訳' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '2026年7月の内訳' })).toBeInTheDocument()
   })
 
   it('純資産の推移は、純資産の増減の内訳(収益・費用に加えて初期残高の仕訳)をダイアログに出せる', async () => {
     await openCharts()
-    const dialog = openMonth('純資産の推移', /^5月/, '5月の内訳')
+    const dialog = openMonth('純資産の推移', /^5月/, '2026年5月の内訳')
     expect(within(dialog).getByText('初期残高', { selector: '[data-testid="analysis-line-memo"]' })).toBeInTheDocument()
   })
 
@@ -282,7 +282,7 @@ describe('ChartsTab(費用の推移の切り口)', () => {
   it('月を押すと、系列ごとの仕訳行をダイアログに出す', async () => {
     await openCharts()
     fireEvent.click(within(trend()).getByRole('button', { name: /^7月/ }))
-    const dialog = screen.getByRole('dialog', { name: '7月の内訳' })
+    const dialog = screen.getByRole('dialog', { name: '2026年7月の内訳' })
     expect(within(dialog).getByText('生活 ￥8,100(6行)')).toBeInTheDocument()
     expect(within(dialog).getByText('社会保険料 ￥1,000(1行)')).toBeInTheDocument()
   })

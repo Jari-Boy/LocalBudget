@@ -43,6 +43,8 @@ export interface ChartProps {
    * ツールチップ・内訳の名前は、categoriesのまま
    */
   axisLabels?: readonly string[]
+  /** ツールチップと内訳のダイアログの見出し(categoriesと同じ長さ)。省略時はcategories。年をまたぐグラフで年を添える */
+  headings?: readonly string[]
 }
 
 /** 直接ラベル(線の端の系列名)を出す系列数の上限。これを超えると凡例だけにする。 */
@@ -68,6 +70,7 @@ export function Chart({
   showTable = true,
   toolbar,
   axisLabels,
+  headings = categories,
 }: ChartProps) {
   const [hovered, setHovered] = useState<number | null>(null)
   const [pinned, setPinned] = useState<number | null>(null)
@@ -103,15 +106,12 @@ export function Chart({
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      openDetail(categoryIndex, event.currentTarget)
+      openDetail(categoryIndex)
     }
   }
 
-  const openDetail = (categoryIndex: number, element: Element) => {
-    if (!renderDetail) return
-    // 閉じるとこの要素にフォーカスが戻る。そのときにツールチップを出さない
-    tooltip.skipFocusOnce(element)
-    setPinned(categoryIndex)
+  const openDetail = (categoryIndex: number) => {
+    if (renderDetail) setPinned(categoryIndex)
   }
 
   return (
@@ -247,7 +247,7 @@ export function Chart({
                 if (tooltip.followFocus(event)) setHovered(hit.categoryIndex)
               }}
               onBlur={() => setHovered(null)}
-              onClick={(event) => openDetail(hit.categoryIndex, event.currentTarget)}
+              onClick={() => openDetail(hit.categoryIndex)}
               onKeyDown={(event) => handleKeyDown(event, hit.categoryIndex)}
             />
           ))}
@@ -255,7 +255,7 @@ export function Chart({
 
         {hovered !== null && (
           <div role="tooltip" className="chart__tooltip" ref={tooltip.ref} style={tooltip.style}>
-            <div className="chart__tooltip-title">{categories[hovered]}</div>
+            <div className="chart__tooltip-title">{headings[hovered]}</div>
             {series.map((s, index) => {
               const value = s.values[hovered] ?? null
               return (
@@ -274,7 +274,7 @@ export function Chart({
       </div>
 
       {renderDetail && pinned !== null && (
-        <ModalDialog title={`${categories[pinned]}の内訳`} onClose={() => setPinned(null)}>
+        <ModalDialog title={`${headings[pinned]}の内訳`} onClose={() => setPinned(null)}>
           {renderDetail(pinned)}
         </ModalDialog>
       )}
