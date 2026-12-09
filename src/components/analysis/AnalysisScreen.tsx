@@ -358,6 +358,7 @@ export function AnalysisScreen({ repositories, today, onOpenEntry }: AnalysisScr
           members={data.members}
           counterparties={data.counterparties}
           batches={data.settlementBatches}
+          projects={data.projects}
           onClose={() => setDetailEntryId(null)}
           onEdit={onOpenEntry}
         />

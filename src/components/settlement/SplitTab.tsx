@@ -1109,6 +1109,7 @@ export function SplitTab({
           members={data.members}
           counterparties={data.counterparties}
           batches={data.batches}
+          projects={data.projects}
           onClose={() => setDetailEntryId(null)}
         />
       )}

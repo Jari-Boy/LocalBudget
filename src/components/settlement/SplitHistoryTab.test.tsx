@@ -9,6 +9,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import '../../infrastructure/i18n/i18n'
 import type { Account } from '../../domain/account/Account'
 import type { JournalEntry, JournalLine } from '../../domain/journal/JournalEntry'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
@@ -231,7 +232,7 @@ describe('SplitHistoryTab: 表示', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ランチの割勘' }))
 
     const dialog = screen.getByRole('dialog', { name: '仕訳の詳細' })
-    expect(dialog).toHaveTextContent('2026-10-30')
+    expect(dialog).toHaveTextContent('2026/10/30')
     expect(dialog).toHaveTextContent('ランチの割勘')
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()

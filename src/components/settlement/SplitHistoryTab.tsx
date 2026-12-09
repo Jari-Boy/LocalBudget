@@ -193,6 +193,7 @@ function SplitHistoryContent({ data, repositories, onChanged }: SplitHistoryTabP
           members={data.members}
           counterparties={data.counterparties}
           batches={data.batches}
+          projects={data.projects}
           onClose={() => setDetailEntryId(null)}
         />
       )}

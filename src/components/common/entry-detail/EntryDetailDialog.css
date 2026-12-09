@@ -1,13 +1,30 @@
-/* 仕訳の詳細ダイアログ(計画Issue #153)。ダイアログの枠は ModalDialog.css */
+/* 仕訳の詳細ダイアログ(計画Issue #153・#351)。ダイアログの枠は ModalDialog.css。表は仕訳一覧の明細行単位の表(JournalLineTable.css)に合わせる */
+
+/* 概要: 1段目に日付・摘要・起票者、2段目に幅いっぱいのコメント */
 .entry-detail__summary {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 24px;
   margin: 0;
+  padding: 12px 16px;
   font-size: var(--font-size-base);
+  background: var(--color-bg);
+  border-radius: var(--radius-md);
+}
+
+.entry-detail__summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entry-detail__summary-item--full {
+  grid-column: 1 / -1;
 }
 
 .entry-detail__summary dt {
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -15,65 +32,65 @@
   margin: 0;
 }
 
+/* コメントは長くなりうるので、改行を保って折り返し、全文を出す */
+.entry-detail__comment {
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 表の枠。幅が足りないときは、この枠が横スクロールする */
 .entry-detail__scroll {
-  overflow-x: auto;
   flex: 0 0 auto;
-}
-
-/* 借方と貸方を横に並べ、横スクロールは1つを共有する */
-.entry-detail__sides {
-  display: grid;
-  grid-template-columns: max-content max-content;
-  gap: 16px;
-  width: max-content;
-  min-width: 100%;
-}
-
-.entry-detail__side-pane {
-  min-width: 0;
-}
-
-.entry-detail__h3 {
-  margin: 0 0 6px;
-  font-size: var(--font-size-base);
-  font-weight: 600;
+  overflow-x: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .entry-detail__table {
-  width: max-content;
-  min-width: 100%;
+  /* 列幅(colgroup)の合計より狭くならない(min-widthはコンポーネントが指定)。余った幅は各列に配られる */
+  width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: var(--font-size-base);
-}
-
-/* 行の高さをそろえて、借方と貸方の同じ位置の行が横に並ぶようにする */
-.entry-detail__table th,
-.entry-detail__table td {
-  height: 44px;
-  padding: 0 12px;
-  white-space: nowrap;
-  vertical-align: middle;
+  font-size: var(--font-size-xs);
 }
 
 .entry-detail__table th {
-  height: 36px;
-  text-align: left;
-  font-weight: 500;
+  position: relative;
+  padding: 8px 6px;
+  overflow: hidden;
   font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-align: left;
   color: var(--color-text-muted);
-  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+  background: var(--color-hover);
+}
+
+.entry-detail__group-head th {
+  padding-bottom: 0;
+  color: var(--color-accent);
 }
 
 .entry-detail__table td {
-  border-bottom: 1px solid var(--color-border-soft);
+  padding: 7px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.entry-detail__account {
+  font-weight: 500;
+}
+
+/* 借方と貸方の境目の縦線(仕訳一覧の明細行単位の表と同じ) */
+.entry-detail__table .entry-detail__credit-start {
+  border-left: 2px solid var(--color-border-strong);
 }
 
 .entry-detail__table .entry-detail__num {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.entry-detail__note {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
 }

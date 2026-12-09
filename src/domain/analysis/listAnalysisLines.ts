@@ -10,6 +10,8 @@ export interface AnalysisLine {
   lineId: number
   date: string
   memo: string | null
+  /** 仕訳のコメント(一覧の行に出す。計画Issue #351)。無ければ null */
+  comment: string | null
   accountId: number
   accountName: string
   /** 文脈ごとの符号つきの金額(listPeriodLines・listEquityChangeLinesの説明を参照) */
@@ -54,6 +56,7 @@ function collect(
         lineId: line.id,
         date: entry.entryDate,
         memo: entry.memo,
+        comment: entry.comment,
         accountId: account.id,
         accountName: account.name,
         amount,
