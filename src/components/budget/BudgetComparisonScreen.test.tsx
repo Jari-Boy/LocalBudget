@@ -4,7 +4,7 @@
  * コンポーネントテスト。承認済みモックアップの構成に沿って次を検証する。
  * - 自分の条件バー(単位の月|年と期間の◀▶・選択欄・今月/今年)だけを持ち、比較・世帯メンバー等の絞り込み・日付指定は無い
  * - 最初の期間は、最も新しい仕訳の月(仕訳が無ければ今日の月)。進めるのは今日と最も新しい仕訳の遅いほうまで
- * - 主要な数字(予算・予算のある科目の実績・残り・予算のない費用)と、科目をグループで階層表示した予算・実績・残り・消化
+ * - 主要な数字(予算・予算のある科目の実績・予算−実績・予算のない費用)と、科目をグループで階層表示した予算・実績・予算−実績・消化
  * - 超過は色だけでなく文字(「✕ 超過」)でも示し、未設定は「未設定」。表は読み取り専用で、入力欄は無い
  * - 年単位は、月ごとに「予算のある科目」の予算と実績を足し合わせ、科目ごとに「予算のある月」を出す
  * - 科目名・グラフの内訳の行から、仕訳行のダイアログ→仕訳の詳細を開く(仕訳一覧へは移動しない)
@@ -185,13 +185,13 @@ describe('BudgetComparisonScreen(条件バー)', () => {
 })
 
 describe('BudgetComparisonScreen(月単位の主要な数字と一覧)', () => {
-  it('期間の月の予算と実績を、主要な数字(予算・実績・残り・予算のない費用)で出す', async () => {
+  it('期間の月の予算と実績を、主要な数字(予算・実績・予算−実績・予算のない費用)で出す', async () => {
     await openComparison()
     // 食費(予算25,000・実績30,001)と日用品(予算5,000・実績2,000)に予算があり、交通費(5,000)は予算なし
     expect(within(kpi('予算')).getByText('30,000')).toBeInTheDocument()
     expect(within(kpi('実績(予算のある科目)')).getByText('32,001')).toBeInTheDocument()
-    expect(within(kpi('残り')).getByText('△2,001')).toBeInTheDocument()
-    expect(within(kpi('残り')).getByText('✕ 予算を超過しています')).toBeInTheDocument()
+    expect(within(kpi('予算−実績')).getByText('△2,001')).toBeInTheDocument()
+    expect(within(kpi('予算−実績')).getByText('✕ 予算を超過しています')).toBeInTheDocument()
     expect(within(kpi('予算のない費用')).getByText('5,000')).toBeInTheDocument()
   })
 
@@ -216,6 +216,13 @@ describe('BudgetComparisonScreen(月単位の主要な数字と一覧)', () => {
   it('予算が未設定の科目は「未設定」と表示する', async () => {
     await openComparison()
     expect(within(rowOf('交通費')).getByText('未設定')).toBeInTheDocument()
+  })
+
+  it('「残り」ではなく「予算−実績」と表記する(主要な数字と表の列)', async () => {
+    await openComparison()
+    expect(within(table()).getByRole('columnheader', { name: '予算−実績' })).toBeInTheDocument()
+    expect(within(table()).queryByRole('columnheader', { name: '残り' })).toBeNull()
+    expect(screen.queryByText('残り', { selector: '.analysis__kpi-label' })).toBeNull()
   })
 
   it('読み取り専用で、予算の入力欄は無い', async () => {
@@ -259,7 +266,7 @@ describe('BudgetComparisonScreen(年単位)', () => {
     expect(within(kpi('予算')).getByText('65,000')).toBeInTheDocument()
     // 実績(予算のある月の分): 食費 20,000+30,001、日用品 2,000、交通費は6月に実績なし(7月は予算なし)= 52,001
     expect(within(kpi('実績(予算のある科目)')).getByText('52,001')).toBeInTheDocument()
-    expect(within(kpi('残り')).getByText('+12,999')).toBeInTheDocument()
+    expect(within(kpi('予算−実績')).getByText('+12,999')).toBeInTheDocument()
     // 予算の無い月の実績(交通費の7月 5,000)は、予算のない費用
     expect(within(kpi('予算のない費用')).getByText('5,000')).toBeInTheDocument()
   })

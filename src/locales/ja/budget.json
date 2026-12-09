@@ -14,7 +14,9 @@
       "account": "科目",
       "budget": "予算",
       "previousBudget": "前月の予算",
-      "previousActual": "前月の実績"
+      "previousActual": "前月の実績",
+      "average3": "直近3か月の平均",
+      "average12": "12か月の平均"
     },
     "total": "合計",
     "copyPrevious": "先月の内容をコピー",
@@ -22,7 +24,17 @@
     "copiedWithSkipped": "{{count}}件をコピーしました(設定済みの{{skipped}}件はそのままです)",
     "noPrevious": "先月の予算がありません",
     "nothingToCopy": "コピーする予算はありません(すべて設定済みです)",
-    "toComparison": "この月の予実比較へ"
+    "toComparison": "この月の予実比較へ",
+    "bulk": {
+      "label": "予算の一括設定",
+      "note": "未設定の科目だけ",
+      "previousActual": "前月の実績で設定",
+      "average3": "直近3か月の平均で設定",
+      "average12": "12か月の平均で設定",
+      "filled": "{{count}}件を設定しました",
+      "filledWithSkipped": "{{count}}件を設定しました(設定済みの{{skipped}}件はそのままです)",
+      "nothing": "設定する予算はありません(実績が無いか、すべて設定済みです)"
+    }
   },
   "comparison": {
     "tableLabel": "科目別の予算と実績",
@@ -35,14 +47,14 @@
       "monthsWithBudget": "予算のある月",
       "budget": "予算",
       "actual": "実績",
-      "remaining": "残り",
+      "remaining": "予算−実績",
       "consumed": "消化"
     },
     "monthsOf": "{{count}}/{{total}}",
     "kpi": {
       "budget": "予算",
       "actual": "実績(予算のある科目)",
-      "remaining": "残り",
+      "remaining": "予算−実績",
       "unbudgeted": "予算のない費用",
       "budgetNoteYear": "{{period}}(予算のある月 {{count}}/{{total}})",
       "consumed": "{{percent}}を消化",

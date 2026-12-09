@@ -15,6 +15,12 @@
   align-items: flex-end;
 }
 
+.budget__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .budget__spacer {
   flex: 1 1 auto;
 }
