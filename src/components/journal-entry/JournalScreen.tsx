@@ -118,6 +118,7 @@ import { TrashIcon } from '../icons/ActionIcons'
 import './JournalScreen.css'
 
 import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
+import { localToday } from '../../domain/shared/localToday'
 
 export type JournalScreenTab = 'list' | 'drafts' | 'proposals' | 'rules' | 'templates'
 
@@ -234,7 +235,7 @@ interface ProposalRow {
 /** YYYY-MM-DDを「2026/11/1」の形に(一覧の日付表示と同じ、ゼロ埋めなし) */
 const slashDate = (date: string) => date.split('-').map(Number).join('/')
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => localToday()
 
 /** 詳細パネルの編集内容の比較用の文字列。行の通し番号(key)は含めず、入力値だけを見る */
 function serializeEditor(value: JournalEditorValue): string {

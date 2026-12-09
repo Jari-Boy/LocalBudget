@@ -46,6 +46,7 @@ import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
 import { StickyToolbar } from '../common/sticky/StickyToolbar'
 import '../journal-entry/JournalEntryEditor.css'
 import './master.css'
+import { localToday } from '../../domain/shared/localToday'
 
 export interface RuleMasterTabProps {
   recurringTransactionRuleRepository: MaybeAsync<
@@ -160,7 +161,7 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
     householdMemberRepository,
     settlementBatchRepository,
   } = props
-  const today = props.today ?? new Date().toISOString().slice(0, 10)
+  const today = props.today ?? localToday()
 
   const load = useCallback(async () => {
     const [rules, accounts, accountGroups, counterparties, counterpartyGroups, projects, projectGroups, members, batches] =

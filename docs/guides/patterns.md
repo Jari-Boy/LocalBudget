@@ -537,8 +537,8 @@ tags: [guide, patterns, history]
 
 **症状**: 日本時間の0時から9時の間は「今日」が前日になり、月初・年初には「今月」「今年」が前の月・年を指す。
 **原因**: `toISOString()`はUTCで文字列にする。端末の現地の日付ではない。
-**対策**: 利用者にとっての「今日」は、`getFullYear`・`getMonth`・`getDate`で端末の現地時刻から組み立てる(`AnalysisScreen`の`localToday`)。日付文字列どうしをUTCで解釈して日数を足し引きする計算は、この問題の対象外。テストは`today`を注入できるようにする。
-**該当箇所(例)**: `src/components/analysis/AnalysisScreen.tsx`、`docs/decisions/2026-12-09-01.md`
+**対策**: 利用者にとっての「今日」は、`getFullYear`・`getMonth`・`getDate`で端末の現地時刻から組み立てる(共通関数`src/domain/shared/localToday.ts`の`localToday(now?)`。画面・リポジトリ・RPCで`toISOString().slice(0, 10)`を直書きせず、これを使う。計画Issue #347で`AnalysisScreen`・`BudgetScreen`の個別定義を共通化し、`JournalScreen`・`SplitSettleScreen`・`AccountCreateForm`・`AccountReconciliationSection`・`RuleMasterTab`・`recurringRuleForm`・`SqlJsRecurringTransactionRuleRepository`・`createRecurringTransactionProposalApi`の取り残しも直した)。日付文字列どうしをUTCで解釈して日数を足し引きする計算は、この問題の対象外。テストは`today`や`now`を注入できるようにする。新しく「今日」が要る箇所で`toISOString`を書かない。
+**該当箇所(例)**: `src/domain/shared/localToday.ts`、`src/components/analysis/AnalysisScreen.tsx`、`docs/decisions/2026-12-09-01.md`、`docs/decisions/2026-12-09-05.md`
 
 ## 兄弟の部品に同じIDをそのまま`key`にすると重複する(計画Issue #339)
 

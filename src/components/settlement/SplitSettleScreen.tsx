@@ -10,6 +10,7 @@ import { SettlementBatchGroupsContext, useSettlementBatchGroups } from '../maste
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { deriveSplitSettle, loadSplitSettleData, type SplitSettleData, type SplitSettleRepositories } from './splitSettleData'
 import './SplitSettleScreen.css'
+import { localToday } from '../../domain/shared/localToday'
 
 export type SplitSettleTab = 'split' | 'settle' | 'history'
 
@@ -98,7 +99,7 @@ export function SplitSettleScreen({
 
   if (data === null || derived === null) return <p role="status">読み込み中...</p>
 
-  const date = today ?? new Date().toISOString().slice(0, 10)
+  const date = today ?? localToday()
 
   return (
     <SettlementBatchGroupsContext.Provider value={batchGroups}>

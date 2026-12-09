@@ -40,6 +40,7 @@ import type { JournalTemplate } from '../../domain/journal-template/JournalTempl
 import type { JournalTemplateGroup } from '../../domain/journal-template-group/JournalTemplateGroup'
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   localStorage.clear()
 })
@@ -2167,6 +2168,9 @@ describe('JournalScreen: テンプレートから起票(計画Issue #201)', () =
   })
 
   it('テンプレートを選ぶと、「新しい仕訳」にテンプレートの内容(日付は今日・摘要・起票者・科目)が入り、案内が出る', async () => {
+    // 現地時刻の元日の朝(UTCでは前の年)。取引日の初期値は現地の今日になる
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 1, 3, 0))
     setup({ templates: [template()] })
     await ready()
 
@@ -2174,7 +2178,7 @@ describe('JournalScreen: テンプレートから起票(計画Issue #201)', () =
 
     expect(screen.queryByRole('dialog', { name: 'テンプレートから起票' })).not.toBeInTheDocument()
     expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
-    expect(within(detail()).getByLabelText('取引日')).toHaveValue(new Date().toISOString().slice(0, 10))
+    expect(within(detail()).getByLabelText('取引日')).toHaveValue('2027-01-01')
     expect(memoInput()).toHaveValue('昼食')
     expectMember('起票者', '妻', within(detail()))
     expect(within(detail()).getByRole('button', { name: /^科目: 食費/ })).toBeInTheDocument()

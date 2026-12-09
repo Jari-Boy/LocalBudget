@@ -10,6 +10,7 @@ import type {
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import type { JournalEditorLine } from '../journal-entry/JournalEntryEditor'
 import { summarizeBalance } from '../journal-entry/journalScreenModel'
+import { localToday } from '../../domain/shared/localToday'
 
 /**
  * マスタ画面の定期仕訳ルールのフォーム入力と、Repository送信用の入力への変換(計画Issue #154)。
@@ -53,7 +54,7 @@ function emptyEditorLine(key: number, side: 'debit' | 'credit'): JournalEditorLi
 }
 
 /** 空のフォーム。開始日の既定は今日(過去日も指定できる)。行は借方1・貸方1の空の行 */
-export function emptyRuleForm(today: string = new Date().toISOString().slice(0, 10)): RuleForm {
+export function emptyRuleForm(today: string = localToday()): RuleForm {
   return {
     name: '',
     householdMemberId: '',

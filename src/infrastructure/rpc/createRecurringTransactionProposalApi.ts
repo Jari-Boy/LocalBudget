@@ -19,9 +19,10 @@ import type {
 } from '../../domain/recurring-transaction/RecurringTransactionRule'
 import { SqlJsAccountRepository } from '../db/SqlJsAccountRepository'
 import { SqlJsRecurringTransactionRuleRepository } from '../db/SqlJsRecurringTransactionRuleRepository'
+import { localToday } from '../../domain/shared/localToday'
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return localToday()
 }
 
 /**
