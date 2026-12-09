@@ -85,6 +85,20 @@ describe('buildBudgetRows', () => {
     expect(rows.find((r) => r.name === '飲食')?.values).toBe(1350)
   })
 
+  it('各行は配下の科目のid(accountIds)を持つ。科目の行は自分だけ、グループの行は入れ子を含む配下のすべて', () => {
+    const rows = build()
+    const ids = (name: string) => [...(rows.find((r) => r.name === name)?.accountIds ?? [])].sort((x, y) => x - y)
+    expect(ids('食費')).toEqual([10])
+    expect(ids('飲食')).toEqual([10, 11])
+    expect(ids('生活')).toEqual([10, 11, 12])
+    expect(ids('娯楽費')).toEqual([13])
+  })
+
+  it('折りたたんだグループも、accountIds には配下のすべて(畳まれて行に出ない科目も)を含む', () => {
+    const rows = build(new Set([1]))
+    expect([...(rows.find((r) => r.name === '生活')?.accountIds ?? [])].sort((x, y) => x - y)).toEqual([10, 11, 12])
+  })
+
   it('科目の行には accountId、グループの行には groupId を持たせ、行のキーは重複しない', () => {
     const rows = build()
     expect(rows.find((r) => r.name === '食費')?.accountId).toBe(10)

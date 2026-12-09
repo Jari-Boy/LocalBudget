@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { buildBudgetRows } from '../../domain/budget/buildBudgetRows'
 import { planBudgetFill, type BudgetFillPlan } from '../../domain/budget/planBudgetFill'
@@ -30,6 +30,15 @@ interface SettingsValues {
   average12: number
 }
 
+/** チェックボックス。一部だけ選ばれているとき(partial)は、中間表示にする */
+function SelectBox({ checked, partial, label, onChange }: { checked: boolean; partial: boolean; label: string; onChange: () => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = partial
+  }, [partial])
+  return <input ref={ref} type="checkbox" className="budget__check" aria-label={label} checked={checked} onChange={onChange} />
+}
+
 /** 一括設定の元にする値の種類 */
 type FillSource = 'previousBudget' | 'previousActual' | 'average3' | 'average12'
 const FILL_SOURCES: FillSource[] = ['previousBudget', 'previousActual', 'average3', 'average12']
@@ -50,8 +59,10 @@ const mergeValues = (values: readonly SettingsValues[]): SettingsValues => ({
  * 費用の科目ごとに入力する(今日より先の月も可)。科目はマスタのグループで階層表示し、グループの行は配下の合計を
  * 表示するだけ(グループ単位の予算は作らない)。参考値は前月の予算・前月の実績・直近3か月の平均・直近12か月の平均と、
  * 合計の行。入力欄を離れたときに保存し、空にするとその月のその科目の予算を削除する(不正な入力は理由を出して入力を戻さない)。
- * 「予算の一括設定」の見出しの下の4つのボタン(前月の予算・前月の実績・直近3か月の平均・直近12か月の平均)は、ラベルが
- * 置き換える先の値だけを示す。押したとき、対象月にすでに入力済みで元の値と違う科目が1つでもあれば、「すべて上書きする」
+ * 科目・グループの行の左のチェックボックス(列見出しに「すべて選択」)で一括設定の対象を選ぶ。グループを選ぶと配下の科目
+ * (畳んでいる分も)がすべて選ばれ、一部だけ選ばれているグループは中間表示になる。「予算の一括設定」の見出しの下の4つのボタン
+ * (前月の予算・前月の実績・直近3か月の平均・直近12か月の平均)は、チェックした科目だけが対象で、何も選んでいないときは押せない。
+ * ラベルは置き換える先の値だけを示す。押したとき、対象月にすでに入力済みで元の値と違う科目が1つでもあれば、「すべて上書きする」
  * 「残す」「キャンセル」を確認する(無ければ確認なしで設定する)。「残す」は未設定の科目だけに設定し、「すべて上書きする」は
  * 入力済みも元の値に置き換える。実績が元のときは金額が正のものだけを設定する(planBudgetFill)。世帯メンバーなどの絞り込みは
  * 適用しない(docs/domain/budgets.md 1.4)。実績との比較は「予実比較」タブで行う。
@@ -65,6 +76,8 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   /** 確認ダイアログで答えを待っている一括設定(元の値の種類と、入力済みで中身が変わる科目の数) */
+  /** 一括設定の対象に選んだ科目のid */
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
   const [pending, setPending] = useState<{ source: FillSource; conflictCount: number } | null>(null)
 
   const previousMonth = previousMonthOf(month)
@@ -106,6 +119,25 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
   )
   // 合計の行は、グループを畳んだ科目も含めたすべての科目の合計
   const total = useMemo(() => mergeValues([...valuesByAccount.values()]), [valuesByAccount])
+
+  // ---- 一括設定の対象(チェックボックス) ----
+  const allIds = useMemo(() => [...valuesByAccount.keys()], [valuesByAccount])
+  const selectedCount = allIds.filter((id) => selected.has(id)).length
+  const selectionOf = (ids: readonly number[]) => {
+    const count = ids.filter((id) => selected.has(id)).length
+    return { checked: ids.length > 0 && count === ids.length, partial: count > 0 && count < ids.length }
+  }
+  /** すべて選ばれていれば外し、そうでなければ(一部だけ・何も無し)すべて選ぶ */
+  const toggleSelection = (ids: readonly number[]) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      const all = ids.every((id) => prev.has(id))
+      for (const id of ids) {
+        if (all) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    })
 
   const toggleGroup = (groupId: number) =>
     setCollapsed((prev) => {
@@ -158,14 +190,17 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
 
   const monthBudgets = data.budgets.filter((b) => b.yearMonth === month)
 
-  /** 一括設定の元にする、科目ごとの金額 */
+  /** 一括設定の元にする、チェックした科目ごとの金額 */
   const amountsFor = (source: FillSource): Map<number, number> => {
-    if (source === 'previousBudget') {
-      return new Map(data.budgets.filter((b) => b.yearMonth === previousMonth).map((b) => [b.accountId, b.amount]))
-    }
     const amounts = new Map<number, number>()
+    if (source === 'previousBudget') {
+      for (const b of data.budgets) {
+        if (b.yearMonth === previousMonth && selected.has(b.accountId)) amounts.set(b.accountId, b.amount)
+      }
+      return amounts
+    }
     for (const [accountId, past] of history) {
-      if (valuesByAccount.has(accountId)) amounts.set(accountId, past[source])
+      if (valuesByAccount.has(accountId) && selected.has(accountId)) amounts.set(accountId, past[source])
     }
     return amounts
   }
@@ -216,10 +251,13 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
     <div className="budget__tab">
       <div className="analysis__conditions">
         <div role="group" aria-label={t('settings.bulk.label')} className="analysis__field">
-          <span className="analysis__label">{t('settings.bulk.label')}</span>
+          <span className="analysis__label">
+            {t('settings.bulk.label')}
+            <span className="budget__hint">{t('settings.bulk.hint', { count: selectedCount })}</span>
+          </span>
           <div className="budget__buttons">
             {FILL_SOURCES.map((source) => (
-              <button key={source} type="button" className="budget__button" disabled={busy} onClick={() => startFill(source)}>
+              <button key={source} type="button" className="budget__button" disabled={busy || selectedCount === 0} onClick={() => startFill(source)}>
                 {t(`settings.bulk.${source}`)}
               </button>
             ))}
@@ -238,6 +276,13 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
           <table className="analysis__table">
             <thead>
               <tr>
+                <th className="budget__col-check">
+                  <SelectBox
+                    label={t('settings.select.all')}
+                    {...selectionOf(allIds)}
+                    onChange={() => toggleSelection(allIds)}
+                  />
+                </th>
                 <th>{t('settings.columns.account')}</th>
                 <th className="analysis__num budget__col-input">{t('settings.columns.budget')}</th>
                 <th className="analysis__num">{t('settings.columns.previousBudget')}</th>
@@ -252,6 +297,13 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
                   key={r.key}
                   className={r.kind === 'group' ? (r.depth > 0 ? 'analysis__row--group analysis__row--nested' : 'analysis__row--group') : undefined}
                 >
+                  <td className="budget__col-check">
+                    <SelectBox
+                      label={t('settings.select.item', { name: r.name })}
+                      {...selectionOf(r.accountIds)}
+                      onChange={() => toggleSelection(r.accountIds)}
+                    />
+                  </td>
                   <td className={r.kind === 'group' ? 'analysis__cell--group' : undefined}>
                     <div className="analysis__name" style={{ paddingLeft: r.depth * 16 }}>
                       {r.kind === 'group' ? (
@@ -295,6 +347,7 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
                 </tr>
               ))}
               <tr className="analysis__row--summary analysis__row--total">
+                <td className="budget__col-check" />
                 <td>
                   <div className="analysis__name">
                     <span className="analysis__toggle-spacer" aria-hidden="true" />
