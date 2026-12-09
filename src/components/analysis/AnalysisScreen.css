@@ -489,8 +489,8 @@
 
 /* ヘッダーは2段になるので、1段の高さを詰める */
 .analysis__table--monthly thead th {
-  padding-top: 1px;
-  padding-bottom: 1px;
+  padding-top: 3px;
+  padding-bottom: 3px;
   line-height: 1.3;
   vertical-align: middle;
 }
