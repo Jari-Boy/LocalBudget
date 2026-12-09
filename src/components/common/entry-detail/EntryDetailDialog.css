@@ -49,15 +49,15 @@
 }
 
 .entry-detail__table {
-  /* 列幅(colgroup)の合計(借方・貸方の5列ずつ)より狭くならない。見出しを折り返さないため */
+  /* 列幅(colgroup)の合計より狭くならない(min-widthはコンポーネントが指定)。余った幅は各列に配られる */
   width: 100%;
-  min-width: 984px;
   table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--font-size-xs);
 }
 
 .entry-detail__table th {
+  position: relative;
   padding: 8px 6px;
   overflow: hidden;
   font-size: var(--font-size-xs);

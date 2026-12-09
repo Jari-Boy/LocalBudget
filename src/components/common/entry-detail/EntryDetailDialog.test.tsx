@@ -4,6 +4,7 @@
  * 割勘履歴・精算バッチ・分析の内訳の仕訳から、仕訳画面へ移動せずに仕訳の中身を読み取り専用で確認できること、
  * 概要(日付・摘要・起票者と、下段に幅いっぱいのコメント)、借方・貸方を1つの表(仕訳一覧の明細行単位と同じ
  * 「借方 | 貸方」の2段見出し・行番号で対応づけ・列はSIDE_COLUMNS)に出すこと、閉じる操作、
+ * 列幅の調整(見出しのつまみ。借方と貸方の同じ種類の列は連動し、保存して復元する)、
  * 「仕訳を編集」ボタン(編集先を渡したときだけ出す、計画Issue #339)を、外部依存なしの固定データで検証する。
  */
 import '@testing-library/jest-dom/vitest'
@@ -13,7 +14,10 @@ import '../../../infrastructure/i18n/i18n'
 import type { JournalEntry } from '../../../domain/journal/JournalEntry'
 import { EntryDetailDialog } from './EntryDetailDialog'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 const accounts = [
   { id: 1, name: '食費' },
@@ -149,6 +153,28 @@ describe('EntryDetailDialog', () => {
     const amountCells = within(within(screen.getByRole('table')).getAllByRole('row')[2]).getAllByRole('cell')
     expect(amountCells[4]).toHaveClass('entry-detail__num')
     expect(amountCells[9]).toHaveClass('entry-detail__num')
+  })
+
+  it('列幅を変えるつまみを、借方・貸方の列ごとに出す(10個)', () => {
+    renderDialog()
+    const labels = screen.getAllByRole('separator').map((h) => h.getAttribute('aria-label'))
+    expect(labels).toHaveLength(10)
+    expect(labels[0]).toBe('借方の科目の列幅')
+    expect(labels[5]).toBe('貸方の科目の列幅')
+  })
+
+  it('借方の列を広げると、貸方の同じ種類の列も同じ幅に広がる(連動)。調整した幅は保存して復元する', () => {
+    renderDialog()
+    const value = (name: string) => Number(screen.getByRole('separator', { name }).getAttribute('aria-valuenow'))
+    const initial = value('借方の科目の列幅')
+
+    fireEvent.keyDown(screen.getByRole('separator', { name: '借方の科目の列幅' }), { key: 'ArrowRight' })
+    expect(value('借方の科目の列幅')).toBe(initial + 8)
+    expect(value('貸方の科目の列幅')).toBe(initial + 8)
+    cleanup()
+
+    renderDialog()
+    expect(value('貸方の科目の列幅')).toBe(initial + 8)
   })
 
   it('「閉じる」を押すと onClose を呼ぶ', () => {

@@ -519,19 +519,8 @@
   font-size: var(--font-size-base);
 }
 
-.analysis-lines__col-date {
-  width: 120px;
-}
-
-.analysis-lines__col-comment {
-  width: 38%;
-}
-
-.analysis-lines__col-amount {
-  width: 112px;
-}
-
 .analysis-lines__table th {
+  position: relative;
   height: 36px;
   padding: 0 12px;
   font-size: var(--font-size-xs);

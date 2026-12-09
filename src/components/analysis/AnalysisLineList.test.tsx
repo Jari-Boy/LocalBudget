@@ -3,7 +3,7 @@
  * 分析画面の仕訳行の一覧(AnalysisLineSections、計画Issue #339・#351)のコンポーネントテスト。
  * ダイアログ(行数の上限なし)は「日付／摘要／コメント／金額」の表で、既定は日付の新しい順、列見出しで並び替えられ、
  * 行を押すと仕訳を開く。ホバー(上限あり)は表にせず、金額の大きい順に並べる。
- * 行が複数の年にまたがるときは日付に年を付けることも検証する。外部依存なし。
+ * 行が複数の年にまたがるときは日付に年を付けること、列幅を見出しのつまみで調整でき、調整した幅を保存して復元することも検証する。外部依存なし。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -13,7 +13,10 @@ import type { AnalysisLine } from '../../domain/analysis/listAnalysisLines'
 import i18n from '../../infrastructure/i18n/i18n'
 import { AnalysisLineSections } from './AnalysisLineList'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 const line = (entryId: number, date: string, amount: number, comment: string | null = null): AnalysisLine => ({
   entryId,
@@ -81,18 +84,20 @@ describe('AnalysisLineSections', () => {
   it('見出しを押すたびに 昇順 → 降順 → 解除(日付の新しい順)に切り替わる', () => {
     renderLines(lines)
     const amountHeader = screen.getByRole('button', { name: '金額' })
+    /** 見出しのセル(つまみの名前を含まない、見出しの文字で探す) */
+    const amountCell = () => screen.getAllByRole('columnheader').find((h) => h.textContent === '金額')
 
     fireEvent.click(amountHeader)
     expect(memos()).toEqual(['仕訳4', '仕訳2', '仕訳3', '仕訳1'])
-    expect(screen.getByRole('columnheader', { name: '金額' })).toHaveAttribute('aria-sort', 'ascending')
+    expect(amountCell()).toHaveAttribute('aria-sort', 'ascending')
 
     fireEvent.click(amountHeader)
     expect(memos()).toEqual(['仕訳1', '仕訳3', '仕訳2', '仕訳4'])
-    expect(screen.getByRole('columnheader', { name: '金額' })).toHaveAttribute('aria-sort', 'descending')
+    expect(amountCell()).toHaveAttribute('aria-sort', 'descending')
 
     fireEvent.click(amountHeader)
     expect(memos()).toEqual(['仕訳4', '仕訳2', '仕訳3', '仕訳1'])
-    expect(screen.getByRole('columnheader', { name: '金額' })).toHaveAttribute('aria-sort', 'none')
+    expect(amountCell()).toHaveAttribute('aria-sort', 'none')
   })
 
   it('コメントで並べると、コメントが無い行は昇順でも降順でも最後に置く', () => {
@@ -132,5 +137,42 @@ describe('AnalysisLineSections', () => {
     renderLines([])
     expect(screen.getByText('該当する仕訳はありません')).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('列見出しの右端に、列幅を変えるつまみ(日付・摘要・コメント・金額)を出す', () => {
+    renderLines(lines)
+    expect(screen.getAllByRole('separator').map((h) => h.getAttribute('aria-label'))).toEqual([
+      '日付の列幅',
+      '摘要の列幅',
+      'コメントの列幅',
+      '金額の列幅',
+    ])
+  })
+
+  it('つまみを右キーで操作すると、その列が広がる。Homeで初期の幅に戻る', () => {
+    renderLines(lines)
+    const handle = () => screen.getByRole('separator', { name: '摘要の列幅' })
+    const initial = Number(handle().getAttribute('aria-valuenow'))
+
+    fireEvent.keyDown(handle(), { key: 'ArrowRight' })
+    expect(Number(handle().getAttribute('aria-valuenow'))).toBe(initial + 8)
+
+    fireEvent.keyDown(handle(), { key: 'Home' })
+    expect(Number(handle().getAttribute('aria-valuenow'))).toBe(initial)
+  })
+
+  it('調整した列幅は保存され、開き直しても復元される', () => {
+    renderLines(lines)
+    const initial = Number(screen.getByRole('separator', { name: '摘要の列幅' }).getAttribute('aria-valuenow'))
+    fireEvent.keyDown(screen.getByRole('separator', { name: '摘要の列幅' }), { key: 'ArrowRight' })
+    cleanup()
+
+    renderLines(lines)
+    expect(Number(screen.getByRole('separator', { name: '摘要の列幅' }).getAttribute('aria-valuenow'))).toBe(initial + 8)
+  })
+
+  it('ホバー(上限あり)には列幅のつまみを出さない', () => {
+    renderLines(lines, 2)
+    expect(screen.queryByRole('separator')).toBeNull()
   })
 })

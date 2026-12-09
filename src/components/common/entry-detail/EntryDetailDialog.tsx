@@ -1,8 +1,12 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Account } from '../../../domain/account/Account'
 import type { JournalEntry, JournalLine, JournalLineSide } from '../../../domain/journal/JournalEntry'
 import { formatAmount } from '../../../infrastructure/i18n/formatAmount'
+import { JournalLineTableResizeHandle } from '../../journal-entry/JournalLineTableResizeHandle'
 import { SIDE_COLUMNS } from '../../journal-entry/journalLineTableColumns'
+import { useJournalLineTableColumns } from '../../journal-entry/useJournalLineTableColumns'
+import '../../journal-entry/JournalLineTable.css'
 import { pairLinesBySide } from '../../journal-entry/journalLineTableModel'
 import { ModalDialog } from '../modal-dialog/ModalDialog'
 import './EntryDetailDialog.css'
@@ -21,8 +25,8 @@ export interface EntryDetailDialogProps {
 
 const SIDES: readonly JournalLineSide[] = ['debit', 'credit']
 
-/** 列の幅(px。SIDE_COLUMNSの並び)。見出しが折り返さないよう、文字数に合わせて決める。借方と貸方で同じ */
-const COLUMN_WIDTHS = [96, 128, 96, 88, 84] as const
+/** 列幅の保存先(計画Issue #351)。仕訳一覧の明細行単位の表とは別に持つ */
+const COLUMN_WIDTHS_STORAGE_KEY = 'localbudget:entry-detail-column-widths'
 
 /**
  * 仕訳の詳細ダイアログ(計画Issue #153)。割勘履歴・精算バッチ・分析の内訳の仕訳を、仕訳画面へ移動せずに
@@ -30,12 +34,22 @@ const COLUMN_WIDTHS = [96, 128, 96, 88, 84] as const
  * 概要は日付・摘要・起票者の下の段に、長くなりうるコメントを幅いっぱいで出す。借方・貸方は、仕訳一覧の
  * 「明細行単位」の表と同じく1つの表にして、「借方 | 貸方」の2段見出しの下に、明細行を行番号で対応づけて並べる
  * (列は共通のSIDE_COLUMNS。取引先と精算バッチは1列。計画Issue #351)。横に長いときは枠が横スクロールする。
+ * 列幅は見出しの右端のつまみで調整でき(借方と貸方の同じ種類の列は連動)、localStorageに保存して復元する。
  */
 export function EntryDetailDialog({ entry, accounts, members, counterparties, batches, projects, onClose, onEdit }: EntryDetailDialogProps) {
   const { t } = useTranslation('common')
   const nameOf = (list: readonly { id: number; name: string }[], id: number | null) =>
     list.find((item) => item.id === id)?.name ?? ''
   const none = t('entryDetail.none')
+  const columns = useJournalLineTableColumns(COLUMN_WIDTHS_STORAGE_KEY)
+  const { widths } = columns
+  const tableRef = useRef<HTMLTableElement>(null)
+  const tableWidth = 2 * SIDE_COLUMNS.reduce((sum, { key }) => sum + widths[key], 0)
+  /** 画面に出ている表の幅 ÷ 列幅の合計(枠が広くて余った幅が各列に配られているとき、1より大きくなる) */
+  const getScale = () => {
+    const shown = tableRef.current?.offsetWidth ?? 0
+    return shown > 0 ? shown / tableWidth : 1
+  }
 
   /** 明細行の列の値(SIDE_COLUMNSの並び)。取引先と精算バッチは同じ行に両方付かないので、付いている方を1列に出す */
   const cellsOf = (line: JournalLine | null): string[] =>
@@ -86,9 +100,9 @@ export function EntryDetailDialog({ entry, accounts, members, counterparties, ba
       </dl>
       {/* 横に長いので、キーボードでもスクロールできるようにする */}
       <div className="entry-detail__scroll" tabIndex={0}>
-        <table className="entry-detail__table">
+        <table ref={tableRef} className="entry-detail__table" style={{ minWidth: tableWidth }}>
           <colgroup>
-            {SIDES.flatMap((side) => COLUMN_WIDTHS.map((width, i) => <col key={`${side}-${i}`} style={{ width }} />))}
+            {SIDES.flatMap((side) => SIDE_COLUMNS.map(({ key }) => <col key={`${side}-${key}`} style={{ width: widths[key] }} />))}
           </colgroup>
           <thead>
             <tr className="entry-detail__group-head">
@@ -109,6 +123,14 @@ export function EntryDetailDialog({ entry, accounts, members, counterparties, ba
                       .join(' ')}
                   >
                     {t(`entryDetail.columns.${key}`)}
+                    <JournalLineTableResizeHandle
+                      label={t('entryDetail.columnWidth', { side: t(`entryDetail.side.${side}`), column: t(`entryDetail.columns.${key}`) })}
+                      value={widths[key]}
+                      getScale={getScale}
+                      onResize={(width) => columns.resizeTo(key, width)}
+                      onCommit={columns.commit}
+                      onReset={() => columns.resetColumn(key)}
+                    />
                   </th>
                 )),
               )}

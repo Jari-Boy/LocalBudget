@@ -1,6 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnalysisLine } from '../../domain/analysis/listAnalysisLines'
+import { JournalLineTableResizeHandle } from '../journal-entry/JournalLineTableResizeHandle'
+import { useJournalLineTableColumns } from '../journal-entry/useJournalLineTableColumns'
+import type { ColumnKey } from '../journal-entry/journalLineTableColumns'
+import '../journal-entry/JournalLineTable.css'
 import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
 import { compareByTableSort, cycleTableSort, textSortValue, type SortValue, type TableSort } from '../common/table-sort/tableSort'
 import { signedYen, yen } from './analysisFormat'
@@ -92,6 +96,9 @@ type SortKey = 'date' | 'memo' | 'comment' | 'amount'
 
 const COLUMNS: readonly SortKey[] = ['date', 'memo', 'comment', 'amount']
 
+/** 列幅の保存先(計画Issue #351)。仕訳一覧の明細行単位の表とは別に持つ */
+const COLUMN_WIDTHS_STORAGE_KEY = 'localbudget:analysis-lines-column-widths'
+
 /** 見出しを押した時点の、列ごとの並び替えの値 */
 function sortValueOf(key: SortKey, line: AnalysisLine): SortValue {
   switch (key) {
@@ -109,17 +116,27 @@ function sortValueOf(key: SortKey, line: AnalysisLine): SortValue {
 /**
  * ダイアログ用: 区画ごとに「日付／摘要／コメント／金額」の表を出す。既定は日付の新しい順で、見出しを押すと
  * 昇順→降順→解除に切り替わる(並び替えは全区画で共通)。1行の科目・取引先だけでは相手側が分からないため列にせず、
- * 科目は区画の見出しが示す。行(onOpenLine があるとき)を押すと仕訳の詳細を開く。
+ * 科目は区画の見出しが示す。行(onOpenLine があるとき)を押すと仕訳の詳細を開く。列幅は見出しの右端のつまみで調整でき、
+ * 全区画で共通、localStorageに保存して復元する(仕訳一覧の明細行単位の表と同じ共通部品。計画Issue #351)。
  */
 function TableSections({ sections, onOpenLine }: { sections: readonly AnalysisLineSection[]; onOpenLine?: (line: AnalysisLine) => void }) {
   const { t } = useTranslation('analysis')
   const [sort, setSort] = useState<TableSort<SortKey> | null>(null)
+  const columns = useJournalLineTableColumns(COLUMN_WIDTHS_STORAGE_KEY)
+  const { widths } = columns
+  const rootRef = useRef<HTMLDivElement>(null)
+  const tableWidth = COLUMNS.reduce((sum, key) => sum + widths[key], 0)
+  /** 画面に出ている表の幅 ÷ 列幅の合計(枠が広くて余った幅が各列に配られているとき、1より大きくなる) */
+  const getScale = () => {
+    const shown = rootRef.current?.querySelector('table')?.offsetWidth ?? 0
+    return shown > 0 ? shown / tableWidth : 1
+  }
   const allLines = sections.flatMap((section) => section.lines)
   const direction = (key: SortKey) => (sort?.key === key ? sort.direction : null)
   const order = (a: AnalysisLine, b: AnalysisLine) => compareByTableSort(sort, a.lineId, b.lineId) || byNewest(a, b)
 
   return (
-    <div className="analysis-lines">
+    <div className="analysis-lines" ref={rootRef}>
       {sections.map((section) => {
         const sorted = [...section.lines].sort(order)
         const withYear = section.withYear ?? spansYears(sorted)
@@ -129,12 +146,11 @@ function TableSections({ sections, onOpenLine }: { sections: readonly AnalysisLi
             {sorted.length === 0 ? (
               <div className="analysis-lines__none">{t('charts.lines.none')}</div>
             ) : (
-              <table className="analysis-lines__table">
+              <table className="analysis-lines__table" style={{ minWidth: tableWidth }}>
                 <colgroup>
-                  <col className="analysis-lines__col-date" />
-                  <col />
-                  <col className="analysis-lines__col-comment" />
-                  <col className="analysis-lines__col-amount" />
+                  {COLUMNS.map((key) => (
+                    <col key={key} style={{ width: widths[key] }} />
+                  ))}
                 </colgroup>
                 <thead>
                   <tr>
@@ -146,7 +162,16 @@ function TableSections({ sections, onOpenLine }: { sections: readonly AnalysisLi
                         onSort={() => setSort(cycleTableSort(sort, key, allLines, sortValueOf, (line) => line.lineId))}
                         className={key === 'amount' ? 'analysis-lines__num' : undefined}
                         scope="col"
-                      />
+                      >
+                        <JournalLineTableResizeHandle
+                          label={t('charts.lines.columnWidth', { name: t(`charts.lines.columns.${key}`) })}
+                          value={widths[key]}
+                          getScale={getScale}
+                          onResize={(width) => columns.resizeTo(key satisfies ColumnKey, width)}
+                          onCommit={columns.commit}
+                          onReset={() => columns.resetColumn(key)}
+                        />
+                      </SortableHeaderCell>
                     ))}
                   </tr>
                 </thead>

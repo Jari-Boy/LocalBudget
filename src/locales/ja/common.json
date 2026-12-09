@@ -15,6 +15,7 @@
       "debit": "借方",
       "credit": "貸方"
     },
+    "columnWidth": "{{side}}の{{column}}の列幅",
     "columns": {
       "account": "科目",
       "partner": "取引先・精算バッチ",
