@@ -15,6 +15,7 @@ import { registerRevenueOrExpenseAccount } from '../account-registration/registe
 import { resolveDefaultAccountGroupId } from '../account-registration/resolveDefaultAccountGroupId'
 import { DefinitionLinkPicker } from './DefinitionLinkPicker'
 import './master.css'
+import { localToday } from '../../domain/shared/localToday'
 
 export type CreatableAccountCategory = 'asset' | 'liability' | 'revenue' | 'expense' | 'equity'
 
@@ -104,7 +105,7 @@ export function AccountCreateForm({
   const [hasBalance, setHasBalance] = useState<'yes' | 'no'>(startCategory === 'liability' ? 'no' : 'yes')
   const [memberInput, setMemberInput] = useState('')
   const [opening, setOpening] = useState('')
-  const [openingDate, setOpeningDate] = useState(() => today ?? new Date().toISOString().slice(0, 10))
+  const [openingDate, setOpeningDate] = useState(() => today ?? localToday())
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(false)
   const [checkedDefinitionIds, setCheckedDefinitionIds] = useState<ReadonlySet<number>>(

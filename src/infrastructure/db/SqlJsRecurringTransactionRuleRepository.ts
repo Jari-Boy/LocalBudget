@@ -21,6 +21,7 @@ import { assertValidAmountSchedule } from '../../domain/recurring-transaction/re
 import { assertValidRecurringSchedule } from '../../domain/recurring-transaction/assertValidRecurringSchedule'
 import { isRecurringRuleEnded } from '../../domain/recurring-transaction/isRecurringRuleEnded'
 import { isSettlementBatchTaggableAccount } from '../../domain/settlement-batch/isSettlementBatchTaggableAccount'
+import { localToday } from '../../domain/shared/localToday'
 
 /**
  * RecurringTransactionRuleRepository(ドメイン層のポート)のsql.js実装。
@@ -346,7 +347,7 @@ export class SqlJsRecurringTransactionRuleRepository implements RecurringTransac
 }
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10)
+  return localToday()
 }
 
 function sqlToBool(value: number): boolean {

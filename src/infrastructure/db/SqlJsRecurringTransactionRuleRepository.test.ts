@@ -11,7 +11,7 @@
  * entry_dateが編集されても動かない)、前回確定額、同じ期日の二重生成を防ぐ一意制約も検証する。
  * 外部依存: sql.js(ネットワークアクセスなし)。
  */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Database } from 'sql.js'
 import { createTestDatabase } from './createTestDatabase'
 import { runMigrations } from './migrations'
@@ -421,6 +421,10 @@ function insertGeneratedJournalEntry(
 }
 
 describe('スケジュールの拡張(計画Issue #164)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   const base = () => ({
     name: '家賃',
     lines: twoLineRuleLines(expenseAccountId, liabilityAccountId, 80000),
@@ -429,6 +433,9 @@ describe('スケジュールの拡張(計画Issue #164)', () => {
   })
 
   it('開始日・終了日・間隔・土日の調整・金額の初期値を省略すると、今日開始・終了なし・1回ごと・調整なし・固定になる', () => {
+    // 現地時刻の元日の朝(UTCでは前の年)。開始日の既定値は現地の今日になる
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 1, 3, 0))
     const created = repository.create(base())
 
     expect(created).toMatchObject({
@@ -438,7 +445,7 @@ describe('スケジュールの拡張(計画Issue #164)', () => {
       amountMode: 'fixed',
       resumedOn: null,
     })
-    expect(created.startsOn).toBe(new Date().toISOString().slice(0, 10))
+    expect(created.startsOn).toBe('2027-01-01')
   })
 
   it('開始日(過去日も可)・終了日・間隔・土日の調整・金額の初期値を指定して作成でき、更新もできる', () => {

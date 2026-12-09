@@ -26,6 +26,7 @@ import type { AnalysisLine } from '../../domain/analysis/listAnalysisLines'
 import { loadAnalysisData, type AnalysisData, type AnalysisRepositories } from './analysisData'
 import { toStatementFilter, type AnalysisConditionValues } from './analysisConditionsModel'
 import './AnalysisScreen.css'
+import { localToday } from '../../domain/shared/localToday'
 
 export type AnalysisTab = 'statements' | 'charts'
 
@@ -59,12 +60,6 @@ function monthFromIndex(index: number): string {
 /** 日付が属する年月 */
 function anchorOf(date: string): AnalysisAnchor {
   return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) }
-}
-
-/** 端末の現地時刻の今日(YYYY-MM-DD) */
-function localToday(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
 /** 最も新しい仕訳の日付。仕訳が無ければnull */

@@ -4,11 +4,12 @@ import { shiftUnitAnchor, type AnalysisPeriodUnit } from '../../domain/analysis/
 import { loadAnalysisData, type AnalysisData, type AnalysisRepositories } from '../analysis/analysisData'
 import { PeriodNavigator, PeriodUnitSwitch } from '../common/period-navigator/PeriodNavigator'
 import { useElementHeight } from '../common/sticky/useElementHeight'
-import { anchorOfMonth, listMonthRange, localToday, monthOfAnchor, monthOfDate } from './budgetMonth'
+import { anchorOfMonth, listMonthRange, monthOfAnchor, monthOfDate } from './budgetMonth'
 import { BudgetComparisonTab } from './BudgetComparisonTab'
 import { BudgetSettingsTab } from './BudgetSettingsTab'
 import '../analysis/AnalysisScreen.css'
 import './BudgetScreen.css'
+import { localToday } from '../../domain/shared/localToday'
 
 export type BudgetTab = 'settings' | 'comparison'
 

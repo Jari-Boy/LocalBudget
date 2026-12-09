@@ -9,6 +9,7 @@ import type {
 } from '../../domain/reconciliation/AccountBalanceRecord'
 import type { MaybeAsync } from './maybeAsync'
 import './master.css'
+import { localToday } from '../../domain/shared/localToday'
 
 export type ReconciliationRepository = MaybeAsync<
   Pick<
@@ -47,7 +48,7 @@ export function AccountReconciliationSection(props: AccountReconciliationSection
   const tooltipId = useId()
   const [data, setData] = useState<AccountReconciliation | null>(null)
   const [records, setRecords] = useState<AccountBalanceRecord[]>([])
-  const [date, setDate] = useState(() => props.today ?? new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => props.today ?? localToday())
   const [amount, setAmount] = useState('')
   const [preview, setPreview] = useState<BalanceRecordPreview | null>(null)
   const [editing, setEditing] = useState<{ id: number; date: string; balance: string } | null>(null)

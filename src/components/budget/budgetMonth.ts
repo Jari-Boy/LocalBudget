@@ -24,12 +24,6 @@ export const previousMonthOf = (month: string): string => monthOfAnchor(shiftUni
 /** 「2026年7月」 */
 export const monthLabel = (month: string): string => `${month.slice(0, 4)}年${Number(month.slice(5, 7))}月`
 
-/** 端末の現地時刻の今日(YYYY-MM-DD) */
-export function localToday(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
-}
-
 const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1
 
 /**
