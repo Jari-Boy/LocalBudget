@@ -1,0 +1,27 @@
+{
+  "tableLabel": "科目別の予算",
+  "monthLabel": "対象の月",
+  "inputLabel": "{{name}}の予算",
+  "placeholder": "未設定",
+  "invalidInput": "予算は0以上の整数で入力してください",
+  "saveFailed": "予算を保存できませんでした",
+  "loading": "読み込み中...",
+  "toggleGroup": "{{name}}を開閉",
+  "settings": {
+    "note": "予算は月と費用の科目の単位で設定します。入力欄を離れると保存し、空にすると削除します。グループの行は配下の合計です。",
+    "sectionTitle": "{{month}}の予算",
+    "columns": {
+      "account": "科目",
+      "budget": "予算",
+      "previousBudget": "前月の予算",
+      "previousActual": "前月の実績"
+    },
+    "total": "合計",
+    "copyPrevious": "先月の内容をコピー",
+    "copied": "{{count}}件をコピーしました",
+    "copiedWithSkipped": "{{count}}件をコピーしました(設定済みの{{skipped}}件はそのままです)",
+    "noPrevious": "先月の予算がありません",
+    "nothingToCopy": "コピーする予算はありません(すべて設定済みです)",
+    "toComparison": "この月の予実比較へ"
+  }
+}

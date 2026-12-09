@@ -16,6 +16,8 @@ export interface PeriodNavigatorProps {
   todayAnchor: AnalysisAnchor
   /** 進める上限の年月。nullなら上限なし(予算設定で、先の月の予算を入れられるように) */
   maxAnchor: AnalysisAnchor | null
+  /** 見出しと選択欄の名前。省略時は「期間」 */
+  label?: string
   /** ◀(-1)・▶(+1)で基準を単位ぶん動かす */
   onShift: (delta: number) => void
   onAnchorPick: (anchor: AnalysisAnchor) => void
@@ -71,6 +73,7 @@ export function PeriodUnitSwitch({
 export function PeriodNavigator(props: PeriodNavigatorProps) {
   const { t } = useTranslation('analysis')
   const { unit, anchor, maxAnchor } = props
+  const label = props.label ?? t('period.label')
   const maxIndex = maxAnchor === null ? Number.POSITIVE_INFINITY : indexOfAnchor(maxAnchor)
   const atLatest = maxAnchor !== null && (unit === 'year' ? anchor.year >= maxAnchor.year : indexOfAnchor(anchor) >= maxIndex)
   const atToday = anchor.year === props.todayAnchor.year && (unit === 'year' || anchor.month === props.todayAnchor.month)
@@ -95,7 +98,7 @@ export function PeriodNavigator(props: PeriodNavigatorProps) {
 
   return (
     <div className="analysis__field">
-      <span className="analysis__label">{t('period.label')}</span>
+      <span className="analysis__label">{label}</span>
       <div className="analysis__presets analysis__presets--nowrap">
         <button type="button" className="analysis__preset" aria-label={t('period.prev')} onClick={() => props.onShift(-1)}>
           ◀
@@ -103,14 +106,14 @@ export function PeriodNavigator(props: PeriodNavigatorProps) {
         <div className="analysis__picker">
           {unit === 'year' ? (
             <TreeSelect
-              label={t('period.label')}
+              label={label}
               categories={yearCategories}
               value={String(anchor.year)}
               onChange={(year) => props.onAnchorPick({ year: Number(year), month: anchor.month })}
             />
           ) : (
             <TreeSelect
-              label={t('period.label')}
+              label={label}
               categories={monthCategories}
               value={monthValue}
               onChange={(month) => props.onAnchorPick({ year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) })}

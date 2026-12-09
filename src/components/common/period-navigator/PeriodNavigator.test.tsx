@@ -46,6 +46,13 @@ describe('PeriodNavigator', () => {
     expect(handlers.onToday).toHaveBeenCalled()
   })
 
+  it('見出し(label)を渡すと、既定の「期間」の代わりにその文言を見出しと選択欄の名前に使う', () => {
+    renderNavigator({ label: '対象の月' })
+    expect(screen.getByText('対象の月')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^対象の月/ })).toHaveTextContent('2026年7月')
+    expect(screen.queryByText('期間')).not.toBeInTheDocument()
+  })
+
   it('上限の月にいるときは▶が押せない', () => {
     renderNavigator()
     expect(screen.getByRole('button', { name: '次へ' })).toBeDisabled()
