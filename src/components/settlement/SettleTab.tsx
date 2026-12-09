@@ -249,7 +249,7 @@ export function SettleTab({
     <>
       {workSummary !== null ? (
         <SettleWorkView
-          key={workSummary.batch.id}
+          key={`work-${workSummary.batch.id}`}
           summary={workSummary}
           data={data}
           derived={derived}
@@ -344,7 +344,7 @@ export function SettleTab({
 
       {actionsSummary !== null && (
         <SettleBatchActionsDialog
-          key={actionsSummary.batch.id}
+          key={`actions-${actionsSummary.batch.id}`}
           summary={actionsSummary}
           closeEntryCount={closeEntryIdsOf(actionsSummary.batch.id).length}
           closePreview={actionsClosePreview}
