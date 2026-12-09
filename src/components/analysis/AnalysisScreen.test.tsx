@@ -9,6 +9,7 @@
  * - マスタの科目グループで階層表示し、グループを折りたためる(グループの合計は変わらない)
  * - 比較列と差額列、BSの基準日は期間の終了日、貸借が一致しないとき(行の絞り込みで起きる)だけの警告
  * - 純資産は初期残高(純資産科目)と損益の累計に分けて表示する
+ * - グループ・合計の行の右クリック(Shift+F10)で、マスタと同じ「すべて展開・折りたたむ」ができる(計画Issue #339)
  * - 科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く(計画Issue #339。BSの科目は、期間が短くても直近12か月の増減)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
@@ -623,5 +624,61 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
     const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
     expect(within(dialog).getByText('07/10')).toBeInTheDocument()
+  })
+})
+
+describe('AnalysisScreen(財務諸表の右クリックのメニュー、計画Issue #339)', () => {
+  const openPl = async () => {
+    renderScreen()
+    return screen.findByRole('region', { name: '損益計算書(PL)' })
+  }
+  const choose = (name: string) => fireEvent.click(screen.getByRole('menuitem', { name }))
+  const isOpen = (pl: HTMLElement, group: string) =>
+    within(pl).getByRole('button', { name: `${group}を開閉` }).getAttribute('aria-expanded') === 'true'
+
+  it('グループの行を右クリックして「すべて折りたたむ」を選ぶと、そのグループと子グループが閉じ、「すべて展開」で戻る', async () => {
+    const pl = await openPl()
+    fireEvent.contextMenu(rowOf(pl, '生活'))
+    expect(screen.getByRole('menu', { name: '生活の展開・折りたたみ' })).toBeInTheDocument()
+    choose('すべて折りたたむ')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(isOpen(pl, '生活')).toBe(false)
+
+    // 子グループも閉じているので、親だけを開いても中は出ない
+    fireEvent.click(within(pl).getByRole('button', { name: '生活を開閉' }))
+    expect(isOpen(pl, '食')).toBe(false)
+
+    fireEvent.contextMenu(rowOf(pl, '生活'))
+    choose('すべて展開')
+    expect(isOpen(pl, '食')).toBe(true)
+    expect(within(pl).getByText('食費')).toBeInTheDocument()
+  })
+
+  it('合計の行を右クリックすると、表全体の展開・折りたたみだけを出す', async () => {
+    const pl = await openPl()
+    fireEvent.contextMenu(rowOf(pl, '費用合計'))
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+      'すべてのグループを展開',
+      'すべてのグループを折りたたむ',
+    ])
+    choose('すべてのグループを折りたたむ')
+    expect(isOpen(pl, '生活')).toBe(false)
+    expect(within(pl).queryByText('食費')).toBeNull()
+
+    fireEvent.contextMenu(rowOf(pl, '費用合計'))
+    choose('すべてのグループを展開')
+    expect(within(pl).getByText('食費')).toBeInTheDocument()
+  })
+
+  it('科目の行の右クリックは、ブラウザの標準のメニューのままにする', async () => {
+    const pl = await openPl()
+    expect(fireEvent.contextMenu(rowOf(pl, '食費'))).toBe(true)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('グループの行では、Shift+F10でもメニューを開ける', async () => {
+    const pl = await openPl()
+    fireEvent.keyDown(within(pl).getByRole('button', { name: '食を開閉' }), { key: 'F10', shiftKey: true })
+    expect(screen.getByRole('menu', { name: '食の展開・折りたたみ' })).toBeInTheDocument()
   })
 })

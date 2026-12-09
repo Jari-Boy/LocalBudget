@@ -47,6 +47,14 @@
     "difference": "差額",
     "asOf": "{{date}}時点",
     "toggleGroup": "{{name}}を開閉",
+    "menu": {
+      "label": "展開・折りたたみ",
+      "groupLabel": "{{name}}の展開・折りたたみ",
+      "expand": "すべて展開",
+      "collapse": "すべて折りたたむ",
+      "expandAll": "すべてのグループを展開",
+      "collapseAll": "すべてのグループを折りたたむ"
+    },
     "revenueTotal": "収益合計",
     "expenseTotal": "費用合計",
     "netIncome": "当期純利益",

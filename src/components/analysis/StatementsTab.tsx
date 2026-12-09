@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountCategory } from '../../domain/account/Account'
 import { isWholeMonthPeriod, resolveBalanceLinePeriod } from '../../domain/analysis/analysisPeriod'
@@ -9,6 +9,7 @@ import type { Period } from '../../domain/financial-statement/Period'
 import { generateFilteredBalanceSheet } from '../../domain/financial-statement/generateFilteredBalanceSheet'
 import { generateFilteredProfitAndLoss } from '../../domain/financial-statement/generateFilteredProfitAndLoss'
 import { ModalDialog } from '../common/modal-dialog/ModalDialog'
+import { TreeContextMenu, type TreeContextMenuSection } from '../common/tree-table/TreeContextMenu'
 import type { AnalysisData } from './analysisData'
 import { signedYen, yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections } from './AnalysisLineList'
@@ -53,6 +54,7 @@ const summary = (key: string, name: string, current: number, compare: number | n
 /**
  * 「財務諸表」タブ(計画Issue #155)。PLとBSを並べ、マスタの科目グループで階層表示して折りたためる。
  * グループの行は薄い緑の背景で科目の行と区別し、科目の行は三角印の幅を空けて階層どおりに字下げする(計画Issue #339)。
+ * グループの行と合計の行の右クリックで、マスタと同じ「すべて展開・折りたたむ」のメニューを出す(計画Issue #339)。
  * 比較があれば比較列と差額列を出す。BSの基準は期間の終了日(比較は比較期間の終了日)。
  * 純資産は、初期残高(純資産の科目)と損益の累計に分けて出す。
  * 貸借が合わないとき(絞り込みで明細行の片側だけが残ると起きる)は、警告を出す(合っているときは何も出さない)。
@@ -80,6 +82,64 @@ export function StatementsTab({
       else next.add(groupId)
       return next
     })
+
+  /** 右クリックのメニュー。groupIdはグループの行から開いたとき(合計の行はnull)、categoriesはその表の区分 */
+  const [menu, setMenu] = useState<{ x: number; y: number; groupId: number | null; categories: AccountCategory[] } | null>(null)
+
+  const setGroupsOpen = (groupIds: readonly number[], open: boolean) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      for (const id of groupIds) {
+        if (open) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    })
+  /** グループと、その配下のすべての子グループのid */
+  const subtreeIds = (groupId: number): number[] => [
+    groupId,
+    ...data.accountGroups.filter((g) => g.parentGroupId === groupId).flatMap((g) => subtreeIds(g.id)),
+  ]
+
+  const menuGroup = menu === null ? undefined : data.accountGroups.find((g) => g.id === menu.groupId)
+  const tableGroupIds = data.accountGroups.filter((g) => menu?.categories.includes(g.category)).map((g) => g.id)
+  // 項目はマスタの一覧の右クリックのメニュー(TreeTable)と同じ
+  const menuSections: TreeContextMenuSection[] = [
+    ...(menuGroup === undefined
+      ? []
+      : [
+          {
+            heading: menuGroup.name,
+            items: [
+              { label: t('statements.menu.expand'), onSelect: () => setGroupsOpen(subtreeIds(menuGroup.id), true) },
+              { label: t('statements.menu.collapse'), onSelect: () => setGroupsOpen(subtreeIds(menuGroup.id), false) },
+            ],
+          },
+        ]),
+    {
+      items: [
+        { label: t('statements.menu.expandAll'), onSelect: () => setGroupsOpen(tableGroupIds, true) },
+        { label: t('statements.menu.collapseAll'), onSelect: () => setGroupsOpen(tableGroupIds, false) },
+      ],
+    },
+  ]
+
+  /** グループの行と合計の行は、右クリック・Shift+F10・メニューキーで開閉のメニューを出す(科目の行は標準のメニューのまま) */
+  const menuHandlers = (r: DisplayRow, categories: AccountCategory[]) => {
+    if (!r.isSummary && r.row?.kind !== 'group') return {}
+    const open = (event: MouseEvent | KeyboardEvent, x: number, y: number) => {
+      event.preventDefault()
+      setMenu({ x, y, groupId: r.row?.groupId ?? null, categories })
+    }
+    return {
+      onContextMenu: (event: MouseEvent) => open(event, event.clientX, event.clientY),
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return
+        const rect = (event.target as HTMLElement).getBoundingClientRect()
+        open(event, rect.left, rect.bottom)
+      },
+    }
+  }
 
   const statements = useMemo(() => {
     const pl = generateFilteredProfitAndLoss(data.entries, data.accounts, period.from, period.to, filter)
@@ -155,7 +215,7 @@ export function StatementsTab({
     return r.depth > 0 ? 'analysis__row--group analysis__row--nested' : 'analysis__row--group'
   }
 
-  const renderTable = (rows: DisplayRow[]) => (
+  const renderTable = (rows: DisplayRow[], categories: AccountCategory[]) => (
     <table className="analysis__table">
       <thead>
         <tr>
@@ -171,7 +231,7 @@ export function StatementsTab({
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.key} className={rowClassName(r)}>
+          <tr key={r.key} className={rowClassName(r)} {...menuHandlers(r, categories)}>
             <td className={r.row?.kind === 'group' ? 'analysis__cell--group' : undefined}>
               <div className="analysis__name" style={{ paddingLeft: r.depth * 16 }}>
                 {r.row?.kind === 'group' && (
@@ -233,7 +293,7 @@ export function StatementsTab({
           <h2 className="analysis__card-title">{t('statements.pl')}</h2>
           <span className="analysis__card-note">{periodLabel}</span>
         </div>
-        {renderTable(plRows)}
+        {renderTable(plRows, ['revenue', 'expense'])}
       </section>
 
       <section className="analysis__card" aria-label={t('statements.bs')}>
@@ -275,8 +335,20 @@ export function StatementsTab({
             {`✕ ${t('statements.unbalanced', { assets: yen(bs.totalAssets), liabilityEquity: yen(liabilitiesAndEquity) })}`}
           </p>
         )}
-        {renderTable(bsRows)}
+        {renderTable(bsRows, ['asset', 'liability', 'equity'])}
       </section>
+
+      {menu && (
+        <TreeContextMenu
+          x={menu.x}
+          y={menu.y}
+          ariaLabel={
+            menuGroup === undefined ? t('statements.menu.label') : t('statements.menu.groupLabel', { name: menuGroup.name })
+          }
+          sections={menuSections}
+          onClose={() => setMenu(null)}
+        />
+      )}
 
       {openAccount && (
         <ModalDialog
