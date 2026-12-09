@@ -100,12 +100,13 @@
   width: 140px;
 }
 
-/* 保存は緑ベース(アクセント色)で目立たせる */
+/* 保存は、仕訳一覧の主のボタン(journal-screen__button--primary)と同じ見た目: アクセント色の塗り・白い文字・文字の太さ500・横の余白14px */
 .budget__button--primary {
+  padding: 0 14px;
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .budget__button--primary:hover:not(:disabled) {

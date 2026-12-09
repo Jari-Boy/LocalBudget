@@ -79,6 +79,18 @@
   gap: 0 12px;
 }
 
+/* 内容の幅で並べるときは、各項目を枠線で囲み、別々のまとまりだと分かるようにする。理由の欄は使わないので詰める */
+.bulk-bar__fields--auto .bulk-bar__field {
+  box-sizing: border-box;
+  padding: 4px 10px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.bulk-bar__fields--auto .bulk-bar__why {
+  display: none;
+}
+
 .bulk-bar__fields--5 {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
