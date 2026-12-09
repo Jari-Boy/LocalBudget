@@ -439,7 +439,8 @@
 }
 
 /* ---- 月次の表(行が項目、列が月)。横にスクロールしても項目の列は残す ---- */
-.analysis__table--monthly th:first-child {
+.analysis__table--monthly th.analysis__col-item,
+.analysis__table--monthly tbody th:first-child {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -484,6 +485,12 @@
 /* 月の列と、右端の合計・平均の列の境目 */
 .analysis__table--monthly .analysis__col-total {
   border-left: 2px solid var(--color-border-strong);
+}
+
+/* 年の見出しは月の列にまたがる。年の変わり目を細い線で区切る */
+.analysis__table--monthly th.analysis__col-year {
+  text-align: center;
+  border-left: 1px solid var(--color-border);
 }
 
 /* ---- 内訳の仕訳行(ツールチップ・固定表示) ---- */

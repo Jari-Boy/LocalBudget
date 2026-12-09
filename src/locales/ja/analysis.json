@@ -150,7 +150,8 @@
         "balance": "月末の残高"
       },
       "sum": "合計",
-      "average": "平均"
+      "average": "平均",
+      "month": "{{month}}月"
     }
   },
   "budget": {

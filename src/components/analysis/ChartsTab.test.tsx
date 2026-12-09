@@ -292,8 +292,17 @@ describe('ChartsTab(費用の推移の切り口)', () => {
 
 describe('ChartsTab(月次の推移の表)', () => {
   const table = () => screen.getByRole('region', { name: '月次の推移' })
-  const monthIndex = (name: string) =>
-    within(table()).getAllByRole('columnheader').findIndex((th) => th.textContent === name)
+  /** 2段のヘッダー(上が年、下が月)から、表の列の並びを「2026年7月」の形で組み立てる(先頭は項目の列) */
+  const columnLabels = () => {
+    const [yearRow, monthRow] = Array.from(table().querySelectorAll('thead tr'))
+    const [item, ...rest] = Array.from(yearRow.children) as HTMLTableCellElement[]
+    const years = rest.filter((th) => th.rowSpan === 1)
+    const trailing = rest.filter((th) => th.rowSpan === 2)
+    const yearOfColumn = years.flatMap((th) => Array<string>(th.colSpan).fill(th.textContent ?? ''))
+    const months = Array.from(monthRow.children).map((th, i) => `${yearOfColumn[i]}${th.textContent}`)
+    return [item.textContent, ...months, ...trailing.map((th) => th.textContent)]
+  }
+  const monthIndex = (name: string) => columnLabels().indexOf(name)
   const cellOf = (rowName: string | RegExp, month: string) => {
     const row = within(table()).getByRole('rowheader', { name: rowName }).closest('tr') as HTMLElement
     return row.children[monthIndex(month)].textContent
@@ -301,6 +310,18 @@ describe('ChartsTab(月次の推移の表)', () => {
   const itemNames = () => within(table()).queryAllByTestId('analysis-monthly-name').map((n) => n.textContent)
   const pickCategory = (name: string) =>
     fireEvent.click(within(within(table()).getByRole('group', { name: '科目の区分' })).getByRole('button', { name }))
+
+  it('ヘッダーは2段で、上の段に年(その年の月の列にまたがる)、下の段に月を出す', async () => {
+    await openCharts()
+    const [yearRow, monthRow] = Array.from(table().querySelectorAll('thead tr'))
+    const cells = Array.from(yearRow.children) as HTMLTableCellElement[]
+    expect(cells.map((th) => th.textContent)).toEqual(['項目', '2025年', '2026年', '合計', '平均'])
+    // 表は2025年8月〜2026年7月
+    expect(cells.map((th) => [th.colSpan, th.rowSpan])).toEqual([[1, 2], [5, 1], [7, 1], [1, 2], [1, 2]])
+    expect(Array.from(monthRow.children).map((th) => th.textContent)).toEqual([
+      '8月', '9月', '10月', '11月', '12月', '1月', '2月', '3月', '4月', '5月', '6月', '7月',
+    ])
+  })
 
   it('開閉の操作なしで常に表を出す', async () => {
     await openCharts()
@@ -345,8 +366,7 @@ describe('ChartsTab(月次の推移の表)', () => {
 
   it('右端に、表の月の合計と平均の列を出す(平均は表の月数で割って円未満を四捨五入)', async () => {
     await openCharts()
-    const headers = within(table()).getAllByRole('columnheader').map((th) => th.textContent)
-    expect(headers.slice(-2)).toEqual(['合計', '平均'])
+    expect(columnLabels().slice(-2)).toEqual(['合計', '平均'])
     // 表は直近12か月。費用は6月4,000+7月9,100
     expect(cellOf('費用合計', '合計')).toBe('￥13,100')
     expect(cellOf('費用合計', '平均')).toBe('￥1,092')

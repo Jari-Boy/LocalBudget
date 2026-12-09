@@ -28,7 +28,17 @@ function flatten(nodes: readonly BreakdownTrendNode[], expanded: ReadonlySet<str
   ])
 }
 
-const monthLabel = (month: string) => `${month.slice(0, 4)}年${Number(month.slice(5, 7))}月`
+/** 月の列を年ごとにまとめる(ヘッダーの上の段に出す年と、またがる列の数) */
+function yearSpans(months: readonly string[]): { year: string; span: number }[] {
+  const spans: { year: string; span: number }[] = []
+  for (const month of months) {
+    const year = month.slice(0, 4)
+    const last = spans[spans.length - 1]
+    if (last?.year === year) last.span += 1
+    else spans.push({ year, span: 1 })
+  }
+  return spans
+}
 
 const CATEGORIES: AccountCategory[] = ['expense', 'revenue', 'asset', 'liability', 'equity']
 
@@ -37,7 +47,7 @@ const CATEGORIES: AccountCategory[] = ['expense', 'revenue', 'asset', 'liability
  * 切り口が科目のときは、科目の区分(費用・収益・資産・負債・資本)を切り替えて、選んだ区分だけを出す
  * (ほかの切り口は費用)。収益・費用はその月の金額、資産・負債・資本は月末の残高で、資本には
  * 損益の累計の行を含める。グループは、費用の内訳と同じくその場で開ける。
- * 右端に表の月の合計と平均(月数で割って四捨五入)を出す。残高の区分は、合計を出さない(「—」)。
+ * ヘッダーは年と月の2段。右端に表の月の合計と平均(月数で割って四捨五入)を出す。残高の区分は、合計を出さない(「—」)。
  */
 export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
   const { t } = useTranslation('analysis')
@@ -123,16 +133,30 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
       )}
       <div className="analysis__table-scroll">
         <table className="analysis__table analysis__table--monthly">
+          {/* 2段のヘッダー: 上が年、下が月 */}
           <thead>
             <tr>
-              <th>{t('charts.table.item')}</th>
-              {months.map((month) => (
-                <th key={month} className="analysis__num">
-                  {monthLabel(month)}
+              <th rowSpan={2} className="analysis__col-item">
+                {t('charts.table.item')}
+              </th>
+              {yearSpans(months).map(({ year, span }) => (
+                <th key={year} colSpan={span} scope="colgroup" className="analysis__col-year">
+                  {t('yearOption', { year })}
                 </th>
               ))}
-              <th className="analysis__num analysis__col-total">{t('charts.table.sum')}</th>
-              <th className="analysis__num">{t('charts.table.average')}</th>
+              <th rowSpan={2} className="analysis__num analysis__col-total">
+                {t('charts.table.sum')}
+              </th>
+              <th rowSpan={2} className="analysis__num">
+                {t('charts.table.average')}
+              </th>
+            </tr>
+            <tr>
+              {months.map((month) => (
+                <th key={month} className="analysis__num">
+                  {t('charts.table.month', { month: Number(month.slice(5, 7)) })}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
