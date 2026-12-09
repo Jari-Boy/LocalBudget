@@ -52,6 +52,7 @@ const summary = (key: string, name: string, current: number, compare: number | n
 
 /**
  * 「財務諸表」タブ(計画Issue #155)。PLとBSを並べ、マスタの科目グループで階層表示して折りたためる。
+ * 内訳の科目の下にグループの合計の行(「◯◯合計」)を置く(▴は内訳が上に開いている)。
  * グループの行は薄い緑の背景で科目の行と区別し、科目の行は三角印の幅を空けて階層どおりに字下げする(計画Issue #339)。
  * 比較があれば比較列と差額列を出す。BSの基準は期間の終了日(比較は比較期間の終了日)。
  * 純資産は、初期残高(純資産の科目)と損益の累計に分けて出す。
@@ -106,7 +107,8 @@ export function StatementsTab({
       collapsedGroupIds: collapsed,
     }).map((row) => ({
       key: `${row.kind}:${row.groupId ?? row.accountId}`,
-      name: row.name,
+      // グループの行は内訳の下に置く合計なので、「◯◯合計」と書く
+      name: row.kind === 'group' ? t('statements.groupTotal', { name: row.name }) : row.name,
       depth: row.depth,
       current: row.current,
       compare: row.compare,
@@ -179,10 +181,10 @@ export function StatementsTab({
                     type="button"
                     className="analysis__toggle"
                     aria-expanded={!r.row.isCollapsed}
-                    aria-label={t('statements.toggleGroup', { name: r.name })}
+                    aria-label={t('statements.toggleGroup', { name: r.row.name })}
                     onClick={() => toggle(r.row!.groupId!)}
                   >
-                    {r.row.isCollapsed ? '▸' : '▾'}
+                    {r.row.isCollapsed ? '▸' : '▴'}
                   </button>
                 )}
                 {/* 三角印の無い行も同じ幅を空けて、子の名前が親の名前より深くなるようにする */}

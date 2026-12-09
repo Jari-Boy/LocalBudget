@@ -47,6 +47,7 @@
     "difference": "差額",
     "asOf": "{{date}}時点",
     "toggleGroup": "{{name}}を開閉",
+    "groupTotal": "{{name}}合計",
     "revenueTotal": "収益合計",
     "expenseTotal": "費用合計",
     "netIncome": "当期純利益",
