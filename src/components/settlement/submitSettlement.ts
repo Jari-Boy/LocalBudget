@@ -109,33 +109,21 @@ export async function tagCandidatesToBatch(params: TagCandidatesParams): Promise
   }
 }
 
-export interface CreateSettlementEntryParams extends CommonParams {
-  /** 口座など、実際の入出金があった相手科目 */
-  counterAccountId: number
-  amount: number
-  entryDate: string
-  memo: string | null
+export interface CreateSettlementEntryFromInputParams {
+  /** バッチに既にタグ付けされている仕訳のid(関連仕訳グループへ合流する起点) */
+  taggedEntryIds: readonly number[]
+  /** 精算の仕訳の入力。精算バッチのタグを付けた行を含む(buildSettleEntryInput が組み立てる) */
+  input: CreateJournalEntryInput
+  repositories: SettlementRepositories
 }
 
 /**
  * 精算の仕訳を新規に起票してバッチに紐づける(現金でのやり取りなど、候補の仕訳が無い場合。計画Issue #153で
- * 候補の有無によらず常に起票できるようにした)。バッチの既存の仕訳と同じ関連仕訳グループへ合流させる。
+ * 候補の有無によらず常に起票できるようにし、計画Issue #341で、仕訳画面の新規仕訳と同じ入力欄で組み立てた入力を
+ * そのまま保存する形にした)。バッチの既存の仕訳と同じ関連仕訳グループへ合流させる。
  */
-export async function createSettlementEntry(params: CreateSettlementEntryParams): Promise<JournalEntry> {
-  const created = await params.repositories.journalEntryRepository.create(
-    buildSettlementJournalEntryInput({
-      settlementBatchId: params.batchId,
-      settlementAccountId: params.accountId,
-      settlementAccountCategory: categoryOf(params.direction, params.reversed),
-      counterAccountId: params.counterAccountId,
-      amount: params.amount,
-      settlementHouseholdMemberId: params.target.householdMemberId,
-      entryHouseholdMemberId: params.entryHouseholdMemberId,
-      entryDate: params.entryDate,
-      memo: params.memo,
-      resolveLineHouseholdMemberId: params.resolveLineHouseholdMemberId,
-    }),
-  )
+export async function createSettlementEntryFromInput(params: CreateSettlementEntryFromInputParams): Promise<JournalEntry> {
+  const created = await params.repositories.journalEntryRepository.create(params.input)
   await params.repositories.journalEntryLinkGroupRepository.joinOrCreateGroups(params.taggedEntryIds, [created.id])
   return created
 }
