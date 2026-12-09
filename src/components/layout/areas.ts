@@ -49,17 +49,8 @@ export const AREAS: Area[] = [
   },
   // 割勘・精算の「割勘」「精算」は、画面内のタブにした(計画Issue #153)
   { key: 'split', to: '/journal/splitting', prefixes: ['/journal/splitting'], tabs: [] },
-  // 予算(計画Issue #339 フェーズC)。予算の設定と、予算と実績の比較(予実比較)を、領域内のタブに置く
-  {
-    key: 'budget',
-    to: '/budget/settings',
-    prefixes: ['/budget'],
-    showTitle: true,
-    tabs: [
-      { labelKey: 'budgetSettings', to: '/budget/settings' },
-      { labelKey: 'budgetComparison', to: '/budget/comparison' },
-    ],
-  },
+  // 予算(計画Issue #339 フェーズC)。予算設定と予実比較は、領域のタブ帯ではなく、画面内の期間バーの下のタブに置く(分析と同じ)
+  { key: 'budget', to: '/budget', prefixes: ['/budget'], tabs: [] },
   { key: 'analysis', to: '/reports/analysis', prefixes: ['/reports'], tabs: [] },
   // 操作履歴(計画Issue #202)は日々の記帳ではなく取り消しの道具なので、設定と並べて区切り線の後ろに置く
   { key: 'history', to: '/history', prefixes: ['/history'], tabs: [], separated: true },

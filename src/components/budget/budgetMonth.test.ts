@@ -3,7 +3,7 @@
  * 前の月(年をまたぐ場合を含む)・月の見出し・選択欄に出す月の範囲を検証する。DB・画面に依存しない。
  */
 import { describe, expect, it } from 'vitest'
-import { anchorOfMonth, listMonthRange, monthLabel, monthOfAnchor, monthOfDate, parseMonthParam, previousMonthOf } from './budgetMonth'
+import { anchorOfMonth, listMonthRange, monthLabel, monthOfAnchor, monthOfDate, previousMonthOf } from './budgetMonth'
 
 describe('budgetMonth', () => {
   it('前の月を返し、1月の前は前の年の12月になる', () => {
@@ -32,15 +32,5 @@ describe('budgetMonth', () => {
   it('選んでいる月が範囲の外にあるときは、範囲を広げて含める', () => {
     expect(listMonthRange('2026-11', '2026-12', '2027-02')).toEqual(['2026-11', '2026-12', '2027-01', '2027-02'])
     expect(listMonthRange('2026-11', '2026-12', '2026-09')).toEqual(['2026-09', '2026-10', '2026-11', '2026-12'])
-  })
-
-  it('URLの月のパラメータ(month)は、YYYY-MMの形のときだけ月として読み、それ以外は無視する', () => {
-    expect(parseMonthParam('2026-07')).toBe('2026-07')
-    expect(parseMonthParam('2026-13')).toBeUndefined()
-    expect(parseMonthParam('2026-00')).toBeUndefined()
-    expect(parseMonthParam('2026-7')).toBeUndefined()
-    expect(parseMonthParam('abc')).toBeUndefined()
-    expect(parseMonthParam('')).toBeUndefined()
-    expect(parseMonthParam(null)).toBeUndefined()
   })
 })

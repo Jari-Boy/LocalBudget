@@ -1,9 +1,9 @@
 /**
- * 予算の領域(計画Issue #339 フェーズC。旧分析画面の予算タブ)のE2Eテスト。実ブラウザ(Chromium)で、サイドナビの
- * 「予算」から「予算設定」「予実比較」の2タブを操作し、Web Worker + RPC層を経由して以下を検証する:
- * (1)予算設定で入力した予算がリロードしても残る(永続化される)、(2)予算設定の「この月の予実比較へ」で、同じ月の
- * 予実比較へ移り、入力した予算と実績の消化率が出る、(3)分析画面に「予算」タブはもう無い。
- * 個々の集計・表示の詳細はコンポーネントテスト(BudgetSettingsScreen・BudgetComparisonScreen)側で検証済みのため、
+ * 予算画面(計画Issue #339 フェーズC。旧分析画面の予算タブ)のE2Eテスト。実ブラウザ(Chromium)で、サイドナビの
+ * 「予算」から、共通の期間バーの下の「予算設定」「予実比較」の2タブを操作し、Web Worker + RPC層を経由して以下を検証する:
+ * (1)予算設定で入力した予算がリロードしても残る(永続化される)、(2)予実比較のタブへ切り替えると、同じ月の予算と
+ * 実績の消化率が出る(期間はタブで共通)、(3)分析画面に「予算」タブはもう無い。
+ * 個々の集計・表示の詳細はコンポーネントテスト(BudgetScreen・BudgetSettingsTab・BudgetComparisonTab)側で検証済みのため、
  * ここでは実ブラウザでの重要フローに絞る。事前データは別Workerで作り、flush()でIndexedDBへ永続化してから
  * reloadして反映する(analysis-screen.spec.tsと同じ方針)。日付は実行時の「今月」を基準に動的に決める。
  */
@@ -50,7 +50,7 @@ test.describe('予算の領域', () => {
   test('予算設定で入力した予算が、リロードしても残る', async ({ page }) => {
     await setupData(page)
     await openBudget(page)
-    await expect(page).toHaveURL(/#\/budget\/settings$/)
+    await expect(page).toHaveURL(/#\/budget$/)
 
     const input = page.getByLabel('予算用食費の予算')
     await input.fill('5000')
@@ -74,20 +74,18 @@ test.describe('予算の領域', () => {
     await expect(page.getByLabel('予算用食費の予算')).toHaveValue('5000')
   })
 
-  test('「この月の予実比較へ」で同じ月の予実比較へ移り、予算と実績の消化率が出る', async ({ page }) => {
+  test('予実比較のタブへ切り替えると、同じ月の予算と実績の消化率が出る', async ({ page }) => {
     await setupData(page)
     await openBudget(page)
     const input = page.getByLabel('予算用食費の予算')
     await input.fill('5000')
     await input.blur()
     await expect(page.getByRole('region', { name: '科目別の予算' }).getByText('5,000').first()).toBeVisible()
+    const period = await page.getByRole('button', { name: /^期間:/ }).textContent()
 
-    await page.getByRole('button', { name: /この月の予実比較へ/ }).click()
-    await expect(page).toHaveURL(/#\/budget\/comparison\?month=\d{4}-\d{2}$/)
-    await expect(page.getByRole('navigation', { name: '領域内のタブ' }).getByRole('link', { name: '予実比較' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    await page.getByRole('tab', { name: '予実比較' }).click()
+    await expect(page.getByRole('tab', { name: '予実比較' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('button', { name: /^期間:/ })).toHaveText(period ?? '')
     // 予算5,000円に対して実績3,000円で、60%を消化している
     await expect(page.getByRole('region', { name: '科目別の予算と実績' }).getByText('60%').first()).toBeVisible()
   })

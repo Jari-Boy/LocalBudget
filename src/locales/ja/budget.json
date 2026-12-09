@@ -1,6 +1,5 @@
 {
   "tableLabel": "科目別の予算",
-  "monthLabel": "対象の月",
   "inputLabel": "{{name}}の予算",
   "placeholder": "未設定",
   "invalidInput": "予算は0以上の整数で入力してください",
@@ -16,7 +15,7 @@
       "previousBudget": "前月の予算",
       "previousActual": "前月の実績",
       "average3": "直近3か月の平均",
-      "average12": "12か月の平均"
+      "average12": "直近12か月の平均"
     },
     "total": "合計",
     "copyPrevious": "先月の内容をコピー",
@@ -24,13 +23,12 @@
     "copiedWithSkipped": "{{count}}件をコピーしました(設定済みの{{skipped}}件はそのままです)",
     "noPrevious": "先月の予算がありません",
     "nothingToCopy": "コピーする予算はありません(すべて設定済みです)",
-    "toComparison": "この月の予実比較へ",
     "bulk": {
       "label": "予算の一括設定",
       "note": "未設定の科目だけ",
       "previousActual": "前月の実績で設定",
       "average3": "直近3か月の平均で設定",
-      "average12": "12か月の平均で設定",
+      "average12": "直近12か月の平均で設定",
       "filled": "{{count}}件を設定しました",
       "filledWithSkipped": "{{count}}件を設定しました(設定済みの{{skipped}}件はそのままです)",
       "nothing": "設定する予算はありません(実績が無いか、すべて設定済みです)"
@@ -40,7 +38,6 @@
     "tableLabel": "科目別の予算と実績",
     "noteMonth": "{{period}}の予算と実績を比べます。",
     "noteYear": "{{period}}の予算と実績を比べます。月ごとに、予算のある科目の予算と実績を足し合わせます。予算を設定していない月の実績は「予算のない費用」に入ります。",
-    "toSettings": "この月の予算を設定する",
     "sectionTitle": "{{period}}の予算と実績",
     "columns": {
       "account": "科目",
@@ -74,5 +71,11 @@
       "actual": "実績",
       "actualOfBudgeted": "実績(予算のある科目)"
     }
+  },
+  "title": "予算",
+  "tabsLabel": "予算の種類",
+  "tab": {
+    "settings": "予算設定",
+    "comparison": "予実比較"
   }
 }

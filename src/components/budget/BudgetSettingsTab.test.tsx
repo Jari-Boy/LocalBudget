@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 /**
- * 予算領域の「予算設定」画面(BudgetSettingsScreen、計画Issue #339 フェーズC。旧分析画面の予算タブの入力部分)の
- * コンポーネントテスト。承認済みモックアップの構成に沿って次を検証する。
- * - 月を選び(◀▶・選択欄・今月。先の月も選べる)、その月の予算を費用の科目ごとに入力する。最初は今日の月
+ * 予算領域の「予算設定」タブ(BudgetSettingsTab、計画Issue #339 フェーズC。旧分析画面の予算タブの入力部分)の
+ * コンポーネントテスト。予算画面(BudgetScreen)ごと描画して、次を検証する。
+ * - 共通の期間バーで月を選び(◀▶・選択欄・今月。先の月も選べる)、その月の予算を費用の科目ごとに入力する。最初は今日の月
  * - 費用の科目をマスタのグループで階層表示し、グループの行は配下の合計。前月の予算・前月の実績・直近3か月の平均・12か月の平均の列と合計の行を出す
  * - 入力で作成・変更し、空にすると削除する(不正な入力は理由を出して入力を戻さない。全角数字・桁区切りは直して受け付ける)
  * - 「先月の内容をコピー」は、対象月にすでにある予算を上書きせず、まだ無い科目だけを作る
  * - 一括設定(前月の実績・直近3か月の平均・12か月の平均)は、表示中の月にまだ予算が無い科目だけに、金額が正のものを設定する
- * - 「この月の予実比較へ」で、表示中の月を渡して予実比較へ移る
+ * - 「予算の一括設定」の見出しの下に、「先月の内容をコピー」と3つの一括設定のボタンをまとめる
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
 import { createTestDatabase } from '../../infrastructure/db/createTestDatabase'
@@ -29,7 +29,7 @@ import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepo
 import { SqlJsSettlementBatchGroupRepository } from '../../infrastructure/db/SqlJsSettlementBatchGroupRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
 import type { AnalysisRepositories } from '../analysis/analysisData'
-import { BudgetSettingsScreen } from './BudgetSettingsScreen'
+import { BudgetScreen } from './BudgetScreen'
 
 let repositories: AnalysisRepositories
 let budgetRepository: SqlJsBudgetRepository
@@ -90,15 +90,10 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-async function openSettings(options: { onOpenComparison?: (month: string) => void; initialMonth?: string; today?: string } = {}) {
+async function openSettings(options: { today?: string } = {}) {
   render(
     <I18nextProvider i18n={i18n}>
-      <BudgetSettingsScreen
-        repositories={repositories}
-        today={options.today ?? '2026-07-20'}
-        initialMonth={options.initialMonth}
-        onOpenComparison={options.onOpenComparison ?? (() => {})}
-      />
+      <BudgetScreen repositories={repositories} today={options.today ?? '2026-07-20'} />
     </I18nextProvider>,
   )
   await screen.findByRole('region', { name: '科目別の予算' })
@@ -108,9 +103,9 @@ const table = () => screen.getByRole('region', { name: '科目別の予算' })
 const rowOf = (name: string) => within(table()).getByText(name).closest('tr') as HTMLElement
 /** 行のセル(0:科目 1:予算 2:前月の予算 3:前月の実績 4:直近3か月の平均 5:12か月の平均) */
 const cell = (row: HTMLElement, index: number) => within(row).getAllByRole('cell')[index]
-const monthTrigger = () => screen.getByRole('button', { name: /^対象の月:/ })
+const monthTrigger = () => screen.getByRole('button', { name: /^期間:/ })
 
-describe('BudgetSettingsScreen(表示)', () => {
+describe('BudgetSettingsTab(表示)', () => {
   it('最初は今日の月を開き、その月の予算を入力欄に出す', async () => {
     await openSettings()
     expect(monthTrigger()).toHaveTextContent('2026年7月')
@@ -119,8 +114,8 @@ describe('BudgetSettingsScreen(表示)', () => {
     expect(within(rowOf('交通費')).getByLabelText('交通費の予算')).toHaveAttribute('placeholder', '未設定')
   })
 
-  it('URLなどで月(initialMonth)を渡すと、その月を開く', async () => {
-    await openSettings({ initialMonth: '2026-06' })
+  it('今日が別の月なら、その月を開く', async () => {
+    await openSettings({ today: '2026-06-15' })
     expect(monthTrigger()).toHaveTextContent('2026年6月')
     expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('28000')
   })
@@ -177,10 +172,10 @@ function addHistory() {
   addEntry('2026-05-05', '5月の食費', foodId, 4000)
 }
 
-describe('BudgetSettingsScreen(前月・平均の列)', () => {
-  it('前月の実績のほか、直近3か月の平均と12か月の平均の列を出す', async () => {
+describe('BudgetSettingsTab(前月・平均の列)', () => {
+  it('前月の実績のほか、直近3か月の平均と直近12か月の平均の列を出す', async () => {
     await openSettings()
-    for (const name of ['前月の予算', '前月の実績', '直近3か月の平均', '12か月の平均']) {
+    for (const name of ['前月の予算', '前月の実績', '直近3か月の平均', '直近12か月の平均']) {
       expect(within(table()).getByRole('columnheader', { name })).toBeInTheDocument()
     }
   })
@@ -213,22 +208,23 @@ describe('BudgetSettingsScreen(前月・平均の列)', () => {
 
   it('別の月を開くと、その月の直前から数え直す', async () => {
     addHistory()
-    await openSettings({ initialMonth: '2026-06' })
+    await openSettings({ today: '2026-06-15' })
     // 2026-06の直前は、3か月が3〜5月(3,333 = (0+6,000+4,000)/3)、12か月が2025-10〜2026-05の8か月(2,375 = 19,000/8)
     expect(cell(rowOf('食費'), 4)).toHaveTextContent('3,333')
     expect(cell(rowOf('食費'), 5)).toHaveTextContent('2,375')
   })
 })
 
-describe('BudgetSettingsScreen(予算の一括設定)', () => {
+describe('BudgetSettingsTab(予算の一括設定)', () => {
   const bulk = () => screen.getByRole('group', { name: '予算の一括設定' })
   const press = (name: string) => fireEvent.click(within(bulk()).getByRole('button', { name }))
 
-  it('前月の実績・直近3か月の平均・12か月の平均で設定する3つのボタンを、一括設定の見出しの下に出す', async () => {
+  it('「予算の一括設定」の見出しの下に、先月の内容をコピーと、前月の実績・直近3か月の平均・直近12か月の平均で設定する3つのボタンを出す', async () => {
     await openSettings()
-    for (const name of ['前月の実績で設定', '直近3か月の平均で設定', '12か月の平均で設定']) {
+    for (const name of ['前月の実績で設定', '直近3か月の平均で設定', '直近12か月の平均で設定']) {
       expect(within(bulk()).getByRole('button', { name })).toBeInTheDocument()
     }
+    expect(within(bulk()).getByRole('button', { name: '先月の内容をコピー' })).toBeInTheDocument()
     expect(bulk()).toHaveTextContent('未設定の科目だけ')
   })
 
@@ -251,16 +247,16 @@ describe('BudgetSettingsScreen(予算の一括設定)', () => {
     expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount).toBe(25000)
   })
 
-  it('「12か月の平均で設定」は、12か月の平均を予算として作る', async () => {
+  it('「直近12か月の平均で設定」は、直近12か月の平均を予算として作る', async () => {
     addHistory()
     await openSettings()
-    press('12か月の平均で設定')
+    press('直近12か月の平均で設定')
     await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount).toBe(722))
   })
 
   it('金額が0以下の科目(実績が無い)には予算を作らず、作るものが無いときはその旨を表示する', async () => {
     // 2026-05は、最も古い仕訳(2026-06)より前なので、前月(4月)の実績が無く、すべて0
-    await openSettings({ initialMonth: '2026-05' })
+    await openSettings({ today: '2026-05-15' })
     press('前月の実績で設定')
     expect(await screen.findByText('設定する予算はありません(実績が無いか、すべて設定済みです)')).toBeInTheDocument()
     expect(budgetRepository.findByYearMonth('2026-05')).toEqual([])
@@ -285,7 +281,7 @@ describe('BudgetSettingsScreen(予算の一括設定)', () => {
   })
 })
 
-describe('BudgetSettingsScreen(月の移動)', () => {
+describe('BudgetSettingsTab(月の移動)', () => {
   it('◀で前の月、▶で次の月へ動き、表の予算も入れ替わる', async () => {
     await openSettings()
     fireEvent.click(screen.getByRole('button', { name: '前へ' }))
@@ -304,7 +300,7 @@ describe('BudgetSettingsScreen(月の移動)', () => {
   })
 
   it('12月から▶を押すと、翌年の1月へ進む(年をまたぐ)', async () => {
-    await openSettings({ initialMonth: '2026-12' })
+    await openSettings({ today: '2026-12-15' })
     fireEvent.click(screen.getByRole('button', { name: '次へ' }))
     expect(monthTrigger()).toHaveTextContent('2027年1月')
     fireEvent.click(screen.getByRole('button', { name: '前へ' }))
@@ -326,17 +322,9 @@ describe('BudgetSettingsScreen(月の移動)', () => {
     fireEvent.blur(input)
     await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-08')?.amount).toBe(31000))
   })
-
-  it('「この月の予実比較へ」で、表示中の月を渡して予実比較へ移る', async () => {
-    const onOpenComparison = vi.fn()
-    await openSettings({ onOpenComparison })
-    fireEvent.click(screen.getByRole('button', { name: '前へ' }))
-    fireEvent.click(screen.getByRole('button', { name: /この月の予実比較へ/ }))
-    expect(onOpenComparison).toHaveBeenCalledWith('2026-06')
-  })
 })
 
-describe('BudgetSettingsScreen(予算の入力)', () => {
+describe('BudgetSettingsTab(予算の入力)', () => {
   it('金額を入力すると、予算を作成して保存する', async () => {
     await openSettings()
     const input = within(rowOf('交通費')).getByLabelText('交通費の予算')
@@ -412,7 +400,7 @@ describe('BudgetSettingsScreen(予算の入力)', () => {
   })
 })
 
-describe('BudgetSettingsScreen(先月の内容をコピー)', () => {
+describe('BudgetSettingsTab(先月の内容をコピー)', () => {
   it('先月の予算のうち、対象月にまだ無い科目だけをコピーし、すでにある予算は上書きしない', async () => {
     await openSettings()
     fireEvent.click(screen.getByRole('button', { name: '先月の内容をコピー' }))

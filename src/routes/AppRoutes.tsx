@@ -26,9 +26,7 @@ import type { AccountBalanceRecordRepository } from '../domain/reconciliation/Ac
 import { useDbClient } from '../infrastructure/rpc/DbClientProvider'
 import { AnalysisScreen } from '../components/analysis/AnalysisScreen'
 import type { AnalysisRepositories } from '../components/analysis/analysisData'
-import { BudgetComparisonScreen } from '../components/budget/BudgetComparisonScreen'
-import { BudgetSettingsScreen } from '../components/budget/BudgetSettingsScreen'
-import { parseMonthParam } from '../components/budget/budgetMonth'
+import { BudgetScreen } from '../components/budget/BudgetScreen'
 import type { JournalEntryFilter } from '../domain/journal/JournalEntryFilter'
 import { JournalScreen, type JournalScreenProps, type JournalScreenTab } from '../components/journal-entry/JournalScreen'
 import { SplitSettleScreen, type SplitSettleTab } from '../components/settlement/SplitSettleScreen'
@@ -477,30 +475,11 @@ export function AppRoutes() {
         }
       />
 
-      {/* 予算の領域(計画Issue #339 フェーズC)。予算設定と予実比較は、領域内のタブ(ルート)。月はURLの`month`で渡す */}
-      <Route path="/budget" element={<Navigate to="/budget/settings" replace />} />
+      {/* 予算画面(計画Issue #339 フェーズC)。期間バーの下の2タブ(予算設定・予実比較)は画面内の状態で、URLは変えない */}
       <Route
-        path="/budget/settings"
+        path="/budget"
         element={
-          <BudgetSettingsRoute
-            accountRepository={accountRepository}
-            accountGroupRepository={accountGroupRepository}
-            journalEntryRepository={journalEntryRepository}
-            householdMemberRepository={householdMemberRepository}
-            projectRepository={projectRepository}
-            projectGroupRepository={projectGroupRepository}
-            counterpartyRepository={counterpartyRepository}
-            counterpartyGroupRepository={counterpartyGroupRepository}
-            settlementBatchRepository={settlementBatchRepository}
-            settlementBatchGroupRepository={settlementBatchGroupRepository}
-            budgetRepository={budgetRepository}
-          />
-        }
-      />
-      <Route
-        path="/budget/comparison"
-        element={
-          <BudgetComparisonRoute
+          <BudgetScreenRoute
             accountRepository={accountRepository}
             accountGroupRepository={accountGroupRepository}
             journalEntryRepository={journalEntryRepository}
@@ -692,50 +671,15 @@ function AnalysisScreenRoute(props: AnalysisRepositories) {
 }
 
 /**
- * 予算設定のルート(/budget/settings)。URLの`month`(YYYY-MM)は最初に開く月の指定にだけ使い(予実比較の
- * 「この月の予算を設定する」から渡される)、画面内で月を動かしてもURLは変えない。月が変わったら作り直す。
- * 「この月の予実比較へ」は、表示中の月を`month`に載せて予実比較へ移る。
+ * 予算画面のルート(/budget)。仕訳の詳細の「仕訳を編集」は、その仕訳を選んだ仕訳画面(/journal/entries/:id)へ移る。
  * 画面は渡されたRepositoryが変わるとデータを読み直すため、オブジェクトは作り直さない(計画Issue #339 フェーズC)。
  */
-function BudgetSettingsRoute(props: AnalysisRepositories) {
+function BudgetScreenRoute(props: AnalysisRepositories) {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const initialMonth = parseMonthParam(searchParams.get('month'))
   const repositories = useMemo(
     () => props,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     Object.values(props),
   )
-  return (
-    <BudgetSettingsScreen
-      key={initialMonth ?? ''}
-      repositories={repositories}
-      initialMonth={initialMonth}
-      onOpenComparison={(month) => navigate(`/budget/comparison?month=${month}`)}
-    />
-  )
-}
-
-/**
- * 予実比較のルート(/budget/comparison)。URLの`month`(YYYY-MM)は最初に開く月の指定にだけ使う(予算設定の
- * 「この月の予実比較へ」から渡される)。仕訳の詳細の「仕訳を編集」は、その仕訳を選んだ仕訳画面(/journal/entries/:id)へ移る。
- */
-function BudgetComparisonRoute(props: AnalysisRepositories) {
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const initialMonth = parseMonthParam(searchParams.get('month'))
-  const repositories = useMemo(
-    () => props,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    Object.values(props),
-  )
-  return (
-    <BudgetComparisonScreen
-      key={initialMonth ?? ''}
-      repositories={repositories}
-      initialMonth={initialMonth}
-      onOpenSettings={(month) => navigate(`/budget/settings?month=${month}`)}
-      onOpenEntry={(entryId) => navigate(`/journal/entries/${entryId}`)}
-    />
-  )
+  return <BudgetScreen repositories={repositories} onOpenEntry={(entryId) => navigate(`/journal/entries/${entryId}`)} />
 }

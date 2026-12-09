@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 /**
- * 予算領域の「予実比較」画面(BudgetComparisonScreen、計画Issue #339 フェーズC。旧分析画面の予算タブの比較部分)の
- * コンポーネントテスト。承認済みモックアップの構成に沿って次を検証する。
- * - 自分の条件バー(単位の月|年と期間の◀▶・選択欄・今月/今年)だけを持ち、比較・世帯メンバー等の絞り込み・日付指定は無い
- * - 最初の期間は、最も新しい仕訳の月(仕訳が無ければ今日の月)。進めるのは今日と最も新しい仕訳の遅いほうまで
+ * 予算領域の「予実比較」タブ(BudgetComparisonTab、計画Issue #339 フェーズC。旧分析画面の予算タブの比較部分)の
+ * コンポーネントテスト。予算画面(BudgetScreen)ごと描画して、次を検証する。
+ * - 共通の期間バー(単位の月|年と期間の◀▶・選択欄・今月/今年)だけで、比較・世帯メンバー等の絞り込み・日付指定は無い
+ * - 最初の期間は今日の月。上限は無く、先の月・年へも進める
  * - 主要な数字(予算・予算のある科目の実績・予算−実績・予算のない費用)と、科目をグループで階層表示した予算・実績・予算−実績・消化
  * - 超過は色だけでなく文字(「✕ 超過」)でも示し、未設定は「未設定」。表は読み取り専用で、入力欄は無い
  * - 年単位は、月ごとに「予算のある科目」の予算と実績を足し合わせ、科目ごとに「予算のある月」を出す
  * - 科目名・グラフの内訳の行から、仕訳行のダイアログ→仕訳の詳細を開く(仕訳一覧へは移動しない)
- * - 「この月の予算を設定する」で、表示中の月を渡して予算設定へ移る(月単位のときだけ)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
@@ -30,7 +29,7 @@ import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepo
 import { SqlJsSettlementBatchGroupRepository } from '../../infrastructure/db/SqlJsSettlementBatchGroupRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
 import type { AnalysisRepositories } from '../analysis/analysisData'
-import { BudgetComparisonScreen } from './BudgetComparisonScreen'
+import { BudgetScreen } from './BudgetScreen'
 
 let repositories: AnalysisRepositories
 let budgetRepository: SqlJsBudgetRepository
@@ -97,24 +96,17 @@ function entry(entryDate: string, memo: string, accountId: number, amount: numbe
 afterEach(cleanup)
 
 interface OpenOptions {
-  onOpenSettings?: (month: string) => void
   onOpenEntry?: (entryId: number) => void
-  initialMonth?: string
   today?: string
 }
 
 async function openComparison(options: OpenOptions = {}) {
   render(
     <I18nextProvider i18n={i18n}>
-      <BudgetComparisonScreen
-        repositories={repositories}
-        today={options.today ?? '2026-07-20'}
-        initialMonth={options.initialMonth}
-        onOpenSettings={options.onOpenSettings ?? (() => {})}
-        onOpenEntry={options.onOpenEntry}
-      />
+      <BudgetScreen repositories={repositories} today={options.today ?? '2026-07-20'} onOpenEntry={options.onOpenEntry} />
     </I18nextProvider>,
   )
+  fireEvent.click(await screen.findByRole('tab', { name: '予実比較' }))
   await screen.findByRole('region', { name: '科目別の予算と実績' })
 }
 
@@ -123,7 +115,7 @@ const table = () => screen.getByRole('region', { name: '科目別の予算と実
 const rowOf = (name: string) => within(table()).getByRole('button', { name }).closest('tr') as HTMLElement
 const periodTrigger = () => screen.getByRole('button', { name: /^期間:/ })
 
-describe('BudgetComparisonScreen(条件バー)', () => {
+describe('BudgetComparisonTab(条件バー)', () => {
   it('単位(月|年)と期間だけを持ち、比較・世帯メンバー等の絞り込み・期間を指定は置かない', async () => {
     await openComparison()
     expect(screen.getByRole('button', { name: '月' })).toHaveAttribute('aria-pressed', 'true')
@@ -135,19 +127,23 @@ describe('BudgetComparisonScreen(条件バー)', () => {
     expect(screen.queryByRole('button', { name: /期間を指定/ })).toBeNull()
   })
 
-  it('最初は、最も新しい仕訳の月を開く', async () => {
+  it('最初は今日の月を開く', async () => {
     await openComparison()
     expect(periodTrigger()).toHaveTextContent('2026年7月')
   })
 
-  it('最も新しい仕訳が今日より先の月なら、その月を開き、そこまで進める', async () => {
-    entry('2026-09-01', '先の月', foodId, 100)
+  it('最も新しい仕訳より先の月・年へも進める(上限は無い)', async () => {
     await openComparison()
-    expect(periodTrigger()).toHaveTextContent('2026年9月')
-    expect(screen.getByRole('button', { name: '次へ' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '次へ' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: '次へ' }))
+    expect(periodTrigger()).toHaveTextContent('2026年8月')
+    fireEvent.click(screen.getByRole('button', { name: '年' }))
+    fireEvent.click(screen.getByRole('button', { name: '次へ' }))
+    expect(periodTrigger()).toHaveTextContent('2027年')
+    expect(screen.getByRole('button', { name: '次へ' })).toBeEnabled()
   })
 
-  it('仕訳が1件も無いときは、今日の月を開く', async () => {
+  it('仕訳が1件も無いときも、今日の月を開く', async () => {
     for (const e of journalEntryRepository.findAll()) journalEntryRepository.delete(e.id)
     await openComparison({ today: '2026-11-15' })
     expect(periodTrigger()).toHaveTextContent('2026年11月')
@@ -156,10 +152,11 @@ describe('BudgetComparisonScreen(条件バー)', () => {
   it('日付が変わって描き直しても、選んだ期間は最初の月に戻らない', async () => {
     const ui = (today: string) => (
       <I18nextProvider i18n={i18n}>
-        <BudgetComparisonScreen repositories={repositories} today={today} onOpenSettings={() => {}} />
+        <BudgetScreen repositories={repositories} today={today} />
       </I18nextProvider>
     )
     const { rerender } = render(ui('2026-07-20'))
+    fireEvent.click(await screen.findByRole('tab', { name: '予実比較' }))
     await screen.findByRole('region', { name: '科目別の予算と実績' })
     fireEvent.click(screen.getByRole('button', { name: '前へ' }))
     rerender(ui('2026-07-21'))
@@ -168,23 +165,21 @@ describe('BudgetComparisonScreen(条件バー)', () => {
     expect(periodTrigger()).toHaveTextContent('2026年6月')
   })
 
-  it('月(initialMonth)を渡すと、その月を開く', async () => {
-    await openComparison({ initialMonth: '2026-06' })
+  it('今日が別の月なら、その月を開く', async () => {
+    await openComparison({ today: '2026-06-15' })
     expect(periodTrigger()).toHaveTextContent('2026年6月')
     expect(within(kpi('予算')).getByText('35,000')).toBeInTheDocument()
   })
 
-  it('◀で前の月へ動き、表の数字も入れ替わる。上限(最も新しい仕訳の月)では▶が押せない', async () => {
+  it('◀で前の月へ動き、表の数字も入れ替わる', async () => {
     await openComparison()
-    expect(screen.getByRole('button', { name: '次へ' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: '前へ' }))
     expect(periodTrigger()).toHaveTextContent('2026年6月')
     expect(within(kpi('予算')).getByText('35,000')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '次へ' })).toBeEnabled()
   })
 })
 
-describe('BudgetComparisonScreen(月単位の主要な数字と一覧)', () => {
+describe('BudgetComparisonTab(月単位の主要な数字と一覧)', () => {
   it('期間の月の予算と実績を、主要な数字(予算・実績・予算−実績・予算のない費用)で出す', async () => {
     await openComparison()
     // 食費(予算25,000・実績30,001)と日用品(予算5,000・実績2,000)に予算があり、交通費(5,000)は予算なし
@@ -231,12 +226,9 @@ describe('BudgetComparisonScreen(月単位の主要な数字と一覧)', () => {
     expect(screen.queryByRole('button', { name: '先月の内容をコピー' })).toBeNull()
   })
 
-  it('月単位のときは「予算のある月」の列を出さず、「この月の予算を設定する」で表示中の月を渡して予算設定へ移る', async () => {
-    const onOpenSettings = vi.fn()
-    await openComparison({ onOpenSettings })
+  it('月単位のときは「予算のある月」の列を出さない', async () => {
+    await openComparison()
     expect(within(table()).queryByRole('columnheader', { name: '予算のある月' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /この月の予算を設定する/ }))
-    expect(onOpenSettings).toHaveBeenCalledWith('2026-07')
   })
 
   it('科目名を押すと、仕訳一覧へは移動せず、その月のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く', async () => {
@@ -253,7 +245,7 @@ describe('BudgetComparisonScreen(月単位の主要な数字と一覧)', () => {
   })
 })
 
-describe('BudgetComparisonScreen(年単位)', () => {
+describe('BudgetComparisonTab(年単位)', () => {
   const toYear = async () => {
     await openComparison()
     fireEvent.click(screen.getByRole('button', { name: '年' }))
@@ -291,11 +283,6 @@ describe('BudgetComparisonScreen(年単位)', () => {
     expect(screen.getByText(/予算を設定していない月の実績は「予算のない費用」に入ります/)).toBeInTheDocument()
   })
 
-  it('年単位では「この月の予算を設定する」を出さない', async () => {
-    await toYear()
-    expect(screen.queryByRole('button', { name: /この月の予算を設定する/ })).toBeNull()
-  })
-
   it('年の期間の科目ダイアログは、予算のある月の仕訳行だけを出す(科目の行の実績と合わせる)', async () => {
     await toYear()
     // 交通費は6月にだけ予算がある。7月の電車(5,000)は予算の無い月なので、実績にも仕訳行にも含めない
@@ -305,16 +292,15 @@ describe('BudgetComparisonScreen(年単位)', () => {
     expect(within(dialog).queryByText('電車')).toBeNull()
   })
 
-  it('年を前後に動かせ、上限(最も新しい仕訳の年)の年では▶が押せない', async () => {
+  it('年を前後に動かせ、仕訳の無い年は予算も0になる', async () => {
     await toYear()
-    expect(screen.getByRole('button', { name: '次へ' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: '前へ' }))
     expect(periodTrigger()).toHaveTextContent('2025年')
     expect(within(kpi('予算')).getByText('0')).toBeInTheDocument()
   })
 })
 
-describe('BudgetComparisonScreen(予算と実績の推移)', () => {
+describe('BudgetComparisonTab(予算と実績の推移)', () => {
   it('グラフと同じ数値を、表(数値を表で見る)でも確認できる', async () => {
     await openComparison()
     const chart = screen.getByRole('region', { name: '予算と実績の推移' })
@@ -341,7 +327,7 @@ describe('BudgetComparisonScreen(予算と実績の推移)', () => {
   })
 })
 
-describe('BudgetComparisonScreen(実績が負のとき)', () => {
+describe('BudgetComparisonTab(実績が負のとき)', () => {
   const refund = (amount: number) =>
     journalEntryRepository.create({
       householdMemberId: memberId,

@@ -11,6 +11,13 @@
   color: var(--color-text);
 }
 
+.budget__tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .budget__conditions-row {
   align-items: flex-end;
 }
@@ -19,18 +26,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-}
-
-.budget__spacer {
-  flex: 1 1 auto;
-}
-
-.budget__head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
-  justify-content: space-between;
 }
 
 .budget__note {
@@ -58,20 +53,6 @@
 
 .budget__button:hover {
   background: var(--color-hover);
-}
-
-.budget__link {
-  font: inherit;
-  font-size: var(--font-size-sm);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent);
-  cursor: pointer;
-}
-
-.budget__link:hover {
-  text-decoration: underline;
 }
 
 .budget__input {
