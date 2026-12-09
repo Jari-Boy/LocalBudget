@@ -1,11 +1,14 @@
 import type { TFunction } from 'i18next'
-import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
+import { DEFAULT_LOCALE } from '../../infrastructure/i18n/locale'
 
 /** マイナスは「-」でなく「△」で表す(分析画面の金額・割合の共通の表記、計画Issue #339)。format には絶対値を渡す */
 const withTriangle = (value: number, format: (abs: number) => string) =>
   `${value < 0 ? '△' : ''}${format(Math.abs(value))}`
 
-export const yen = (value: number) => withTriangle(value, (abs) => formatCurrency(abs, 'JPY'))
+const AMOUNT_FORMAT = new Intl.NumberFormat(DEFAULT_LOCALE)
+
+/** 金額(円)。分析画面は金額が並ぶので通貨記号を付けず、桁区切りの数字だけにする */
+export const yen = (value: number) => withTriangle(value, (abs) => AMOUNT_FORMAT.format(abs))
 
 export const percent = (value: number) => withTriangle(value, (abs) => `${abs}%`)
 

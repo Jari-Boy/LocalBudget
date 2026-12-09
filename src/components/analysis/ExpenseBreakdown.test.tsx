@@ -214,7 +214,7 @@ describe('ExpenseBreakdown(返金・ダイアログ・注記)', () => {
     )
     expect(names()).toEqual(['食費', '日用品'])
     const row = screen.getByRole('button', { name: /^日用品/ })
-    expect(row).toHaveTextContent('△￥300')
+    expect(row).toHaveTextContent('△300')
     expect(row).toHaveTextContent('△43%')
     expect(row.querySelector<HTMLElement>('.analysis__breakdown-bar')!.style.width).toBe('0%')
   })

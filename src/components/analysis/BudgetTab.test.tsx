@@ -109,26 +109,26 @@ describe('BudgetTab(主要な数字と一覧)', () => {
   it('期間の終了月の予算と実績を、主要な数字(予算・実績・残り・予算のない費用)で出す', async () => {
     await openBudget()
     // 食費(予算25,000・実績30,001)と日用品(予算5,000・実績2,000)に予算があり、交通費(5,000)は予算なし
-    expect(within(kpi('予算')).getByText('￥30,000')).toBeInTheDocument()
-    expect(within(kpi('実績(予算のある科目)')).getByText('￥32,001')).toBeInTheDocument()
-    expect(within(kpi('残り')).getByText('△￥2,001')).toBeInTheDocument()
+    expect(within(kpi('予算')).getByText('30,000')).toBeInTheDocument()
+    expect(within(kpi('実績(予算のある科目)')).getByText('32,001')).toBeInTheDocument()
+    expect(within(kpi('残り')).getByText('△2,001')).toBeInTheDocument()
     expect(within(kpi('残り')).getByText('✕ 予算を超過しています')).toBeInTheDocument()
-    expect(within(kpi('予算のない費用')).getByText('￥5,000')).toBeInTheDocument()
+    expect(within(kpi('予算のない費用')).getByText('5,000')).toBeInTheDocument()
   })
 
   it('費用の科目をグループで階層表示し、グループの行は配下の合計を出す', async () => {
     await openBudget()
     const group = within(table()).getByText('生活').closest('tr') as HTMLElement
-    expect(within(group).getByText('￥30,000')).toBeInTheDocument()
-    expect(within(group).getByText('￥32,001')).toBeInTheDocument()
+    expect(within(group).getByText('30,000')).toBeInTheDocument()
+    expect(within(group).getByText('32,001')).toBeInTheDocument()
   })
 
   it('予算を超えた科目は「✕ 超過」と文字でも示し、予算内の科目は消化率を出す', async () => {
     await openBudget()
     expect(within(rowOf('食費')).getByText('✕ 超過')).toBeInTheDocument()
-    expect(within(rowOf('食費')).getByText('△￥5,001')).toBeInTheDocument()
+    expect(within(rowOf('食費')).getByText('△5,001')).toBeInTheDocument()
     expect(within(rowOf('日用品')).getByText('40%')).toBeInTheDocument()
-    expect(within(rowOf('日用品')).getByText('+￥3,000')).toBeInTheDocument()
+    expect(within(rowOf('日用品')).getByText('+3,000')).toBeInTheDocument()
   })
 
   it('予算が未設定の科目は「未設定」と表示する', async () => {
@@ -167,7 +167,7 @@ describe('BudgetTab(予算の入力)', () => {
     fireEvent.change(input, { target: { value: '40000' } })
     fireEvent.blur(input)
     await waitFor(() => expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount).toBe(40000))
-    expect(await within(rowOf('食費')).findByText('+￥9,999')).toBeInTheDocument()
+    expect(await within(rowOf('食費')).findByText('+9,999')).toBeInTheDocument()
   })
 
   it('入力を空にすると、その月のその科目の予算を削除する', async () => {
@@ -251,8 +251,8 @@ describe('BudgetTab(予算と実績の推移)', () => {
     const chart = screen.getByRole('region', { name: '予算と実績の推移' })
     const details = within(chart).getByText('数値を表で見る').closest('details') as HTMLElement
     const july = within(details).getByText('7月').closest('tr') as HTMLElement
-    expect(within(july).getByText('￥30,000')).toBeInTheDocument()
-    expect(within(july).getByText('￥32,001')).toBeInTheDocument()
+    expect(within(july).getByText('30,000')).toBeInTheDocument()
+    expect(within(july).getByText('32,001')).toBeInTheDocument()
   })
 
   it('グラフの内訳の行を押すと、仕訳一覧へは移動せず、仕訳の詳細のダイアログを出す', async () => {
