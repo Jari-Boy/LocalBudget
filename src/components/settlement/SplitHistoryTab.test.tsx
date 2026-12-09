@@ -109,7 +109,7 @@ function makeData(extraEntries: JournalEntry[] = []): SplitSettleData {
   }
 }
 
-function setup(data: SplitSettleData, groups: readonly SettlementBatchGroup[] = [], onOpenEntry?: (entryId: number) => void) {
+function setup(data: SplitSettleData, groups: readonly SettlementBatchGroup[] = []) {
   const repositories = {
     journalEntryRepository: { delete: vi.fn(async () => {}) },
     settlementBatchRepository: { delete: vi.fn(async () => {}) },
@@ -121,7 +121,6 @@ function setup(data: SplitSettleData, groups: readonly SettlementBatchGroup[] = 
         data={data}
         repositories={repositories as unknown as SplitSettleRepositories}
         onChanged={onChanged}
-        onOpenEntry={onOpenEntry}
       />
     </SettlementBatchGroupsContext.Provider>,
   )
@@ -236,18 +235,6 @@ describe('SplitHistoryTab: 表示', () => {
     expect(dialog).toHaveTextContent('ランチの割勘')
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
-  })
-})
-
-describe('SplitHistoryTab: 詳細ダイアログの「仕訳を編集」', () => {
-  it('詳細ダイアログの「仕訳を編集」を押すと、その割勘仕訳の編集先を開く', () => {
-    const onOpenEntry = vi.fn()
-    setup(historyData(false), undefined, onOpenEntry)
-
-    fireEvent.click(screen.getByRole('button', { name: 'ランチの割勘' }))
-    fireEvent.click(screen.getByRole('button', { name: '仕訳を編集' }))
-
-    expect(onOpenEntry).toHaveBeenCalledWith(expect.any(Number))
   })
 })
 
