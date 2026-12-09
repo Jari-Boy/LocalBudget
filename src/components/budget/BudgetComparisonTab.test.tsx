@@ -220,6 +220,15 @@ describe('BudgetComparisonTab(月単位の主要な数字と一覧)', () => {
     expect(screen.queryByText('残り', { selector: '.analysis__kpi-label' })).toBeNull()
   })
 
+  it('表の見出しを、スクロールで画面の上部に固定する複製(floating-table-header)としても持つ(固定していない間は支援技術に出さない)', async () => {
+    await openComparison()
+    const floating = table().querySelector('.floating-table-header')
+    expect(floating).not.toBeNull()
+    expect(floating).toHaveAttribute('data-stuck', 'false')
+    expect(floating).toHaveAttribute('aria-hidden', 'true')
+    expect(floating?.querySelectorAll('th')).toHaveLength(5)
+  })
+
   it('読み取り専用で、予算の入力欄は無い', async () => {
     await openComparison()
     expect(within(table()).queryByRole('textbox')).toBeNull()

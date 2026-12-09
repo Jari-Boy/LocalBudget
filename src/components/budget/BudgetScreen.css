@@ -3,6 +3,8 @@
  * AnalysisScreen.css(analysis__*)をそのまま使い、ここには予算だけのものを置く。値はdesign/tokens.cssのトークンを使う。
  */
 .budget {
+  /* スクロール位置の補正(KeepRowsInPlace)とブラウザのスクロールアンカーが二重にならないようにする */
+  overflow-anchor: none;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -66,17 +68,13 @@
   text-align: right;
 }
 
+/* チェックの列とチェックボックスは、マスタの一覧(tree-table__check)と同じ: 列幅28px・チェックボックスは標準の大きさ */
 .budget__col-check {
-  width: 32px;
+  width: 28px;
   padding-right: 0;
-  text-align: center;
 }
 
 .budget__check {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  vertical-align: middle;
   accent-color: var(--color-accent);
   cursor: pointer;
 }

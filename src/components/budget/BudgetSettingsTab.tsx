@@ -9,6 +9,8 @@ import { yen } from '../analysis/analysisFormat'
 import { AmountInput } from '../common/amount-input/AmountInput'
 import { BulkBarField, BulkBarFrame } from '../common/bulk-bar/BulkBarFrame'
 import { ConfirmDialog } from '../common/confirm-dialog/ConfirmDialog'
+import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
+import { KeepRowsInPlace } from '../common/sticky/useKeepRowsInPlace'
 import { monthLabel, previousMonthOf } from './budgetMonth'
 import { parseBudgetInput } from './parseBudgetInput'
 
@@ -87,6 +89,8 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
   const [pending, setPending] = useState<{ request: FillRequest; conflictCount: number } | null>(null)
   /** 一括削除の確認待ち(削除する予算のid) */
   const [pendingDelete, setPendingDelete] = useState<number[] | null>(null)
+  /** 表の枠。一括設定のバーの出入りで表がずれても、行を画面上で動かさないための基準(KeepRowsInPlace) */
+  const [tableCard, setTableCard] = useState<HTMLElement | null>(null)
   /** 一括設定の「金額を指定」の入力欄 */
   const [amountText, setAmountText] = useState('')
 
@@ -300,6 +304,8 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
 
   return (
     <div className="budget__tab">
+      {/* バーは1科目でもチェックしたときだけ出る。出入りで表が上下にずれても、行は動かさない(KeepRowsInPlace、仕訳一覧と同じ。計画Issue #266) */}
+      <KeepRowsInPlace visible={selectedCount > 0} anchor={tableCard} />
       {selectedCount > 0 && (
         <BulkBarFrame
           ariaLabel={t('settings.bulk.label')}
@@ -355,10 +361,14 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
         {message}
       </p>
 
-      <section className="analysis__card" aria-label={t('tableLabel')}>
+      <section ref={setTableCard} className="analysis__card" aria-label={t('tableLabel')}>
         <h2 className="analysis__card-title">{t('settings.sectionTitle', { month: monthLabel(month) })}</h2>
-        <div className="analysis__table-scroll">
-          <table className="analysis__table">
+        {/* 見出しは、本物の表と、ページのスクロールで固定する複製(StickyHeaderTable)で同じものを使う。固定するのは、上部に固定したタブの行の下(計画Issue #339 フェーズC) */}
+        <StickyHeaderTable
+          frameClassName="analysis__table-scroll"
+          tableClassName="analysis__table"
+          floatingClassName="floating-table-header--bare"
+          head={
             <thead>
               <tr>
                 <th className="budget__col-check">
@@ -376,6 +386,8 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
                 <th className="analysis__num">{t('settings.columns.average12')}</th>
               </tr>
             </thead>
+          }
+        >
             <tbody>
               {rows.map((r) => (
                 <tr
@@ -446,8 +458,7 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
                 <td className="analysis__num">{yen(total.average12)}</td>
               </tr>
             </tbody>
-          </table>
-        </div>
+        </StickyHeaderTable>
       </section>
 
       {pendingDelete && (

@@ -11,7 +11,7 @@
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
 import { createTestDatabase } from '../../infrastructure/db/createTestDatabase'
@@ -71,7 +71,11 @@ beforeEach(async () => {
   budgetRepository.create({ accountId: foodId, yearMonth: '2026-07', amount: 25000 })
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 async function openScreen(today = '2026-07-20') {
   render(
@@ -150,6 +154,19 @@ describe('BudgetScreen(枠・タブ・期間バー)', () => {
     fireEvent.click(tab('予実比較'))
     expect(unitButton('年')).toHaveAttribute('aria-pressed', 'true')
     expect(periodTrigger()).toHaveTextContent('2026年')
+  })
+})
+
+describe('BudgetScreen(固定したタブの下に表の見出しを固定する)', () => {
+  it('表の見出しを固定する高さ(--sticky-head-h)に、上部に固定したタブの行の高さを入れる', async () => {
+    // jsdomにはレイアウトが無いので、タブの行の高さを41pxとして模す
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('role') === 'tablist' ? 41 : 0
+    })
+    await openScreen()
+    const root = screen.getByRole('heading', { name: '予算' }).closest('.budget') as HTMLElement
+    expect(root.style.getPropertyValue('--sticky-head-h')).toBe('41px')
   })
 })
 

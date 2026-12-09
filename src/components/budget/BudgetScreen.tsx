@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { shiftUnitAnchor, type AnalysisPeriodUnit } from '../../domain/analysis/analysisPeriod'
 import { loadAnalysisData, type AnalysisData, type AnalysisRepositories } from '../analysis/analysisData'
 import { PeriodNavigator, PeriodUnitSwitch } from '../common/period-navigator/PeriodNavigator'
+import { useElementHeight } from '../common/sticky/useElementHeight'
 import { anchorOfMonth, listMonthRange, localToday, monthOfAnchor, monthOfDate } from './budgetMonth'
 import { BudgetComparisonTab } from './BudgetComparisonTab'
 import { BudgetSettingsTab } from './BudgetSettingsTab'
@@ -31,6 +32,7 @@ const MONTH_OPTIONS_AHEAD = 12
  * その下のタブ(予算設定・予実比較)を分析画面と同じ構成で持つ。期間はタブで共通で、タブを切り替えても保たれる
  * (予算設定は月ごとなので単位は月に固定し、予実比較で選んだ年は、予実比較に戻ると保たれる)。最初は今日の月で、
  * 上限は無い(先の月の予算を前もって入れられる)。予算を変更したあとはデータを読み直すが、期間とタブは変えない。
+ * タブの行は画面の上部に固定し(analysis__tabs)、表の見出しは、スクロールしてもその下に固定する(StickyHeaderTable)。
  */
 export function BudgetScreen({ repositories, today, onOpenEntry }: BudgetScreenProps) {
   const { t } = useTranslation('budget')
@@ -41,6 +43,9 @@ export function BudgetScreen({ repositories, today, onOpenEntry }: BudgetScreenP
   const [tab, setTab] = useState<BudgetTab>('settings')
   const [unit, setUnit] = useState<AnalysisPeriodUnit>('month')
   const [anchor, setAnchor] = useState(() => anchorOfMonth(monthOfDate(todayDate)))
+  /** 上部に固定するタブの行と、その高さ。表の見出しは、この下に固定する(FloatingTableHeaderが --sticky-head-h を使う) */
+  const [tabsElement, setTabsElement] = useState<HTMLElement | null>(null)
+  const tabsHeight = useElementHeight(tabsElement)
 
   useEffect(() => {
     let cancelled = false
@@ -70,7 +75,7 @@ export function BudgetScreen({ repositories, today, onOpenEntry }: BudgetScreenP
   const effectiveUnit: AnalysisPeriodUnit = tab === 'settings' ? 'month' : unit
 
   return (
-    <div className="budget">
+    <div className="budget" style={{ '--sticky-head-h': `${tabsHeight}px` } as CSSProperties}>
       <h1 className="analysis__title">{t('title')}</h1>
 
       <div role="group" aria-label={tAnalysis('conditionsLabel')} className="analysis__conditions">
@@ -89,7 +94,7 @@ export function BudgetScreen({ repositories, today, onOpenEntry }: BudgetScreenP
         </div>
       </div>
 
-      <div role="tablist" aria-label={t('tabsLabel')} className="analysis__tabs">
+      <div role="tablist" aria-label={t('tabsLabel')} className="analysis__tabs" ref={setTabsElement}>
         {TABS.map((key) => (
           <button
             key={key}

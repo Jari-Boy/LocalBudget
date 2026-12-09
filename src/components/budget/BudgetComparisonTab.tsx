@@ -18,6 +18,7 @@ import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } fr
 import { Chart } from '../common/chart/Chart'
 import { CHART_OTHER_COLOR, colorForSeries } from '../common/chart/chartPalette'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
+import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
 import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import { monthLabel, monthOfAnchor, monthOfDate } from './budgetMonth'
 
@@ -203,8 +204,12 @@ export function BudgetComparisonTab({ data, unit, anchor, onOpenEntry }: BudgetC
 
       <section className="analysis__card" aria-label={t('comparison.tableLabel')}>
         <h2 className="analysis__card-title">{t('comparison.sectionTitle', { period: periodLabel })}</h2>
-        <div className="analysis__table-scroll">
-          <table className="analysis__table">
+        {/* 見出しは、本物の表と、ページのスクロールで固定する複製(StickyHeaderTable)で同じものを使う。固定するのは、上部に固定したタブの行の下(計画Issue #339 フェーズC) */}
+        <StickyHeaderTable
+          frameClassName="analysis__table-scroll"
+          tableClassName="analysis__table"
+          floatingClassName="floating-table-header--bare"
+          head={
             <thead>
               <tr>
                 <th>{t('comparison.columns.account')}</th>
@@ -215,6 +220,8 @@ export function BudgetComparisonTab({ data, unit, anchor, onOpenEntry }: BudgetC
                 <th className="budget__col-meter">{t('comparison.columns.consumed')}</th>
               </tr>
             </thead>
+          }
+        >
             <tbody>
               {rows.map((r) => {
                 const meter = meterOf(r.values.budget, r.values.actual)
@@ -273,8 +280,7 @@ export function BudgetComparisonTab({ data, unit, anchor, onOpenEntry }: BudgetC
                 )
               })}
             </tbody>
-          </table>
-        </div>
+        </StickyHeaderTable>
       </section>
 
       <div className="analysis__chart-row">

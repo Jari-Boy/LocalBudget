@@ -17,7 +17,7 @@
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
 import { createTestDatabase } from '../../infrastructure/db/createTestDatabase'
@@ -93,7 +93,10 @@ beforeEach(async () => {
   budgetRepository.create({ accountId: transportId, yearMonth: '2026-06', amount: 7000 })
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 async function openSettings(options: { today?: string } = {}) {
   render(
@@ -158,6 +161,16 @@ describe('BudgetSettingsTab(表示)', () => {
     expect(cell(total, 4)).toHaveTextContent('26,500')
     const rows = within(table()).getAllByRole('row')
     expect(rows[rows.length - 1]).toBe(total)
+  })
+
+  it('表の見出しを、スクロールで画面の上部に固定する複製(floating-table-header)としても持つ(固定していない間は支援技術に出さない)', async () => {
+    await openSettings()
+    const floating = table().querySelector('.floating-table-header')
+    expect(floating).not.toBeNull()
+    expect(floating).toHaveAttribute('data-stuck', 'false')
+    expect(floating).toHaveAttribute('aria-hidden', 'true')
+    // 複製の見出しには、本物と同じ列が並ぶ
+    expect(floating?.querySelectorAll('th')).toHaveLength(7)
   })
 
   it('科目の行は三角印と同じ幅の空きを入れ、グループの行と見分けられる', async () => {
@@ -268,6 +281,29 @@ describe('BudgetSettingsTab(科目の選択)', () => {
     expect(rowBox('交通費').checked).toBe(false)
     expect(selectAllBox().checked).toBe(false)
     expect(screen.queryByRole('region', { name: '予算の一括設定' })).toBeNull()
+  })
+
+  it('チェックで一括設定のバーが出入りして表が上下にずれても、スクロール位置を補正して、行が画面上で動かないようにする', async () => {
+    await openSettings()
+    // jsdomにはレイアウトが無いので、バーが出ている間だけ、表の枠の上端が160px下がるものとして模す
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const barShown = document.querySelector('[aria-label="予算の一括設定"]') !== null
+      const top = this.getAttribute('aria-label') === '科目別の予算' && barShown ? 160 : 0
+      return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) }
+    })
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    fireEvent.click(rowBox('食費'))
+    expect(scrollBy).toHaveBeenLastCalledWith(0, 160)
+    fireEvent.click(rowBox('食費'))
+    expect(scrollBy).toHaveBeenLastCalledWith(0, -160)
+  })
+
+  it('チェックを足すだけ(バーが出たままで、出入りしない)なら、スクロール位置は動かさない', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('食費'))
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    fireEvent.click(rowBox('交通費'))
+    expect(scrollBy).not.toHaveBeenCalled()
   })
 
   it('グループを選ぶと、配下の科目がすべて選ばれ、もう一度押すとすべて外れる', async () => {
