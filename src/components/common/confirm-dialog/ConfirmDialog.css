@@ -22,6 +22,11 @@
   gap: 12px;
 }
 
+/* 3択(alternativeあり)は、3つのボタンが1行に収まる幅にする */
+.confirm-dialog--wide {
+  width: 540px;
+}
+
 .confirm-dialog__title {
   margin: 0;
   font-size: 16px;

@@ -101,3 +101,40 @@ describe('BulkBarField', () => {
     expect(why).toHaveTextContent('')
   })
 })
+
+describe('BulkBarFrame(適用ボタンを省略する・内容の幅で並べる、計画Issue #339 フェーズC)', () => {
+  it('applyLabel と onApply を渡さなければ、適用のボタンを出さない(項目のボタンが直接実行する使い方)', () => {
+    render(
+      <BulkBarFrame ariaLabel="予算の一括設定" summary="2科目を選択中" onClearSelection={() => {}} columns="auto">
+        <BulkBarField label="元の値で設定">
+          <button type="button">前月の実績</button>
+        </BulkBarField>
+      </BulkBarFrame>,
+    )
+    const bar = screen.getByRole('region', { name: '予算の一括設定' })
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['選択を解除', '前月の実績'])
+  })
+
+  it('列数に auto を指定すると、項目を等分の列に引き伸ばさず、内容の幅のまま並べる(項目の間隔は CSS が決める)', () => {
+    render(
+      <BulkBarFrame ariaLabel="予算の一括設定" summary="2科目を選択中" onClearSelection={() => {}} columns="auto">
+        <BulkBarField label="項目A">
+          <span>中身</span>
+        </BulkBarField>
+        <BulkBarField label="項目B">
+          <span>中身</span>
+        </BulkBarField>
+      </BulkBarFrame>,
+    )
+    const fields = screen.getByRole('region', { name: '予算の一括設定' }).querySelector('.bulk-bar__fields')
+    expect(fields).toHaveClass('bulk-bar__fields--auto')
+    expect(fields).not.toHaveClass('bulk-bar__fields--5')
+    // 内容に合わせて高さを決める(固定高さの他のバーと違い、上下の余白を取れる)
+    expect(screen.getByRole('region', { name: '予算の一括設定' })).toHaveClass('bulk-bar--auto')
+  })
+
+  it('列数が数(5・6)のときは、従来どおり固定の高さのバー(bulk-bar--auto を付けない)', () => {
+    renderFrame()
+    expect(screen.getByRole('region', { name: '一括編集' })).not.toHaveClass('bulk-bar--auto')
+  })
+})

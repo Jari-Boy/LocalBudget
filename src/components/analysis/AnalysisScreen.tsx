@@ -14,14 +14,12 @@ import {
 import type { Period } from '../../domain/financial-statement/Period'
 import { getFirstDayOfMonth } from '../../domain/financial-statement/getFirstDayOfMonth'
 import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOfMonth'
-import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
 import { buildBatchCategories } from '../master/buildBatchCategories'
 import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
 import { buildCounterpartyTree, buildProjectTree } from '../master/masterTreeNodes'
 import { AnalysisConditionBar, type AnalysisPeriodInput } from './AnalysisConditionBar'
-import { BudgetTab } from './BudgetTab'
 import { ChartsTab } from './ChartsTab'
 import { StatementsTab } from './StatementsTab'
 import type { AnalysisLine } from '../../domain/analysis/listAnalysisLines'
@@ -29,14 +27,12 @@ import { loadAnalysisData, type AnalysisData, type AnalysisRepositories } from '
 import { toStatementFilter, type AnalysisConditionValues } from './analysisConditionsModel'
 import './AnalysisScreen.css'
 
-export type AnalysisTab = 'statements' | 'charts' | 'budget'
+export type AnalysisTab = 'statements' | 'charts'
 
 export interface AnalysisScreenProps {
   repositories: AnalysisRepositories
   /** テスト用に「今日」を注入できるようにする(「今月」の移動先、仕訳が無いときに開く月)。省略時は端末の今日の日付 */
   today?: string
-  /** 仕訳一覧へ移動する(予算タブの科目名から。その月と科目だけを渡し、条件バーの絞り込みは引き継がない) */
-  onOpenJournal: (filter: JournalEntryFilter) => void
   /** 仕訳の詳細の「仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る。省略時はボタンを出さない */
   onOpenEntry?: (entryId: number) => void
 }
@@ -44,7 +40,7 @@ export interface AnalysisScreenProps {
 /** 条件バーの絞り込みの初期値(何も選んでいない) */
 const NO_CONDITIONS: AnalysisConditionValues = { member: '', project: '', counterparty: '', batch: '' }
 
-const TABS: AnalysisTab[] = ['statements', 'charts', 'budget']
+const TABS: AnalysisTab[] = ['statements', 'charts']
 /** 月の選択肢の下限: 最も古い仕訳の月、なければこの月数だけ前まで */
 const MONTH_OPTIONS_BACK = 23
 
@@ -136,12 +132,12 @@ const memberCategories = (members: readonly { id: number; name: string; isActive
 ]
 
 /**
- * 分析画面(計画Issue #155)。サイドナビの「分析」に置き、財務諸表・グラフ分析・予算の3つのタブを
- * 持つ。条件(期間の単位と前後移動・期間の指定、比較、世帯メンバー・プロジェクト・取引先・精算バッチ)は上に置き、
+ * 分析画面(計画Issue #155)。サイドナビの「分析」に置き、財務諸表・グラフ分析の2つのタブを
+ * 持つ(予算は計画Issue #339 フェーズCで、予算の領域の「予算設定」「予実比較」に移した)。条件(期間の単位と前後移動・期間の指定、比較、世帯メンバー・プロジェクト・取引先・精算バッチ)は上に置き、
  * 全タブで共通にする。BSの基準は期間の終了日。財務諸表の科目・グラフ・内訳は、仕訳行をダイアログに出して
- * 仕訳の詳細を確認する(予算タブの科目名だけは、仕訳一覧へ移動する)。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
+ * 仕訳の詳細を確認する。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
  */
-export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry }: AnalysisScreenProps) {
+export function AnalysisScreen({ repositories, today, onOpenEntry }: AnalysisScreenProps) {
   const { t } = useTranslation('analysis')
   const todayDate = today ?? localToday()
   /** 開いた時点の今日。期間の初期化に使い、日付が変わっても読み直さない */
@@ -172,9 +168,6 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
       cancelled = true
     }
   }, [repositories, openedOn])
-
-  /** 予算を変更したあとなど、データを読み直す */
-  const reload = async () => setData(await loadAnalysisData(repositories))
 
   const period = useMemo(() => resolvePeriod(periodInput), [periodInput])
   const comparisonBasis: AnalysisComparisonBasis = periodInput.custom ? 'custom' : periodInput.unit
@@ -353,18 +346,6 @@ export function AnalysisScreen({ repositories, today, onOpenJournal, onOpenEntry
           comparisonBasis={comparisonBasis}
           filter={statementFilter}
           periodLabel={periodLabel}
-          onOpenLine={openLine}
-        />
-      )}
-
-      {tab === 'budget' && (
-        <BudgetTab
-          data={data}
-          period={period}
-          budgetRepository={repositories.budgetRepository}
-          onChanged={reload}
-          // 予算タブには、世帯メンバーなどの絞り込みを適用しない(引き継がない)
-          onOpenAccount={(accountId, month) => onOpenJournal({ dateFrom: month.from, dateTo: month.to, accountIds: [accountId] })}
           onOpenLine={openLine}
         />
       )}

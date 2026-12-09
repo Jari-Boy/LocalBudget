@@ -9,6 +9,7 @@ import {
 } from '../../domain/analysis/analysisPeriod'
 import { NO_BATCH_VALUE } from '../common/journal-filter/journalFilterModel'
 import { buildMonthCategories } from '../common/period-range/periodRangeModel'
+import { PeriodNavigator, PeriodUnitSwitch } from '../common/period-navigator/PeriodNavigator'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import type { AnalysisConditionValues } from './analysisConditionsModel'
@@ -58,66 +59,29 @@ export interface AnalysisConditionBarProps {
   batchCategories: readonly TreeSelectCategory[]
 }
 
-const UNITS: AnalysisPeriodUnit[] = ['month', 'year']
-
 /**
  * 分析画面の条件バー(計画Issue #155、#339)。1行目に期間に関するもの(単位・期間・期間を指定・比較)、
  * 2行目に絞り込み(世帯メンバー・プロジェクト・取引先・精算バッチ)を置き、すべてのタブで共通にする
- * (予算タブは終了月だけを使う)。期間の表示を押すと月(年)の一覧が開く。「期間を指定」を開くと、
+ * 期間の表示を押すと月(年)の一覧が開く。「期間を指定」を開くと、
  * 同じ場所(同じ幅の枠)で◀▶の代わりに開始・終了の入力に入れ替わり、他のボタンの位置は動かない。
  */
 export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
   const { period, comparison, comparisonBasis, values, onValuesChange } = props
   const { t } = useTranslation('analysis')
   const { anchor, unit, custom } = period
-  const maxIndex = props.maxAnchor.year * 12 + props.maxAnchor.month
-  const atLatest = unit === 'year' ? anchor.year >= props.maxAnchor.year : anchor.year * 12 + anchor.month >= maxIndex
-  const atToday =
-    anchor.year === props.todayAnchor.year && (unit === 'year' || anchor.month === props.todayAnchor.month)
-  const monthValue = (anchorValue: AnalysisAnchor) => `${anchorValue.year}-${String(anchorValue.month).padStart(2, '0')}`
 
-  // 月の選択欄は仕訳の絞り込みと同じ作り(年のグループつきの選択ツリー・検索窓)。新しい年・月が上で、上限(今日と最も新しい仕訳の遅いほう)より先は出さない。
-  // 年単位のときは、年を並べた選択欄にする
+  // 「期間を指定」の月の選択欄は、仕訳の絞り込みと同じ作り(年のグループつきの選択ツリー・検索窓)。新しい年・月が上
   const monthCategories = useMemo(
     () => buildMonthCategories([...props.monthOptions].reverse()),
     [props.monthOptions],
   )
-  const pickableMonthCategories = useMemo(
-    () =>
-      buildMonthCategories(
-        [...props.monthOptions].reverse().filter((m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) <= maxIndex),
-      ),
-    [props.monthOptions, maxIndex],
-  )
-  const yearCategories = useMemo<TreeSelectCategory[]>(() => {
-    const years = [...new Set(props.monthOptions.map((m) => m.slice(0, 4)))].reverse().filter((y) => Number(y) <= props.maxAnchor.year)
-    return [
-      { key: 'years', name: '', nodes: years.map((y) => ({ kind: 'item' as const, value: y, name: t('yearOption', { year: y }), isActive: true })) },
-    ]
-  }, [props.monthOptions, props.maxAnchor.year, t])
 
   const comparisonModes = comparisonModesFor(comparisonBasis)
 
   return (
     <div role="group" aria-label={t('conditionsLabel')} className="analysis__conditions">
       <div className="analysis__conditions-row">
-        <div className="analysis__field">
-          <span className="analysis__label">{t('unit.label')}</span>
-          <div className="analysis__presets" role="group" aria-label={t('unit.label')}>
-            {UNITS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                className="analysis__preset"
-                aria-pressed={unit === key}
-                disabled={custom}
-                onClick={() => props.onUnitChange(key)}
-              >
-                {t(`unit.${key}`)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <PeriodUnitSwitch unit={unit} disabled={custom} onChange={props.onUnitChange} />
 
         <div className="analysis__period-slot">
           {custom ? (
@@ -177,37 +141,16 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
               </label>
             </div>
           ) : (
-            <div className="analysis__field">
-              <span className="analysis__label">{t('period.label')}</span>
-              <div className="analysis__presets analysis__presets--nowrap">
-                <button type="button" className="analysis__preset" aria-label={t('period.prev')} onClick={() => props.onShift(-1)}>
-                  ◀
-                </button>
-                <div className="analysis__picker">
-                  {unit === 'year' ? (
-                    <TreeSelect
-                      label={t('period.label')}
-                      categories={yearCategories}
-                      value={String(anchor.year)}
-                      onChange={(year) => props.onAnchorPick({ year: Number(year), month: anchor.month })}
-                    />
-                  ) : (
-                    <TreeSelect
-                      label={t('period.label')}
-                      categories={pickableMonthCategories}
-                      value={monthValue(anchor)}
-                      onChange={(month) => props.onAnchorPick({ year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) })}
-                    />
-                  )}
-                </div>
-                <button type="button" className="analysis__preset" aria-label={t('period.next')} disabled={atLatest} onClick={() => props.onShift(1)}>
-                  ▶
-                </button>
-                <button type="button" className="analysis__preset" disabled={atToday} onClick={props.onToday}>
-                  {t(unit === 'year' ? 'period.thisYear' : 'period.thisMonth')}
-                </button>
-              </div>
-            </div>
+            <PeriodNavigator
+              unit={unit}
+              anchor={anchor}
+              monthOptions={props.monthOptions}
+              todayAnchor={props.todayAnchor}
+              maxAnchor={props.maxAnchor}
+              onShift={props.onShift}
+              onAnchorPick={props.onAnchorPick}
+              onToday={props.onToday}
+            />
           )}
         </div>
 

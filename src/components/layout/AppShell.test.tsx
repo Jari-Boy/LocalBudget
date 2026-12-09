@@ -44,12 +44,26 @@ describe('AppShell', () => {
     expect(within(nav()).getByRole('link', { name: '設定' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('サイドナビに仕訳・マスタ・割勘・精算・分析・操作履歴・用語集・設定の順で並び、明細取込は並ばない(計画Issue #214)', () => {
+  it('サイドナビに仕訳・マスタ・割勘・精算・予算・分析・操作履歴・用語集・設定の順で並び、明細取込は並ばない(計画Issue #214、#339)', () => {
     renderShell('/journal/entries')
     const labels = within(nav())
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(labels).toEqual(['仕訳', 'マスタ', '割勘・精算', '分析', '操作履歴', '用語集', '設定'])
+    expect(labels).toEqual(['仕訳', 'マスタ', '割勘・精算', '予算', '分析', '操作履歴', '用語集', '設定'])
+  })
+
+  it('「予算」はクリックすると予算画面(/budget)へ移動して強調される(計画Issue #339)', () => {
+    renderShell('/journal/entries')
+    fireEvent.click(within(nav()).getByRole('link', { name: '予算' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/budget')
+    expect(within(nav()).getByRole('link', { name: '予算' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav()).getByRole('link', { name: '分析' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('予算領域には、領域のタブ帯もタイトルも出さない(期間バーの下のタブも含めて、予算画面が自分で持つ)', () => {
+    renderShell('/budget')
+    expect(screen.queryByRole('navigation', { name: '領域内のタブ' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
   })
 
   it('「用語集」はクリックすると用語集の画面へ移動して強調される(計画Issue #177)', () => {

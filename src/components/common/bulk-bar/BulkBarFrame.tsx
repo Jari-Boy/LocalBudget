@@ -14,12 +14,12 @@ export interface BulkBarFrameProps {
    * ボタンの文言を「選択をすべて解除」にし、表示中の行だけを外す普通の解除と見分けられる色にする
    */
   clearAll?: boolean
-  /** 適用ボタンの文言(「N行に適用」など) */
-  applyLabel: string
-  applyDisabled: boolean
-  onApply: () => void
-  /** 2段目の項目数。列数になる(幅が狭いときの折り返しは CSS が行う) */
-  columns: 5 | 6
+  /** 適用ボタンの文言(「N行に適用」など)。applyLabel と onApply の両方を省略すると、適用ボタンを出さない(項目のボタンが直接実行する使い方、計画Issue #339 フェーズC) */
+  applyLabel?: string
+  applyDisabled?: boolean
+  onApply?: () => void
+  /** 2段目の項目数。列数になる(幅が狭いときの折り返しは CSS が行う)。'auto' は、項目を等分の列にせず、内容の幅のまま12pxの間隔で並べる(計画Issue #339 フェーズC) */
+  columns: 'auto' | 5 | 6
   /** 2段目の項目(BulkBarField)。確認ダイアログなど、領域の外に出すものも子として渡せる */
   children: ReactNode
 }
@@ -37,13 +37,13 @@ export function BulkBarFrame({
   onClearSelection,
   clearAll = false,
   applyLabel,
-  applyDisabled,
+  applyDisabled = false,
   onApply,
   columns,
   children,
 }: BulkBarFrameProps) {
   return (
-    <section aria-label={ariaLabel} role={role} className="bulk-bar">
+    <section aria-label={ariaLabel} role={role} className={columns === 'auto' ? 'bulk-bar bulk-bar--auto' : 'bulk-bar'}>
       <div className="bulk-bar__top">
         <div className="bulk-bar__summary">{summary}</div>
         <button
@@ -53,9 +53,11 @@ export function BulkBarFrame({
         >
           {clearAll ? '選択をすべて解除' : '選択を解除'}
         </button>
-        <button type="button" className="bulk-bar__button bulk-bar__button--primary" disabled={applyDisabled} onClick={onApply}>
-          {applyLabel}
-        </button>
+        {applyLabel !== undefined && onApply && (
+          <button type="button" className="bulk-bar__button bulk-bar__button--primary" disabled={applyDisabled} onClick={onApply}>
+            {applyLabel}
+          </button>
+        )}
       </div>
       <div className={`bulk-bar__fields bulk-bar__fields--${columns}`}>{children}</div>
     </section>

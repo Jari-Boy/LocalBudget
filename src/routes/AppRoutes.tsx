@@ -26,6 +26,7 @@ import type { AccountBalanceRecordRepository } from '../domain/reconciliation/Ac
 import { useDbClient } from '../infrastructure/rpc/DbClientProvider'
 import { AnalysisScreen } from '../components/analysis/AnalysisScreen'
 import type { AnalysisRepositories } from '../components/analysis/analysisData'
+import { BudgetScreen } from '../components/budget/BudgetScreen'
 import type { JournalEntryFilter } from '../domain/journal/JournalEntryFilter'
 import { JournalScreen, type JournalScreenProps, type JournalScreenTab } from '../components/journal-entry/JournalScreen'
 import { SplitSettleScreen, type SplitSettleTab } from '../components/settlement/SplitSettleScreen'
@@ -474,7 +475,27 @@ export function AppRoutes() {
         }
       />
 
-      {/* 分析画面は、財務諸表・グラフ分析・予算の3タブを画面内に持つ(計画Issue #155)。旧URLも同じ画面へ */}
+      {/* 予算画面(計画Issue #339 フェーズC)。期間バーの下の2タブ(予算設定・予実比較)は画面内の状態で、URLは変えない */}
+      <Route
+        path="/budget"
+        element={
+          <BudgetScreenRoute
+            accountRepository={accountRepository}
+            accountGroupRepository={accountGroupRepository}
+            journalEntryRepository={journalEntryRepository}
+            householdMemberRepository={householdMemberRepository}
+            projectRepository={projectRepository}
+            projectGroupRepository={projectGroupRepository}
+            counterpartyRepository={counterpartyRepository}
+            counterpartyGroupRepository={counterpartyGroupRepository}
+            settlementBatchRepository={settlementBatchRepository}
+            settlementBatchGroupRepository={settlementBatchGroupRepository}
+            budgetRepository={budgetRepository}
+          />
+        }
+      />
+
+      {/* 分析画面は、財務諸表・グラフ分析の2タブを画面内に持つ(計画Issue #155、予算は#339 フェーズCで予算の領域へ移した)。旧URLも同じ画面へ */}
       <Route path="/reports" element={<Navigate to="/reports/analysis" replace />} />
       <Route path="/reports/financial-statements" element={<Navigate to="/reports/analysis" replace />} />
       <Route
@@ -630,9 +651,8 @@ function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
 }
 
 /**
- * 分析画面のルート(/reports/analysis)。予算タブの科目名からは、その月と科目の検索条件(JournalEntryFilter)を
- * `navigate()`の`state`で渡して仕訳一覧へ移る(計画Issue #155)。仕訳の詳細の「仕訳を編集」は、
- * その仕訳を選んだ仕訳画面(/journal/entries/:id)へ移る(計画Issue #339)。
+ * 分析画面のルート(/reports/analysis)。仕訳の詳細の「仕訳を編集」は、その仕訳を選んだ仕訳画面
+ * (/journal/entries/:id)へ移る(計画Issue #339)。
  * 画面は渡されたRepositoryが変わるとデータを読み直すため、オブジェクトは作り直さない。
  */
 function AnalysisScreenRoute(props: AnalysisRepositories) {
@@ -645,8 +665,21 @@ function AnalysisScreenRoute(props: AnalysisRepositories) {
   return (
     <AnalysisScreen
       repositories={repositories}
-      onOpenJournal={(filter) => navigate('/journal/entries', { state: { filter } })}
       onOpenEntry={(entryId) => navigate(`/journal/entries/${entryId}`)}
     />
   )
+}
+
+/**
+ * 予算画面のルート(/budget)。仕訳の詳細の「仕訳を編集」は、その仕訳を選んだ仕訳画面(/journal/entries/:id)へ移る。
+ * 画面は渡されたRepositoryが変わるとデータを読み直すため、オブジェクトは作り直さない(計画Issue #339 フェーズC)。
+ */
+function BudgetScreenRoute(props: AnalysisRepositories) {
+  const navigate = useNavigate()
+  const repositories = useMemo(
+    () => props,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    Object.values(props),
+  )
+  return <BudgetScreen repositories={repositories} onOpenEntry={(entryId) => navigate(`/journal/entries/${entryId}`)} />
 }

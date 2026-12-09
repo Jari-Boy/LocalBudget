@@ -14,7 +14,7 @@ export interface AppShellProps {
 
 /**
  * 全体の枠(計画Issue #150)。常設の左サイドナビと、領域内のタブ帯、子ルートの表示領域を持つ。
- * ホーム画面と中継(ハブ)画面をなくし、5領域へ1クリックで移動できるようにする。設定(計画Issue #173)は
+ * ホーム画面と中継(ハブ)画面をなくし、各領域へ1クリックで移動できるようにする。設定(計画Issue #173)は
  * 区切り線の後ろ、サイドナビの一番下に置く。
  * 現在の領域は配下の画面(詳細・フォーム等)でも強調したままにするため、Linkの
  * 既定の一致判定ではなくareas.tsのprefixesで判定する。
@@ -57,8 +57,8 @@ export function AppShell({ pendingProposalCount }: AppShellProps) {
           })}
         </nav>
         <main className="app-shell__main" style={{ '--sticky-head-h': `${tabsHeight}px` } as CSSProperties}>
-          {/* 他の領域は各画面が見出しを持つ。マスタはタブごとの画面なので、枠がタイトルを出す */}
-          {currentArea?.key === 'master' && <h1 className="app-shell__title">{t('nav.master')}</h1>}
+          {/* 他の領域は各画面が見出しを持つ。マスタ・予算はタブごとの画面なので、枠がタイトルを出す */}
+          {currentArea?.showTitle && <h1 className="app-shell__title">{t(`nav.${currentArea.key}`)}</h1>}
           {currentArea && currentArea.tabs.length > 0 && (
             <nav className="app-shell__tabs" aria-label={t('nav.areaTabs')} ref={setTabsElement}>
               {currentArea.tabs.map((tab) => (

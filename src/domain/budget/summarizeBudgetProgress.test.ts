@@ -1,5 +1,5 @@
 /**
- * summarizeBudgetProgress・planBudgetCopy(分析画面の予算タブ、計画Issue #155)のユニットテスト。
+ * summarizeBudgetProgress(分析画面の予算タブ、計画Issue #155)のユニットテスト。
  * docs/domain/budgets.md 1.4の式(予算残額 = 予算 − (借方合計 − 貸方合計))で、科目ごとの
  * 予算・実績・残り・消化率・状態(未設定・範囲内・超過)と、予算の合計・予算のない費用を求める。
  * 貸方の取消は実績から差し引く。「先月の内容をコピー」は、対象月にすでにある予算を上書きしない。
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import type { Account } from '../account/Account'
 import type { JournalEntry } from '../journal/JournalEntry'
 import type { Budget } from './Budget'
-import { planBudgetCopy, summarizeBudgetProgress } from './summarizeBudgetProgress'
+import { summarizeBudgetProgress } from './summarizeBudgetProgress'
 
 function account(id: number, name: string, isActive = true): Account {
   return {
@@ -126,21 +126,5 @@ describe('summarizeBudgetProgress', () => {
     const withAsset = [...accounts, { ...account(5, '現金'), category: 'asset' as const }]
     const summary = summarizeBudgetProgress(budgets, withAsset, entries, '2026-10')
     expect(summary.rows.some((r) => r.accountId === 5)).toBe(false)
-  })
-})
-
-describe('planBudgetCopy', () => {
-  it('前月の予算のうち、対象月にまだ無い科目だけを作成対象にする', () => {
-    const plan = planBudgetCopy(
-      [budget(1, 1, '2026-09', 30000), budget(2, 2, '2026-09', 5000)],
-      [budget(3, 2, '2026-10', 7000)],
-      '2026-10',
-    )
-    expect(plan.toCreate).toEqual([{ accountId: 1, yearMonth: '2026-10', amount: 30000 }])
-    expect(plan.skippedCount).toBe(1)
-  })
-
-  it('前月の予算が無ければ何も作らない', () => {
-    expect(planBudgetCopy([], [], '2026-10')).toEqual({ toCreate: [], skippedCount: 0 })
   })
 })

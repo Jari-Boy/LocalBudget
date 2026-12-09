@@ -240,7 +240,7 @@ test.describe('各画面のタブ・絞り込み欄の上部固定', () => {
     await expect(floating).toHaveAttribute('data-stuck', 'true')
     await expectHeaderStuckBelow(page, header, page.getByRole('search', { name: '仕訳の絞り込み' }))
   })
-  test('分析: 「財務諸表/グラフ/予算」などのタブが、スクロールしても画面の上部に見え続ける', async ({ page }) => {
+  test('分析: 「財務諸表/グラフ分析」のタブが、スクロールしても画面の上部に見え続ける', async ({ page }) => {
     await open(page)
     await page.getByRole('link', { name: '分析', exact: true }).click()
     await expect(page.getByRole('tablist', { name: '分析の種類' })).toBeVisible()

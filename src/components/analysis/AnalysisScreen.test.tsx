@@ -14,8 +14,8 @@
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Database } from 'sql.js'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
@@ -129,10 +129,10 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-function renderScreen(onOpenJournal: (filter: unknown) => void = () => {}, today = '2026-07-15') {
+function renderScreen(today = '2026-07-15') {
   return render(
     <I18nextProvider i18n={i18n}>
-      <AnalysisScreen repositories={repositories} today={today} onOpenJournal={onOpenJournal} />
+      <AnalysisScreen repositories={repositories} today={today} />
     </I18nextProvider>,
   )
 }
@@ -154,12 +154,12 @@ const pickFrom = (label: string, year: string, option: string) => {
 }
 
 describe('AnalysisScreen(画面の枠と条件バー)', () => {
-  it('見出し「分析」、条件バー、3つのタブ(財務諸表・グラフ分析・予算)を表示し、最初は財務諸表タブを開く', async () => {
+  it('見出し「分析」、条件バー、2つのタブ(財務諸表・グラフ分析)を表示し(予算は予算の領域に移した、計画Issue #339 フェーズC)、最初は財務諸表タブを開く', async () => {
     renderScreen()
     expect(await screen.findByRole('heading', { name: '分析' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: '分析の条件' })).toBeInTheDocument()
     const tabs = within(screen.getByRole('tablist', { name: '分析の種類' })).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['財務諸表', 'グラフ分析', '予算'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['財務諸表', 'グラフ分析'])
     expect(screen.getByRole('tab', { name: '財務諸表' })).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -334,14 +334,14 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
 
 describe('AnalysisScreen(最初に開く期間)', () => {
   it('今日の月に仕訳が無くても、最も新しい仕訳の月を開く', async () => {
-    renderScreen(() => {}, '2026-10-15')
+    renderScreen('2026-10-15')
     await screen.findByRole('heading', { name: '分析' })
     expect(trigger('期間')).toHaveTextContent('2026年7月')
     expect(within(rowOf(plSection(), '食費')).getByText('6,000')).toBeInTheDocument()
   })
 
   it('そこから▶と「今月」で、今日の月まで進める', async () => {
-    renderScreen(() => {}, '2026-10-15')
+    renderScreen('2026-10-15')
     await screen.findByRole('heading', { name: '分析' })
     expect(periodButton('次へ')).toBeEnabled()
     fireEvent.click(periodButton('今月'))
@@ -351,7 +351,7 @@ describe('AnalysisScreen(最初に開く期間)', () => {
   })
 
   it('今日より先の日付の仕訳があるときは、その月を開き、「今月」で今日の月へ戻れる', async () => {
-    renderScreen(() => {}, '2026-05-15')
+    renderScreen('2026-05-15')
     await screen.findByRole('heading', { name: '分析' })
     expect(trigger('期間')).toHaveTextContent('2026年7月')
     expect(periodButton('次へ')).toBeDisabled()
@@ -363,7 +363,7 @@ describe('AnalysisScreen(最初に開く期間)', () => {
   it('仕訳が1件も無ければ、今日の月を開く', async () => {
     db.run('DELETE FROM journal_lines')
     db.run('DELETE FROM journal_entries')
-    renderScreen(() => {}, '2026-10-15')
+    renderScreen('2026-10-15')
     await screen.findByRole('heading', { name: '分析' })
     expect(trigger('期間')).toHaveTextContent('2026年10月')
   })
@@ -371,10 +371,9 @@ describe('AnalysisScreen(最初に開く期間)', () => {
 
 describe('AnalysisScreen(選んだ期間を保つ)', () => {
   it('日付が変わって描き直しても、選んだ期間は最初の月に戻らない', async () => {
-    const onOpenJournal = () => {}
     const ui = (today: string) => (
       <I18nextProvider i18n={i18n}>
-        <AnalysisScreen repositories={repositories} today={today} onOpenJournal={onOpenJournal} />
+        <AnalysisScreen repositories={repositories} today={today} />
       </I18nextProvider>
     )
     const { rerender } = render(ui('2026-07-15'))
@@ -386,22 +385,9 @@ describe('AnalysisScreen(選んだ期間を保つ)', () => {
     expect(trigger('期間')).toHaveTextContent('2026年6月')
   })
 
-  it('予算を保存してデータを読み直しても、選んだ期間は変わらない', async () => {
-    renderScreen()
-    await screen.findByRole('heading', { name: '分析' })
-    fireEvent.click(periodButton('前へ'))
-    fireEvent.click(screen.getByRole('tab', { name: '予算' }))
-    const input = screen.getByLabelText('食費の予算')
-    fireEvent.change(input, { target: { value: '5000' } })
-    fireEvent.blur(input)
-    await waitFor(async () => expect((await repositories.budgetRepository.findAll()).length).toBe(1))
-    await act(async () => {})
-    expect(trigger('期間')).toHaveTextContent('2026年6月')
-  })
-
   it('年単位で先の年へ進んでから月に戻しても、上限より先の月にはならない', async () => {
     // 最も新しい仕訳は2026年7月、今日は2027年3月
-    renderScreen(() => {}, '2027-03-15')
+    renderScreen('2027-03-15')
     await screen.findByRole('heading', { name: '分析' })
     fireEvent.click(periodButton('年'))
     fireEvent.click(periodButton('次へ'))
@@ -596,14 +582,12 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
   })
 
   it('PLの科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出す', async () => {
-    const onOpenJournal = vi.fn()
-    renderScreen(onOpenJournal)
+    renderScreen()
     const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
     fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
     const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
     expect(within(dialog).getByText('食費 6,000(1行)')).toBeInTheDocument()
     expect(within(dialog).getByText('スーパー')).toBeInTheDocument()
-    expect(onOpenJournal).not.toHaveBeenCalled()
   })
 
   it('ダイアログの仕訳行を押すと、仕訳の詳細を重ねて出す', async () => {

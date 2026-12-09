@@ -1,6 +1,6 @@
 import type { Account } from '../account/Account'
 import type { JournalEntry } from '../journal/JournalEntry'
-import type { Budget, CreateBudgetInput } from './Budget'
+import type { Budget } from './Budget'
 
 export type BudgetStatus = 'unset' | 'within' | 'over'
 
@@ -87,26 +87,4 @@ export function summarizeBudgetProgress(
   const budgetedActual = budgeted.reduce((sum, row) => sum + row.actual, 0)
   const unbudgetedActual = rows.filter((row) => row.budget === null).reduce((sum, row) => sum + row.actual, 0)
   return { rows, totals: { budget, budgetedActual, remaining: budget - budgetedActual, unbudgetedActual } }
-}
-
-export interface BudgetCopyPlan {
-  toCreate: CreateBudgetInput[]
-  /** 対象月にすでに予算があり、上書きしなかった科目の数 */
-  skippedCount: number
-}
-
-/**
- * 「先月の内容をコピー」の計画(docs/domain/budgets.md 1.3)。対象月にすでにある科目の予算は
- * 上書きせず、まだ無い科目だけを作成対象にする(計画Issue #155の確認事項に対する実装時判断)。
- */
-export function planBudgetCopy(
-  previousMonthBudgets: readonly Budget[],
-  targetMonthBudgets: readonly Budget[],
-  targetYearMonth: string,
-): BudgetCopyPlan {
-  const existing = new Set(targetMonthBudgets.map((b) => b.accountId))
-  const toCreate = previousMonthBudgets
-    .filter((b) => !existing.has(b.accountId))
-    .map((b) => ({ accountId: b.accountId, yearMonth: targetYearMonth, amount: b.amount }))
-  return { toCreate, skippedCount: previousMonthBudgets.length - toCreate.length }
 }

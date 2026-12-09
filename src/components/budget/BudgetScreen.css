@@ -1,0 +1,203 @@
+/*
+ * 予算の領域(予算設定・予実比較、計画Issue #339 フェーズC)の見た目。条件バー・カード・表・KPIなどの共通部分は
+ * AnalysisScreen.css(analysis__*)をそのまま使い、ここには予算だけのものを置く。値はdesign/tokens.cssのトークンを使う。
+ */
+.budget {
+  /* スクロール位置の補正(KeepRowsInPlace)とブラウザのスクロールアンカーが二重にならないようにする */
+  overflow-anchor: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  text-align: left;
+  color: var(--color-text);
+}
+
+.budget__tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.budget__conditions-row {
+  align-items: flex-end;
+}
+
+.budget__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.budget__note {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.budget__message:empty {
+  display: none;
+}
+
+.budget__message {
+  font-size: var(--font-size-sm);
+  color: var(--color-accent);
+}
+
+.budget__button {
+  font: inherit;
+  font-size: var(--font-size-base);
+  min-height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.budget__button:hover {
+  background: var(--color-hover);
+}
+
+.budget__input {
+  width: 104px;
+  min-height: var(--control-height-sm);
+  font-size: var(--font-size-sm);
+  text-align: right;
+}
+
+/*
+ * 予算の表は、カードの内側の余白を取り除いて、カードの左右の罫線から罫線まで広げる。スクロールで固定した見出し(表の枠に合わせて出る)が、
+ * カードの罫線との間に段差を作らず、カードの端から端まで帯になる。文字の位置は変えないよう、両端の列の余白でカードの余白(16px)を補う。
+ */
+.budget .analysis__table-scroll {
+  margin: 0 -16px;
+}
+
+.budget .analysis__table th:first-child,
+.budget .analysis__table td:first-child {
+  padding-left: 24px;
+}
+
+.budget .analysis__table th:last-child,
+.budget .analysis__table td:last-child {
+  padding-right: 24px;
+}
+
+/* 固定した見出しの影は、下にだけ出す(左右・上ににじませない) */
+.budget__floating-header .floating-table-header__clip {
+  clip-path: inset(0 0 -8px 0);
+}
+
+/* チェックの列とチェックボックスは、マスタの一覧(tree-table__check)と同じ: 列幅28px・チェックボックスは標準の大きさ */
+.budget__col-check {
+  width: 28px;
+  padding-right: 0;
+}
+
+.budget__check {
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.budget__amount {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* 金額の入力欄とボタンは同じ高さにそろえ、入力欄は金額が入る程度の幅にする */
+.budget__amount .budget__input,
+.budget__amount .budget__button {
+  box-sizing: border-box;
+  height: var(--control-height);
+  min-height: var(--control-height);
+}
+
+.budget__amount .budget__input {
+  flex: 0 0 auto;
+  width: 140px;
+}
+
+/* 保存は、仕訳一覧の主のボタン(journal-screen__button--primary)と同じ見た目: アクセント色の塗り・白い文字・文字の太さ500・横の余白14px */
+.budget__button--primary {
+  padding: 0 14px;
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.budget__button--primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+.budget__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 削除は取り返しがつきにくいので、色で見分ける */
+.budget__button--danger {
+  border-color: var(--color-warning-line);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.budget__button--danger:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
+}
+
+.budget__col-input {
+  width: 140px;
+}
+
+.budget__col-meter {
+  width: 34%;
+}
+
+.budget__meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.budget__meter-track {
+  flex: 1 1 auto;
+  height: 10px;
+  border-radius: 5px;
+  background: #cde2fb;
+}
+
+.budget__meter-track--over {
+  background: #f5d6d6;
+}
+
+.budget__meter-track--unset {
+  background: var(--color-border-soft);
+}
+
+.budget__meter-fill {
+  height: 10px;
+  border-radius: 5px;
+  background: #2a78d6;
+}
+
+.budget__meter-fill--over {
+  background: #d03b3b;
+}
+
+.budget__meter-status {
+  flex: 0 0 76px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.budget__meter-status--over {
+  font-weight: 600;
+  color: var(--color-danger);
+}
