@@ -1,17 +1,20 @@
 import type { TFunction } from 'i18next'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 
-export const yen = (value: number) => formatCurrency(value, 'JPY')
+/** マイナスは「-」でなく「△」で表す(分析画面の金額・割合の共通の表記、計画Issue #339)。format には絶対値を渡す */
+const withTriangle = (value: number, format: (abs: number) => string) =>
+  `${value < 0 ? '△' : ''}${format(Math.abs(value))}`
+
+export const yen = (value: number) => withTriangle(value, (abs) => formatCurrency(abs, 'JPY'))
+
+export const percent = (value: number) => withTriangle(value, (abs) => `${abs}%`)
 
 /** 差額・収支など、増減を示す金額。プラスには「+」を付ける。 */
 export const signedYen = (value: number) => (value > 0 ? `+${yen(value)}` : yen(value))
 
 /** 縦軸の目盛り用の短い表記(1万円以上は「N万」)。 */
-export const compactYen = (value: number) => {
-  const abs = Math.abs(value)
-  const text = abs >= 10000 ? `${(abs / 10000).toLocaleString('ja-JP')}万` : String(abs)
-  return value < 0 ? `-${text}` : text
-}
+export const compactYen = (value: number) =>
+  withTriangle(value, (abs) => (abs >= 10000 ? `${(abs / 10000).toLocaleString('ja-JP')}万` : String(abs)))
 
 /** 年つきの月の見出し(「2026年7月」)。t は分析画面の名前空間 */
 export const yearMonthLabel = (t: TFunction, month: string): string =>

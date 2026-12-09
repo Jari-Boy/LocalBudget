@@ -56,6 +56,6 @@ describe('ExpenseTrendChart(返金)', () => {
         />
       </I18nextProvider>,
     )
-    expect(screen.getByRole('button', { name: '10月: 日用品 -￥300' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '10月: 日用品 △￥300' })).toBeInTheDocument()
   })
 })

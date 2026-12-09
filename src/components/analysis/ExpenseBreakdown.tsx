@@ -11,7 +11,7 @@ import type { Period } from '../../domain/financial-statement/Period'
 import { useCursorTooltip } from '../common/chart/useCursorTooltip'
 import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import type { AnalysisData } from './analysisData'
-import { yen } from './analysisFormat'
+import { percent, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 import { breakdownMasters, breakdownSelection } from './breakdownDimension'
 import { flattenVisible, useExpandedKeys } from './breakdownTree'
@@ -160,7 +160,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
                 />
               </span>
               <span className="analysis__num">{yen(node.amount)}</span>
-              <span className="analysis__num analysis__num--muted">{total > 0 ? `${Math.round((node.amount / total) * 100)}%` : '—'}</span>
+              <span className="analysis__num analysis__num--muted">{total > 0 ? percent(Math.round((node.amount / total) * 100)) : '—'}</span>
             </button>
           </div>
         )

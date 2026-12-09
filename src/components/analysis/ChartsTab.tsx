@@ -14,7 +14,7 @@ import { generateFilteredBalanceSheet } from '../../domain/financial-statement/g
 import { generateFilteredProfitAndLoss } from '../../domain/financial-statement/generateFilteredProfitAndLoss'
 import { Chart } from '../common/chart/Chart'
 import type { AnalysisData } from './analysisData'
-import { compactYen, signedYen, trendAxisLabels, yearMonthLabel, yen } from './analysisFormat'
+import { compactYen, percent, signedYen, trendAxisLabels, yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 import { ExpenseBreakdown } from './ExpenseBreakdown'
 import { ExpenseTrendChart } from './ExpenseTrendChart'
@@ -105,7 +105,7 @@ export function ChartsTab({
     {
       key: 'rate',
       label: t('charts.kpi.savingsRate'),
-      value: pl.totalRevenue ? `${Math.round((pl.netIncome / pl.totalRevenue) * 100)}%` : '-',
+      value: pl.totalRevenue ? percent(Math.round((pl.netIncome / pl.totalRevenue) * 100)) : '-',
       delta: t('charts.kpi.savingsRateNote'),
     },
     { key: 'equity', label: t('charts.kpi.equity'), value: yen(current.equity), delta: delta(current.equity, compare?.equity) },

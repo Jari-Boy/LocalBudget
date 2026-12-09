@@ -111,7 +111,7 @@ describe('BudgetTab(主要な数字と一覧)', () => {
     // 食費(予算25,000・実績30,001)と日用品(予算5,000・実績2,000)に予算があり、交通費(5,000)は予算なし
     expect(within(kpi('予算')).getByText('￥30,000')).toBeInTheDocument()
     expect(within(kpi('実績(予算のある科目)')).getByText('￥32,001')).toBeInTheDocument()
-    expect(within(kpi('残り')).getByText('-￥2,001')).toBeInTheDocument()
+    expect(within(kpi('残り')).getByText('△￥2,001')).toBeInTheDocument()
     expect(within(kpi('残り')).getByText('✕ 予算を超過しています')).toBeInTheDocument()
     expect(within(kpi('予算のない費用')).getByText('￥5,000')).toBeInTheDocument()
   })
@@ -126,7 +126,7 @@ describe('BudgetTab(主要な数字と一覧)', () => {
   it('予算を超えた科目は「✕ 超過」と文字でも示し、予算内の科目は消化率を出す', async () => {
     await openBudget()
     expect(within(rowOf('食費')).getByText('✕ 超過')).toBeInTheDocument()
-    expect(within(rowOf('食費')).getByText('-￥5,001')).toBeInTheDocument()
+    expect(within(rowOf('食費')).getByText('△￥5,001')).toBeInTheDocument()
     expect(within(rowOf('日用品')).getByText('40%')).toBeInTheDocument()
     expect(within(rowOf('日用品')).getByText('+￥3,000')).toBeInTheDocument()
   })
