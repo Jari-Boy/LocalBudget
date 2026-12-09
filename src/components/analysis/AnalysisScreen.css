@@ -477,11 +477,6 @@
   color: #fff;
 }
 
-/* 財務諸表の収益合計と費用の行の区切り */
-.analysis__table .analysis__row--strong td {
-  border-bottom: 2px solid var(--color-border-strong);
-}
-
 /* 月の列と、右端の合計・平均の列の境目 */
 .analysis__table--monthly .analysis__col-total {
   border-left: 2px solid var(--color-border-strong);

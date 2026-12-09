@@ -148,12 +148,9 @@ export function StatementsTab({
   ]
   const balanced = bs.totalAssets === liabilitiesAndEquity
 
-  /** 行の見た目: 合計の行(緑の背景に白い文字)、グループの行(入れ子はさらに薄く)。収益合計は下の太い罫線で費用の行と区切る */
+  /** 行の見た目: 合計の行(緑の背景に白い文字)、グループの行(入れ子はさらに薄く) */
   const rowClassName = (r: DisplayRow): string | undefined => {
-    if (r.isSummary) {
-      const total = 'analysis__row--summary analysis__row--total'
-      return r.key === 'revenue-total' ? `${total} analysis__row--strong` : total
-    }
+    if (r.isSummary) return 'analysis__row--summary analysis__row--total'
     if (r.row?.kind !== 'group') return undefined
     return r.depth > 0 ? 'analysis__row--group analysis__row--nested' : 'analysis__row--group'
   }

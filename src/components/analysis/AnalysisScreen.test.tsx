@@ -542,11 +542,10 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(rowOf(pl, '食費')).not.toHaveClass('analysis__row--group')
   })
 
-  it('下側の太い罫線は、収益合計の行だけに引く(計画Issue #339)', async () => {
+  it('合計の行は色で区別できるので、太い罫線は引かない(計画Issue #339)', async () => {
     renderScreen()
-    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
-    expect(rowOf(pl, '収益合計')).toHaveClass('analysis__row--strong')
-    expect(document.querySelectorAll('.analysis__row--strong')).toHaveLength(1)
+    await screen.findByRole('region', { name: '損益計算書(PL)' })
+    expect(document.querySelectorAll('.analysis__row--strong')).toHaveLength(0)
   })
 
   it('合計の行(5分類の合計・当期純利益・負債・純資産合計)を、緑の背景と白い文字にする(計画Issue #339)', async () => {
