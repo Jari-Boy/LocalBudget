@@ -9,7 +9,8 @@ export const BREAKDOWN_DIMENSIONS: BreakdownDimension[] = ['account', 'counterpa
 export function breakdownMasters(data: AnalysisData): BreakdownMasters {
   return {
     accounts: data.accounts,
-    accountGroups: data.accountGroups.filter((g) => g.category === 'expense'),
+    // 区分の違うグループは、集計側が区分で絞る
+    accountGroups: data.accountGroups,
     counterparties: data.counterparties,
     counterpartyGroups: data.counterpartyGroups,
     projects: data.projects,

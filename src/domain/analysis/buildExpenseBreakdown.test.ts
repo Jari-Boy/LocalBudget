@@ -6,7 +6,8 @@
  * - 未設定(取引先なしなど)は専用の末端にし、金額に関係なく一番下に並べる(上位の件数にも数えない)
  * - 最上位の件数が上限(7)を超えたら、残りを「その他」のグループにまとめる(開くと残りが出る)
  * - 世帯メンバー等の絞り込み(FinancialStatementFilter)と期間が効く
- * - buildExpenseTrend は同じ木を、月ごとの金額の列で作る(費用の推移グラフと月次の表の元データ)
+ * - buildCategoryTrend は同じ木を、月ごとの金額の列で作る(費用の推移グラフと月次の表の元データ)。
+ *   科目の区分を指定でき、収益・費用は月の金額、資産・負債・純資産は月末の残高(その月より前の仕訳も含む)にする
  * DB非依存、外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
@@ -14,7 +15,7 @@ import type { Account } from '../account/Account'
 import type { JournalEntry, JournalLine } from '../journal/JournalEntry'
 import {
   buildExpenseBreakdown,
-  buildExpenseTrend,
+  buildCategoryTrend,
   MAX_BREAKDOWN_ROOTS,
   type BreakdownMasters,
   type BreakdownNode,
@@ -325,7 +326,7 @@ describe('buildExpenseBreakdown(未設定は一番下)', () => {
   })
 })
 
-describe('buildExpenseTrend(月ごとの推移)', () => {
+describe('buildCategoryTrend(月ごとの推移)', () => {
   const accounts = [cash, expense(2, '食費', 10), expense(3, '日用品', 10), expense(4, '住居費')]
   const accountGroups = [group(10, '生活')]
   const MONTHS = ['2026-09', '2026-10', '2026-11']
@@ -337,7 +338,7 @@ describe('buildExpenseTrend(月ごとの推移)', () => {
     entry(5, '2026-08-07', [line(4, 'debit', 7777), line(1, 'credit', 7777)]),
   ]
   const trend = (months = MONTHS, source = entries, maxRoots?: number) =>
-    buildExpenseTrend({
+    buildCategoryTrend({
       entries: source,
       months,
       filter: {},
@@ -381,5 +382,52 @@ describe('buildExpenseTrend(月ごとの推移)', () => {
       ['住居費', [0, 0, 9000], undefined],
       ['その他', [1000, 2500, 0], 'other'],
     ])
+  })
+})
+
+describe('buildCategoryTrend(科目の区分)', () => {
+  const typed = (id: number, name: string, category: Account['category'], accountGroupId: number | null = null): Account => ({
+    ...expense(id, name, accountGroupId),
+    category,
+  })
+  const accounts = [typed(1, '現金', 'asset', 30), typed(2, '食費', 'expense'), typed(3, '給与', 'revenue'), typed(4, 'カード', 'liability')]
+  const accountGroups = [
+    { ...group(30, '手元資金'), category: 'asset' as const },
+    { ...group(31, '生活'), category: 'expense' as const },
+  ]
+  const MONTHS = ['2026-10', '2026-11']
+  const entries = [
+    entry(1, '2026-08-01', [line(1, 'debit', 10000), line(3, 'credit', 10000)]),
+    entry(2, '2026-10-05', [line(2, 'debit', 3000), line(1, 'credit', 3000)]),
+    entry(3, '2026-11-06', [line(2, 'debit', 500), line(4, 'credit', 500)]),
+    entry(4, '2026-12-01', [line(1, 'debit', 999), line(3, 'credit', 999)]),
+  ]
+  const trend = (category: Account['category']) =>
+    buildCategoryTrend({
+      entries,
+      months: MONTHS,
+      filter: {},
+      dimension: 'account',
+      category,
+      masters: { ...emptyMasters, accounts, accountGroups },
+      labels: LABELS,
+    })
+
+  it('資産は月末の残高(表の最初の月より前の仕訳も積み上げ、範囲より後は含めない)で、同じ区分のグループにまとめる', () => {
+    const nodes = trend('asset')
+    expect(nodes.map((n) => [n.name, n.amounts])).toEqual([['手元資金', [7000, 7000]]])
+    expect(nodes[0].children!.map((n) => n.name)).toEqual(['現金'])
+  })
+
+  it('負債は貸方を正とした月末の残高', () => {
+    expect(trend('liability').map((n) => [n.name, n.amounts])).toEqual([['カード', [0, 500]]])
+  })
+
+  it('収益はその月の金額(貸方が正)で、範囲より前の仕訳は含めない', () => {
+    expect(trend('revenue')).toEqual([])
+  })
+
+  it('費用はその月の金額。別の区分のグループは使わない', () => {
+    expect(trend('expense').map((n) => [n.name, n.amounts])).toEqual([['食費', [3000, 500]]])
   })
 })

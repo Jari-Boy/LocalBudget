@@ -1,4 +1,4 @@
-import type { Account } from '../account/Account'
+import type { Account, AccountCategory } from '../account/Account'
 import type { FinancialStatementFilter } from '../financial-statement/FinancialStatementFilter'
 import type { Period } from '../financial-statement/Period'
 import { filterJournalLinesByFinancialStatementFilter } from '../financial-statement/filterJournalLinesByFinancialStatementFilter'
@@ -40,7 +40,8 @@ interface BreakdownGroup {
 
 export interface BreakdownMasters {
   accounts: readonly Pick<Account, 'id' | 'name' | 'category' | 'accountGroupId'>[]
-  accountGroups: readonly BreakdownGroup[]
+  /** category を持つグループは、集計する区分と同じものだけを使う */
+  accountGroups: readonly (BreakdownGroup & { category?: string })[]
   counterparties: readonly { id: number; name: string; counterpartyGroupId: number | null }[]
   counterpartyGroups: readonly BreakdownGroup[]
   projects: readonly { id: number; name: string; projectGroupId: number | null }[]
@@ -78,12 +79,16 @@ function entityIdOf(dimension: BreakdownDimension, line: JournalLine): number | 
   }
 }
 
-function entitiesAndGroups(dimension: BreakdownDimension, masters: BreakdownMasters): { entities: Entity[]; groups: readonly BreakdownGroup[] } {
+function entitiesAndGroups(
+  dimension: BreakdownDimension,
+  masters: BreakdownMasters,
+  category: AccountCategory,
+): { entities: Entity[]; groups: readonly BreakdownGroup[] } {
   switch (dimension) {
     case 'account':
       return {
-        entities: masters.accounts.filter((a) => a.category === 'expense').map((a) => ({ id: a.id, name: a.name, groupId: a.accountGroupId })),
-        groups: masters.accountGroups,
+        entities: masters.accounts.filter((a) => a.category === category).map((a) => ({ id: a.id, name: a.name, groupId: a.accountGroupId })),
+        groups: masters.accountGroups.filter((g) => g.category === undefined || g.category === category),
       }
     case 'counterparty':
       return {
@@ -122,11 +127,16 @@ interface TreeOptions {
   /** 末端の行を残すか(列ごとの金額から決める) */
   keep: (amounts: readonly number[]) => boolean
   maxRoots: number
+  /** 集計する科目の区分 */
+  category: AccountCategory
+  /** 列を順に積み上げて残高にする(資産・負債・純資産) */
+  cumulative?: boolean
 }
 
 /** 費用の木を、列(期間なら1列、推移なら月の数)ごとの金額で組み立てる */
 function buildTree(options: TreeOptions): BreakdownTrendNode[] {
-  const { entries, filter, dimension, masters, labels, columns, columnOf, keep, maxRoots } = options
+  const { entries, filter, dimension, masters, labels, columns, columnOf, keep, maxRoots, category, cumulative } = options
+  const increasesOnDebit = category === 'asset' || category === 'expense'
   const accountsById = new Map(masters.accounts.map((a) => [a.id, a]))
 
   // 実体(null=未設定)ごと・列ごとの金額
@@ -135,15 +145,19 @@ function buildTree(options: TreeOptions): BreakdownTrendNode[] {
     const column = columnOf(entry.entryDate)
     if (column < 0) continue
     for (const line of filterJournalLinesByFinancialStatementFilter([entry], filter)) {
-      if (accountsById.get(line.accountId)?.category !== 'expense') continue
+      if (accountsById.get(line.accountId)?.category !== category) continue
       const id = entityIdOf(dimension, line)
       const row = amounts.get(id) ?? Array<number>(columns).fill(0)
-      row[column] += line.side === 'debit' ? line.amount : -line.amount
+      row[column] += (line.side === 'debit') === increasesOnDebit ? line.amount : -line.amount
       amounts.set(id, row)
     }
   }
 
-  const { entities, groups } = entitiesAndGroups(dimension, masters)
+  if (cumulative) {
+    for (const row of amounts.values()) for (let i = 1; i < row.length; i++) row[i] += row[i - 1]
+  }
+
+  const { entities, groups } = entitiesAndGroups(dimension, masters, category)
   const groupIds = new Set(groups.map((g) => g.id))
 
   const leafOf = (entity: Entity): BreakdownTrendNode | null => {
@@ -205,6 +219,7 @@ export function buildExpenseBreakdown(input: BuildExpenseBreakdownInput): Breakd
   const { period } = input
   return buildTree({
     ...input,
+    category: 'expense',
     columns: 1,
     columnOf: (date) => (date >= period.from && date <= period.to ? 0 : -1),
     keep: (row) => row[0] > 0,
@@ -212,24 +227,41 @@ export function buildExpenseBreakdown(input: BuildExpenseBreakdownInput): Breakd
   })
 }
 
-export interface BuildExpenseTrendInput extends Omit<BuildExpenseBreakdownInput, 'period'> {
-  /** 列にする月('YYYY-MM')。この順の金額の列を返す */
+export interface BuildCategoryTrendInput extends Omit<BuildExpenseBreakdownInput, 'period'> {
+  /** 列にする月('YYYY-MM'、古い順)。この順の金額の列を返す */
   months: readonly string[]
+  /** 集計する科目の区分。省略時は費用 */
+  category?: AccountCategory
   /** 最上位の件数の上限。省略時は内訳と同じ */
   maxRoots?: number
 }
 
 /**
- * 費用の月ごとの推移を、内訳と同じ木(切り口・グループ階層・「その他」・未設定は一番下)で返す
- * (計画Issue #339。費用の推移グラフと月次の表の元データ)。並びは月の合計の大きい順。
- * どこかの月に金額があれば行を残すので、各月の合計はその月の費用と一致する。DB非依存の純粋関数。
+ * 科目の区分の月ごとの推移を、内訳と同じ木(切り口・グループ階層・「その他」・未設定は一番下)で返す
+ * (計画Issue #339。費用の推移グラフと月次の推移の表の元データ)。金額は区分の増加側を正とする。
+ * 収益・費用はその月の金額、資産・負債・純資産は月末の残高(最初の月より前の仕訳も積み上げる)。
+ * 並びは列の合計の大きい順。どこかの月に金額があれば行を残すので、各月の合計はその月の区分の合計と一致する。
+ * DB非依存の純粋関数。
  */
-export function buildExpenseTrend({ months, maxRoots = MAX_BREAKDOWN_ROOTS, ...input }: BuildExpenseTrendInput): BreakdownTrendNode[] {
+export function buildCategoryTrend({
+  months,
+  category = 'expense',
+  maxRoots = MAX_BREAKDOWN_ROOTS,
+  ...input
+}: BuildCategoryTrendInput): BreakdownTrendNode[] {
+  const cumulative = category === 'asset' || category === 'liability' || category === 'equity'
   const columnByMonth = new Map(months.map((month, i) => [month, i]))
   return buildTree({
     ...input,
+    category,
+    cumulative,
     columns: months.length,
-    columnOf: (date) => columnByMonth.get(date.slice(0, 7)) ?? -1,
+    // 残高は、最初の月より前の仕訳を最初の列に入れてから積み上げる
+    columnOf: (date) => {
+      const month = date.slice(0, 7)
+      if (cumulative && months.length > 0 && month < months[0]) return 0
+      return columnByMonth.get(month) ?? -1
+    },
     keep: (row) => row.some((v) => v !== 0),
     maxRoots,
   })

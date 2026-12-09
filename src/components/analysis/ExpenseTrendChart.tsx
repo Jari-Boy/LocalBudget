@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { buildExpenseTrend, type BreakdownDimension } from '../../domain/analysis/buildExpenseBreakdown'
+import { buildCategoryTrend, type BreakdownDimension } from '../../domain/analysis/buildExpenseBreakdown'
 import { listPeriodLines, type AnalysisLine } from '../../domain/analysis/listAnalysisLines'
 import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
 import type { Period } from '../../domain/financial-statement/Period'
@@ -42,7 +42,7 @@ export function ExpenseTrendChart({
 
   const roots = useMemo(
     () =>
-      buildExpenseTrend({
+      buildCategoryTrend({
         entries: data.entries,
         months,
         filter,

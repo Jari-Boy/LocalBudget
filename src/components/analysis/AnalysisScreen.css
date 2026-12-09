@@ -430,12 +430,6 @@
   flex: 1 1 440px;
 }
 
-.analysis__details summary {
-  cursor: pointer;
-  font-size: var(--font-size-base);
-  font-weight: 600;
-}
-
 .analysis__table-scroll {
   overflow-x: auto;
 }
@@ -485,10 +479,6 @@
 .analysis__table--monthly .analysis__row--nested th,
 .analysis__table--monthly .analysis__row--nested td {
   background: #f7faf9;
-}
-
-.analysis__details > .analysis__presets {
-  margin-top: 8px;
 }
 
 /* ---- 内訳の仕訳行(ツールチップ・固定表示) ---- */

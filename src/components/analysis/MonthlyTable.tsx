@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { buildExpenseTrend, type BreakdownDimension, type BreakdownTrendNode } from '../../domain/analysis/buildExpenseBreakdown'
+import { buildCategoryTrend, type BreakdownDimension, type BreakdownTrendNode } from '../../domain/analysis/buildExpenseBreakdown'
 import type { MonthlySummary } from '../../domain/analysis/buildMonthlySummaries'
+import type { AccountCategory } from '../../domain/account/Account'
 import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
 import type { AnalysisData } from './analysisData'
-import { signedYen, yen } from './analysisFormat'
+import { yen } from './analysisFormat'
 import { breakdownMasters } from './breakdownDimension'
 import { DimensionSwitch } from './DimensionSwitch'
 
 export interface MonthlyTableProps {
   data: AnalysisData
   filter: FinancialStatementFilter
-  /** 月ごとの収益・費用・収支・純資産(列の順) */
+  /** 月ごとの集計(列の順)。純資産の区分の合計と損益の累計に使う */
   summaries: readonly MonthlySummary[]
 }
 
@@ -29,26 +30,26 @@ function flatten(nodes: readonly BreakdownTrendNode[], expanded: ReadonlySet<str
 
 const monthLabel = (month: string) => `${month.slice(0, 4)}年${Number(month.slice(5, 7))}月`
 
-const SUMMARY_ROWS = [
-  { key: 'revenue', labelKey: 'charts.kpi.revenue', format: yen },
-  { key: 'expense', labelKey: 'charts.kpi.expense', format: yen },
-  { key: 'net', labelKey: 'charts.kpi.net', format: signedYen },
-  { key: 'equity', labelKey: 'charts.equityTrend.series', format: yen },
-] as const
+const CATEGORIES: AccountCategory[] = ['expense', 'revenue', 'asset', 'liability', 'equity']
 
 /**
- * 「月次の数値を表で見る」(計画Issue #155、#339)。行が項目、列が月。上に収益・費用・収支・純資産、
- * その下に費用の内訳を出す。内訳は費用の内訳グラフと同じ切り口の切り替えと、グループをその場で開く階層を持つ。
+ * 「月次の推移」の表(計画Issue #155、#339)。行が項目、列が月で、常に表示する。
+ * 切り口が科目のときは、科目の区分(費用・収益・資産・負債・資本)を切り替えて、選んだ区分だけを出す
+ * (ほかの切り口は費用)。収益・費用はその月の金額、資産・負債・資本は月末の残高で、資本には
+ * 損益の累計の行を含める。グループは、費用の内訳と同じくその場で開ける。
  */
 export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
   const { t } = useTranslation('analysis')
   const [dimension, setDimension] = useState<BreakdownDimension>('account')
+  const [accountCategory, setAccountCategory] = useState<AccountCategory>('expense')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
 
+  const category = dimension === 'account' ? accountCategory : 'expense'
   const months = useMemo(() => summaries.map((s) => s.month), [summaries])
   const roots = useMemo(
     () =>
-      buildExpenseTrend({
+      buildCategoryTrend({
+        category,
         entries: data.entries,
         months,
         filter,
@@ -56,9 +57,12 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
         masters: breakdownMasters(data),
         labels: { none: t(`charts.breakdown.none.${dimension}`), other: t('charts.breakdown.other') },
       }),
-    [data, months, filter, dimension, t],
+    [data, months, filter, dimension, category, t],
   )
   const rows = flatten(roots, expanded)
+  const rootTotals = months.map((_, i) => roots.reduce((sum, node) => sum + node.amounts[i], 0))
+  // 純資産の合計はBSと同じ(純資産の科目+損益の累計)
+  const totals = category === 'equity' ? summaries.map((s) => s.equity) : rootTotals
 
   const toggle = (key: string) =>
     setExpanded((prev) => {
@@ -69,8 +73,11 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
     })
 
   return (
-    <details className="analysis__card analysis__details">
-      <summary>{t('charts.table.summary')}</summary>
+    <section className="analysis__card" aria-label={t('charts.table.title')}>
+      <div className="analysis__card-head">
+        <h2 className="analysis__card-title">{t('charts.table.title')}</h2>
+        <span className="analysis__card-note">{t(`charts.table.basis.${category === 'revenue' || category === 'expense' ? 'flow' : 'balance'}`)}</span>
+      </div>
       <DimensionSwitch
         value={dimension}
         onChange={(next) => {
@@ -78,6 +85,24 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
           setExpanded(new Set())
         }}
       />
+      {dimension === 'account' && (
+        <div className="analysis__presets" role="group" aria-label={t('charts.table.categoryLabel')}>
+          {CATEGORIES.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="analysis__preset"
+              aria-pressed={accountCategory === key}
+              onClick={() => {
+                setAccountCategory(key)
+                setExpanded(new Set())
+              }}
+            >
+              {t(`charts.table.category.${key}`)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="analysis__table-scroll">
         <table className="analysis__table analysis__table--monthly">
           <thead>
@@ -91,22 +116,14 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
             </tr>
           </thead>
           <tbody>
-            {SUMMARY_ROWS.map((row) => (
-              <tr key={row.key} className="analysis__row--summary">
-                <th scope="row">{t(row.labelKey)}</th>
-                {summaries.map((summary) => (
-                  <td key={summary.month} className="analysis__num">
-                    {row.format(summary[row.key])}
-                  </td>
-                ))}
-              </tr>
-            ))}
-            {rows.length > 0 && (
-              <tr className="analysis__row--section">
-                <th scope="row">{t('charts.breakdown.title')}</th>
-                <td colSpan={months.length} />
-              </tr>
-            )}
+            <tr className="analysis__row--summary">
+              <th scope="row">{t(`charts.table.total.${category}`)}</th>
+              {totals.map((amount, i) => (
+                <td key={months[i]} className="analysis__num">
+                  {yen(amount)}
+                </td>
+              ))}
+            </tr>
             {rows.map(({ node, depth }) => {
               const isGroup = node.children !== undefined
               const isOpen = isGroup && expanded.has(node.key)
@@ -141,9 +158,24 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
                 </tr>
               )
             })}
+            {category === 'equity' && (
+              <tr>
+                <th scope="row">
+                  <span className="analysis__name">
+                    <span className="analysis__toggle-spacer" aria-hidden="true" />
+                    <span>{t('statements.cumulativeNetIncome')}</span>
+                  </span>
+                </th>
+                {totals.map((amount, i) => (
+                  <td key={months[i]} className="analysis__num">
+                    {yen(amount - rootTotals[i])}
+                  </td>
+                ))}
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
-    </details>
+    </section>
   )
 }

@@ -20,7 +20,7 @@ export interface MonthlySummary {
  * 月ごとの収益・費用・収支・月末の純資産を求める(分析画面のグラフ・月次表の元データ、計画Issue #155)。
  * 収益・費用は既存のPL生成、純資産は既存のBS生成(generateFilteredProfitAndLoss・
  * generateFilteredBalanceSheet)を使うため、財務諸表タブの数字と一致する。絞り込みは各月に適用する。
- * 費用の内訳ごとの推移は buildExpenseTrend。DB非依存の純粋関数。
+ * 費用の内訳ごとの推移は buildCategoryTrend。DB非依存の純粋関数。
  */
 export function buildMonthlySummaries(
   entries: readonly JournalEntry[],
