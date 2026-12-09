@@ -72,8 +72,11 @@
   gap: 12px;
 }
 
-.bulk-bar__fields--4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.bulk-bar__fields--auto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 12px;
 }
 
 .bulk-bar__fields--5 {
@@ -147,7 +150,6 @@
  * 画面側の CSS で同じ幅(900px以下)から変える。
  */
 @media (max-width: 900px) {
-  .bulk-bar__fields--4,
   .bulk-bar__fields--5,
   .bulk-bar__fields--6 {
     grid-template-columns: repeat(3, minmax(0, 1fr));

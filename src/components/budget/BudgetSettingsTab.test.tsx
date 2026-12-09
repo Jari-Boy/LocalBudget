@@ -253,8 +253,8 @@ describe('BudgetSettingsTab(科目の選択)', () => {
     expect(rowBox('交通費').checked).toBe(true)
     expect(bar()).toBeInTheDocument()
     expect(within(bar()).getByText('1科目を選択中')).toBeInTheDocument()
-    // 元の値で設定するボタンは押せる(金額を指定する「設定」は、金額を入れるまで押せない)
-    expect(buttons().filter((b) => b.textContent !== '設定').every((b) => !b.disabled)).toBe(true)
+    // 元の値で設定するボタンは押せる(金額を指定する「保存」は、金額を入れるまで押せない)
+    expect(buttons().filter((b) => b.textContent !== '保存').every((b) => !b.disabled)).toBe(true)
     fireEvent.click(rowBox('交通費'))
     expect(screen.queryByRole('region', { name: '予算の一括設定' })).toBeNull()
   })
@@ -382,7 +382,7 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
       .getAllByRole('button')
       .map((b) => b.textContent)
     // 選択を解除・金額を指定して設定・元の値で設定する4つ・一括削除
-    expect(labels).toEqual(['選択を解除', '設定', '前月の予算', '前月の実績', '直近3か月の平均', '直近12か月の平均', '予算を削除'])
+    expect(labels).toEqual(['選択を解除', '保存', '前月の予算', '前月の実績', '直近3か月の平均', '直近12か月の平均', '予算を削除'])
   })
 
   it('すでに入力済みの予算と中身が変わる科目が無ければ、確認なしですぐ設定する', async () => {
@@ -517,13 +517,13 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
 describe('BudgetSettingsTab(金額を指定した一括設定)', () => {
   const bar = () => screen.getByRole('region', { name: '予算の一括設定' })
   const amountInput = () => within(bar()).getByLabelText('一括で設定する金額')
-  const applyAmount = () => fireEvent.click(within(bar()).getByRole('button', { name: '設定' }))
+  const applyAmount = () => fireEvent.click(within(bar()).getByRole('button', { name: '保存' }))
   const type = (value: string) => fireEvent.change(amountInput(), { target: { value } })
   const dialog = () => screen.getByRole('dialog', { name: 'すでに予算が入力されています' })
   const food = () => budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount
   const transport = () => budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount
 
-  it('バーに、金額を指定する項目(入力欄と設定ボタン)を左に、元の値で設定する項目をその右に出す', async () => {
+  it('バーに、金額を指定する項目(入力欄と保存ボタン)を左に、元の値で設定する項目をその右に出す', async () => {
     await openSettings()
     fireEvent.click(rowBox('交通費'))
     const amount = within(bar()).getByText('金額を指定')
@@ -533,12 +533,13 @@ describe('BudgetSettingsTab(金額を指定した一括設定)', () => {
     expect(amount.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('金額が空のあいだは、「設定」を押せない', async () => {
+  it('金額が空のあいだは、「保存」を押せない', async () => {
     await openSettings()
     fireEvent.click(rowBox('交通費'))
-    expect(within(bar()).getByRole('button', { name: '設定' })).toBeDisabled()
+    expect(within(bar()).getByRole('button', { name: '保存' })).toBeDisabled()
+    expect(within(bar()).getByRole('button', { name: '保存' })).toHaveClass('budget__button--primary')
     type('3000')
-    expect(within(bar()).getByRole('button', { name: '設定' })).toBeEnabled()
+    expect(within(bar()).getByRole('button', { name: '保存' })).toBeEnabled()
   })
 
   it('指定した金額を、チェックした科目の予算として設定する(確認は、入力済みと違う科目があるときだけ)', async () => {

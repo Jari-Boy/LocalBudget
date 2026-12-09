@@ -18,8 +18,8 @@ export interface BulkBarFrameProps {
   applyLabel?: string
   applyDisabled?: boolean
   onApply?: () => void
-  /** 2段目の項目数。列数になる(幅が狭いときの折り返しは CSS が行う) */
-  columns: 4 | 5 | 6
+  /** 2段目の項目数。列数になる(幅が狭いときの折り返しは CSS が行う)。'auto' は、項目を等分の列にせず、内容の幅のまま12pxの間隔で並べる(計画Issue #339 フェーズC) */
+  columns: 'auto' | 5 | 6
   /** 2段目の項目(BulkBarField)。確認ダイアログなど、領域の外に出すものも子として渡せる */
   children: ReactNode
 }
@@ -66,17 +66,15 @@ export function BulkBarFrame({
 
 export interface BulkBarFieldProps {
   label: string
-  /** 何列分の幅を取るか。省略は1列(広い中身を入れる項目に使う) */
-  span?: number
   /** 選べない理由。項目の下に1行で出す。無いときも場所は空ける(2段目の高さを変えない) */
   reason?: string
   children: ReactNode
 }
 
 /** 一括編集バーの1項目: ラベル・選択欄・理由の欄を縦に並べる */
-export function BulkBarField({ label, span, reason, children }: BulkBarFieldProps) {
+export function BulkBarField({ label, reason, children }: BulkBarFieldProps) {
   return (
-    <div className="bulk-bar__field" style={span && span > 1 ? { gridColumn: `span ${span}` } : undefined}>
+    <div className="bulk-bar__field">
       <span className="bulk-bar__label">{label}</span>
       {children}
       <span className="bulk-bar__why">{reason ?? ''}</span>

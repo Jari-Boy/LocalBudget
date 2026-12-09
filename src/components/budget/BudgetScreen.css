@@ -100,6 +100,24 @@
   width: 140px;
 }
 
+/* 保存は緑ベース(アクセント色)で目立たせる */
+.budget__button--primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.budget__button--primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+.budget__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* 削除は取り返しがつきにくいので、色で見分ける */
 .budget__button--danger {
   border-color: var(--color-warning-line);

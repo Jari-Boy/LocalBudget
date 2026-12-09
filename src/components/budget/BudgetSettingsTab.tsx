@@ -304,9 +304,9 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
           ariaLabel={t('settings.bulk.label')}
           summary={<span className="bulk-bar__count">{t('settings.bulk.selected', { count: selectedCount })}</span>}
           onClearSelection={() => setSelected(new Set())}
-          columns={6}
+          columns="auto"
         >
-          <BulkBarField label={t('settings.bulk.amountLabel')} span={2}>
+          <BulkBarField label={t('settings.bulk.amountLabel')}>
             <div className="budget__amount">
               <input
                 className="analysis__control budget__input"
@@ -319,12 +319,12 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
                   if (e.key === 'Enter' && amountText.trim() !== '' && !busy) startAmountFill()
                 }}
               />
-              <button type="button" className="budget__button" disabled={busy || amountText.trim() === ''} onClick={startAmountFill}>
+              <button type="button" className="budget__button budget__button--primary" disabled={busy || amountText.trim() === ''} onClick={startAmountFill}>
                 {t('settings.bulk.amountApply')}
               </button>
             </div>
           </BulkBarField>
-          <BulkBarField label={t('settings.bulk.sourceLabel')} span={3}>
+          <BulkBarField label={t('settings.bulk.sourceLabel')}>
             <div className="budget__buttons">
               {FILL_SOURCES.map((source) => (
                 <button
