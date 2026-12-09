@@ -314,3 +314,21 @@ export function placeTooltip(
     top: Math.max(TOOLTIP_MARGIN, Math.min(top, viewport.height - size.height - TOOLTIP_MARGIN)),
   }
 }
+
+/** 縦軸のラベルの右端の位置(プロット領域の左端との間隔) */
+export const Y_LABEL_GAP = 6
+
+/** 軸のラベル(12px)のおおよその幅。全角は12、カンマ・ピリオドは4、ほかの半角は7.5 */
+function labelWidth(label: string): number {
+  return Array.from(label).reduce((width, ch) => width + (ch.charCodeAt(0) > 0xff ? 12 : ch === ',' || ch === '.' ? 4 : 7.5), 0)
+}
+
+/**
+ * 縦軸のラベルが左の余白(PLOT.left)に収まらないときに、描画範囲を左へ広げる幅(計画Issue #339)。
+ * 金額の桁が大きいグラフ(「1,500万」など)で、ラベルの左端が隠れないようにする。収まれば0。DOM非依存の純粋関数。
+ */
+export function yAxisOverflow(labels: readonly string[]): number {
+  const widest = labels.reduce((max, label) => Math.max(max, labelWidth(label)), 0)
+  const space = PLOT.left - Y_LABEL_GAP
+  return widest + 2 <= space ? 0 : Math.ceil(widest + 2 - space)
+}

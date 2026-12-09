@@ -185,6 +185,22 @@ describe('Chart(横軸のラベル)', () => {
   })
 })
 
+describe('Chart(縦軸のラベル)', () => {
+  const viewBoxOf = (container: HTMLElement) => container.querySelector('.chart__svg')!.getAttribute('viewBox')!.split(' ').map(Number)
+
+  it('長い縦軸のラベルがあるときは、描画範囲を左に広げて隠れないようにする', () => {
+    const { container } = render(<Chart {...baseProps} formatAxis={(n) => `${n.toLocaleString('ja-JP')}万円`} />)
+    const [minX, , width] = viewBoxOf(container)
+    expect(minX).toBeLessThan(0)
+    expect(width + minX).toBe(640)
+  })
+
+  it('短いラベルなら、描画範囲は広げない', () => {
+    const { container } = render(<Chart {...baseProps} formatAxis={() => '0'} />)
+    expect(viewBoxOf(container)).toEqual([0, 0, 640, 236])
+  })
+})
+
 describe('HorizontalBarChart', () => {
   const items = [
     { key: 'food', name: '食費', value: 60000 },

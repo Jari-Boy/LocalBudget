@@ -8,6 +8,8 @@ import {
   selectionBand,
   tableRows,
   visibleLabelIndexes,
+  yAxisOverflow,
+  Y_LABEL_GAP,
   type ChartSeriesData,
   type ChartType,
 } from './chartModel'
@@ -74,6 +76,7 @@ export function Chart({
   const layout = layoutChart(type, categories.length, series)
   const rows = tableRows(categories, series, formatValue)
   const labelPoints = series.length <= MAX_DIRECT_LABELS
+  const axisOverflow = yAxisOverflow(layout.scale.ticks.map(formatAxis))
   const colorOf = (index: number) => series[index]?.color ?? colorForSeries(index)
   const band = highlightRange ? selectionBand(categories.length, highlightRange[0], highlightRange[1]) : null
   const labelIndexes = new Set(
@@ -129,7 +132,7 @@ export function Chart({
       {toolbar}
 
       <div className="chart__plot">
-        <svg viewBox={`0 0 ${PLOT.width} ${PLOT.height}`} role="img" aria-label={summary} className="chart__svg">
+        <svg viewBox={`${-axisOverflow} 0 ${PLOT.width + axisOverflow} ${PLOT.height}`} role="img" aria-label={summary} className="chart__svg">
           {band && (
             <rect
               x={band.x}
@@ -150,7 +153,7 @@ export function Chart({
                   y2={y}
                   className={tick === 0 ? 'chart__baseline' : 'chart__grid'}
                 />
-                <text x={PLOT.left - 6} y={y + 4} data-axis="y" className="chart__axis-label chart__axis-label--y">
+                <text x={PLOT.left - Y_LABEL_GAP} y={y + 4} data-axis="y" className="chart__axis-label chart__axis-label--y">
                   {formatAxis(tick)}
                 </text>
               </g>

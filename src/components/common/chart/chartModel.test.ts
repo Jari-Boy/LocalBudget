@@ -11,6 +11,7 @@ import {
   layoutChart,
   niceScale,
   placeTooltip,
+  yAxisOverflow,
   PLOT,
   scaleY,
   tableRows,
@@ -218,5 +219,21 @@ describe('placeTooltip', () => {
 
   it('カーソルの上にも置けない低い位置では、上端の余白に収める', () => {
     expect(placeTooltip({ x: 100, y: 100 }, { width: 300, height: 650 }, viewport).top).toBe(8)
+  })
+})
+
+describe('yAxisOverflow', () => {
+  it('短いラベルは左の余白に収まるので、広げない', () => {
+    expect(yAxisOverflow(['0', '500万'])).toBe(0)
+  })
+
+  it('余白に収まらない長いラベルがあるときは、はみ出す分だけ左に広げる', () => {
+    const overflow = yAxisOverflow(['0', '500万', '1,500万'])
+    expect(overflow).toBeGreaterThan(0)
+    expect(overflow).toBeLessThan(20)
+  })
+
+  it('桁が増えたり、マイナスが付いたりするほど広くする', () => {
+    expect(yAxisOverflow(['-12,000万'])).toBeGreaterThan(yAxisOverflow(['1,500万']))
   })
 })
