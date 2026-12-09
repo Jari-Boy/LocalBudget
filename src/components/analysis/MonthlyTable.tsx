@@ -4,6 +4,7 @@ import { buildCategoryTrend, type BreakdownDimension, type BreakdownTrendNode } 
 import type { MonthlySummary } from '../../domain/analysis/buildMonthlySummaries'
 import type { AccountCategory } from '../../domain/account/Account'
 import type { FinancialStatementFilter } from '../../domain/financial-statement/FinancialStatementFilter'
+import '../common/segmented/segmented.css'
 import type { AnalysisData } from './analysisData'
 import { yen } from './analysisFormat'
 import { breakdownMasters } from './breakdownDimension'
@@ -114,12 +115,12 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
         }}
       />
       {dimension === 'account' && (
-        <div className="analysis__presets" role="group" aria-label={t('charts.table.categoryLabel')}>
+        <div className="segmented" role="group" aria-label={t('charts.table.categoryLabel')}>
           {CATEGORIES.map((key) => (
             <button
               key={key}
               type="button"
-              className="analysis__preset"
+              className={`segmented__item${accountCategory === key ? ' segmented__item--active' : ''}`}
               aria-pressed={accountCategory === key}
               onClick={() => {
                 setAccountCategory(key)
