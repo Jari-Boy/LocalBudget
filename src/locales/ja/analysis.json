@@ -148,7 +148,9 @@
       "basis": {
         "flow": "月ごとの金額",
         "balance": "月末の残高"
-      }
+      },
+      "sum": "合計",
+      "average": "平均"
     }
   },
   "budget": {

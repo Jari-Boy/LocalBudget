@@ -37,6 +37,7 @@ const CATEGORIES: AccountCategory[] = ['expense', 'revenue', 'asset', 'liability
  * 切り口が科目のときは、科目の区分(費用・収益・資産・負債・資本)を切り替えて、選んだ区分だけを出す
  * (ほかの切り口は費用)。収益・費用はその月の金額、資産・負債・資本は月末の残高で、資本には
  * 損益の累計の行を含める。グループは、費用の内訳と同じくその場で開ける。
+ * 右端に表の月の合計と平均(月数で割って四捨五入)を出す。残高の区分は、合計を出さない(「—」)。
  */
 export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
   const { t } = useTranslation('analysis')
@@ -63,6 +64,23 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
   const rootTotals = months.map((_, i) => roots.reduce((sum, node) => sum + node.amounts[i], 0))
   // 純資産の合計はBSと同じ(純資産の科目+損益の累計)
   const totals = category === 'equity' ? summaries.map((s) => s.equity) : rootTotals
+  const isBalance = category !== 'revenue' && category !== 'expense'
+
+  /** 1行の金額のセル。月ごとの列の右に、合計(残高は足し合わせないので「—」)と平均を置く */
+  const amountCells = (amounts: readonly number[]) => {
+    const sum = amounts.reduce((total, amount) => total + amount, 0)
+    return (
+      <>
+        {amounts.map((amount, i) => (
+          <td key={months[i]} className="analysis__num">
+            {yen(amount)}
+          </td>
+        ))}
+        <td className="analysis__num analysis__col-total">{isBalance ? '—' : yen(sum)}</td>
+        <td className="analysis__num">{amounts.length > 0 ? yen(Math.round(sum / amounts.length)) : '—'}</td>
+      </>
+    )
+  }
 
   const toggle = (key: string) =>
     setExpanded((prev) => {
@@ -76,7 +94,7 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
     <section className="analysis__card" aria-label={t('charts.table.title')}>
       <div className="analysis__card-head">
         <h2 className="analysis__card-title">{t('charts.table.title')}</h2>
-        <span className="analysis__card-note">{t(`charts.table.basis.${category === 'revenue' || category === 'expense' ? 'flow' : 'balance'}`)}</span>
+        <span className="analysis__card-note">{t(`charts.table.basis.${isBalance ? 'balance' : 'flow'}`)}</span>
       </div>
       <DimensionSwitch
         value={dimension}
@@ -113,16 +131,14 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
                   {monthLabel(month)}
                 </th>
               ))}
+              <th className="analysis__num analysis__col-total">{t('charts.table.sum')}</th>
+              <th className="analysis__num">{t('charts.table.average')}</th>
             </tr>
           </thead>
           <tbody>
             <tr className="analysis__row--summary">
               <th scope="row">{t(`charts.table.total.${category}`)}</th>
-              {totals.map((amount, i) => (
-                <td key={months[i]} className="analysis__num">
-                  {yen(amount)}
-                </td>
-              ))}
+              {amountCells(totals)}
             </tr>
             {rows.map(({ node, depth }) => {
               const isGroup = node.children !== undefined
@@ -150,11 +166,7 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
                       <span data-testid="analysis-monthly-name">{node.name}</span>
                     </span>
                   </th>
-                  {node.amounts.map((amount, i) => (
-                    <td key={months[i]} className="analysis__num">
-                      {yen(amount)}
-                    </td>
-                  ))}
+                  {amountCells(node.amounts)}
                 </tr>
               )
             })}
@@ -166,11 +178,7 @@ export function MonthlyTable({ data, filter, summaries }: MonthlyTableProps) {
                     <span>{t('statements.cumulativeNetIncome')}</span>
                   </span>
                 </th>
-                {totals.map((amount, i) => (
-                  <td key={months[i]} className="analysis__num">
-                    {yen(amount - rootTotals[i])}
-                  </td>
-                ))}
+                {amountCells(totals.map((amount, i) => amount - rootTotals[i]))}
               </tr>
             )}
           </tbody>

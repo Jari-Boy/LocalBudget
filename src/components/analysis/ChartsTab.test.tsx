@@ -343,6 +343,27 @@ describe('ChartsTab(月次の推移の表)', () => {
     expect(cellOf('損益の累計', '2026年7月')).toBe('￥236,900')
   })
 
+  it('右端に、表の月の合計と平均の列を出す(平均は表の月数で割って円未満を四捨五入)', async () => {
+    await openCharts()
+    const headers = within(table()).getAllByRole('columnheader').map((th) => th.textContent)
+    expect(headers.slice(-2)).toEqual(['合計', '平均'])
+    // 表は直近12か月。費用は6月4,000+7月9,100
+    expect(cellOf('費用合計', '合計')).toBe('￥13,100')
+    expect(cellOf('費用合計', '平均')).toBe('￥1,092')
+    expect(cellOf(/社会保険料$/, '合計')).toBe('￥1,000')
+    expect(cellOf(/社会保険料$/, '平均')).toBe('￥83')
+  })
+
+  it('月末の残高の区分(資産・負債・資本)は、残高を足し合わせないので合計は「—」にし、平均は出す', async () => {
+    await openCharts()
+    pickCategory('資産')
+    expect(cellOf('資産合計', '合計')).toBe('—')
+    // (5月100,000+6月96,000+7月336,900)÷12
+    expect(cellOf('資産合計', '平均')).toBe('￥44,408')
+    pickCategory('資本')
+    expect(cellOf('損益の累計', '合計')).toBe('—')
+  })
+
   it('グループを開くと、その場で配下の科目の月ごとの金額が出る', async () => {
     await openCharts()
     fireEvent.click(within(table()).getByRole('button', { name: '生活を開閉' }))

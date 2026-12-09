@@ -481,6 +481,11 @@
   background: #f7faf9;
 }
 
+/* 月の列と、右端の合計・平均の列の境目 */
+.analysis__table--monthly .analysis__col-total {
+  border-left: 2px solid var(--color-border-strong);
+}
+
 /* ---- 内訳の仕訳行(ツールチップ・固定表示) ---- */
 .analysis-lines {
   display: flex;
