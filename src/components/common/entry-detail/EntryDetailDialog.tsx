@@ -1,6 +1,6 @@
 import type { Account } from '../../../domain/account/Account'
 import type { JournalEntry } from '../../../domain/journal/JournalEntry'
-import { formatCurrency } from '../../../infrastructure/i18n/formatCurrency'
+import { formatAmount } from '../../../infrastructure/i18n/formatAmount'
 import { ModalDialog } from '../modal-dialog/ModalDialog'
 import './EntryDetailDialog.css'
 
@@ -80,7 +80,7 @@ export function EntryDetailDialog({ entry, accounts, members, counterparties, ba
                           <td>{nameOf(batches, l.settlementBatchId)}</td>
                           <td>{nameOf(counterparties, l.counterpartyId)}</td>
                           <td>{nameOf(members, l.householdMemberId)}</td>
-                          <td className="entry-detail__num">{formatCurrency(l.amount, 'JPY')}</td>
+                          <td className="entry-detail__num">{formatAmount(l.amount)}</td>
                         </tr>
                       ))}
                     </tbody>

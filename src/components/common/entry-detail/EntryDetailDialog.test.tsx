@@ -10,7 +10,6 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { JournalEntry } from '../../../domain/journal/JournalEntry'
-import { formatCurrency } from '../../../infrastructure/i18n/formatCurrency'
 import { EntryDetailDialog } from './EntryDetailDialog'
 
 afterEach(cleanup)
@@ -80,7 +79,7 @@ describe('EntryDetailDialog', () => {
     expect(debitRows).toHaveLength(3)
     expect(debitRows[1]).toHaveTextContent('食費')
     expect(debitRows[1]).toHaveTextContent('妻')
-    expect(debitRows[1]).toHaveTextContent(formatCurrency(600, 'JPY'))
+    expect(debitRows[1]).toHaveTextContent('600')
     expect(debitRows[2]).toHaveTextContent('友人A')
     expect(debitRows[2]).toHaveTextContent('ランチの割勘')
     const credit = within(dialog).getByRole('region', { name: '貸方' })
@@ -95,7 +94,7 @@ describe('EntryDetailDialog', () => {
     const headers = within(within(debit).getAllByRole('row')[0]).getAllByRole('columnheader')
     expect(headers.map((h) => h.textContent)).toEqual(['科目', '精算バッチ', '取引先', '世帯メンバー', '金額'])
     const cells = within(within(debit).getAllByRole('row')[2]).getAllByRole('cell')
-    expect(cells.map((c) => c.textContent)).toEqual(['立替金', 'ランチの割勘', '友人A', '', formatCurrency(600, 'JPY')])
+    expect(cells.map((c) => c.textContent)).toEqual(['立替金', 'ランチの割勘', '友人A', '', '600'])
   })
 
   it('起票者(仕訳の世帯メンバー)とコメントを出す。コメントが空のときも欄は出し、「(なし)」と表示する', () => {

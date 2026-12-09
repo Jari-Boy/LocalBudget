@@ -14,6 +14,7 @@ import { AnalysisLineSections } from './AnalysisLineList'
 import { breakdownMasters, breakdownSelection } from './breakdownDimension'
 import { flattenVisible, useExpandedKeys } from './breakdownTree'
 import { DimensionSwitch } from './DimensionSwitch'
+import { useTreeContextMenu } from './useTreeContextMenu'
 
 export interface MonthlyTableProps {
   data: AnalysisData
@@ -48,7 +49,7 @@ const CATEGORIES: AccountCategory[] = ['expense', 'revenue', 'asset', 'liability
  * 「月次の推移」の表(計画Issue #155、#339)。行が項目、列が月で、常に表示する。
  * 切り口が科目のときは、科目の区分(費用・収益・資産・負債・資本)を切り替えて、選んだ区分だけを出す
  * (ほかの切り口は費用)。収益・費用はその月の金額、資産・負債・資本は月末の残高で、資本には
- * 損益の累計の行を含める。グループは、費用の内訳と同じくその場で開ける。
+ * 損益の累計の行を含める。グループは、費用の内訳と同じくその場で開ける(グループ・合計の行の右クリックで、すべて展開・折りたたむ。計画Issue #339)。
  * 金額のセルを押すと、その行・その月(合計の列は表の期間全体)の仕訳一覧をダイアログに出す。残高の区分は、
  * その月の増減の仕訳を出す。ヘッダーは年と月の2段。右端に表の月の合計と平均(月数で割って四捨五入)を出す。残高の区分は、合計を出さない(「—」)。
  */
@@ -56,7 +57,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
   const { t } = useTranslation('analysis')
   const [dimension, setDimension] = useState<BreakdownDimension>('account')
   const [accountCategory, setAccountCategory] = useState<AccountCategory>('expense')
-  const { expanded, toggle, collapseAll } = useExpandedKeys()
+  const { expanded, toggle, collapseAll, setOpen } = useExpandedKeys()
   const [openCell, setOpenCell] = useState<OpenCell | null>(null)
 
   const category = dimension === 'account' ? accountCategory : 'expense'
@@ -75,6 +76,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
     [data, months, filter, dimension, category, t],
   )
   const rows = flattenVisible(roots, expanded)
+  const { handlers: menuHandlers, menuElement } = useTreeContextMenu({ roots, setOpen })
   const rootTotals = months.map((_, i) => roots.reduce((sum, node) => sum + node.amounts[i], 0))
   // 純資産の合計はBSと同じ(純資産の科目+損益の累計)
   const totals = category === 'equity' ? summaries.map((s) => s.equity) : rootTotals
@@ -201,7 +203,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
             </tr>
           </thead>
           <tbody>
-            <tr className="analysis__row--summary">
+            <tr className="analysis__row--summary" {...menuHandlers(null)}>
               <th scope="row">{t(`charts.table.total.${category}`)}</th>
               {amountCells({ kind: 'total' }, totals)}
             </tr>
@@ -212,6 +214,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
                 <tr
                   key={node.key}
                   className={isGroup ? `analysis__row--group${depth > 0 ? ' analysis__row--nested' : ''}` : undefined}
+                  {...(isGroup ? menuHandlers(node) : {})}
                 >
                   <th scope="row">
                     <span className="analysis__name" style={{ paddingLeft: depth * 16 }}>
@@ -249,6 +252,8 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
           </tbody>
         </table>
       </div>
+
+      {menuElement}
 
       {openCell && (
         <ModalDialog

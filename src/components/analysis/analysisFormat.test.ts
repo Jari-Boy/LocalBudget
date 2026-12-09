@@ -1,10 +1,11 @@
 /**
- * 分析画面の表示の整形(analysisFormat)のうち、推移グラフの横軸ラベル(trendAxisLabels、計画Issue #339)のユニットテスト。
+ * 分析画面の表示の整形(analysisFormat、計画Issue #339)のユニットテスト。
+ * 金額は通貨記号なしの桁区切りの数字にすること、金額・割合のマイナスは「-」でなく「△」で表すこと(yen・signedYen・compactYen・percent)と、推移グラフの横軸ラベル(trendAxisLabels)。
  * 表示する月が増えてもラベルが重ならないよう、出すのは12個以下にし、1月が必ず出る刻みで間引いて、年が分かるようにする。
  * DOM非依存、外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
-import { trendAxisLabels } from './analysisFormat'
+import { compactYen, percent, signedYen, trendAxisLabels, yen } from './analysisFormat'
 
 /** startから count か月分の 'YYYY-MM' */
 function months(start: string, count: number): string[] {
@@ -16,6 +17,32 @@ function months(start: string, count: number): string[] {
 }
 
 const shown = (labels: string[]) => labels.filter((label) => label !== '')
+
+describe('マイナスの表記', () => {
+  it('金額は通貨記号を付けず、マイナスは「-」でなく「△」を付ける', () => {
+    expect(yen(-1200)).toBe('△1,200')
+    expect(yen(1200)).toBe('1,200')
+    expect(yen(-0)).toBe('0')
+  })
+
+  it('増減の金額は、プラスに「+」、マイナスに「△」を付ける', () => {
+    expect(signedYen(500)).toBe('+500')
+    expect(signedYen(-500)).toBe('△500')
+    expect(signedYen(0)).toBe('0')
+  })
+
+  it('グラフの縦軸の短い表記も「△」にする', () => {
+    expect(compactYen(-150000)).toBe('△15万')
+    expect(compactYen(-800)).toBe('△800')
+    expect(compactYen(800)).toBe('800')
+  })
+
+  it('割合のマイナスも「△」にする', () => {
+    expect(percent(-12)).toBe('△12%')
+    expect(percent(34)).toBe('34%')
+    expect(percent(-0)).toBe('0%')
+  })
+})
 
 describe('trendAxisLabels', () => {
   it('12か月以下はすべて出し、最初の月と1月には年を添える', () => {

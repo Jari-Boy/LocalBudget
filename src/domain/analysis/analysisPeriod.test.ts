@@ -1,7 +1,7 @@
 /**
  * 分析画面(計画Issue #155、#339)の期間まわりの純粋関数のユニットテスト。
  * 単位(月・年)での期間の解決と前後への移動、期間に含まれる月の列挙、推移グラフの表示範囲
- * (期間が12か月未満でも直近12か月を出す)、比較期間を検証する。
+ * (期間が12か月未満でも直近12か月を出す)、BSの科目の仕訳行を出す範囲(最低でも直近12か月)、比較期間を検証する。
  * 比較期間は期間の指定の仕方で決まる: 月単位なら前月・前年同月、年単位なら前年。「期間を指定」(任意の範囲)は、
  * 月の範囲(月初〜月末)なら同じ月数だけ前の月の範囲・1年前の同じ月の範囲、月の途中から始まる範囲(日付での指定)なら
  * 従来どおり前期(同じ日数の直前、getPreviousPeriod)・前年同期(getPreviousYearPeriod)。
@@ -12,6 +12,7 @@ import {
   comparisonModesFor,
   listMonthsOfPeriod,
   periodOfMonth,
+  resolveBalanceLinePeriod,
   resolveComparisonPeriod,
   resolveTrendWindowMonths,
   resolveUnitPeriod,
@@ -75,6 +76,21 @@ describe('resolveTrendWindowMonths', () => {
     expect(months).toHaveLength(23)
     expect(months[0]).toBe('2025-01')
     expect(months[22]).toBe('2026-11')
+  })
+})
+
+describe('resolveBalanceLinePeriod', () => {
+  it('期間が12か月未満なら、終了日の月まで12か月分の月初から終了日までにする', () => {
+    expect(resolveBalanceLinePeriod({ from: '2026-07-01', to: '2026-07-31' })).toEqual({ from: '2025-08-01', to: '2026-07-31' })
+    expect(resolveBalanceLinePeriod({ from: '2026-07-10', to: '2026-07-20' })).toEqual({ from: '2025-08-01', to: '2026-07-20' })
+  })
+
+  it('期間が12か月より長いときは、選んだ期間のままにする', () => {
+    expect(resolveBalanceLinePeriod({ from: '2025-01-15', to: '2026-07-31' })).toEqual({ from: '2025-01-15', to: '2026-07-31' })
+  })
+
+  it('年単位の期間は、その年のままになる', () => {
+    expect(resolveBalanceLinePeriod({ from: '2026-01-01', to: '2026-12-31' })).toEqual({ from: '2026-01-01', to: '2026-12-31' })
   })
 })
 
