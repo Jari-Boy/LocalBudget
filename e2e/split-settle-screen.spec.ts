@@ -129,6 +129,14 @@ async function chooseFromTree(page: Page, triggerName: RegExp, optionName: strin
   await page.getByRole('dialog').getByRole('button', { name: optionName, exact: true }).click()
 }
 
+/** 精算の仕訳を起票するダイアログ(計画Issue #341)で、変更できる科目の欄(精算バッチの行の科目は固定)を開いて、名前の科目を選ぶ */
+async function chooseSettleEntryAccount(page: Page, optionName: string) {
+  const dialog = page.getByRole('dialog', { name: '精算の仕訳を起票' })
+  await dialog.getByRole('button', { name: /^科目/, disabled: false }).click()
+  await page.getByRole('dialog', { name: '科目' }).getByRole('button', { name: optionName, exact: true }).click()
+  return dialog
+}
+
 /** 負担する人を、1行目に相手(割勘の相手)・2行目に立て替えた本人(既定の世帯メンバー)として選ぶ。割合は初期値の50%ずつ */
 async function choosePayerAndPartner(page: Page, partnerName: string) {
   await chooseFromTree(page, /^分担相手/, partnerName, 0)
@@ -353,9 +361,9 @@ test.describe('精算タブ', () => {
     for (const direction of [/の未収金を減らす/, /の未払金を減らす/]) {
       await bar.getByRole('group', { name: '精算の方向' }).getByRole('button', { name: direction }).click()
       await page.getByRole('button', { name: '+ 精算の仕訳を起票' }).click()
-      await chooseFromTree(page, /^相手科目/, '割勘用現金')
-      await expect(page.getByLabel('金額')).toHaveValue('500')
-      await page.getByRole('button', { name: '起票してバッチに紐付け' }).click()
+      const dialog = await chooseSettleEntryAccount(page, '割勘用現金')
+      await expect(dialog.getByLabel('割勘用現金の金額')).toHaveValue('500')
+      await dialog.getByRole('button', { name: '起票してバッチに紐付け' }).click()
       // 残高が0になった2回目は、結果の表示が「クローズしますか?」の案内に変わる
       await expect(page.getByText('仕訳を起票してバッチに紐付けました').or(page.getByText('残高が0になりました。クローズしますか?')).first()).toBeVisible()
     }
@@ -418,8 +426,8 @@ test.describe('精算タブ', () => {
     await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
     const bar = page.getByRole('region', { name: '精算の対象' })
     await page.getByRole('button', { name: '+ 精算の仕訳を起票' }).click()
-    await chooseFromTree(page, /^相手科目/, '割勘用現金')
-    await page.getByRole('button', { name: '起票してバッチに紐付け' }).click()
+    const dialog = await chooseSettleEntryAccount(page, '割勘用現金')
+    await dialog.getByRole('button', { name: '起票してバッチに紐付け' }).click()
     await expect(bar.getByText('仕訳を起票してバッチに紐付けました')).toBeVisible()
 
     // 「このバッチの仕訳」のダイアログで、精算で紐づけた行の紐づけを解除する
