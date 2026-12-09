@@ -8,7 +8,8 @@
  * - 科目・グループの行の左にチェックボックス(列見出しに「すべて選択」)を置き、一括設定は**チェックした科目だけ**が対象。
  *   グループをチェックすると配下の科目(畳んでいる分も)がすべて選ばれ、一部だけ選ばれているグループは中間表示になる。
  *   何も選んでいないときは、一括設定のバーを出さない(1科目でもチェックすると出る)
- * - 一括設定のバーには、元の値で設定する4つのボタンのほかに、具体的な金額(0円も可)を指定して設定する入力欄がある
+ * - 一括設定のバーには、左に具体的な金額(0円も可)を指定して設定する入力欄、その右に元の値で設定する4つのボタン、
+ *   さらに右にチェックした科目の予算を一括で削除するボタン(確認つき)を並べる
  * - 一括設定(前月の予算・前月の実績・直近3か月の平均・直近12か月の平均)のボタンは、ラベルが元の値だけを示す。押したとき、
  *   すでに入力済みの予算と中身が変わる科目が1つでもあれば、「未設定の科目だけ設定」「すべて上書きする」「キャンセル」の確認を出す
  *   (無ければ確認なしで設定する)。「未設定の科目だけ設定」は入力済みを残して未設定の科目だけに設定し、「すべて上書きする」は入力済みも元の値に置き換える
@@ -380,8 +381,8 @@ describe('BudgetSettingsTab(予算の一括設定)', () => {
     const labels = within(bulk())
       .getAllByRole('button')
       .map((b) => b.textContent)
-    // 選択を解除・元の値で設定する4つ・金額を指定して設定
-    expect(labels).toEqual(['選択を解除', '前月の予算', '前月の実績', '直近3か月の平均', '直近12か月の平均', '設定'])
+    // 選択を解除・金額を指定して設定・元の値で設定する4つ・一括削除
+    expect(labels).toEqual(['選択を解除', '設定', '前月の予算', '前月の実績', '直近3か月の平均', '直近12か月の平均', '予算を削除'])
   })
 
   it('すでに入力済みの予算と中身が変わる科目が無ければ、確認なしですぐ設定する', async () => {
@@ -522,12 +523,14 @@ describe('BudgetSettingsTab(金額を指定した一括設定)', () => {
   const food = () => budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount
   const transport = () => budgetRepository.findByAccountAndYearMonth(transportId, '2026-07')?.amount
 
-  it('バーに、元の値で設定する項目と、金額を指定する項目(入力欄と設定ボタン)を出す', async () => {
+  it('バーに、金額を指定する項目(入力欄と設定ボタン)を左に、元の値で設定する項目をその右に出す', async () => {
     await openSettings()
     fireEvent.click(rowBox('交通費'))
-    expect(within(bar()).getByText('元の値で設定')).toBeInTheDocument()
-    expect(within(bar()).getByText('金額を指定')).toBeInTheDocument()
+    const amount = within(bar()).getByText('金額を指定')
+    const source = within(bar()).getByText('元の値で設定')
     expect(amountInput()).toHaveValue('')
+    // 金額を指定する項目が先(左)に並ぶ
+    expect(amount.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('金額が空のあいだは、「設定」を押せない', async () => {
@@ -632,6 +635,76 @@ describe('BudgetSettingsTab(金額を指定した一括設定)', () => {
     await waitFor(() => expect(food()).toBe(4000))
     expect(budgetRepository.findByAccountAndYearMonth(suppliesId, '2026-07')?.amount).toBe(4000)
     expect(transport()).toBeUndefined()
+  })
+})
+
+describe('BudgetSettingsTab(予算の一括削除)', () => {
+  const bar = () => screen.getByRole('region', { name: '予算の一括設定' })
+  const deleteButton = () => within(bar()).getByRole('button', { name: '予算を削除' })
+  const dialog = () => screen.getByRole('dialog', { name: '予算を削除します' })
+  const food = () => budgetRepository.findByAccountAndYearMonth(foodId, '2026-07')?.amount
+  const supplies = () => budgetRepository.findByAccountAndYearMonth(suppliesId, '2026-07')?.amount
+
+  it('チェックした科目の、表示中の月の予算を一括で削除するボタンを、バーの右に出す', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('食費'))
+    expect(deleteButton()).toBeInTheDocument()
+  })
+
+  it('押すと確認を出し(件数と月を伝える)、まだ何も削除しない。「キャンセル」で閉じる', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('食費'))
+    fireEvent.click(rowBox('交通費'))
+    fireEvent.click(deleteButton())
+    // 交通費は予算が無いので、削除するのは食費の1件
+    expect(within(dialog()).getByText('2026年7月の1件の予算を削除します。')).toBeInTheDocument()
+    expect(within(dialog()).getAllByRole('button').map((b) => b.textContent)).toEqual(['キャンセル', '削除する'])
+    expect(food()).toBe(25000)
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'キャンセル' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(food()).toBe(25000)
+  })
+
+  it('「削除する」で、チェックした科目の、その月の予算だけを削除する(選んでいない科目と他の月は残る)', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('食費'))
+    fireEvent.click(deleteButton())
+    fireEvent.click(within(dialog()).getByRole('button', { name: '削除する' }))
+    await waitFor(() => expect(food()).toBeUndefined())
+    expect(supplies()).toBe(5000)
+    expect(budgetRepository.findByAccountAndYearMonth(foodId, '2026-06')?.amount).toBe(28000)
+    expect(await screen.findByText('1件の予算を削除しました')).toBeInTheDocument()
+    expect(within(rowOf('食費')).getByLabelText('食費の予算')).toHaveValue('')
+    // 選択は残る
+    expect(rowBox('食費').checked).toBe(true)
+  })
+
+  it('グループを選んで削除すると、配下の科目の予算がすべて削除される', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('生活'))
+    fireEvent.click(deleteButton())
+    expect(within(dialog()).getByText('2026年7月の2件の予算を削除します。')).toBeInTheDocument()
+    fireEvent.click(within(dialog()).getByRole('button', { name: '削除する' }))
+    await waitFor(() => expect(food()).toBeUndefined())
+    expect(supplies()).toBeUndefined()
+  })
+
+  it('チェックした科目に、その月の予算が1つも無いときは、確認なしでその旨を表示し、何も削除しない', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('交通費'))
+    fireEvent.click(deleteButton())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByText('削除する予算はありません(チェックした科目に、この月の予算がありません)')).toBeInTheDocument()
+    expect(food()).toBe(25000)
+  })
+
+  it('Escapeでも、何も削除せずに閉じる(キャンセルと同じ)', async () => {
+    await openSettings()
+    fireEvent.click(rowBox('食費'))
+    fireEvent.click(deleteButton())
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(food()).toBe(25000)
   })
 })
 

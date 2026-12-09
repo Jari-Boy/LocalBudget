@@ -87,9 +87,29 @@
   align-items: center;
 }
 
+/* 金額の入力欄とボタンは同じ高さにそろえ、入力欄は金額が入る程度の幅にする */
+.budget__amount .budget__input,
+.budget__amount .budget__button {
+  box-sizing: border-box;
+  height: var(--control-height);
+  min-height: var(--control-height);
+}
+
 .budget__amount .budget__input {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
+  width: 140px;
+}
+
+/* 削除は取り返しがつきにくいので、色で見分ける */
+.budget__button--danger {
+  border-color: var(--color-warning-line);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.budget__button--danger:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
 }
 
 .budget__col-input {

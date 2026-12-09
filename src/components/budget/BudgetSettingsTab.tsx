@@ -65,9 +65,9 @@ const mergeValues = (values: readonly SettingsValues[]): SettingsValues => ({
  * 合計の行。入力欄を離れたときに保存し、空にするとその月のその科目の予算を削除する(不正な入力は理由を出して入力を戻さない)。
  * 科目・グループの行の左のチェックボックス(列見出しに「すべて選択」)で一括設定の対象を選ぶ。グループを選ぶと配下の科目
  * (畳んでいる分も)がすべて選ばれ、一部だけ選ばれているグループは中間表示になる。1科目でもチェックすると「予算の一括設定」の
- * バー(共通部品BulkBarFrame)が出て、何も選んでいないときは出さない。バーには、元の値で設定する4つのボタン(前月の予算・前月の実績・
- * 直近3か月の平均・直近12か月の平均。ラベルは置き換える先の値だけ)と、具体的な金額(0円も可)を指定して設定する入力欄があり、
- * どれもチェックした科目だけが対象。押したとき、対象月にすでに入力済みで元の値と違う科目が1つでもあれば、「すべて上書きする」
+ * バー(共通部品BulkBarFrame)が出て、何も選んでいないときは出さない。バーには、左から、具体的な金額(0円も可)を指定して設定する入力欄、
+ * 元の値で設定する4つのボタン(前月の予算・前月の実績・直近3か月の平均・直近12か月の平均。ラベルは置き換える先の値だけ)、
+ * チェックした科目の予算を一括で削除するボタン(確認つき)があり、どれもチェックした科目だけが対象。設定を押したとき、対象月にすでに入力済みで元の値と違う科目が1つでもあれば、「すべて上書きする」
  * 「残す」「キャンセル」を確認する(無ければ確認なしで設定する)。「残す」は未設定の科目だけに設定し、「すべて上書きする」は
  * 入力済みも元の値に置き換える。実績が元のときは金額が正のものだけを設定する(planBudgetFill)。世帯メンバーなどの絞り込みは
  * 適用しない(docs/domain/budgets.md 1.4)。実績との比較は「予実比較」タブで行う。
@@ -84,6 +84,8 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
   /** 一括設定の対象に選んだ科目のid */
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
   const [pending, setPending] = useState<{ request: FillRequest; conflictCount: number } | null>(null)
+  /** 一括削除の確認待ち(削除する予算のid) */
+  const [pendingDelete, setPendingDelete] = useState<number[] | null>(null)
   /** 一括設定の「金額を指定」の入力欄 */
   const [amountText, setAmountText] = useState('')
 
@@ -266,6 +268,28 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
     startFill({ kind: 'amount', amount })
   }
 
+  /** 一括削除のボタン。チェックした科目の、表示中の月の予算を削除する(確認を出す。削除する予算が無ければその旨を表示する) */
+  const startDelete = () => {
+    const ids = monthBudgets.filter((b) => selected.has(b.accountId)).map((b) => b.id)
+    if (ids.length === 0) setMessage(t('settings.bulk.nothingToDelete'))
+    else setPendingDelete(ids)
+  }
+
+  const answerDelete = () => {
+    if (pendingDelete === null) return
+    const ids = pendingDelete
+    setPendingDelete(null)
+    void runExclusive(async () => {
+      try {
+        for (const id of ids) await budgetRepository.delete(id)
+        setMessage(t('settings.bulk.deleted', { count: ids.length }))
+        await onChanged()
+      } catch {
+        setMessage(t('saveFailed'))
+      }
+    })
+  }
+
   const answerFill = (overwrite: boolean) => {
     if (pending === null) return
     const { request } = pending
@@ -280,8 +304,26 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
           ariaLabel={t('settings.bulk.label')}
           summary={<span className="bulk-bar__count">{t('settings.bulk.selected', { count: selectedCount })}</span>}
           onClearSelection={() => setSelected(new Set())}
-          columns={4}
+          columns={6}
         >
+          <BulkBarField label={t('settings.bulk.amountLabel')} span={2}>
+            <div className="budget__amount">
+              <input
+                className="analysis__control budget__input"
+                inputMode="numeric"
+                aria-label={t('settings.bulk.amountInput')}
+                placeholder={t('settings.bulk.amountPlaceholder')}
+                value={amountText}
+                onChange={(e) => setAmountText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && amountText.trim() !== '' && !busy) startAmountFill()
+                }}
+              />
+              <button type="button" className="budget__button" disabled={busy || amountText.trim() === ''} onClick={startAmountFill}>
+                {t('settings.bulk.amountApply')}
+              </button>
+            </div>
+          </BulkBarField>
           <BulkBarField label={t('settings.bulk.sourceLabel')} span={3}>
             <div className="budget__buttons">
               {FILL_SOURCES.map((source) => (
@@ -297,21 +339,10 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
               ))}
             </div>
           </BulkBarField>
-          <BulkBarField label={t('settings.bulk.amountLabel')}>
-            <div className="budget__amount">
-              <input
-                className="analysis__control budget__input"
-                inputMode="numeric"
-                aria-label={t('settings.bulk.amountInput')}
-                placeholder={t('settings.bulk.amountPlaceholder')}
-                value={amountText}
-                onChange={(e) => setAmountText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && amountText.trim() !== '' && !busy) startAmountFill()
-                }}
-              />
-              <button type="button" className="budget__button" disabled={busy || amountText.trim() === ''} onClick={startAmountFill}>
-                {t('settings.bulk.amountApply')}
+          <BulkBarField label={t('settings.bulk.deleteLabel')}>
+            <div className="budget__buttons">
+              <button type="button" className="budget__button budget__button--danger" disabled={busy} onClick={startDelete}>
+                {t('settings.bulk.delete')}
               </button>
             </div>
           </BulkBarField>
@@ -417,6 +448,16 @@ export function BudgetSettingsTab({ data, month, budgetRepository, onChanged }: 
           </table>
         </div>
       </section>
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title={t('settings.bulk.confirmDelete.title')}
+          message={t('settings.bulk.confirmDelete.message', { month: monthLabel(month), count: pendingDelete.length })}
+          confirmLabel={t('settings.bulk.confirmDelete.confirm')}
+          onConfirm={answerDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
 
       {pending && (
         <ConfirmDialog

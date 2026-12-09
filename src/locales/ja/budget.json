@@ -39,7 +39,16 @@
       "amountLabel": "金額を指定",
       "amountInput": "一括で設定する金額",
       "amountPlaceholder": "金額",
-      "amountApply": "設定"
+      "amountApply": "設定",
+      "deleteLabel": "削除",
+      "delete": "予算を削除",
+      "deleted": "{{count}}件の予算を削除しました",
+      "nothingToDelete": "削除する予算はありません(チェックした科目に、この月の予算がありません)",
+      "confirmDelete": {
+        "title": "予算を削除します",
+        "message": "{{month}}の{{count}}件の予算を削除します。",
+        "confirm": "削除する"
+      }
     },
     "select": {
       "all": "すべての科目を選択",
