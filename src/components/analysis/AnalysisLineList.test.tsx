@@ -3,7 +3,7 @@
  * 分析画面の仕訳行の一覧(AnalysisLineSections、計画Issue #339・#351)のコンポーネントテスト。
  * ダイアログ(行数の上限なし)は「日付／摘要／コメント／金額」の表で、既定は日付の新しい順、列見出しで並び替えられ、
  * 行を押すと仕訳を開く。ホバー(上限あり)は表にせず、金額の大きい順に並べる。
- * 行が複数の年にまたがるときは日付に年を付けること、列幅を見出しのつまみで調整でき、調整した幅を保存して復元することも検証する。外部依存なし。
+ * ダイアログの日付は常に年つき(ホバーは複数の年にまたがるときだけ年を付ける)こと、列幅を見出しのつまみで調整でき、調整した幅を保存して復元することも検証する。外部依存なし。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -52,12 +52,22 @@ describe('AnalysisLineSections', () => {
     expect(memos()).toEqual(['仕訳1', '仕訳3'])
   })
 
-  it('行が同じ年だけなら日付は月/日、複数の年にまたがるなら年も付ける', () => {
+  it('ダイアログの日付は、同じ年の行だけでも複数の年にまたがるときでも、常に年つきで出す', () => {
     renderLines([line(1, '2026-07-05', 100)])
-    expect(screen.getByText('07/05')).toBeInTheDocument()
+    expect(screen.getByText('2026/07/05')).toBeInTheDocument()
     cleanup()
 
     renderLines([line(1, '2026-01-05', 100), line(2, '2025-12-30', 100)])
+    expect(screen.getByText('2026/01/05')).toBeInTheDocument()
+    expect(screen.getByText('2025/12/30')).toBeInTheDocument()
+  })
+
+  it('ホバー(上限あり)の日付は、行が同じ年だけなら月/日、複数の年にまたがるなら年も付ける', () => {
+    renderLines([line(1, '2026-07-05', 100)], 5)
+    expect(screen.getByText('07/05')).toBeInTheDocument()
+    cleanup()
+
+    renderLines([line(1, '2026-01-05', 100), line(2, '2025-12-30', 100)], 5)
     expect(screen.getByText('2026/01/05')).toBeInTheDocument()
     expect(screen.getByText('2025/12/30')).toBeInTheDocument()
   })

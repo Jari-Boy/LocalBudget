@@ -16,7 +16,7 @@ export interface AnalysisLineSection {
   lines: readonly AnalysisLine[]
   /** 符号つきで表示する(純資産の増減など) */
   signed?: boolean
-  /** 日付に年も出す。省略時は、行が複数の年にまたがるときだけ年を出す */
+  /** ホバーの日付に年も出す。省略時は、行が複数の年にまたがるときだけ年を出す(ダイアログの表は常に年つき) */
   withYear?: boolean
 }
 
@@ -114,7 +114,7 @@ function sortValueOf(key: SortKey, line: AnalysisLine): SortValue {
 }
 
 /**
- * ダイアログ用: 区画ごとに「日付／摘要／コメント／金額」の表を出す。既定は日付の新しい順で、見出しを押すと
+ * ダイアログ用: 区画ごとに「日付／摘要／コメント／金額」の表を出す。日付は常に年つき。既定は日付の新しい順で、見出しを押すと
  * 昇順→降順→解除に切り替わる(並び替えは全区画で共通)。1行の科目・取引先だけでは相手側が分からないため列にせず、
  * 科目は区画の見出しが示す。行(onOpenLine があるとき)を押すと仕訳の詳細を開く。列幅は見出しの右端のつまみで調整でき、
  * 全区画で共通、localStorageに保存して復元する(仕訳一覧の明細行単位の表と同じ共通部品。計画Issue #351)。
@@ -139,7 +139,6 @@ function TableSections({ sections, onOpenLine }: { sections: readonly AnalysisLi
     <div className="analysis-lines" ref={rootRef}>
       {sections.map((section) => {
         const sorted = [...section.lines].sort(order)
-        const withYear = section.withYear ?? spansYears(sorted)
         return (
           <div key={section.key} className="analysis-lines__section">
             <SectionTitle section={section} lines={sorted} />
@@ -182,7 +181,7 @@ function TableSections({ sections, onOpenLine }: { sections: readonly AnalysisLi
                       className={onOpenLine ? 'analysis-lines__row analysis-lines__row--open' : 'analysis-lines__row'}
                       onClick={onOpenLine && (() => onOpenLine(line))}
                     >
-                      <td className="analysis-lines__date">{dateText(line, withYear)}</td>
+                      <td className="analysis-lines__date">{dateText(line, true)}</td>
                       <td className="analysis-lines__memo-cell">
                         {onOpenLine ? (
                           <button type="button" className="analysis-lines__memo-button">

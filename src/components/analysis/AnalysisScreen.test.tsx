@@ -614,7 +614,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
     fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
     const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
-    expect(within(dialog).getByText('07/10')).toBeInTheDocument()
+    expect(within(dialog).getByText('2026/07/10')).toBeInTheDocument()
   })
 })
 
