@@ -413,11 +413,20 @@ describe('SettleTab: 候補の表(仕訳の全行を並べ、対象の行を選�
     ).toBeInTheDocument()
   })
 
-  it('絞り込み欄は、開いているときだけ、見出しの下にインラインで出る(計画Issue #321 D)', () => {
+  it('絞り込み欄は、開いているときだけ、候補の表のカードの中のページ送り(表の上)の直上に出る(計画Issue #321 D・計画Issue #355)', () => {
     setup(makeData(), { initialBatchId: 1, filterOpen: true })
 
     const panel = screen.getByRole('search', { name: '仕訳の絞り込み' })
-    expect(panel.closest('.split-settle__head')).not.toBeNull()
+    const card = screen.getByRole('region', { name: '精算する行' })
+    expect(card).toContainElement(panel)
+    expect(panel.closest('.split-settle__head')).toBeNull()
+  })
+
+  it('絞り込みを閉じているときは、欄は出ず、開閉ボタンだけが見出しの行に出る(計画Issue #355)', () => {
+    setup(makeData(), { initialBatchId: 1, filterOpen: false })
+
+    expect(screen.queryByRole('search', { name: '仕訳の絞り込み' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '絞り込みを開く' })).toBeInTheDocument()
   })
 
   it('候補が150件を超えると、表の上下にページ送りを出し、次のページへ移れる', () => {

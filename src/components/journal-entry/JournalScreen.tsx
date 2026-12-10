@@ -43,6 +43,7 @@ import type { RecurringTransactionRuleRepository } from '../../domain/recurring-
 import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
 import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
+import { ScrollHideBar } from '../common/sticky/ScrollHideBar'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { KeepRowsInPlace } from '../common/sticky/useKeepRowsInPlace'
 import { JournalFilterPanel, type JournalFilterOptions } from '../common/journal-filter/JournalFilterPanel'
@@ -290,7 +291,12 @@ export function JournalScreen(props: JournalScreenProps) {
   const [filterOpen, setFilterOpen] = useState(false)
   /** 上部に固定するタブ・絞り込み欄の容器と、その高さ(下の固定要素の top に使う、計画Issue #266) */
   const [stickyElement, setStickyElement] = useState<HTMLDivElement | null>(null)
-  const stickyHeight = useElementHeight(stickyElement)
+  /** タブの行の高さ(絞り込み欄を含まない)。絞り込み欄の固定位置になる(計画Issue #355) */
+  const tabsHeight = useElementHeight(stickyElement)
+  /** 絞り込み欄の、いま見えている高さ(閉じているとき・下スクロールで隠れているときは0)。下に固定する要素の位置に足す(計画Issue #355) */
+  const [filterVisibleHeight, setFilterVisibleHeight] = useState(0)
+  /** 上部に固定した領域(タブの行 + 見えている絞り込み欄)の高さ。下の固定要素(一括編集バー・表の見出しの複製・右のパネル)の top になる */
+  const stickyHeight = tabsHeight + filterVisibleHeight
   /** 明細行単位の表の枠。一括編集バーの出入りで表が上下にずれる分を、ページのスクロールで補正する位置の基準にする(計画Issue #266) */
   const [lineRegion, setLineRegion] = useState<HTMLDivElement | null>(null)
   /** いまのページ(1始まり、計画Issue #318)。範囲外は pageRange が収める。絞り込み条件を変えると先頭に戻す。保存しない */
@@ -1456,12 +1462,18 @@ export function JournalScreen(props: JournalScreenProps) {
           />
         )}
       </div>
-      {tab === 'list' && filterOpen && (
-        <div className="journal-screen__filter" id="journal-screen-filter">
-          <JournalFilterPanel filter={filter} onChange={changeFilter} options={filterOptions} resultCount={matchedEntries.length} />
-        </div>
-      )}
       </div>
+      {/* 絞り込み欄(計画Issue #355)。タブの行の下に固定し、下スクロールで隠れ・上スクロールで出る。開閉ボタンはタブの行に残る */}
+      {tab === 'list' && filterOpen && (
+        <ScrollHideBar
+          id="journal-screen-filter"
+          className="journal-screen__filter"
+          top={`${tabsHeight}px`}
+          onVisibleHeightChange={setFilterVisibleHeight}
+        >
+          <JournalFilterPanel filter={filter} onChange={changeFilter} options={filterOptions} resultCount={matchedEntries.length} />
+        </ScrollHideBar>
+      )}
 
       {tab === 'rules' && props.rulesPanel !== undefined ? (
         <div className="journal-screen__rules">{props.rulesPanel}</div>

@@ -21,6 +21,7 @@ import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
 import { useEscapeToClear } from '../common/range-selection/useEscapeToClear'
 import { useRangeSelection } from '../common/range-selection/useRangeSelection'
+import { ScrollHideBar } from '../common/sticky/ScrollHideBar'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
 import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
@@ -121,6 +122,14 @@ export function SettleWorkView({
   /** 上部に固定するバーの高さ(表の見出しの複製の固定位置に足す) */
   const [barElement, setBarElement] = useState<HTMLDivElement | null>(null)
   const barHeight = useElementHeight(barElement)
+  /**
+   * 「精算する仕訳を探す」の見出し(絞り込みの開閉ボタンがある部分)の要素と高さ(計画Issue #355)。分担のバーの下に固定し、
+   * 絞り込み欄が隠れても開閉ボタンが見えるようにする。絞り込み欄の固定位置と、表の見出しの複製の固定位置に足す
+   */
+  const [headElement, setHeadElement] = useState<HTMLElement | null>(null)
+  const headHeight = useElementHeight(headElement)
+  /** 絞り込み欄の、いま見えている高さ(閉じているとき・下スクロールで隠れているときは0)。表の見出しの複製の固定位置に足す */
+  const [filterVisibleHeight, setFilterVisibleHeight] = useState(0)
   const columns = useJournalLineTableColumns(COLUMN_WIDTHS_STORAGE_KEY)
   const { widths, widthsRef } = columns
   const lineCardRef = useRef<HTMLElement>(null)
@@ -504,7 +513,14 @@ export function SettleWorkView({
   return (
     <div
       className="split-settle__stack"
-      style={{ '--sticky-bulk-h': `${barHeight}px` } as CSSProperties}
+      style={
+        {
+          // 見出しの固定位置(分担のバーの下)
+          '--split-bar-h': `${barHeight}px`,
+          // 表の見出しの複製の固定位置に足す高さ: 分担のバー + 見出し + 見えている絞り込み欄(隠れているときは0)
+          '--sticky-bulk-h': `${barHeight + headHeight + filterVisibleHeight}px`,
+        } as CSSProperties
+      }
     >
       {/* 固定バー(割勘の分担バーと同じ作り)。1段目は戻る・選んだ行の合計・精算完了、2段目はバッチ・組・向きのカード */}
       <div className="split-settle__bar" ref={setBarElement}>
@@ -658,7 +674,7 @@ export function SettleWorkView({
       {canSettle && (
         <>
           {/* 「精算する仕訳を探す」の見出し。白い枠は付けず、絞り込み欄を開いたときだけ欄自身の枠が出る */}
-          <section aria-label="精算する仕訳を探す" className="split-settle__head">
+          <section ref={setHeadElement} aria-label="精算する仕訳を探す" className="split-settle__head split-settle__head--sticky">
             <div className="split-settle__list-head split-settle__list-head--bare">
               <h2 className="split-settle__h2">
                 精算する仕訳を探す <span className="split-settle__note">{`候補 ${candidateEntries.length}件`}</span>
@@ -690,8 +706,17 @@ export function SettleWorkView({
                 }行を選んでください。`}
               </p>
             )}
+          </section>
+
+          <section ref={lineCardRef} aria-label="精算する行" className="split-settle__card split-settle__card--table journal-line-table">
+            {/* 絞り込み欄(計画Issue #355)。候補の表の先頭(ページ送りの直上)に置き、下スクロールで隠れ・上スクロールで出る。開閉ボタンは上の見出しに残る */}
             {filterOpen && (
-              <div className="split-settle__filter-inline" id="settle-candidate-filter">
+              <ScrollHideBar
+                id="settle-candidate-filter"
+                className="split-settle__filter-bar"
+                top={`calc(var(--sticky-head-h, 0px) + ${barHeight + headHeight}px)`}
+                onVisibleHeightChange={setFilterVisibleHeight}
+              >
                 <JournalFilterPanel
                   filter={filter}
                   onChange={changeFilter}
@@ -699,11 +724,8 @@ export function SettleWorkView({
                   resultCount={candidateEntries.length}
                   hide={['batch']}
                 />
-              </div>
+              </ScrollHideBar>
             )}
-          </section>
-
-          <section ref={lineCardRef} aria-label="精算する行" className="split-settle__card split-settle__card--table journal-line-table">
             {candidateEntries.length === 0 ? (
               <p className="split-settle__empty">条件に合う未割当の仕訳はありません。条件を変えるか、仕訳を起票してください。</p>
             ) : (

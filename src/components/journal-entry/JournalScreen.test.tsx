@@ -1795,12 +1795,15 @@ describe('JournalScreen(明細行単位)', () => {
         expect(scrollRegion).not.toContainElement(bulkBar())
       })
 
-      it('タブの行と絞り込み欄は、ひとつの固定の容器にまとまっている(絞り込み欄を開いても同じ容器)', async () => {
+      it('タブの行は固定の容器に入り、絞り込み欄は別の枠(下スクロールで隠れる ScrollHideBar)に入る(計画Issue #355)', async () => {
         await setupLineView()
         const sticky = screen.getByRole('tablist', { name: '仕訳の種類' }).closest('.journal-screen__sticky')
         expect(sticky).not.toBeNull()
         fireEvent.click(screen.getByRole('button', { name: '絞り込みを開く' }))
-        expect(within(sticky as HTMLElement).getByRole('search', { name: '仕訳の絞り込み' })).toBeInTheDocument()
+
+        const panel = screen.getByRole('search', { name: '仕訳の絞り込み' })
+        expect(sticky as HTMLElement).not.toContainElement(panel)
+        expect(panel.closest('.scroll-hide-bar')).not.toBeNull()
       })
     })
     it('行を押さずにチェックだけでは、その仕訳の編集は始まらない', async () => {

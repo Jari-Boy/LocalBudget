@@ -17,6 +17,7 @@ import { countActiveConditions } from '../common/journal-filter/journalFilterMod
 import { JournalFilterPanel } from '../common/journal-filter/JournalFilterPanel'
 import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
+import { ScrollHideBar } from '../common/sticky/ScrollHideBar'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
@@ -106,8 +107,6 @@ function toDate(entryDate: string): Date {
 const COLUMN_WIDTHS_STORAGE_KEY = 'localbudget:split-line-table-column-widths'
 /** 割勘仕訳のプレビューの表の列幅(%)。借方・貸方とも「科目・取引先/精算バッチ・プロジェクト・世帯メンバー・金額」(SIDE_COLUMNS の並び)。分担相手ごとの表で同じにして縦線をそろえる */
 const PREVIEW_COLUMN_PERCENTS = [13, 11, 10, 8, 8, 13, 11, 10, 8, 8]
-/** 固定した絞り込み欄とタブの行との隙間(px)。絞り込み欄に CSS 変数 --split-filter-gap として渡し、CSS(top・隙間の背景)と、下に固定するバーの位置の計算が同じ値を使う */
-const FILTER_STICKY_GAP = 8
 /** 行のチェックの列の幅(px)。固定で、列幅の調整の対象外 */
 const CHECK_COLUMN_WIDTH = 32
 
@@ -148,9 +147,14 @@ export function SplitTab({
   filterOpen,
   onFilterOpenChange,
 }: SplitTabProps) {
-  /** 絞り込み欄(開いているときだけある)の要素と高さ。右のパネルの追従位置に足す(計画Issue #266) */
-  const [filterElement, setFilterElement] = useState<HTMLDivElement | null>(null)
-  const filterHeight = useElementHeight(filterElement)
+  /**
+   * 「割勘する仕訳を探す」の見出しの行(絞り込みの開閉ボタンがある行)の要素と高さ(計画Issue #355)。この行は分担のバーの下に固定し、
+   * 絞り込み欄が隠れても開閉ボタンが見えるようにする。絞り込み欄の固定位置と、表の見出しの複製の固定位置に足す
+   */
+  const [listHeadElement, setListHeadElement] = useState<HTMLDivElement | null>(null)
+  const listHeadHeight = useElementHeight(listHeadElement)
+  /** 絞り込み欄の、いま見えている高さ(閉じているとき・下スクロールで隠れているときは0)。表の見出しの複製の固定位置に足す(計画Issue #355) */
+  const [filterVisibleHeight, setFilterVisibleHeight] = useState(0)
   /**
    * 上部に固定する分担のバーの要素と高さ(計画Issue #301)。バーの高さは、分担相手の行・エラー・たたみ方で変わるため測る。
    * 表の見出しの複製の固定位置(--sticky-bulk-h)に足し、バーの下に出す
@@ -638,30 +642,15 @@ export function SplitTab({
 
   return (
     <>
-      {filterOpen && (
-        <div
-          className="split-settle__filter"
-          id="split-settle-filter"
-          ref={setFilterElement}
-          style={{ '--split-filter-gap': `${FILTER_STICKY_GAP}px` } as CSSProperties}
-        >
-          <JournalFilterPanel
-            filter={filter}
-            onChange={changeFilter}
-            options={derived.filterOptions}
-            resultCount={shown.length}
-          />
-        </div>
-      )}
-
-      {/* 候補の表(全幅)・分担・割勘仕訳のプレビューを縦に並べる。固定したタブの行と絞り込み欄の下に追従する高さを --sticky-head-extra で渡す(計画Issue #266) */}
+      {/* 候補の表(全幅)・分担・割勘仕訳のプレビューを縦に並べる。固定したタブの行の下に、分担のバー・見出しの行・絞り込み欄の順に固定する。表の見出しの複製は、その下に固定する(--sticky-bulk-h、計画Issue #266・#355) */}
       <div
         className="split-settle__stack"
         style={
           {
-            // 絞り込み欄の高さ。開いているときは、タブの行との隙間(8px、.split-settle__filter の top)も足す
-            '--sticky-head-extra': `${filterHeight > 0 ? filterHeight + FILTER_STICKY_GAP : 0}px`,
-            '--sticky-bulk-h': `${barHeight}px`,
+            // 見出しの行の固定位置(分担のバーの下)
+            '--split-bar-h': `${barHeight}px`,
+            // 表の見出しの複製の固定位置に足す高さ: 分担のバー + 見出しの行 + 見えている絞り込み欄(隠れているときは0)
+            '--sticky-bulk-h': `${barHeight + listHeadHeight + filterVisibleHeight}px`,
           } as CSSProperties
         }
       >
@@ -941,7 +930,7 @@ export function SplitTab({
         </div>
 
         {/* 精算タブの「精算する仕訳を探す」と同じ見出し。白い枠は付けず、絞り込みの開閉ボタンは右端に置く */}
-        <div className="split-settle__list-head split-settle__list-head--bare split-settle__head-line">
+        <div ref={setListHeadElement} className="split-settle__list-head split-settle__list-head--bare split-settle__head-line split-settle__head-line--sticky">
           <h2 className="split-settle__h2">
             割勘する仕訳を探す <span className="split-settle__note">{`候補 ${shown.length}件`}</span>
           </h2>
@@ -962,6 +951,17 @@ export function SplitTab({
                 列幅を初期値に戻す
               </button>
             </div>
+          )}
+          {/* 絞り込み欄(計画Issue #355)。ページ送りの直上に置き、下スクロールで隠れ・上スクロールで出る。開閉ボタンは上の見出しの行に残る */}
+          {filterOpen && (
+            <ScrollHideBar
+              id="split-settle-filter"
+              className="split-settle__filter-bar"
+              top={`calc(var(--sticky-head-h, 0px) + ${barHeight + listHeadHeight}px)`}
+              onVisibleHeightChange={setFilterVisibleHeight}
+            >
+              <JournalFilterPanel filter={filter} onChange={changeFilter} options={derived.filterOptions} resultCount={shown.length} />
+            </ScrollHideBar>
           )}
           <ListPager position="top" total={shown.length} page={listPage.page} pageSize={SPLIT_LIST_PAGE_SIZE.candidate} onPage={goToPage} />
           <StickyHeaderTable
