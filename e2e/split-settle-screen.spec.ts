@@ -375,13 +375,13 @@ test.describe('精算タブ', () => {
     await page.getByRole('dialog', { name: 'クローズの確認' }).getByRole('button', { name: 'クローズする' }).click()
 
     // クローズすると、作業画面はクローズ済みの表示になり、一覧に戻ると精算済みとして並ぶ
-    await expect(bar.getByText(/クローズ済みのバッチです/)).toBeVisible()
+    await expect(page.getByText(/精算済みのバッチです/)).toBeVisible()
     await bar.getByRole('button', { name: '← バッチ一覧' }).click()
     await expect(page.getByRole('button', { name: /^精算済み 1/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true })).toBeVisible()
   })
 
-  test('残高があるバッチをクローズすると、振替仕訳が自動で作られ、再オープンすると削除されて残高が元に戻る', async ({ page }) => {
+  test('行を選ばずに「精算完了」を押すと、確認のあとに振替仕訳が作られてクローズされ、「再オープン」で削除されて残高が元に戻る(計画Issue #359)', async ({ page }) => {
     await page.goto('/')
     const data = await setupBaseData(page, 'クローズテスト')
     await createOriginalExpenseEntry(page, data, 'クローズテストの食事代', 1000)
@@ -390,28 +390,58 @@ test.describe('精算タブ', () => {
     await waitForJournalEntryCount(page, 2)
 
     const list = await openSettleTab(page)
-    // クローズ・再オープンは、作業画面のバーの「バッチの操作」から開くダイアログで行う
     await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
-    await page.getByRole('region', { name: '精算の対象' }).getByRole('button', { name: 'バッチの操作' }).click()
-    const actions = page.getByRole('dialog', { name: '精算バッチの操作' })
+    const bar = page.getByRole('region', { name: '精算の対象' })
+    await expect(bar.getByRole('button', { name: 'バッチの操作' })).toHaveCount(0)
 
-    // 残高(未収金500・未払金500)が残ったままクローズする。確認に、作られる仕訳の内容が出る
-    await actions.getByRole('button', { name: 'このバッチをクローズ' }).click()
-    await expect(actions.getByText('残高があります。', { exact: false })).toBeVisible()
-    await actions.getByRole('button', { name: '仕訳を作ってクローズする' }).click()
-    await page.getByRole('button', { name: '← バッチ一覧' }).click()
+    // 残高(未収金500・未払金500)が残ったまま、行を選ばずに完了する。確認に、振り替える残高と振替先が出る
+    await bar.getByRole('button', { name: '精算完了' }).click()
+    const confirm = page.getByRole('dialog', { name: '精算完了の確認' })
+    await expect(confirm).toContainText('未精算の残高があります')
+    await expect(confirm).toContainText('→ 雑損失')
+    await expect(confirm).toContainText('→ 雑収入')
+    await confirm.getByRole('button', { name: '仕訳を作って完了する' }).click()
 
-    await expect(page.getByRole('button', { name: /^精算済み 1/ })).toHaveAttribute('aria-pressed', 'true')
+    // クローズ済みの作業画面になり、振替仕訳(2件)が増える
+    await expect(bar.getByRole('button', { name: '再オープン' })).toBeVisible()
     await waitForJournalEntryCount(page, 4)
+    await bar.getByRole('button', { name: '← バッチ一覧' }).click()
+    await expect(page.getByRole('button', { name: /^精算済み 1/ })).toHaveAttribute('aria-pressed', 'true')
 
-    // 再オープンすると、自動仕訳が削除されて残高が元に戻り、未精算に戻る
+    // 再オープンすると、振替仕訳が削除されて残高が元に戻り、未精算に戻る
     await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
-    await page.getByRole('region', { name: '精算の対象' }).getByRole('button', { name: 'バッチの操作' }).click()
-    await page.getByRole('dialog', { name: '精算バッチの操作' }).getByRole('button', { name: '再オープンして自動仕訳を削除' }).click()
-    await page.getByRole('button', { name: '← バッチ一覧' }).click()
-    await expect(page.getByRole('button', { name: /^精算済み 0/ })).toBeVisible()
+    await bar.getByRole('button', { name: '再オープン' }).click()
+    await expect(bar.getByRole('button', { name: '精算完了' })).toBeVisible()
     await waitForJournalEntryCount(page, 2)
+    await bar.getByRole('button', { name: '← バッチ一覧' }).click()
+    await expect(page.getByRole('button', { name: /^精算済み 0/ })).toBeVisible()
     await expect(list.getByRole('row').filter({ hasText: SPLIT_BATCH_NAME })).toContainText(MONEY_500)
+  })
+
+  test('固定バーの矢印で2段目をたたむと、1段目だけが残り、もう一度押すと戻る(計画Issue #359)', async ({ page }) => {
+    await page.goto('/')
+    const data = await setupBaseData(page, '折りたたみテスト')
+    await createOriginalExpenseEntry(page, data, '折りたたみテストの食事代', 1000)
+    await openSplitSettle(page)
+    await splitWithMember(page, '折りたたみテストの食事代')
+    await waitForJournalEntryCount(page, 2)
+
+    const list = await openSettleTab(page)
+    await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
+    const bar = page.getByRole('region', { name: '精算の対象' })
+    const fold = bar.getByRole('button', { name: '精算の設定をたたむ' })
+    await expect(fold).toHaveAttribute('aria-expanded', 'true')
+    await expect(bar.getByRole('group', { name: '精算の方向' })).toBeVisible()
+
+    await fold.click()
+    const unfold = bar.getByRole('button', { name: '精算の設定を開く' })
+    await expect(unfold).toHaveAttribute('aria-expanded', 'false')
+    await expect(bar.getByRole('group', { name: '精算の方向' })).toHaveCount(0)
+    await expect(bar.getByRole('button', { name: '精算完了' })).toBeVisible()
+    await expect(bar.getByRole('button', { name: '← バッチ一覧' })).toBeVisible()
+
+    await unfold.click()
+    await expect(bar.getByRole('group', { name: '精算の方向' })).toBeVisible()
   })
 
   test('精算で紐づけた行は、紐づけを解除でき、バッチの残高が元に戻る', async ({ page }) => {
@@ -444,47 +474,6 @@ test.describe('精算タブ', () => {
     await expect(row).toContainText(/の未払金 [¥￥]500/)
     // 仕訳は削除されず、割勘仕訳・元の仕訳・精算の仕訳の3件が残る
     await waitForJournalEntryCount(page, 3)
-  })
-
-  test('未精算のバッチは、割勘仕訳ごと削除でき、元の仕訳は残る', async ({ page }) => {
-    await page.goto('/')
-    const data = await setupBaseData(page, '削除テスト')
-    await createOriginalExpenseEntry(page, data, '削除テストの食事代', 1000)
-    await openSplitSettle(page)
-    await splitWithMember(page, '削除テストの食事代')
-    await waitForJournalEntryCount(page, 2)
-
-    const list = await openSettleTab(page)
-    await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
-    await page.getByRole('region', { name: '精算の対象' }).getByRole('button', { name: 'バッチの操作' }).click()
-    const actions = page.getByRole('dialog', { name: '精算バッチの操作' })
-    await actions.getByRole('button', { name: 'このバッチを削除' }).click()
-    await expect(actions).toContainText('割勘仕訳1件とこのバッチを削除します')
-    await actions.getByRole('button', { name: '本当に削除する' }).click()
-
-    // 割勘仕訳だけが消え、元の仕訳は残る
-    await waitForJournalEntryCount(page, 1)
-    await expect(list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true })).toHaveCount(0)
-  })
-
-  test('バッチ名を変更でき、変更後の名前が一覧に出る', async ({ page }) => {
-    await page.goto('/')
-    const data = await setupBaseData(page, '名前変更テスト')
-    await createOriginalExpenseEntry(page, data, '名前変更テストの食事代', 1000)
-    await openSplitSettle(page)
-    await splitWithMember(page, '名前変更テストの食事代')
-    await waitForJournalEntryCount(page, 2)
-
-    const list = await openSettleTab(page)
-    await list.getByRole('button', { name: SPLIT_BATCH_NAME, exact: true }).click()
-    await page.getByRole('region', { name: '精算の対象' }).getByRole('button', { name: 'バッチの操作' }).click()
-    const nameInput = page.getByRole('dialog', { name: '精算バッチの操作' }).getByLabel('バッチ名')
-    await nameInput.fill('10月分の生活費')
-    await nameInput.blur()
-    await page.getByRole('dialog', { name: '精算バッチの操作' }).getByRole('button', { name: '閉じる' }).click()
-    await page.getByRole('button', { name: '← バッチ一覧' }).click()
-
-    await expect(list.getByRole('button', { name: '10月分の生活費', exact: true })).toBeVisible()
   })
 
   test('科目が未分類の入金の行は、科目を未収金(精算バッチ)に変えて紐づけられる(計画Issue #342)', async ({ page }) => {
@@ -524,6 +513,7 @@ test.describe('精算タブ', () => {
     await row.getByRole('checkbox', { name: /貸方の割勘用の未分類収入/ }).check()
     await expect(row).toContainText('割勘用の未分類収入 → 未収金(精算バッチ)')
     await bar.getByRole('button', { name: '精算完了' }).click()
+    await page.getByRole('dialog', { name: '精算完了の確認' }).getByRole('button', { name: /完了する$/ }).click()
     await expect(bar.getByText('精算が完了しました')).toBeVisible()
 
     // 入金の行の科目が未収金(精算バッチ)に変わり、バッチのタグが付いた

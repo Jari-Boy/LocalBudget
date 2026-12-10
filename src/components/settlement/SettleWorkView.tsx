@@ -78,6 +78,8 @@ export interface SettleWorkViewProps {
   onOpenEntry: (entryId: number) => void
   /** 残高が0のバッチの「クローズしますか?」の案内から、クローズする */
   onCloseBatch: (summary: SettlementBatchSummary) => void
+  /** 「精算完了」でクローズした直後に呼ぶ(一覧の絞り込みを「精算済み」へ切り替えるため、計画Issue #359) */
+  onCompleted: () => void
   /** 精算済みのバッチを再オープンする(振替仕訳の削除を含む、計画Issue #359)。実行中の表示・エラーは呼び出し側が持つ */
   onReopen: (summary: SettlementBatchSummary) => void
 }
@@ -109,6 +111,7 @@ export function SettleWorkView({
   onNavigate,
   onOpenEntry,
   onCloseBatch,
+  onCompleted,
   onReopen,
 }: SettleWorkViewProps) {
   const batch = summary.batch
@@ -341,6 +344,7 @@ export function SettleWorkView({
             extraCloseEntryIds: adjustmentEntryId === null ? [] : [adjustmentEntryId],
             repositories,
           })
+          onCompleted()
         }),
       '精算が完了しました',
     )

@@ -214,6 +214,7 @@ export function SettleTab({
           onNavigate={(target) => onSelectBatch(target === 'list' ? null : target)}
           onOpenEntry={setDetailEntryId}
           onCloseBatch={closeBatch}
+          onCompleted={() => setStatusFilter('settled')}
           onReopen={reopenBatch}
         />
       ) : summaries.length === 0 ? (

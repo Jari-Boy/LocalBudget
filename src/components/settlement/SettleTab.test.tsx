@@ -673,6 +673,17 @@ describe('SettleTab: 精算完了の確認とクローズ(計画Issue #359)', ()
     expect(repositories.settlementBatchRepository.recordCloseEntries).not.toHaveBeenCalled()
   })
 
+  it('完了してバッチ一覧へ戻ると、一覧は「精算済み」の絞り込みになる(クローズしたバッチをすぐ探せる)', async () => {
+    const { repositories } = setup(makeData(), { initialBatchId: 1 })
+
+    complete()
+    await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(1))
+    await within(bar()).findByText('精算が完了しました')
+    fireEvent.click(within(bar()).getByRole('button', { name: '← バッチ一覧' }))
+
+    expect(screen.getByRole('button', { name: /^精算済み/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('書き込みに失敗したら、クローズせずにエラーを出す', async () => {
     const { repositories } = setup(makeData(), { initialBatchId: 1 })
     repositories.journalEntryRepository.create.mockRejectedValueOnce(new Error('失敗'))
