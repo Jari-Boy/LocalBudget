@@ -48,6 +48,11 @@ export interface JournalEntryFilter {
    * (精算バッチのタグが付いた明細行が1行も無い仕訳)を表す。複数指定はいずれかに一致すればよい。
    */
   settlementBatchIds?: readonly (number | null)[]
+  /**
+   * 起票者(計画Issue #355)。仕訳ヘッダの起票者(journal_entries.household_member_id)がこれらのどれかである仕訳のみを対象にする。
+   * 明細行の実効メンバーで判定する householdMemberIds(世帯メンバー)とは独立した仕訳単位の軸で、借方・貸方には分けない。
+   */
+  entryMemberIds?: readonly number[]
   /** 作成経路(source_type)がこれらのどれかである仕訳のみを対象にする */
   sourceTypes?: readonly JournalEntrySourceType[]
   /**

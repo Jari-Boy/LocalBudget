@@ -36,6 +36,7 @@ export function filterJournalEntries(
 
   const sourceTypeSet = isActive(filter.sourceTypes) ? new Set(filter.sourceTypes) : null
   const institutionNameSet = isActive(filter.financialInstitutionNames) ? new Set(filter.financialInstitutionNames) : null
+  const entryMemberSet = isActive(filter.entryMemberIds) ? new Set(filter.entryMemberIds) : null
   const memoKeyword = filter.memo ?? ''
 
   // 明細行ごとの軸(科目・取引先・プロジェクト・世帯メンバー・精算バッチ)は、「まとめて」「借方」「貸方」で
@@ -73,6 +74,9 @@ export function filterJournalEntries(
       if (filter.amountMin !== undefined && amount < filter.amountMin) return false
       if (filter.amountMax !== undefined && amount > filter.amountMax) return false
     }
+
+    // 起票者の軸: 仕訳ヘッダの起票者で判定する。明細行の世帯メンバー(householdMemberIds)とは独立(計画Issue #355)
+    if (entryMemberSet !== null && !entryMemberSet.has(entry.householdMemberId)) return false
 
     // 出どころの軸: 作成経路と取り込んだ金融機関は、どちらかに該当すればよい(OR、計画Issue #289)
     if (sourceTypeSet !== null || institutionNameSet !== null) {
