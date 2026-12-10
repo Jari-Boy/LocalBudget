@@ -108,6 +108,7 @@ import { compareJournalSort, cycleJournalSort, type JournalSort } from './journa
 import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
 import { JOURNAL_LIST_PAGE_SIZE } from './journalListPaging'
+import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
 import { RelatedEntriesSection } from './RelatedEntriesSection'
 import { describeTemplateExpansionWarnings, expandJournalTemplate } from './expandJournalTemplate'
 import type { JournalTemplate } from '../../domain/journal-template/JournalTemplate'
@@ -333,6 +334,8 @@ export function JournalScreen(props: JournalScreenProps) {
   const [templateNotice, setTemplateNotice] = useState<{ name: string; warnings: string[] } | null>(null)
   /** 未保存の変更があるまま移動しようとしたときの、保存か破棄の後に実行する移動 */
   const [leaveRequest, setLeaveRequest] = useState<(() => void) | null>(null)
+  /** 関連仕訳の行を押して詳細ダイアログに出している仕訳のid(画面は移動しない。計画Issue #364) */
+  const [relatedDetailId, setRelatedDetailId] = useState<number | null>(null)
   const guard = useUnsavedChangesGuard()
   const lineKey = useRef(0)
   const selectionRef = useRef<Selection | null>(null)
@@ -733,6 +736,7 @@ export function JournalScreen(props: JournalScreenProps) {
   }
 
   const { accountNameOf, master, filterOptions, relatedIdsByEntryId, proposalRows } = derived
+  const relatedDetail = relatedDetailId === null ? null : (data.entries.find((e) => e.id === relatedDetailId) ?? null)
 
   /** 画面内の移動。未保存の変更があれば、保存か破棄かを聞いてから実行する */
   const guarded = (action: () => void) => {
@@ -1885,12 +1889,7 @@ export function JournalScreen(props: JournalScreenProps) {
                   memberNameOf={(id) => data.members.find((m) => m.id === id)?.name ?? ''}
                   findCandidates={findCandidates}
                   filterOptions={filterOptions}
-                  onOpenEntry={(entry) =>
-                    guarded(() => {
-                      setTab('list')
-                      open({ kind: 'entry', id: entry.id }, data)
-                    })
-                  }
+                  onOpenEntry={(entry) => setRelatedDetailId(entry.id)}
                   onRename={(groupId, name) => void relationAction(() => journalEntryLinkGroupRepository.renameGroup(groupId, name))}
                   onRemove={(groupId, entryId) =>
                     void relationAction(() => journalEntryLinkGroupRepository.removeMember(groupId, entryId))
@@ -2024,6 +2023,25 @@ export function JournalScreen(props: JournalScreenProps) {
             setCounterpartyDialog(null)
           }}
           onCancel={() => setCounterpartyDialog(null)}
+        />
+      )}
+
+      {relatedDetail && (
+        <EntryDetailDialog
+          entry={relatedDetail}
+          accounts={data.accounts}
+          members={data.members}
+          counterparties={data.counterparties}
+          batches={data.batches}
+          projects={data.projects}
+          onClose={() => setRelatedDetailId(null)}
+          onEdit={(entryId) => {
+            setRelatedDetailId(null)
+            guarded(() => {
+              setTab('list')
+              open({ kind: 'entry', id: entryId }, data)
+            })
+          }}
         />
       )}
     </div>
