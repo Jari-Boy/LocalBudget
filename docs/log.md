@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-10
 
+* **Add**: [decisions/2026-12-10-08.md](./decisions/2026-12-10-08.md)(割勘の関連仕訳は、元仕訳の既存グループへ参加せず、元仕訳と割勘仕訳だけの新規グループ1つで結ぶ、計画Issue #369)を追加した。`2026-12-10-05` を置き換え済みにした。[domain/journal.md](./domain/journal.md)・[domain/expense-splitting.md](./domain/expense-splitting.md) に反映した。
 * **Add**: [decisions/2026-12-10-07.md](./decisions/2026-12-10-07.md)(関連仕訳の追加を、複数選択できるModalDialogに置き換える、計画Issue #367)を追加した。`2026-11-29-02` を一部置き換え済みにした。[domain/journal.md](./domain/journal.md)・[architecture.md](./architecture.md)・[guides/patterns.md](./guides/patterns.md) に反映した。
 * **Add**: [decisions/2026-12-10-06.md](./decisions/2026-12-10-06.md)(関連仕訳と分析ダイアログの仕訳行を共通の6列の表に揃え、関連仕訳の操作を「⋯」メニューにまとめる。精算タブの「このバッチの仕訳」に起票者の列を足し、関連仕訳の行は詳細ダイアログを出し、ボタン名を「この仕訳を編集」に改める、計画Issue #364)を追加した。`2026-12-09-04` を一部置き換え済みにした。[domain/journal.md](./domain/journal.md)・[domain/financial-statements.md](./domain/financial-statements.md) ・[domain/settlement.md](./domain/settlement.md) に反映した。
 * **Add**: [decisions/2026-12-10-05.md](./decisions/2026-12-10-05.md)(割勘では、選んだ全ての元仕訳から割勘仕訳が辿れるよう、専用の関連仕訳グループの結び方を使う、計画Issue #363)を追加した。[domain/journal.md](./domain/journal.md)・[domain/expense-splitting.md](./domain/expense-splitting.md) に反映した。
