@@ -41,6 +41,8 @@ export interface SettleRelatedDialogProps {
   closeEntryIds: readonly number[]
   /** 精算で紐づけた行(残高を減らす側の行)か。解除できるのはこの行だけ */
   isSettlingLine: (line: JournalLine) => boolean
+  /** 起票者(仕訳の世帯メンバー)の名前を、idから引く */
+  memberNameOf: (householdMemberId: number) => string
   submitting: boolean
   onOpenEntry: (entryId: number) => void
   onUnlink: (entryId: number, lineId: number) => void
@@ -50,13 +52,14 @@ export interface SettleRelatedDialogProps {
 /**
  * 「このバッチの仕訳」ダイアログ(計画Issue #342)。以前は右のパネルの最下部にあった、バッチに紐づく行の一覧を、
  * 固定バーの精算バッチの隣のボタンから開くダイアログに移した。残高を減らす側の行は「紐づけを解除」(2回押して確定)で
- * タグだけを外せる(仕訳は削除せず、行は候補に戻る)。何の仕訳か分かるよう、日付・出どころ・摘要・コメント・金額を出し、行のどこを押しても(解除の欄を除く)仕訳の詳細を開く。
+ * タグだけを外せる(仕訳は削除せず、行は候補に戻る)。何の仕訳か分かるよう、日付・出どころ・起票者・摘要・コメント・金額を出し、行のどこを押しても(解除の欄を除く)仕訳の詳細を開く。
  */
 export function SettleRelatedDialog({
   batchName,
   entries,
   closeEntryIds,
   isSettlingLine,
+  memberNameOf,
   submitting,
   onOpenEntry,
   onUnlink,
@@ -80,6 +83,7 @@ export function SettleRelatedDialog({
                 <tr>
                   <th>日付</th>
                   <th>出どころ</th>
+                  <th>起票者</th>
                   <th>摘要</th>
                   <th>コメント</th>
                   <th className="split-settle__num">金額</th>
@@ -93,6 +97,7 @@ export function SettleRelatedDialog({
                     <td>
                       <EntrySourceTag entry={entry} />
                     </td>
+                    <td className="split-settle__nowrap">{memberNameOf(entry.householdMemberId)}</td>
                     <td>
                       <button type="button" className="split-settle__link" onClick={() => onOpenEntry(entry.id)}>
                         {entry.memo === null || entry.memo === '' ? '(摘要なし)' : entry.memo}

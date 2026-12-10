@@ -986,6 +986,7 @@ export function SettleWorkView({
           entries={taggedEntries}
           closeEntryIds={closeEntryIds}
           isSettlingLine={isSettlingLine}
+          memberNameOf={memberName}
           submitting={submitting}
           onOpenEntry={onOpenEntry}
           onUnlink={unlinkLine}

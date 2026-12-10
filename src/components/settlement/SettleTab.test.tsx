@@ -1082,7 +1082,7 @@ describe('SettleTab: このバッチの仕訳(ダイアログ)と紐づけの解
   const openRelated = () => fireEvent.click(within(bar()).getByRole('button', { name: /^このバッチの仕訳/ }))
   const related = () => screen.getByRole('dialog', { name: 'このバッチの仕訳' })
 
-  it('バッチに紐づく仕訳を、日付・出どころ・摘要・コメント・金額でダイアログに出す。科目・世帯メンバー・残高への効果は出さない', () => {
+  it('バッチに紐づく仕訳を、日付・出どころ・起票者・摘要・コメント・金額でダイアログに出す。科目・世帯メンバー・残高への効果は出さない', () => {
     setup(makeData(), { initialBatchId: 1 })
 
     openRelated()
@@ -1091,11 +1091,15 @@ describe('SettleTab: このバッチの仕訳(ダイアログ)と紐づけの解
     expect(within(related()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       '日付',
       '出どころ',
+      '起票者',
       '摘要',
       'コメント',
       '金額',
       '',
     ])
+    // 起票者は、仕訳の世帯メンバー(行の世帯メンバーではない)の名前で出す
+    const firstRow = within(related()).getAllByRole('row')[1]
+    expect(within(firstRow).getAllByRole('cell')[2]).toHaveTextContent('夫')
     expect(related()).not.toHaveTextContent('残高への効果')
     expect(related()).not.toHaveTextContent('の未収金が増える')
     fireEvent.click(within(related()).getByRole('button', { name: '閉じる' }))
