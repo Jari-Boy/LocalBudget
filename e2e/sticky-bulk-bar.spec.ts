@@ -187,14 +187,26 @@ test.describe('上部固定の一括編集バーとタブ、表の見出し(明�
     expect(Math.abs(header.y - (bar.y + bar.height + 6))).toBeLessThan(3)
   })
 
-  test('絞り込み欄を開くと、バーと表の見出しは絞り込み欄の下に並び、重ならない', async ({ page }) => {
+  test('絞り込み欄を開くと、下へスクロールした間は隠れ、バーと表の見出しはタブの下に並ぶ。上へスクロールして欄が出ると、その下に並び、重ならない(計画Issue #355)', async ({ page }) => {
     await openLineView(page)
     await page.getByRole('button', { name: '絞り込みを開く' }).click()
     await debitBoxes(page).nth(2).check()
     await expect(bulkBar(page)).toBeVisible()
+    const filterFrame = page.locator('.journal-screen__filter')
+    const tabs = await boxOf(page.getByRole('tablist', { name: '仕訳の種類' }))
 
+    // 下へスクロールすると欄は隠れ、バーはタブの行のすぐ下に固定される
     await page.evaluate(() => window.scrollTo(0, 1100))
+    await page.waitForTimeout(400)
+    await expect(filterFrame).toHaveAttribute('data-hidden', 'true')
+    const hiddenBar = await boxOf(bulkBar(page))
+    expect(hiddenBar.y).toBeGreaterThanOrEqual(tabs.y + tabs.height - 1)
+    expect(hiddenBar.y).toBeLessThan(tabs.y + tabs.height + 20)
 
+    // 上へスクロールすると欄が出て、バーと表の見出しはその下に並ぶ
+    await page.evaluate(() => window.scrollTo(0, 1040))
+    await page.waitForTimeout(400)
+    await expect(filterFrame).toHaveAttribute('data-hidden', 'false')
     const filter = await boxOf(page.getByRole('search', { name: '仕訳の絞り込み' }))
     const bar = await boxOf(bulkBar(page))
     const header = await boxOf(floatingHeader(page).getByRole('columnheader', { name: '日付' }))

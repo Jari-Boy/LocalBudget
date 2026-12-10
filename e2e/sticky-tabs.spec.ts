@@ -42,23 +42,25 @@ test.describe('各画面のタブ・絞り込み欄の上部固定', () => {
     await expect(page.getByRole('heading', { name: 'マスタ', level: 1 })).not.toBeInViewport()
   })
 
-  test('割勘: 「割勘/精算」のタブが固定され、絞り込み欄を開くと、絞り込み欄はタブの下に固定される', async ({ page }) => {
+  test('割勘: 「割勘/精算」のタブが固定され、絞り込み欄を開いても、開閉ボタンの行はタブの下に固定されて見え続ける(計画Issue #355)', async ({ page }) => {
     await open(page)
     await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '割勘・精算' }).click()
     await expect(page.getByRole('tab', { name: '割勘' })).toBeVisible()
     await page.getByRole('button', { name: '絞り込みを開く' }).click()
     await expect(page.getByRole('search', { name: '仕訳の絞り込み' })).toBeVisible()
 
-    await makeTallAndScroll(page, '.split-settle')
+    // 固定の容器(分担のバー・見出しの行の親)の中に高さを足す
+    await makeTallAndScroll(page, '.split-settle__stack')
 
+    // 絞り込み欄は下スクロールで隠れる。タブの行と、絞り込みの開閉ボタンの行は固定されて見え続ける
     const tabs = page.getByRole('tablist', { name: '割勘・精算・履歴' })
-    const filter = page.getByRole('search', { name: '仕訳の絞り込み' })
+    const toggle = page.getByRole('button', { name: /^絞り込みを閉じる/ })
     await expect(tabs).toBeInViewport({ ratio: 1 })
-    await expect(filter).toBeInViewport({ ratio: 1 })
+    await expect(toggle).toBeInViewport({ ratio: 1 })
     const tabsBox = (await tabs.boundingBox())!
-    const filterBox = (await filter.boundingBox())!
+    const toggleBox = (await toggle.boundingBox())!
     expect(tabsBox.y).toBeLessThan(8)
-    expect(filterBox.y).toBeGreaterThanOrEqual(tabsBox.y + tabsBox.height - 1)
+    expect(toggleBox.y).toBeGreaterThanOrEqual(tabsBox.y + tabsBox.height - 1)
   })
 
   /**
@@ -198,7 +200,7 @@ test.describe('各画面のタブ・絞り込み欄の上部固定', () => {
     await expect(toolbar.getByRole('textbox')).toBeInViewport({ ratio: 1 })
     await expect(toolbar.getByRole('button').first()).toBeInViewport({ ratio: 1 })
   })
-  test('割勘: 「割勘する行」の表の見出しが固定される。絞り込み欄を開くと、その下に固定される', async ({ page }) => {
+  test('割勘: 「割勘する行」の表の見出しが固定される。絞り込み欄を開いても、見出しの行の下に固定される(計画Issue #355)', async ({ page }) => {
     await open(page)
     await page.evaluate(async () => {
       const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
@@ -235,10 +237,12 @@ test.describe('各画面のタブ・絞り込み欄の上部固定', () => {
     const firstRowDate = page.getByRole('region', { name: '割勘する行' }).locator('tbody tr').first().getByRole('cell').nth(0)
     expect(Math.abs((await header.boundingBox())!.x - (await firstRowDate.boundingBox())!.x)).toBeLessThan(1.5)
 
+    // 絞り込み欄を開いて下へスクロールすると、欄は隠れ、表の見出しは見出しの行(開閉ボタンのある行)の下に固定される。
+    // 欄が出ている間の位置は、filter-bar-scroll.spec.ts で検証する
     await page.getByRole('button', { name: '絞り込みを開く' }).click()
-    await page.evaluate(() => window.scrollTo(0, 700))
+    await page.evaluate(() => window.scrollTo(0, 1200))
     await expect(floating).toHaveAttribute('data-stuck', 'true')
-    await expectHeaderStuckBelow(page, header, page.getByRole('search', { name: '仕訳の絞り込み' }))
+    await expectHeaderStuckBelow(page, header, page.locator('.split-settle__head-line--sticky'))
   })
   test('分析: 「財務諸表/グラフ分析」のタブが、スクロールしても画面の上部に見え続ける', async ({ page }) => {
     await open(page)
