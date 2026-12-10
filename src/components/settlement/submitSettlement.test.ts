@@ -1,7 +1,7 @@
 /**
  * submitSettlement(精算タブの「精算完了」「未精算として残す」「精算の仕訳を起票」の書き込み処理、
  * 計画Issue #153)のユニットテスト。旧精算画面(SettlementScreen)のhandleAssignSelected・
- * handleManualCreateを切り出したもの。選んだ仕訳の対象行へバッチのタグを付けること、
+ * handleManualCreateを切り出したもの(計画Issue #341で、仕訳の起票は、入力フォームで組み立てた入力をそのまま保存する形にした)。選んだ仕訳の対象行へバッチのタグを付けること、
  * 差額を雑収入・雑損失に計上して残高を0にすること、仕訳を新規起票してバッチに紐づけること、
  * いずれも既存のタグ付き仕訳と同じ関連仕訳グループへ合流することを、偽のRepositoryで検証する。
  * 精算の行・相手科目の行には世帯メンバーが必ず入る(計画Issue #169)。外部依存なし。
@@ -9,7 +9,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { CreateJournalEntryInput, JournalEntry, UpdateJournalEntryInput } from '../../domain/journal/JournalEntry'
 import { createLineHouseholdMemberResolver } from '../../domain/journal/resolveLineHouseholdMemberId'
-import { createSettlementEntry, tagCandidatesToBatch, type SettlementRepositories } from './submitSettlement'
+import { createSettlementEntryFromInput, tagCandidatesToBatch, type SettlementRepositories } from './submitSettlement'
 
 const ADVANCE = 10
 const PAYABLE = 20
@@ -181,89 +181,39 @@ describe('tagCandidatesToBatch', () => {
   })
 })
 
-describe('createSettlementEntry', () => {
-  it('立替金を減らす精算の仕訳は、相手科目を借方、立替金を貸方にしてバッチのタグを付ける', async () => {
+describe('createSettlementEntryFromInput', () => {
+  const input: CreateJournalEntryInput = {
+    entryDate: '2026-10-20',
+    memo: '10月分 割勘 精算',
+    comment: 'メモ',
+    householdMemberId: 1,
+    lines: [
+      { accountId: BANK, side: 'debit', amount: 6000, householdMemberId: 1, projectId: 3, counterpartyId: null },
+      { accountId: ADVANCE, side: 'credit', amount: 6000, householdMemberId: 2, projectId: null, counterpartyId: null, settlementBatchId: 1 },
+    ],
+  }
+
+  it('渡された仕訳の入力(摘要・コメント・複数行・タグを含む)をそのまま起票する', async () => {
     const { repos, created } = fakeRepos()
 
-    await createSettlementEntry({
-      ...base,
-      direction: 'advance',
-      accountId: ADVANCE,
-      target: { kind: 'householdMember', householdMemberId: 2 },
-      counterAccountId: BANK,
-      amount: 6000,
-      entryDate: '2026-10-20',
-      memo: '10月分 割勘 精算',
-      repositories: repos,
-    })
+    await createSettlementEntryFromInput({ taggedEntryIds: [100], input, repositories: repos })
 
-    const input = created[0]
-    expect(input.entryDate).toBe('2026-10-20')
-    expect(input.lines).toContainEqual(
-      expect.objectContaining({ accountId: ADVANCE, side: 'credit', amount: 6000, settlementBatchId: 1, householdMemberId: 2 }),
-    )
-    expect(input.lines).toContainEqual(expect.objectContaining({ accountId: BANK, side: 'debit', amount: 6000 }))
+    expect(created).toEqual([input])
+  })
+
+  it('起票した仕訳を、バッチの既存の仕訳と同じ関連仕訳グループへ合流させる', async () => {
+    const { repos } = fakeRepos()
+
+    await createSettlementEntryFromInput({ taggedEntryIds: [100], input, repositories: repos })
+
     expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([100], [901])
   })
 
-  it('未払金を減らす精算の仕訳は、未払金を借方(対象者の世帯メンバーの行)、相手科目を貸方(起票者の世帯メンバーの行)にする(計画Issue #169)', async () => {
-    const { repos, created } = fakeRepos()
+  it('起票した仕訳を返す', async () => {
+    const { repos } = fakeRepos()
 
-    await createSettlementEntry({
-      ...base,
-      direction: 'payable',
-      accountId: PAYABLE,
-      target: { kind: 'householdMember', householdMemberId: 2 },
-      counterAccountId: BANK,
-      amount: 2500,
-      entryDate: '2026-10-20',
-      memo: null,
-      repositories: repos,
-    })
+    const result = await createSettlementEntryFromInput({ taggedEntryIds: [], input, repositories: repos })
 
-    expect(created[0].lines).toContainEqual(expect.objectContaining({ accountId: PAYABLE, side: 'debit', householdMemberId: 2 }))
-    expect(created[0].lines).toContainEqual(expect.objectContaining({ accountId: BANK, side: 'credit', householdMemberId: 1 }))
-  })
-
-  it('残高が負(相手へ返す向き。reversed)の立替金の精算は、立替金を借方・相手科目を貸方にする(計画Issue #271)', async () => {
-    const { repos, created } = fakeRepos()
-
-    await createSettlementEntry({
-      ...base,
-      direction: 'advance',
-      reversed: true,
-      accountId: ADVANCE,
-      target: { kind: 'householdMember', householdMemberId: 1 },
-      counterAccountId: BANK,
-      amount: 300,
-      entryDate: '2026-10-20',
-      memo: null,
-      repositories: repos,
-    })
-
-    expect(created[0].lines).toContainEqual(
-      expect.objectContaining({ accountId: ADVANCE, side: 'debit', amount: 300, settlementBatchId: 1 }),
-    )
-    expect(created[0].lines).toContainEqual(expect.objectContaining({ accountId: BANK, side: 'credit', amount: 300 }))
-  })
-
-  it('残高が負(reversed)の未払金の精算は、未払金を貸方・相手科目を借方にする(計画Issue #271)', async () => {
-    const { repos, created } = fakeRepos()
-
-    await createSettlementEntry({
-      ...base,
-      direction: 'payable',
-      reversed: true,
-      accountId: PAYABLE,
-      target: { kind: 'householdMember', householdMemberId: 2 },
-      counterAccountId: BANK,
-      amount: 300,
-      entryDate: '2026-10-20',
-      memo: null,
-      repositories: repos,
-    })
-
-    expect(created[0].lines).toContainEqual(expect.objectContaining({ accountId: PAYABLE, side: 'credit', householdMemberId: 2 }))
-    expect(created[0].lines).toContainEqual(expect.objectContaining({ accountId: BANK, side: 'debit', householdMemberId: 1 }))
+    expect(result.id).toBe(901)
   })
 })

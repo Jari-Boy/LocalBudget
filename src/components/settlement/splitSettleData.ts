@@ -133,6 +133,8 @@ export interface SplitSettleDerived {
   filterOptions: JournalFilterOptions
   counterpartyCategories: TreeSelectCategory[]
   accountCategories: TreeSelectCategory[]
+  /** 精算の仕訳の起票ダイアログのプロジェクト欄(計画Issue #341) */
+  projectCategories: TreeSelectCategory[]
 }
 
 /** 絞り込みパネルと分担相手の選択ツリーに渡す、マスタから導いた値(JournalScreenと同じ組み立て) */
@@ -173,5 +175,6 @@ export function deriveSplitSettle(data: SplitSettleData, batchGroups: readonly S
     },
     counterpartyCategories,
     accountCategories,
+    projectCategories,
   }
 }

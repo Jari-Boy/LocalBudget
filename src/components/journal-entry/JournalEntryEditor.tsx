@@ -38,6 +38,8 @@ export interface JournalEntryEditorProps {
   master: JournalEditorMaster
   /** true のとき、科目・取引先・プロジェクト・世帯メンバーと行の追加・削除を編集できない(金額・摘要・コメントは編集できる) */
   readOnlyLines?: boolean
+  /** 固定する行のkey。JournalLinesEditorへそのまま渡す(精算の仕訳の起票の、精算バッチの行。計画Issue #341) */
+  lockedLineKeys?: readonly number[]
   /**
    * true のとき、取引日と起票者を編集できない(定期仕訳の確認パネル。取引日はルールの期日で決まり、起票者は
    * ルールか確認パネルの専用欄で決める)。科目・金額・行の追加・削除は、承認待ちの定期仕訳でも編集できる(計画Issue #180)
@@ -80,6 +82,7 @@ export function JournalEntryEditor({
   onChange,
   master,
   readOnlyLines = false,
+  lockedLineKeys,
   lockEntryDate = false,
   hideEntryDate = false,
   hideComment = false,
@@ -167,6 +170,7 @@ export function JournalEntryEditor({
         master={master}
         bookkeeperId={value.householdMemberId}
         readOnlyLines={readOnlyLines}
+        lockedLineKeys={lockedLineKeys}
         allowBlankAmounts={allowBlankAmounts}
         memberNoneLabel={memberNoneLabel}
         onCreateBatch={onCreateBatch}

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
-import type { JournalLine, JournalLineSide } from '../../domain/journal/JournalEntry'
+import type { CreateJournalEntryInput, JournalLine, JournalLineSide } from '../../domain/journal/JournalEntry'
 import { listSettlementLineEntries, type SettlementLine } from '../../domain/settlement/listSettlementLineEntries'
 import { buildJournalEntryUpdateWithAssignedSettlementBatch } from '../../domain/settlement/buildJournalEntryUpdateWithAssignedSettlementBatch'
 import { resolveSettlementAdjustment } from '../../domain/settlement/resolveSettlementAdjustment'
@@ -24,16 +24,18 @@ import { useRangeSelection } from '../common/range-selection/useRangeSelection'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
 import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
-import { TreeSelect } from '../common/tree-select/TreeSelect'
 import { compareJournalSort, cycleJournalSort, type JournalSort, type JournalSortKey, type JournalSortLookup } from '../journal-entry/journalEntrySort'
+import type { JournalEditorMaster } from '../journal-entry/JournalEntryEditor'
 import { JournalLineTableResizeHandle } from '../journal-entry/JournalLineTableResizeHandle'
 import { useJournalLineTableColumns } from '../journal-entry/useJournalLineTableColumns'
 import { SIDE_COLUMNS, type ColumnKey } from '../journal-entry/journalLineTableColumns'
 import { BatchSelect } from '../master/BatchSelect'
+import { SettleEntryDialog } from './SettleEntryDialog'
 import { SettleRelatedDialog } from './SettleRelatedDialog'
+import { buildSettleEntryInitialValue } from './settleEntryForm'
 import { buildSettleLineTableRows, selectableSettleLineIds } from './settleLineTableModel'
 import { SPLIT_LIST_PAGE_SIZE } from './splitListPaging'
-import { createSettlementEntry, tagCandidatesToBatch, type TagCandidate } from './submitSettlement'
+import { createSettlementEntryFromInput, tagCandidatesToBatch, type TagCandidate } from './submitSettlement'
 import type { SplitSettleData, SplitSettleDerived, SplitSettleRepositories } from './splitSettleData'
 import '../journal-entry/JournalLineTable.css'
 import './SplitSettleScreen.css'
@@ -112,10 +114,7 @@ export function SettleWorkView({
   const [lineSort, setLineSort] = useState<JournalSort | null>(null)
   const [relatedOpen, setRelatedOpen] = useState(false)
   const [pendingNavigate, setPendingNavigate] = useState<'list' | number | null>(null)
-  const [draftOpen, setDraftOpen] = useState(false)
-  const [draftDate, setDraftDate] = useState(today)
-  const [draftAccount, setDraftAccount] = useState('')
-  const [draftAmount, setDraftAmount] = useState('')
+  const [entryDialogOpen, setEntryDialogOpen] = useState(false)
   const [flash, setFlash] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -258,8 +257,7 @@ export function SettleWorkView({
       await action()
       setCheckedLineIds(new Set())
       setDirectionOverride(null)
-      setDraftOpen(false)
-      setDraftAmount('')
+      setEntryDialogOpen(false)
       setFlash('')
       await onChanged()
       setFlash(done)
@@ -300,35 +298,15 @@ export function SettleWorkView({
     )
   }
 
-  const createDraft = () => {
-    const amount = Number(draftAmount)
-    if (!(amount > 0) || draftAccount === '') {
-      setError('相手科目と金額を入力してください')
-      return
-    }
-    if (resolved.target === null || directionSummary === null || entryHouseholdMemberId === null) return
+  /** 起票ダイアログで組み立てた仕訳の入力を、選んでいるバッチに紐づけて起票する(計画Issue #341) */
+  const createEntry = (input: CreateJournalEntryInput) =>
     void run(
       () =>
         runInHistoryGroup(repositories.history, 'settlement.createEntry', async () => {
-          await createSettlementEntry({
-            batchId: batch.id,
-            taggedEntryIds,
-            direction,
-            accountId: directionSummary.accountId,
-            target: resolved.target!,
-            entryHouseholdMemberId,
-            resolveLineHouseholdMemberId: createLineHouseholdMemberResolver(data.accounts, entryHouseholdMemberId),
-            repositories,
-            reversed,
-            counterAccountId: Number(draftAccount),
-            amount,
-            entryDate: draftDate,
-            memo: `${batch.name} 精算`,
-          })
+          await createSettlementEntryFromInput({ taggedEntryIds, input, repositories })
         }),
       '仕訳を起票してバッチに紐付けました',
     )
-  }
 
   // 精算タブが紐づけるのは、残高を減らす側の行(立替金の貸方・未払金の借方)だけ。債権債務を生む側の行は
   // 割勘や仕訳画面で付けたものなので、ここでは解除できない
@@ -504,6 +482,19 @@ export function SettleWorkView({
           : `残高と一致しません。完了すると、差額を${adjustAccountName}に計上します`) +
         (convertCount > 0 ? `(科目を変える${convertCount}行の費用・収益は、損益から外れます)` : '')
 
+  /** 精算の仕訳の起票ダイアログに渡す、仕訳画面の新規仕訳と同じ入力欄のマスタ */
+  const entryMaster = useMemo<JournalEditorMaster>(
+    () => ({
+      accounts: data.accounts,
+      accountCategories: derived.accountCategories,
+      counterpartyCategories: derived.counterpartyCategories,
+      projectCategories: derived.projectCategories,
+      members: data.members,
+      batches: data.batches,
+    }),
+    [data.accounts, data.members, data.batches, derived.accountCategories, derived.counterpartyCategories, derived.projectCategories],
+  )
+
   const detailPairText = describeSettlementBatchPair(
     batch,
     new Map(data.members.map((m) => [m.id, m.name])),
@@ -676,10 +667,10 @@ export function SettleWorkView({
                 <button
                   type="button"
                   className="split-settle__btn"
-                  aria-expanded={draftOpen}
+                  aria-haspopup="dialog"
                   onClick={() => {
-                    setDraftOpen((open) => !open)
-                    if (!draftOpen && draftAmount === '') setDraftAmount(String(balanceToSettle))
+                    setError('')
+                    setEntryDialogOpen(true)
                   }}
                 >
                   + 精算の仕訳を起票
@@ -708,47 +699,6 @@ export function SettleWorkView({
                   resultCount={candidateEntries.length}
                   hide={['batch']}
                 />
-              </div>
-            )}
-            {draftOpen && (
-              <div className="split-settle__draft">
-                <div className="split-settle__field split-settle__field--date">
-                  <label className="split-settle__label" htmlFor="settle-draft-date">
-                    取引日
-                  </label>
-                  <input
-                    id="settle-draft-date"
-                    className="split-settle__control"
-                    value={draftDate}
-                    onChange={(e) => setDraftDate(e.target.value)}
-                  />
-                </div>
-                <div className="split-settle__field split-settle__field--grow">
-                  <span className="split-settle__label">相手科目</span>
-                  <TreeSelect
-                    label="相手科目"
-                    categories={derived.accountCategories}
-                    favoriteKind="account"
-                    value={draftAccount}
-                    onChange={setDraftAccount}
-                    placeholder="科目を選ぶ"
-                  />
-                </div>
-                <div className="split-settle__field split-settle__field--amount">
-                  <label className="split-settle__label" htmlFor="settle-draft-amount">
-                    金額
-                  </label>
-                  <input
-                    id="settle-draft-amount"
-                    className="split-settle__control split-settle__control--right"
-                    inputMode="numeric"
-                    value={draftAmount}
-                    onChange={(e) => setDraftAmount(e.target.value)}
-                  />
-                </div>
-                <button type="button" className="split-settle__btn split-settle__btn--primary" disabled={submitting} onClick={createDraft}>
-                  起票してバッチに紐付け
-                </button>
               </div>
             )}
           </section>
@@ -841,6 +791,37 @@ export function SettleWorkView({
             )}
           </section>
         </>
+      )}
+
+      {entryDialogOpen && resolved.target !== null && directionSummary !== null && entryHouseholdMemberId !== null && (
+        <SettleEntryDialog
+          batchName={batch.name}
+          directionLabel={`${accountName(directionSummary.accountId)}を減らす`}
+          pairText={detailPairText}
+          balance={balanceToSettle}
+          initialValue={buildSettleEntryInitialValue({
+            entryDate: today,
+            memo: `${batch.name} 精算`,
+            bookkeeperId: entryHouseholdMemberId,
+            settlementAccountId: directionSummary.accountId,
+            settlementSide: side,
+            batchId: batch.id,
+            targetMemberId: resolved.target.householdMemberId,
+            amount: balanceToSettle,
+            resolveLineHouseholdMemberId: createLineHouseholdMemberResolver(data.accounts, entryHouseholdMemberId),
+          })}
+          master={entryMaster}
+          buildParams={{
+            settlementAccountId: directionSummary.accountId,
+            batchId: batch.id,
+            targetMemberId: resolved.target.householdMemberId,
+            resolveLineHouseholdMemberId: createLineHouseholdMemberResolver(data.accounts, entryHouseholdMemberId),
+          }}
+          submitting={submitting}
+          error={error}
+          onSubmit={createEntry}
+          onClose={() => setEntryDialogOpen(false)}
+        />
       )}
 
       {relatedOpen && (

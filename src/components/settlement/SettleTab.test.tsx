@@ -600,20 +600,95 @@ describe('SettleTab: 科目を変えて選べる行(計画Issue #342)', () => {
   })
 })
 
-describe('SettleTab: 精算の仕訳の起票', () => {
-  it('候補があっても、「+ 精算の仕訳を起票」から仕訳を起票してバッチに紐づけられる', async () => {
+describe('SettleTab: 精算の仕訳の起票(計画Issue #341)', () => {
+  const openDialog = () => {
+    fireEvent.click(screen.getByRole('button', { name: '+ 精算の仕訳を起票' }))
+    return screen.getByRole('dialog', { name: '精算の仕訳を起票' })
+  }
+  /** ダイアログの、変更できる科目の欄(精算バッチの行の科目は固定で押せない)を開いて、名前の科目を選ぶ */
+  const chooseCounterAccount = (dialog: HTMLElement, name: string) => {
+    const trigger = within(dialog)
+      .getAllByRole('button', { name: /^科目/ })
+      .find((b) => !(b as HTMLButtonElement).disabled)!
+    fireEvent.click(trigger)
+    fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name }))
+  }
+  const createdInput = (repositories: ReturnType<typeof setup>['repositories']) =>
+    (repositories.journalEntryRepository.create.mock.calls as unknown as [{ memo: string | null; comment: string | null; householdMemberId: number; lines: JournalLine[] }][])[0][0]
+
+  it('「+ 精算の仕訳を起票」で、仕訳画面の新規仕訳と同じ入力欄のダイアログが開き、バッチ名・方向・相手・残高が出る', () => {
+    setup(makeData(), { initialBatchId: 1 })
+
+    const dialog = openDialog()
+
+    const context = within(dialog).getByLabelText('精算バッチ')
+    expect(context).toHaveTextContent('10月分 割勘(妻)')
+    expect(context).toHaveTextContent(yen(6000))
+    expect(within(dialog).getByLabelText('摘要(任意)')).toHaveValue('10月分 割勘(妻) 精算')
+    expect(within(dialog).getByRole('group', { name: '借方' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('group', { name: '貸方' })).toBeInTheDocument()
+  })
+
+  it('古い簡易フォーム(取引日・相手科目・金額の3欄)は出ない', () => {
+    setup(makeData(), { initialBatchId: 1 })
+
+    openDialog()
+
+    expect(screen.queryByLabelText('相手科目')).not.toBeInTheDocument()
+  })
+
+  it('相手科目を選んで起票すると、残高の金額で、バッチのタグを付けた仕訳を作って関連仕訳へ合流させる', async () => {
     const { repositories, onChanged } = setup(makeData(), { initialBatchId: 1 })
 
-    fireEvent.click(screen.getByRole('button', { name: '+ 精算の仕訳を起票' }))
-    fireEvent.click(screen.getByRole('button', { name: /^相手科目/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '普通預金' }))
-    fireEvent.change(screen.getByLabelText('金額'), { target: { value: '2500' } })
-    fireEvent.click(screen.getByRole('button', { name: '起票してバッチに紐付け' }))
+    const dialog = openDialog()
+    chooseCounterAccount(dialog, '普通預金')
+    fireEvent.click(within(dialog).getByRole('button', { name: '起票してバッチに紐付け' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ lines: JournalLine[] }][])[0][0]
-    expect(created.lines).toContainEqual(expect.objectContaining({ accountId: ADVANCE, side: 'credit', amount: 2500, settlementBatchId: 1 }))
+    const created = createdInput(repositories)
+    expect(created.memo).toBe('10月分 割勘(妻) 精算')
+    expect(created.lines).toContainEqual(expect.objectContaining({ accountId: ADVANCE, side: 'credit', amount: 6000, settlementBatchId: 1 }))
+    expect(created.lines).toContainEqual(expect.objectContaining({ accountId: BANK, side: 'debit', amount: 6000 }))
     expect(repositories.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalled()
+    expect(await screen.findByText('仕訳を起票してバッチに紐付けました')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '精算の仕訳を起票' })).not.toBeInTheDocument()
+  })
+
+  it('摘要・コメントを書き換え、金額も(精算バッチの行と相手科目の行の両方を)編集して起票できる', async () => {
+    const { repositories, onChanged } = setup(makeData(), { initialBatchId: 1 })
+
+    const dialog = openDialog()
+    chooseCounterAccount(dialog, '普通預金')
+    fireEvent.change(within(dialog).getByLabelText('摘要(任意)'), { target: { value: '現金で受け取った分' } })
+    fireEvent.change(within(dialog).getByLabelText('コメント(任意)'), { target: { value: '旅行の一部' } })
+    fireEvent.change(within(dialog).getByLabelText('立替金の金額'), { target: { value: '2500' } })
+    fireEvent.change(within(dialog).getByLabelText('普通預金の金額'), { target: { value: '2500' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: '起票してバッチに紐付け' }))
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    const created = createdInput(repositories)
+    expect(created).toMatchObject({ memo: '現金で受け取った分', comment: '旅行の一部' })
+    expect(created.lines).toContainEqual(expect.objectContaining({ accountId: ADVANCE, amount: 2500, settlementBatchId: 1 }))
+  })
+
+  it('相手科目を選ばずに起票しようとすると、書き込まずに理由を出し、ダイアログを開いたままにする', () => {
+    const { repositories } = setup(makeData(), { initialBatchId: 1 })
+
+    const dialog = openDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: '起票してバッチに紐付け' }))
+
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('未選択の科目があります')
+  })
+
+  it('「キャンセル」で、起票せずにダイアログを閉じる', () => {
+    const { repositories } = setup(makeData(), { initialBatchId: 1 })
+
+    const dialog = openDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
+
+    expect(screen.queryByRole('dialog', { name: '精算の仕訳を起票' })).not.toBeInTheDocument()
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
   })
 
   it('世帯外の相手のバッチでも、精算の仕訳の立替金の行に、バッチの行と同じ世帯メンバーを付ける', async () => {
@@ -621,14 +696,22 @@ describe('SettleTab: 精算の仕訳の起票', () => {
     data.batches = data.batches.map((b) => (b.id === 1 ? { ...b, counterpartyId: 9 } : b))
     const { repositories, onChanged } = setup(data, { initialBatchId: 1 })
 
-    fireEvent.click(screen.getByRole('button', { name: '+ 精算の仕訳を起票' }))
-    fireEvent.click(screen.getByRole('button', { name: /^相手科目/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '普通預金' }))
-    fireEvent.click(screen.getByRole('button', { name: '起票してバッチに紐付け' }))
+    const dialog = openDialog()
+    chooseCounterAccount(dialog, '普通預金')
+    fireEvent.click(within(dialog).getByRole('button', { name: '起票してバッチに紐付け' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ lines: JournalLine[] }][])[0][0]
-    expect(created.lines).toContainEqual(expect.objectContaining({ accountId: ADVANCE, settlementBatchId: 1, householdMemberId: 1 }))
+    expect(createdInput(repositories).lines).toContainEqual(expect.objectContaining({ accountId: ADVANCE, settlementBatchId: 1, householdMemberId: 1 }))
+  })
+
+  it('未払金を減らす向きでは、精算バッチの行(未払金)が借方に、相手科目の行が貸方に出る', () => {
+    setup(makeData(), { initialBatchId: 1 })
+    fireEvent.click(within(bar()).getByRole('button', { name: /妻の未払金を減らす/ }))
+
+    const dialog = openDialog()
+
+    expect(within(within(dialog).getByRole('group', { name: '借方' })).getByLabelText('未払金の金額')).toBeInTheDocument()
+    expect(within(within(dialog).getByRole('group', { name: '貸方' })).queryByLabelText('未払金の金額')).not.toBeInTheDocument()
   })
 })
 
