@@ -5,11 +5,7 @@ import type {
   SettlementBatch,
   SettlementBatchPartner,
 } from '../../domain/settlement-batch/SettlementBatch'
-import {
-  buildLineExpenseSplittingJournalEntryInput,
-  type LineExpenseSplitRecipient,
-  type LineExpenseSplitShare,
-} from '../../domain/expense-splitting/buildLineExpenseSplittingJournalEntryInput'
+import { buildNettedSplitLines, payersOf, type SplitBatchPair } from './buildNettedSplitLines'
 import type { ExpenseSplittingAllocationMode, ExpenseSplittingParticipantRow } from './expenseSplittingFormParticipant'
 import { planLineExpenseSplit, type PlanLineExpenseSplitError, type SelectedSplitLine } from './planLineExpenseSplit'
 import { splitBatchName, splitBatchPair, splitBatchPairKey, splitBatchPairLabel } from './splitBatchPairing'
@@ -37,6 +33,8 @@ export type SubmitExpenseSplitError =
   | 'caseRequired'
   /** 選んだ既存の精算バッチが、存在しない・クローズ済み・相手と立替者の組が合わない */
   | 'settlementBatchInvalid'
+  /** 相殺した結果、記録する仕訳の行が残らない(互いの立替が打ち消し合った)。何も書き込まない(計画Issue #356) */
+  | 'nothingToRecord'
 
 export type SubmitExpenseSplitResult =
   /** 割勘1回につき仕訳は1件。createdEntriesは、その1件だけを持つ */
@@ -64,6 +62,8 @@ export interface SubmitExpenseSplitParams {
   memo: string
   /** 割勘仕訳の取引日(YYYY-MM-DD) */
   today: string
+  /** 仕訳の起票者(計画Issue #356)。省略・nullなら先頭の立替者。行の世帯メンバーには影響しない */
+  bookkeeperMemberId?: number | null
   repositories: SubmitExpenseSplitRepositories
 }
 
@@ -155,59 +155,38 @@ export async function submitExpenseSplit(params: SubmitExpenseSplitParams): Prom
 
   const entryMemo = params.memo.trim() === '' ? caseGroup.name : params.memo.trim()
   const originalEntryIds = [...new Set(selectedLines.map(({ entry }) => entry.id))]
-  // 割勘1回につき仕訳は1件。(立替者, 相手)ごとの仕訳の行を組み立て、1件にまとめる。各ブロックの立替金・未払金の行は、
-  // その組のバッチのタグを持ち、ブロックごとに貸借が一致する(精算はタグごとの残高で行うので、相手の残高が混ざらない)
-  const blocks: CreateJournalEntryInput[] = []
-  for (const { row, signedShares } of plan.recipients) {
-    const partner: SettlementBatchPartner =
-      row.kind === 'householdMember' ? { kind: 'householdMember', id: row.targetId as number } : { kind: 'counterparty', id: row.targetId as number }
-    const recipient: LineExpenseSplitRecipient =
-      row.kind === 'householdMember'
-        ? { kind: 'householdMember', toMemberId: row.targetId as number }
-        : { kind: 'counterparty', counterpartyId: row.targetId as number }
+  // 割勘1回につき仕訳は1件。(立替者, 相手)ごとの仕訳の行を組み立てて相殺し、1件にまとめる。精算バッチの行は、相殺の前は仮のid
+  // (組ごとの負の数)を持たせ、相殺で残った行が使う組のバッチだけを、あとで本当に作る(全相殺のとき何も作らないため)
+  const netted = buildNettedSplitLines({
+    selectedLines,
+    recipients: plan.recipients,
+    advanceAssetAccountId,
+    advanceLiabilityAccountId,
+    entryDate: today,
+  })
+  const netLines = netted.lines
+  if (netLines.length === 0) return { ok: false, error: 'nothingToRecord' }
 
-    for (const payerMemberId of payersOf(selectedLines, signedShares)) {
-      const shares: LineExpenseSplitShare[] = []
-      selectedLines.forEach(({ entry, line }, i) => {
-        if (entry.householdMemberId !== payerMemberId) return
-        shares.push({
-          sourceLineId: line.id,
-          accountId: line.accountId,
-          projectId: line.projectId,
-          counterpartyId: line.counterpartyId,
-          signedAmount: signedShares[i],
-          payerMemberId,
-        })
-      })
-      const settlementBatchId = await resolveBatchId(payerMemberId, partner)
-      blocks.push(
-        buildLineExpenseSplittingJournalEntryInput({
-          advanceAssetAccountId,
-          advanceLiabilityAccountId,
-          settlementBatchId,
-          entryDate: today,
-          memo: entryMemo,
-          recipient,
-          shares,
-        }),
-      )
-    }
+  // 相殺で残った行が使う組のバッチを、ここで初めて作る(または選んだ既存のバッチを使う)
+  const realIdByTempId = new Map<number, number>()
+  for (const l of netLines) {
+    const tempId = l.settlementBatchId
+    if (tempId == null || realIdByTempId.has(tempId)) continue
+    const pair = netted.pairs.get(tempId) as SplitBatchPair
+    realIdByTempId.set(tempId, await resolveBatchId(pair.payerMemberId, pair.partner))
   }
   const merged: CreateJournalEntryInput = {
-    ...blocks[0],
-    // 仕訳全体の起票者は、先頭の立替者。行ごとの世帯メンバーは、各行が持つ
-    householdMemberId: blocks[0].householdMemberId,
-    lines: blocks.flatMap((block) => block.lines),
+    entryDate: today,
+    memo: entryMemo,
+    // 仕訳全体の起票者は、指定があればその人、なければ先頭の立替者。行ごとの世帯メンバーは、各行が持つ
+    householdMemberId: params.bookkeeperMemberId ?? netted.firstPayerMemberId,
+    sourceType: 'expense_splitting',
+    lines: netLines.map((l) => (l.settlementBatchId == null ? l : { ...l, settlementBatchId: realIdByTempId.get(l.settlementBatchId) })),
     // 同じ元の行を複数の相手で割ることがあるので、重複なく持たせる(割勘対象行の記録は、仕訳と元の行の組で1件)
-    expenseSplitSourceLineIds: [...new Set(blocks.flatMap((block) => block.expenseSplitSourceLineIds ?? []))],
+    expenseSplitSourceLineIds: netted.sourceLineIds,
   }
   const createdEntry = await repositories.journalEntryRepository.create(merged)
   await repositories.journalEntryLinkGroupRepository.joinOrCreateGroups(originalEntryIds, [createdEntry.id])
   const createdEntries: JournalEntry[] = [createdEntry]
   return { ok: true, createdEntries }
-}
-
-/** 相手の負担が0でない行の立替者(元の仕訳の起票者)。自分が立て替えた分(負担0)は含めない */
-function payersOf(selectedLines: readonly SelectedSplitLine[], signedShares: readonly number[]): number[] {
-  return [...new Set(selectedLines.flatMap(({ entry }, i) => (signedShares[i] === 0 ? [] : [entry.householdMemberId])))]
 }
