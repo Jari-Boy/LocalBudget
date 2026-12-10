@@ -35,6 +35,15 @@ describe('GlossaryScreen', () => {
     expect(termHeading('勘定科目')).not.toBeInTheDocument()
   })
 
+  it('「起票者」の説明に、絞り込みでの「世帯メンバー」との違いを載せる(計画Issue #355)', () => {
+    setup()
+
+    const article = termHeading('起票者')!.closest('article')!
+
+    expect(article).toHaveTextContent('絞り込み')
+    expect(article).toHaveTextContent('明細行に付いた世帯メンバー')
+  })
+
   it('区分のタブは5つで、「すべて」のタブは無い', () => {
     setup()
 
