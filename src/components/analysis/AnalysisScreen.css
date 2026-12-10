@@ -501,85 +501,15 @@
   color: var(--color-text-muted);
 }
 
-/* ダイアログ: 区画ごとの「日付／摘要／コメント／金額」の表(計画Issue #351) */
-.analysis-lines__section:has(> .analysis-lines__table) {
+/* ダイアログ: 区画ごとの表(共通の EntryRowsTable、計画Issue #364) */
+.analysis-lines__section:has(> .entry-rows-table) {
   gap: 4px;
   padding-top: 8px;
   font-size: var(--font-size-base);
 }
 
-.analysis-lines__section:has(> .analysis-lines__table) .analysis-lines__title {
+.analysis-lines__section:has(> .entry-rows-table) .analysis-lines__title {
   font-size: var(--font-size-base);
-}
-
-.analysis-lines__table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: var(--font-size-base);
-}
-
-.analysis-lines__table th {
-  position: relative;
-  height: 36px;
-  padding: 0 12px;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  text-align: left;
-  color: var(--color-text-muted);
-  border-bottom: 1px solid var(--color-border);
-  white-space: nowrap;
-}
-
-.analysis-lines__table td {
-  height: 40px;
-  padding: 0 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--color-border-soft);
-}
-
-.analysis-lines__table th.analysis-lines__num {
-  text-align: right;
-}
-
-.analysis-lines__table .analysis-lines__num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.analysis-lines__comment {
-  color: var(--color-text-muted);
-}
-
-.analysis-lines__row--open {
-  cursor: pointer;
-}
-
-.analysis-lines__row--open:hover td {
-  background: var(--color-hover);
-}
-
-/* 摘要は、行を開くキーボードの入口(行のどこを押しても開く) */
-.analysis-lines__memo-button {
-  display: block;
-  max-width: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.analysis-lines__memo-button:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
 }
 
 /* ---- 費用の内訳 ---- */

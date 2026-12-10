@@ -1,12 +1,6 @@
-import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnalysisLine } from '../../domain/analysis/listAnalysisLines'
-import { JournalLineTableResizeHandle } from '../journal-entry/JournalLineTableResizeHandle'
-import { useJournalLineTableColumns } from '../journal-entry/useJournalLineTableColumns'
-import type { ColumnKey } from '../journal-entry/journalLineTableColumns'
-import '../journal-entry/JournalLineTable.css'
-import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
-import { compareByTableSort, cycleTableSort, textSortValue, type SortValue, type TableSort } from '../common/table-sort/tableSort'
+import { EntryRowsTable, type EntryRow } from '../common/entry-rows-table/EntryRowsTable'
 import { signedYen, yen } from './analysisFormat'
 
 /** 内訳の1区画(例: 「費用」の仕訳行)。合計は、グラフの金額と一致する。 */
@@ -39,6 +33,8 @@ export interface AnalysisLineSectionsProps {
   limit?: number
   /** 渡すと、ダイアログの表の行を押せるようにする(押すと仕訳の詳細を出す) */
   onOpenLine?: (line: AnalysisLine) => void
+  /** ダイアログの表の「起票者」の名前を引く(世帯メンバーidから)。ホバー用では使わない。省略時は空欄 */
+  memberNameOf?: (householdMemberId: number) => string
 }
 
 /** 区画の見出し(名前・合計・行数)。ホバーとダイアログで共通 */
@@ -92,112 +88,55 @@ function HoverSections({ sections, limit }: { sections: readonly AnalysisLineSec
   )
 }
 
-type SortKey = 'date' | 'memo' | 'comment' | 'amount'
-
-const COLUMNS: readonly SortKey[] = ['date', 'memo', 'comment', 'amount']
-
 /** 列幅の保存先(計画Issue #351)。仕訳一覧の明細行単位の表とは別に持つ */
 const COLUMN_WIDTHS_STORAGE_KEY = 'localbudget:analysis-lines-column-widths'
 
-/** 見出しを押した時点の、列ごとの並び替えの値 */
-function sortValueOf(key: SortKey, line: AnalysisLine): SortValue {
-  switch (key) {
-    case 'date':
-      return line.date
-    case 'memo':
-      return textSortValue(line.memo ?? '')
-    case 'comment':
-      return textSortValue(line.comment ?? '')
-    case 'amount':
-      return line.amount
-  }
-}
-
 /**
- * ダイアログ用: 区画ごとに「日付／摘要／コメント／金額」の表を出す。日付は常に年つき。既定は日付の新しい順で、見出しを押すと
- * 昇順→降順→解除に切り替わる(並び替えは全区画で共通)。1行の科目・取引先だけでは相手側が分からないため列にせず、
- * 科目は区画の見出しが示す。行(onOpenLine があるとき)を押すと仕訳の詳細を開く。列幅は見出しの右端のつまみで調整でき、
- * 全区画で共通、localStorageに保存して復元する(仕訳一覧の明細行単位の表と同じ共通部品。計画Issue #351)。
+ * ダイアログ用: 区画ごとに「日付／でどころ／起票者／摘要／コメント／金額」の表(共通の EntryRowsTable、計画Issue #364)を出す。
+ * 日付は常に年つき。既定は日付の新しい順で、見出しを押すと昇順→降順→解除に切り替わる(並び替えは区画ごと)。
+ * 1行の科目・取引先だけでは相手側が分からないため列にせず、科目は区画の見出しが示す。行(onOpenLine があるとき)を押すと
+ * 仕訳の詳細を開く。列幅は見出しの右端のつまみで調整でき、全区画で共通、localStorageに保存して復元する(計画Issue #351)。
  */
-function TableSections({ sections, onOpenLine }: { sections: readonly AnalysisLineSection[]; onOpenLine?: (line: AnalysisLine) => void }) {
+function TableSections({
+  sections,
+  onOpenLine,
+  memberNameOf,
+}: {
+  sections: readonly AnalysisLineSection[]
+  onOpenLine?: (line: AnalysisLine) => void
+  memberNameOf: (householdMemberId: number) => string
+}) {
   const { t } = useTranslation('analysis')
-  const [sort, setSort] = useState<TableSort<SortKey> | null>(null)
-  const columns = useJournalLineTableColumns(COLUMN_WIDTHS_STORAGE_KEY)
-  const { widths } = columns
-  const rootRef = useRef<HTMLDivElement>(null)
-  const tableWidth = COLUMNS.reduce((sum, key) => sum + widths[key], 0)
-  /** 画面に出ている表の幅 ÷ 列幅の合計(枠が広くて余った幅が各列に配られているとき、1より大きくなる) */
-  const getScale = () => {
-    const shown = rootRef.current?.querySelector('table')?.offsetWidth ?? 0
-    return shown > 0 ? shown / tableWidth : 1
-  }
-  const allLines = sections.flatMap((section) => section.lines)
-  const direction = (key: SortKey) => (sort?.key === key ? sort.direction : null)
-  const order = (a: AnalysisLine, b: AnalysisLine) => compareByTableSort(sort, a.lineId, b.lineId) || byNewest(a, b)
-
   return (
-    <div className="analysis-lines" ref={rootRef}>
+    <div className="analysis-lines">
       {sections.map((section) => {
-        const sorted = [...section.lines].sort(order)
+        const lineById = new Map(section.lines.map((line) => [line.lineId, line]))
+        const rows: EntryRow[] = section.lines.map((line) => ({
+          id: line.lineId,
+          date: line.date,
+          sourceType: line.sourceType,
+          financialInstitutionName: line.financialInstitutionName,
+          memberName: memberNameOf(line.householdMemberId),
+          memo: line.memo,
+          comment: line.comment,
+          amount: line.amount,
+          amountText: section.signed ? signedYen(line.amount) : yen(line.amount),
+        }))
+        const byNewestRow = (a: EntryRow, b: EntryRow) => {
+          const x = lineById.get(a.id as number)
+          const y = lineById.get(b.id as number)
+          return x && y ? byNewest(x, y) : 0
+        }
         return (
           <div key={section.key} className="analysis-lines__section">
-            <SectionTitle section={section} lines={sorted} />
-            {sorted.length === 0 ? (
-              <div className="analysis-lines__none">{t('charts.lines.none')}</div>
-            ) : (
-              <table className="analysis-lines__table" style={{ minWidth: tableWidth }}>
-                <colgroup>
-                  {COLUMNS.map((key) => (
-                    <col key={key} style={{ width: widths[key] }} />
-                  ))}
-                </colgroup>
-                <thead>
-                  <tr>
-                    {COLUMNS.map((key) => (
-                      <SortableHeaderCell
-                        key={key}
-                        label={t(`charts.lines.columns.${key}`)}
-                        direction={direction(key)}
-                        onSort={() => setSort(cycleTableSort(sort, key, allLines, sortValueOf, (line) => line.lineId))}
-                        className={key === 'amount' ? 'analysis-lines__num' : undefined}
-                        scope="col"
-                      >
-                        <JournalLineTableResizeHandle
-                          label={t('charts.lines.columnWidth', { name: t(`charts.lines.columns.${key}`) })}
-                          value={widths[key]}
-                          getScale={getScale}
-                          onResize={(width) => columns.resizeTo(key satisfies ColumnKey, width)}
-                          onCommit={columns.commit}
-                          onReset={() => columns.resetColumn(key)}
-                        />
-                      </SortableHeaderCell>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sorted.map((line) => (
-                    <tr
-                      key={line.lineId}
-                      className={onOpenLine ? 'analysis-lines__row analysis-lines__row--open' : 'analysis-lines__row'}
-                      onClick={onOpenLine && (() => onOpenLine(line))}
-                    >
-                      <td className="analysis-lines__date">{dateText(line, true)}</td>
-                      <td className="analysis-lines__memo-cell">
-                        {onOpenLine ? (
-                          <button type="button" className="analysis-lines__memo-button">
-                            <span data-testid="analysis-line-memo">{line.memo ?? ''}</span>
-                          </button>
-                        ) : (
-                          <span data-testid="analysis-line-memo">{line.memo ?? ''}</span>
-                        )}
-                      </td>
-                      <td className="analysis-lines__comment">{line.comment === null || line.comment === '' ? '—' : line.comment}</td>
-                      <td className="analysis-lines__num">{section.signed ? signedYen(line.amount) : yen(line.amount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+            <SectionTitle section={section} lines={section.lines} />
+            <EntryRowsTable
+              rows={rows}
+              storageKey={COLUMN_WIDTHS_STORAGE_KEY}
+              defaultCompare={byNewestRow}
+              onOpenRow={onOpenLine && ((row) => onOpenLine(lineById.get(row.id as number) as AnalysisLine))}
+              emptyText={t('charts.lines.none')}
+            />
           </div>
         )
       })}
@@ -210,6 +149,10 @@ function TableSections({ sections, onOpenLine }: { sections: readonly AnalysisLi
  * ホバー用はlimit行(金額順の上位)と「ほかN行・クリックで全行を表示」を行で出し、ダイアログ用は全行を表で出す
  * (日付の新しい順、列見出しで並び替え。行を押すと仕訳の詳細を出す。計画Issue #339・#351。仕訳一覧へは移動しない)。DB非依存。
  */
-export function AnalysisLineSections({ sections, limit, onOpenLine }: AnalysisLineSectionsProps) {
-  return limit === undefined ? <TableSections sections={sections} onOpenLine={onOpenLine} /> : <HoverSections sections={sections} limit={limit} />
+export function AnalysisLineSections({ sections, limit, onOpenLine, memberNameOf = () => '' }: AnalysisLineSectionsProps) {
+  return limit === undefined ? (
+    <TableSections sections={sections} onOpenLine={onOpenLine} memberNameOf={memberNameOf} />
+  ) : (
+    <HoverSections sections={sections} limit={limit} />
+  )
 }

@@ -11,6 +11,7 @@ import '../common/segmented/segmented.css'
 import type { AnalysisData } from './analysisData'
 import { yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections } from './AnalysisLineList'
+import { memberNameResolver } from './memberNameResolver'
 import { breakdownMasters, breakdownSelection } from './breakdownDimension'
 import { flattenVisible, useExpandedKeys } from './breakdownTree'
 import { DimensionSwitch } from './DimensionSwitch'
@@ -266,6 +267,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
           <AnalysisLineSections
             sections={[{ key: 'cell', name: rowName(openCell.row), lines: openLines, signed: isBalance }]}
             onOpenLine={onOpenLine}
+            memberNameOf={memberNameResolver(data.members)}
           />
         </ModalDialog>
       )}

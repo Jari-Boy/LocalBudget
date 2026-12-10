@@ -9,6 +9,7 @@ import { CHART_NONE_COLOR, CHART_OTHER_COLOR, CHART_SERIES_COLORS, colorForSerie
 import type { AnalysisData } from './analysisData'
 import { compactYen, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
+import { memberNameResolver } from './memberNameResolver'
 import { breakdownMasters, breakdownSelection } from './breakdownDimension'
 import { DimensionSwitch } from './DimensionSwitch'
 
@@ -96,7 +97,7 @@ export function ExpenseTrendChart({
       summary={t('charts.stack.summary')}
       highlightRange={highlightRange}
       renderTooltipExtra={(i) => <AnalysisLineSections sections={sectionsOf(i)} limit={TOOLTIP_LINE_COUNT} />}
-      renderDetail={(i) => <AnalysisLineSections sections={sectionsOf(i)} onOpenLine={onOpenLine} />}
+      renderDetail={(i) => <AnalysisLineSections sections={sectionsOf(i)} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} />}
       showTable={false}
     />
   )

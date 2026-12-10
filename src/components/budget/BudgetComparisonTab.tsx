@@ -15,6 +15,7 @@ import { summarizeBudgetProgress } from '../../domain/budget/summarizeBudgetProg
 import type { AnalysisData } from '../analysis/analysisData'
 import { compactYen, percent, signedYen, trendAxisLabels, yen } from '../analysis/analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from '../analysis/AnalysisLineList'
+import { memberNameResolver } from '../analysis/memberNameResolver'
 import { Chart } from '../common/chart/Chart'
 import { CHART_OTHER_COLOR, colorForSeries } from '../common/chart/chartPalette'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
@@ -299,7 +300,7 @@ export function BudgetComparisonTab({ data, unit, anchor, onOpenEntry }: BudgetC
           summary={t('comparison.chart.summary')}
           highlightRange={[rangeStart, rangeEnd]}
           renderTooltipExtra={(i) => <AnalysisLineSections sections={budgetedLines(i)} limit={TOOLTIP_LINE_COUNT} />}
-          renderDetail={(i) => <AnalysisLineSections sections={budgetedLines(i)} onOpenLine={openLine} />}
+          renderDetail={(i) => <AnalysisLineSections sections={budgetedLines(i)} onOpenLine={openLine} memberNameOf={memberNameResolver(data.members)} />}
         />
       </div>
 
@@ -308,7 +309,7 @@ export function BudgetComparisonTab({ data, unit, anchor, onOpenEntry }: BudgetC
           title={tAnalysis('charts.lines.titleWithCount', { title: `${periodLabel} ${openAccount.name}`, count: openLines.length })}
           onClose={() => setOpenAccountId(null)}
         >
-          <AnalysisLineSections sections={[{ key: String(openAccount.id), name: openAccount.name, lines: openLines }]} onOpenLine={openLine} />
+          <AnalysisLineSections sections={[{ key: String(openAccount.id), name: openAccount.name, lines: openLines }]} onOpenLine={openLine} memberNameOf={memberNameResolver(data.members)} />
         </ModalDialog>
       )}
 

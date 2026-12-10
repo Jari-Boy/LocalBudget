@@ -13,6 +13,7 @@ import { ModalDialog } from '../common/modal-dialog/ModalDialog'
 import type { AnalysisData } from './analysisData'
 import { percent, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
+import { memberNameResolver } from './memberNameResolver'
 import { breakdownMasters, breakdownSelection } from './breakdownDimension'
 import { flattenVisible, useExpandedKeys } from './breakdownTree'
 import { DimensionSwitch } from './DimensionSwitch'
@@ -190,7 +191,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
           })}
           onClose={() => setPinned(null)}
         >
-          <AnalysisLineSections sections={sectionOf(pinnedNode)} onOpenLine={onOpenLine} />
+          <AnalysisLineSections sections={sectionOf(pinnedNode)} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} />
         </ModalDialog>
       )}
     </section>
