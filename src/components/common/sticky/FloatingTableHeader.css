@@ -12,6 +12,14 @@
   );
   z-index: 4;
   height: 0;
+  /* 絞り込み欄が隠れる・出るのに合わせて、固定する高さがなめらかに動く(計画Issue #355。欄の動き ScrollHideBar と同じ速さ) */
+  transition: top 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-table-header {
+    transition: none;
+  }
 }
 
 .floating-table-header__clip {

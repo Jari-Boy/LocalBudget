@@ -1,0 +1,31 @@
+/*
+ * 絞り込み欄の枠(計画Issue #355)。画面の上部に固定し、下へスクロールすると中身を上へ動かして隠す。
+ * 枠の高さは変えない(隠しても表の位置・ページのスクロール位置が動かないようにする)。隠れている間は、枠の下の行を押せるよう操作を受けつけない。
+ * 重なり順は、ポップアップ・ダイアログ(z-index: 30)より下、分担バーなど他の固定要素と同じ高さ。
+ */
+.scroll-hide-bar {
+  position: sticky;
+  z-index: 15;
+}
+
+.scroll-hide-bar__inner {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.scroll-hide-bar[data-hidden='true'] {
+  /* 隠した中身が、枠の外(固定した他の行の上)にはみ出して見えないよう、枠で切る */
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scroll-hide-bar[data-hidden='true'] .scroll-hide-bar__inner {
+  transform: translateY(-100%);
+  opacity: 0;
+}
+
+/* 動きを減らす設定のときは、アニメーションなしで切り替える */
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hide-bar__inner {
+    transition: none;
+  }
+}
