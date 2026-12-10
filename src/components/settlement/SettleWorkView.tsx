@@ -256,7 +256,7 @@ export function SettleWorkView({
     else onNavigate(target)
   }
 
-  const run = async (action: () => Promise<void>, done: string, failed = '精算を記録できませんでした') => {
+  const run = async (action: () => Promise<unknown>, done: string, failed = '精算を記録できませんでした') => {
     if (submitting) return
     setSubmitting(true)
     setError('')

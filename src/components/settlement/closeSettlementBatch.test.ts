@@ -133,6 +133,31 @@ describe('closeSettlementBatch', () => {
   })
 })
 
+describe('closeSettlementBatch: 精算完了で、選んだ行の差額の仕訳もまとめてクローズする(計画Issue #359)', () => {
+  it('追加の振替仕訳のidも、再オープンで消せるようにバッチへ記録する。残高が0でも記録してクローズ済みにする', async () => {
+    const { calls, repositories } = makeRepositories()
+
+    const result = await closeSettlementBatch({
+      ...closeParams([advanceLine('debit', 100), advanceLine('credit', 100)], repositories),
+      extraCloseEntryIds: [777],
+    })
+
+    expect(result.createdEntryIds).toEqual([])
+    expect(calls).toEqual(['record', 'deactivate'])
+    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(BATCH_ID, [777])
+  })
+
+  it('残高の振替仕訳と追加の仕訳は、まとめて1回記録し、関連仕訳グループへは作った振替仕訳だけを合流させる', async () => {
+    const { repositories } = makeRepositories()
+
+    await closeSettlementBatch({ ...closeParams([advanceLine('debit', 6000)], repositories), extraCloseEntryIds: [777] })
+
+    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledTimes(1)
+    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(BATCH_ID, [900, 777])
+    expect(repositories.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([1], [900])
+  })
+})
+
 describe('reopenSettlementBatch', () => {
   it('記録した振替仕訳をすべて削除してから、バッチを有効に戻す', async () => {
     const { calls, repositories } = makeRepositories()
