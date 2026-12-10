@@ -109,6 +109,7 @@ describe('buildSourceFilterChoices', () => {
       'initial_balance',
       'balance_adjustment',
       'auto_balance_adjustment',
+      'settlement_close',
     ])
   })
 })

@@ -348,8 +348,8 @@ describe('SettleTab: 作業画面の固定バー', () => {
     setup(makeData(), { initialBatchId: 1 })
 
     const cards = within(bar()).getByRole('group', { name: '精算の方向' })
-    const advance = within(cards).getByRole('button', { name: /夫の未収金を減らす/ })
-    const payable = within(cards).getByRole('button', { name: /妻の未払金を減らす/ })
+    const advance = within(cards).getByRole('button', { name: /^夫の未収金/ })
+    const payable = within(cards).getByRole('button', { name: /^妻の未払金/ })
     expect(advance).toHaveAttribute('aria-pressed', 'true')
     expect(advance).toHaveTextContent('夫が受け取った行を紐づける')
     expect(advance).toHaveTextContent(yen(6000))
@@ -408,7 +408,7 @@ describe('SettleTab: 候補の表(仕訳の全行を並べ、対象の行を選�
   it('向きのカードを切り替えると、対象の行が入れ替わる(未払金の借方の行)', () => {
     setup(makeData(), { initialBatchId: 1 })
 
-    fireEvent.click(within(bar()).getByRole('button', { name: /妻の未払金を減らす/ }))
+    fireEvent.click(within(bar()).getByRole('button', { name: /^妻の未払金/ }))
 
     expect(within(lineTable()).getByText('未払金の支払い候補')).toBeInTheDocument()
     expect(within(lineTable()).queryByText('妻から振込')).not.toBeInTheDocument()
@@ -559,6 +559,143 @@ describe('SettleTab: 行を選んで精算する', () => {
   })
 })
 
+describe('SettleTab: 同じ世帯メンバーの未収金と未払金は純額で出し、精算する組を選べる(計画Issue #362)', () => {
+  /**
+   * 別々の割勘が同じバッチ1に入って、夫・妻とも未収金と未払金を持つ4通りのデータ。
+   * 夫の未収金6000・夫の未払金2000・妻の未収金2000・妻の未払金6000。純額は、夫の未収金4000・妻の未払金4000
+   * (makeDataのバッチ1は夫の未収金・妻の未払金が各6000)
+   */
+  function fourWayData() {
+    const data = makeData()
+    data.entries = [
+      ...data.entries,
+      entry(
+        300,
+        '2026-11-10',
+        '妻の立替の割勘',
+        [
+          line(3001, 300, 'debit', ADVANCE, 2000, { householdMemberId: 2, settlementBatchId: 1 }),
+          line(3002, 300, 'credit', PAYABLE, 2000, { householdMemberId: 1, settlementBatchId: 1 }),
+        ],
+        'expense_splitting',
+      ),
+      entry(302, '2026-11-13', '夫の未払金の支払い', [
+        line(3021, 302, 'debit', PAYABLE, 2000, { householdMemberId: 1 }),
+        line(3022, 302, 'credit', BANK, 2000),
+      ]),
+    ]
+    return data
+  }
+  const cardsOf = () => within(bar()).getByRole('group', { name: '精算の方向' })
+  const labelsOf = () =>
+    within(cardsOf())
+      .getAllByRole('button')
+      .map((card) => card.querySelector('.split-settle__direction-label')?.textContent)
+
+  it('夫・妻とも未収金と未払金を持っても、純額で「夫の未収金」「妻の未払金」の2枚になり、残高も純額で出る', () => {
+    setup(fourWayData(), { initialBatchId: 1 })
+
+    expect(labelsOf()).toEqual(['夫の未収金', '妻の未払金'])
+    expect(within(cardsOf()).getByRole('button', { name: /^夫の未収金/ })).toHaveTextContent(yen(4000))
+    expect(within(cardsOf()).getByRole('button', { name: /^妻の未払金/ })).toHaveTextContent(yen(4000))
+  })
+
+  it('「どの残高を減らしますか」の横に、純額で表示している旨の注記が出る', () => {
+    setup(fourWayData(), { initialBatchId: 1 })
+
+    expect(within(bar()).getByText('(未収金・未払金は、世帯メンバーごとの純額で表示)')).toBeInTheDocument()
+  })
+
+  it('夫の未収金と妻の未払金が各6000だけなら、カードは2枚で金額は従来どおり', () => {
+    setup(makeData(), { initialBatchId: 1 })
+
+    expect(labelsOf()).toEqual(['夫の未収金', '妻の未払金'])
+    expect(within(cardsOf()).getByRole('button', { name: /^夫の未収金/ })).toHaveTextContent(yen(6000))
+  })
+
+  it('初期選択は夫の未収金(従来の挙動)。妻の未払金を選ぶと、対象の行が妻の未払金の借方の行に入れ替わる', () => {
+    setup(fourWayData(), { initialBatchId: 1 })
+    expect(within(cardsOf()).getByRole('button', { name: /^夫の未収金/ })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(within(cardsOf()).getByRole('button', { name: /^妻の未払金/ }))
+
+    expect(within(cardsOf()).getByRole('button', { name: /^妻の未払金/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(lineTable()).getByText('未払金の支払い候補')).toBeInTheDocument()
+    expect(within(lineTable()).queryByText('夫の未払金の支払い')).not.toBeInTheDocument()
+    expect(within(lineTable()).queryByText('妻から振込')).not.toBeInTheDocument()
+  })
+
+  it('差額は純額と比べる(夫の未収金は純額4000なので、6000の行を選ぶと差額は+2000)', () => {
+    setup(fourWayData(), { initialBatchId: 1 })
+
+    fireEvent.click(checkOf('妻から振込', /貸方/))
+
+    expect(within(bar()).getByText(`+${yen(2000)}`)).toBeInTheDocument()
+  })
+
+  it('選んだ組の純額が0になって組が消えたら、既定の選択に戻る', () => {
+    const data = fourWayData()
+    const view = setup(data, { initialBatchId: 1 })
+    fireEvent.click(within(cardsOf()).getByRole('button', { name: /^妻の未払金/ }))
+
+    // 妻の未払金(バッチ1の行1004)が無くなった状態。妻は未収金2000だけが残る
+    view.rerender({
+      ...data,
+      entries: data.entries.map((e) => (e.id === 100 ? { ...e, lines: e.lines.filter((l) => l.id !== 1004) } : e)),
+    })
+
+    expect(within(cardsOf()).queryByRole('button', { name: /^妻の未払金/ })).not.toBeInTheDocument()
+    expect(within(cardsOf()).getByRole('button', { name: /^夫の未収金/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('行を選ばずに精算完了すると、同じ世帯メンバーの未収金と未払金の相殺(夫・妻)と純額の振替を、1本の仕訳にまとめて作る', async () => {
+    const { repositories } = setup(fourWayData(), { initialBatchId: 1 })
+
+    pressComplete()
+
+    const dialog = completeDialog()
+    expect(dialog).toHaveTextContent(`夫の立替金 ${yen(4000)} → 雑損失`)
+    expect(dialog).toHaveTextContent(`妻の未払金 ${yen(4000)} → 雑収入`)
+    expect(dialog).not.toHaveTextContent('相殺')
+    confirmComplete()
+
+    await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalled())
+    expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1)
+    const [[input]] = repositories.journalEntryRepository.create.mock.calls as unknown as [
+      [{ sourceType: string; lines: { accountId: number; side: string; amount: number; householdMemberId: number }[] }],
+    ]
+    expect(input.sourceType).toBe('settlement_close')
+    const summary = input.lines.map((l) => `${l.householdMemberId}:${l.accountId}:${l.side}:${l.amount}`)
+    // 相殺: 夫・妻とも、未払金を借方・未収金を貸方に2000
+    expect(summary).toEqual(
+      expect.arrayContaining([
+        `1:${PAYABLE}:debit:2000`,
+        `1:${ADVANCE}:credit:2000`,
+        `2:${PAYABLE}:debit:2000`,
+        `2:${ADVANCE}:credit:2000`,
+      ]),
+    )
+    // 相殺の4行 + 純額の振替(夫の未収金4000・妻の未払金4000)の4行
+    expect(input.lines).toHaveLength(8)
+  })
+
+  it('選んだ組(夫の未収金)の行を精算完了すると、選んだ行だけを紐づけ、確認には選ばなかった残高(妻の未払金)を並べる', async () => {
+    const { repositories } = setup(fourWayData(), { initialBatchId: 1 })
+    fireEvent.click(checkOf('妻から振込', /貸方/))
+
+    pressComplete()
+
+    const dialog = completeDialog()
+    // 6000を選ぶと純額4000との差額2000は雑収入(多く受け取った)。選ばなかった妻の未払金4000は雑収入へ
+    expect(dialog).toHaveTextContent(`夫の立替金 ${yen(2000)} → 雑収入`)
+    expect(dialog).toHaveTextContent(`妻の未払金 ${yen(4000)} → 雑収入`)
+    confirmComplete()
+
+    await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalled())
+    expect(repositories.journalEntryRepository.update.mock.calls.some(([id]) => id === 101)).toBe(true)
+  })
+})
+
 describe('SettleTab: 精算完了の確認とクローズ(計画Issue #359)', () => {
   /** 立替金の方向だけ6000が残るバッチ(未払金の明細は無い) */
   function advanceOnlyData() {
@@ -602,14 +739,15 @@ describe('SettleTab: 精算完了の確認とクローズ(計画Issue #359)', ()
     expect(repositories.settlementBatchRepository.deactivate).not.toHaveBeenCalled()
   })
 
-  it('行を選ばずに確認すると、残高を0にする振替仕訳を作って記録し、クローズ済みにして画面を更新し、完了の文言を出す', async () => {
+  it('行を選ばずに確認すると、残高を0にする振替を1本の仕訳(出どころ settlement_close)にまとめて作って記録し、クローズ済みにして画面を更新し、完了の文言を出す', async () => {
     const { repositories, onChanged } = setup(makeData(), { initialBatchId: 1 })
 
     complete()
 
     await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(1))
-    expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(2)
-    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(1, [900, 901])
+    expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1)
+    expect(repositories.journalEntryRepository.create).toHaveBeenCalledWith(expect.objectContaining({ sourceType: 'settlement_close' }))
+    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(1, [900])
     expect(onChanged).toHaveBeenCalled()
     expect(await within(bar()).findByText('精算が完了しました')).toBeInTheDocument()
   })
@@ -621,7 +759,7 @@ describe('SettleTab: 精算完了の確認とクローズ(計画Issue #359)', ()
 
     pressComplete()
     expect(completeDialog()).toHaveTextContent('精算を完了しますか?')
-    expect(completeDialog()).toHaveTextContent('残高は0です。仕訳は作らず、クローズして精算済みにします。')
+    expect(completeDialog()).toHaveTextContent('残高は0です。クローズして精算済みにします。')
     confirmComplete()
 
     await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(4))
@@ -645,16 +783,16 @@ describe('SettleTab: 精算完了の確認とクローズ(計画Issue #359)', ()
     expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(1, [900])
   })
 
-  it('行を選んで残高に合わない場合の差額の調整仕訳も、再オープンで消せるようにバッチへ記録する', async () => {
+  it('行を選んで残高に合わない場合の差額の調整も、振替と同じ1本の仕訳にまとめて、再オープンで消せるようにバッチへ記録する', async () => {
     const { repositories } = setup(makeData(), { initialBatchId: 1 })
 
     fireEvent.click(checkOf('妻から振込(端数あり)', /貸方/))
     complete()
 
     await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(1))
-    // 先に差額の調整仕訳(900)、次にクローズで未払金の残高を振り替える仕訳(901)。記録は振替仕訳→調整仕訳の順
-    expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(2)
-    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(1, [901, 900])
+    // 差額の調整と、クローズで未払金の残高を振り替える行は、1本の仕訳(900)にまとめる
+    expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1)
+    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(1, [900])
   })
 
   it('残高と一致する行を選び、ほかに残高も無ければ、振替仕訳は作らず「精算完了しますか?」の確認でクローズする', async () => {
@@ -708,7 +846,7 @@ describe('SettleTab: 科目を変えて選べる行(計画Issue #342)', () => {
     ]
     return data
   }
-  const toPayable = () => fireEvent.click(within(bar()).getByRole('button', { name: /妻の未払金を減らす/ }))
+  const toPayable = () => fireEvent.click(within(bar()).getByRole('button', { name: /^妻の未払金/ }))
 
   it('同じ貸借・世帯メンバーの費用の行は「変更して選べる」印が付き、選べる', () => {
     setup(dataWithConvertible(), { initialBatchId: 1 })
@@ -879,7 +1017,7 @@ describe('SettleTab: 精算の仕訳の起票(計画Issue #341)', () => {
 
   it('未払金を減らす向きでは、精算バッチの行(未払金)が借方に、相手科目の行が貸方に出る', () => {
     setup(makeData(), { initialBatchId: 1 })
-    fireEvent.click(within(bar()).getByRole('button', { name: /妻の未払金を減らす/ }))
+    fireEvent.click(within(bar()).getByRole('button', { name: /^妻の未払金/ }))
 
     const dialog = openDialog()
 

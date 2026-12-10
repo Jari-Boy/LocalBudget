@@ -2,6 +2,7 @@ import type { Account } from '../../domain/account/Account'
 import type { CreateJournalEntryInput, JournalEntry } from '../../domain/journal/JournalEntry'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
 import { buildSettlementCloseEntries } from '../../domain/settlement-batch/buildSettlementCloseEntries'
+import { buildSettlementOffsetEntries } from '../../domain/settlement-batch/buildSettlementOffsetEntries'
 import type { SettlementBatchSummary } from '../../domain/settlement-batch/summarizeSettlementBatch'
 import type { MaybeAsync } from '../master/maybeAsync'
 
@@ -28,38 +29,46 @@ export interface CloseSettlementBatchParams {
   /** 振替仕訳の取引日(YYYY-MM-DD) */
   entryDate: string
   /**
-   * 精算完了で、選んだ行の差額として先に作った調整仕訳のid(計画Issue #359)。振替仕訳と同じく、再オープンで削除できるよう
-   * バッチに記録する(関連仕訳グループへは、行の紐づけのときに合流済みなのでここでは足さない)
+   * 精算完了で、選んだ行の差額を雑収入・雑損失へ計上する調整仕訳の入力(計画Issue #359。tagCandidatesToBatchが返す)。
+   * 作る1本の仕訳に、行をまとめる(計画Issue #362)
    */
-  extraCloseEntryIds?: readonly number[]
+  adjustmentInput?: CreateJournalEntryInput | null
   repositories: CloseSettlementRepositories
 }
 
 /**
- * 精算バッチをクローズする(計画Issue #249)。残高が残っていれば、残りを雑損失・雑収入へ振り替える仕訳を作り、
- * バッチに記録して(再オープンで削除するため)、バッチの既存の仕訳と同じ関連仕訳グループへ合流させる。
- * そのうえでバッチをクローズ済みにする。残高が0なら、仕訳は作らずクローズ済みにするだけ。
- * 精算完了(計画Issue #359)では、選んだ行の差額の調整仕訳(extraCloseEntryIds)も、同じ記録に加えて再オープンで消せるようにする。
+ * 精算バッチをクローズする(計画Issue #249)。精算完了で作る仕訳は、1本にまとめる(計画Issue #362)。行は、
+ * 選んだ行の差額の調整(adjustmentInput、計画Issue #359)、同じ世帯メンバーの未収金と未払金の相殺(buildSettlementOffsetEntries)、
+ * 純額の残高を雑損失・雑収入へ振り替える行(buildSettlementCloseEntries)の順に並べる(集計は純額なので、振替は純額の残高だけになる)。
+ * 出どころは settlement_close(利用者が手で起票した精算の仕訳と区別する)、起票者はバッチの世帯メンバー、各行の世帯メンバーは
+ * 元の行のとおり。1本の仕訳を、バッチに記録して(再オープンで削除するため)、バッチの既存の仕訳と同じ関連仕訳グループへ合流させ、
+ * バッチをクローズ済みにする。調整も相殺も振替も無ければ(残高が0)、仕訳は作らずクローズ済みにするだけ。
  * 複数の書き込みは、呼び出し側が操作履歴の1件にまとめる(runInHistoryGroup)。
  */
 export async function closeSettlementBatch(params: CloseSettlementBatchParams): Promise<{ createdEntryIds: number[] }> {
   const { repositories, summary } = params
-  const inputs = buildSettlementCloseEntries({
+  const offsetInputs = buildSettlementOffsetEntries({ summary, accounts: params.accounts, entryDate: params.entryDate, memo: null })
+  const transferInputs = buildSettlementCloseEntries({
     summary,
     accounts: params.accounts,
     gainAccountId: params.gainAccountId,
     lossAccountId: params.lossAccountId,
     entryDate: params.entryDate,
-    memo: `${summary.batch.name} クローズ(残高の振替)`,
+    memo: null,
   })
+  const lines = [params.adjustmentInput, ...offsetInputs, ...transferInputs].flatMap((input) => input?.lines ?? [])
 
   const createdEntryIds: number[] = []
-  for (const input of inputs) {
-    createdEntryIds.push((await repositories.journalEntryRepository.create(input)).id)
-  }
-  const recorded = [...createdEntryIds, ...(params.extraCloseEntryIds ?? [])]
-  if (recorded.length > 0) await repositories.settlementBatchRepository.recordCloseEntries(summary.batch.id, recorded)
-  if (createdEntryIds.length > 0) {
+  if (lines.length > 0) {
+    const created = await repositories.journalEntryRepository.create({
+      entryDate: params.entryDate,
+      memo: `${summary.batch.name} クローズ`,
+      householdMemberId: summary.batch.householdMemberId,
+      sourceType: 'settlement_close',
+      lines,
+    })
+    createdEntryIds.push(created.id)
+    await repositories.settlementBatchRepository.recordCloseEntries(summary.batch.id, createdEntryIds)
     await repositories.journalEntryLinkGroupRepository.joinOrCreateGroups(params.taggedEntryIds, createdEntryIds)
   }
   await repositories.settlementBatchRepository.deactivate(summary.batch.id)

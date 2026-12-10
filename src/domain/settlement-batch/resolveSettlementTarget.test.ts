@@ -31,7 +31,7 @@ function summary(
   advance: SettlementDirectionSummary,
   payable: SettlementDirectionSummary,
 ): SettlementBatchSummary {
-  return { batch: b, advance, payable, hasLines: advance.hasLines || payable.hasLines, isSettled: false }
+  return { batch: b, advance, payable, hasLines: advance.hasLines || payable.hasLines, isSettled: false, offsets: [] }
 }
 
 describe('resolveSettlementTarget', () => {
@@ -77,5 +77,32 @@ describe('resolveSettlementTarget', () => {
     const s = summary(b, direction('advance', []), direction('payable', []))
 
     expect(resolveSettlementTarget(s, 'advance')).toEqual({ target: null, balance: 0 })
+  })
+
+  it('世帯メンバーを指定すると、そのメンバーが対象者で、そのメンバーの残高と比べる(計画Issue #362)', () => {
+    const b = batch(null)
+    const s = summary(
+      b,
+      direction('advance', [
+        { householdMemberId: 1, balance: 3000 },
+        { householdMemberId: 2, balance: 1200 },
+      ]),
+      direction('payable', []),
+    )
+
+    expect(resolveSettlementTarget(s, 'advance', 2)).toEqual({
+      target: { kind: 'householdMember', householdMemberId: 2 },
+      balance: 1200,
+    })
+  })
+
+  it('世帯メンバーを指定して、その方向に明細が無ければ、そのメンバーの残高は0になる', () => {
+    const b = batch(null)
+    const s = summary(b, direction('advance', [{ householdMemberId: 1, balance: 3000 }]), direction('payable', []))
+
+    expect(resolveSettlementTarget(s, 'payable', 2)).toEqual({
+      target: { kind: 'householdMember', householdMemberId: 2 },
+      balance: 0,
+    })
   })
 })

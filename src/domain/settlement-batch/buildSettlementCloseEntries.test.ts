@@ -90,13 +90,23 @@ describe('buildSettlementCloseEntries', () => {
     ])
   })
 
-  it('未収金と未払金の両方に残高があるときは、方向ごとに1件ずつ仕訳を作る(相殺しない)', () => {
+  it('世帯メンバーが違う未収金と未払金の両方に残高があるときは、方向ごとに1件ずつ仕訳を作る(相殺しない)', () => {
+    const entries = build([
+      line({ accountId: ADVANCE_ID, side: 'debit', amount: 6000, householdMemberId: 1 }),
+      line({ accountId: PAYABLE_ID, side: 'credit', amount: 2500, householdMemberId: 2 }),
+    ])
+
+    expect(entries).toHaveLength(2)
+  })
+
+  it('同じ世帯メンバーの未収金と未払金は純額になり、純額の残高(6000−2500=3500)だけを雑損失へ振り替える(計画Issue #362)', () => {
     const entries = build([
       line({ accountId: ADVANCE_ID, side: 'debit', amount: 6000 }),
       line({ accountId: PAYABLE_ID, side: 'credit', amount: 2500 }),
     ])
 
-    expect(entries).toHaveLength(2)
+    expect(entries).toHaveLength(1)
+    expect(entries[0].lines[0]).toMatchObject({ accountId: 41, side: 'debit', amount: 3500 })
   })
 
   it('世帯メンバーごとに残高が残っているときは、メンバーごとに仕訳を作り、起票者もそのメンバーにする', () => {

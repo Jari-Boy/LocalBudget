@@ -32,6 +32,7 @@ import { MIGRATION_V13_ALLOW_USER_EQUITY_ACCOUNTS } from './migrationV13AllowUse
 import { MIGRATION_V14_SETTLEMENT_BATCH_GROUPS } from './migrationV14SettlementBatchGroups'
 import { MIGRATION_V15_OPERATION_HISTORY } from './migrationV15OperationHistory'
 import { MIGRATION_V16_SETTLEMENT_BATCH_PAIR } from './migrationV16SettlementBatchPair'
+import { MIGRATION_V17_SETTLEMENT_CLOSE_SOURCE } from './migrationV17SettlementCloseSource'
 
 /**
  * 最新スキーマと差分の2本立て(計画Issue #42、docs/decisions/2026-11-15-06.md。
@@ -51,7 +52,7 @@ export interface MigrationPlan {
   diffs: Readonly<Record<number, readonly MigrationStep[]>>
 }
 
-export const LATEST_SCHEMA_VERSION = 16
+export const LATEST_SCHEMA_VERSION = 18
 
 // household_members → accounts(household_membersを参照) → projects/counterparties
 // → settlement_batches(counterpartiesを参照) → journal(accounts/projects/counterparties/
@@ -116,6 +117,11 @@ export const SCHEMA_PLAN: MigrationPlan = {
     15: MIGRATION_V15_OPERATION_HISTORY,
     // v16(計画Issue #340): 精算バッチを「世帯メンバー + 相手(世帯メンバーまたは取引先)」の組にする。既存の精算バッチと、属する仕訳は削除する
     16: MIGRATION_V16_SETTLEMENT_BATCH_PAIR,
+    // v17(計画Issue #362): 仕訳の出どころに、精算で自動で作る仕訳 settlement_close を足す(source_type のCHECKをゆるめるだけ)
+    17: MIGRATION_V17_SETTLEMENT_CLOSE_SOURCE,
+    // v18(計画Issue #362): v17の修復。v17の差分を登録する前に起動したDBは、CHECKが古いまま user_version = 17 になった。
+    // v17と同じ処理を流す(冪等。すでに直っているDBには何もしない)
+    18: MIGRATION_V17_SETTLEMENT_CLOSE_SOURCE,
   },
 }
 
@@ -175,7 +181,10 @@ export function runMigrations(db: Database, plan: MigrationPlan = SCHEMA_PLAN): 
     db.run('BEGIN')
     try {
       for (let version = currentVersion + 1; version <= plan.latestVersion; version++) {
-        for (const step of plan.diffs[version] ?? []) {
+        const steps = plan.diffs[version]
+        // 登録し忘れたまま user_version だけ進めると、スキーマと番号がずれて取り返せないため、失敗にする
+        if (!steps) throw new Error(`no migration diff registered for version ${version}`)
+        for (const step of steps) {
           if (typeof step === 'string') db.run(step)
           else step(db)
         }
@@ -194,6 +203,7 @@ export function runMigrations(db: Database, plan: MigrationPlan = SCHEMA_PLAN): 
       )
     }
   } finally {
+    db.run('PRAGMA writable_schema = OFF')
     db.run('PRAGMA foreign_keys = ON')
   }
 }

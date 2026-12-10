@@ -5,6 +5,11 @@ import { listSettlementLineEntries, type SettlementLine } from '../../domain/set
 import { buildJournalEntryUpdateWithAssignedSettlementBatch } from '../../domain/settlement/buildJournalEntryUpdateWithAssignedSettlementBatch'
 import { describeSettlementBatchPair } from '../../domain/settlement-batch/describeSettlementBatchPair'
 import { resolveSettlementTarget } from '../../domain/settlement-batch/resolveSettlementTarget'
+import {
+  defaultSettlementOption,
+  listSettlementOptions,
+  type SettlementOption,
+} from '../../domain/settlement-batch/listSettlementOptions'
 import { listCloseTransfers, summaryAfterSettling } from '../../domain/settlement-batch/planSettleAndClose'
 import { isClosedWithBalance, isWaitingToClose } from '../../domain/settlement-batch/settlementBatchStatus'
 import type { SettlementBatchSummary, SettlementDirection } from '../../domain/settlement-batch/summarizeSettlementBatch'
@@ -47,7 +52,6 @@ const SIDE_LABEL: Record<JournalLineSide, string> = { debit: '借方', credit: '
 const CHECK_COLUMN_WIDTH = 32
 /** 候補の表の列幅の保存先。割勘タブの候補の表とは別に持つ */
 const COLUMN_WIDTHS_STORAGE_KEY = 'localbudget:settle-line-table-column-widths'
-const DIRECTIONS: readonly SettlementDirection[] = ['advance', 'payable']
 
 const signed = (amount: number) => (amount > 0 ? `+${formatCurrency(amount, 'JPY')}` : formatCurrency(amount, 'JPY'))
 
@@ -115,7 +119,8 @@ export function SettleWorkView({
   onReopen,
 }: SettleWorkViewProps) {
   const batch = summary.batch
-  const [directionOverride, setDirectionOverride] = useState<SettlementDirection | null>(null)
+  /** 利用者が選んだ「科目(方向)×世帯メンバー」の組(計画Issue #362)。nullなら既定の組。選んだ組の残高が0になったら既定に戻る */
+  const [selection, setSelection] = useState<{ direction: SettlementDirection; householdMemberId: number } | null>(null)
   const [checkedLineIds, setCheckedLineIds] = useState<ReadonlySet<number>>(new Set())
   const [page, setPage] = useState(1)
   const [lineSort, setLineSort] = useState<JournalSort | null>(null)
@@ -142,11 +147,13 @@ export function SettleWorkView({
   const { widths, widthsRef } = columns
   const lineCardRef = useRef<HTMLElement>(null)
 
-  const primaryDirection: SettlementDirection =
-    DIRECTIONS.find((d) => (summary[d]?.balance ?? 0) !== 0) ?? DIRECTIONS.find((d) => summary[d]?.hasLines) ?? 'advance'
-  const direction = directionOverride ?? primaryDirection
+  const options = useMemo(() => listSettlementOptions(summary), [summary])
+  const selectedOption: SettlementOption | undefined =
+    options.find((o) => selection !== null && o.direction === selection.direction && o.householdMemberId === selection.householdMemberId) ??
+    defaultSettlementOption(options)
+  const direction: SettlementDirection = selectedOption?.direction ?? 'advance'
   const directionSummary = summary[direction]
-  const resolved = resolveSettlementTarget(summary, direction)
+  const resolved = resolveSettlementTarget(summary, direction, selectedOption?.householdMemberId)
   // 残高が負(相手へ返す向きの割勘、計画Issue #271)のときは、精算の向きも逆になる。立替金は借方・未払金は貸方の行で精算し、
   // 残高との比較・差額は絶対値で行う。一時勘定は反対の区分の科目と同じ向きで扱う
   const reversed = resolved.balance < 0
@@ -266,12 +273,14 @@ export function SettleWorkView({
     try {
       await action()
       setCheckedLineIds(new Set())
-      setDirectionOverride(null)
+      setSelection(null)
       setEntryDialogOpen(false)
       setFlash('')
       await onChanged()
       setFlash(done)
-    } catch {
+    } catch (caught) {
+      // 画面には汎用の文言だけを出すので、原因はコンソールに残す
+      console.error(caught)
       setError(failed)
     } finally {
       setSubmitting(false)
@@ -291,6 +300,9 @@ export function SettleWorkView({
     [summary, chosen.length, resolved.target, direction, diff],
   )
   const directionAccountName = (d: SettlementDirection) => accountName(summary[d]?.accountId ?? 0)
+  /** 確認ダイアログの振替の行の名前。「夫の立替金」のように世帯メンバーを付ける(夫・妻とも残高があるとき、どちらの残高か分かるように。計画Issue #362) */
+  const transferName = (t: { direction: SettlementDirection; householdMemberId: number | null }) =>
+    `${t.householdMemberId === null ? '' : `${memberName(t.householdMemberId)}の`}${directionAccountName(t.direction)}`
   const destinationName = (destination: 'gain' | 'loss') => (destination === 'gain' ? (gainAccount?.name ?? '雑収入') : (lossAccount?.name ?? '雑損失'))
 
   const openConfirm = () => {
@@ -315,9 +327,9 @@ export function SettleWorkView({
     void run(
       () =>
         runInHistoryGroup(repositories.history, 'settlement.complete', async () => {
-          let adjustmentEntryId: number | null = null
+          let adjustment: CreateJournalEntryInput | null = null
           if (hasRows) {
-            ;({ adjustmentEntryId } = await tagCandidatesToBatch({
+            ;({ adjustment } = await tagCandidatesToBatch({
               batchId: batch.id,
               taggedEntryIds,
               direction,
@@ -329,7 +341,7 @@ export function SettleWorkView({
               reversed,
               candidates: chosen,
               diff,
-              createAdjustment: true,
+              buildAdjustment: true,
               adjustmentAccountIds: { gain: gainId ?? 0, loss: lossId ?? 0 },
               today,
             }))
@@ -341,7 +353,7 @@ export function SettleWorkView({
             gainAccountId: gainId ?? 0,
             lossAccountId: lossId ?? 0,
             entryDate: today,
-            extraCloseEntryIds: adjustmentEntryId === null ? [] : [adjustmentEntryId],
+            adjustmentInput: adjustment,
             repositories,
           })
           onCompleted()
@@ -514,15 +526,14 @@ export function SettleWorkView({
     )
   }
 
-  /** 向きのカードの「○○の未払金を減らす」。名前は、その向きで残高が残っている世帯メンバー(なければバッチの組の世帯メンバー) */
-  const directionCard = (d: SettlementDirection) => {
-    const target = resolveSettlementTarget(summary, d).target
-    const who = memberName(target?.householdMemberId ?? batch.householdMemberId)
-    const kind = d === 'advance' ? '未収金' : '未払金'
+  /** 向きのカードの「○○の未払金」。残高が残っている「科目×世帯メンバー」の組ごとに1枚(計画Issue #362)。見出しが「どの残高を減らしますか」なので、「減らす」は付けない */
+  const directionCard = (o: SettlementOption) => {
+    const who = memberName(o.householdMemberId)
+    const kind = o.direction === 'advance' ? '未収金' : '未払金'
     return {
-      label: `${who}の${kind}を減らす`,
-      sub: d === 'advance' ? `${who}が受け取った行を紐づける` : `${who}が支払った行を紐づける`,
-      amount: summary[d]?.balance ?? 0,
+      label: `${who}の${kind}`,
+      sub: o.direction === 'advance' ? `${who}が受け取った行を紐づける` : `${who}が支払った行を紐づける`,
+      amount: o.balance,
     }
   }
 
@@ -655,18 +666,21 @@ export function SettleWorkView({
               </div>
             </div>
             <div className="split-settle__field split-settle__work-directions">
-              <span className="split-settle__label">どの残高を減らしますか</span>
+              <span className="split-settle__label">
+                どの残高を減らしますか
+                <span className="split-settle__label-note">(未収金・未払金は、世帯メンバーごとの純額で表示)</span>
+              </span>
               <div role="group" aria-label="精算の方向" className="split-settle__directions split-settle__directions--work">
-                {DIRECTIONS.map((d) => {
-                  const card = directionCard(d)
+                {options.map((o) => {
+                  const card = directionCard(o)
                   return (
                     <button
-                      key={d}
+                      key={`${o.direction}:${o.householdMemberId}`}
                       type="button"
                       className="split-settle__direction"
-                      aria-pressed={direction === d}
+                      aria-pressed={selectedOption?.direction === o.direction && selectedOption.householdMemberId === o.householdMemberId}
                       onClick={() => {
-                        setDirectionOverride(d)
+                        setSelection({ direction: o.direction, householdMemberId: o.householdMemberId })
                         setCheckedLineIds(new Set())
                         setPage(1)
                         setFlash('')
@@ -927,13 +941,13 @@ export function SettleWorkView({
                   <div>
                     {chosen.length > 0
                       ? `選んだ${chosen.length}行をバッチに紐づけ、クローズして精算済みにします。`
-                      : '残高は0です。仕訳は作らず、クローズして精算済みにします。'}
+                      : '残高は0です。クローズして精算済みにします。'}
                   </div>
                   <div>あとで再オープンもできます。</div>
                 </>
               ) : transfers.length === 1 ? (
                 <>
-                  <div>{`${directionAccountName(transfers[0].direction)}に残高が ${formatCurrency(transfers[0].amount, 'JPY')} あります。`}</div>
+                  <div>{`${transferName(transfers[0])}に残高が ${formatCurrency(transfers[0].amount, 'JPY')} あります。`}</div>
                   <div>{`この残高を${destinationName(transfers[0].destination)}に振り替えて、クローズします。`}</div>
                   <div>再オープンすると、この仕訳は削除されます。</div>
                 </>
@@ -941,7 +955,7 @@ export function SettleWorkView({
                 <>
                   {transfers.map((t) => (
                     <div key={`${t.direction}:${t.householdMemberId}`}>
-                      {`${directionAccountName(t.direction)} ${formatCurrency(t.amount, 'JPY')} → ${destinationName(t.destination)}`}
+                      {`${transferName(t)} ${formatCurrency(t.amount, 'JPY')} → ${destinationName(t.destination)}`}
                     </div>
                   ))}
                   <div>上の残高を振り替えて、クローズします。</div>

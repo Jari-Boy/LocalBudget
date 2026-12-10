@@ -14,14 +14,22 @@ export interface ResolvedSettlementTarget {
  * イベントをまとめるだけなので、バッチが世帯内でも世帯外の相手(取引先)でも、対象者は世帯メンバーである
  * (すべての行に世帯メンバーが入る前提。制約の実装は別Issue)。その方向で残高が残っている最初の
  * 世帯メンバーを対象者にし、そのメンバーの残高と比べる。その方向に明細が無ければ、もう一方の方向の
- * 世帯メンバーを対象者にして残高は0とする(立替金と未払金は合算も相殺もしない)。DB非依存の純粋関数。
+ * 世帯メンバーを対象者にして残高は0とする(立替金と未払金は合算も相殺もしない)。
+ * 世帯メンバーを指定したとき(計画Issue #362。利用者が「夫の未収金」のように科目×メンバーの組を選んだとき)は、
+ * そのメンバーを対象者にして、その方向のそのメンバーの残高(明細が無ければ0)と比べる。DB非依存の純粋関数。
  */
 export function resolveSettlementTarget(
   summary: SettlementBatchSummary,
   direction: SettlementDirection,
+  householdMemberId?: number,
 ): ResolvedSettlementTarget {
   const selected = direction === 'advance' ? summary.advance : summary.payable
   const other = direction === 'advance' ? summary.payable : summary.advance
+
+  if (householdMemberId !== undefined) {
+    const balance = (selected?.breakdown ?? []).find((b) => b.householdMemberId === householdMemberId)?.balance ?? 0
+    return { target: { kind: 'householdMember', householdMemberId }, balance }
+  }
 
   const members = (selected?.breakdown ?? []).filter((b) => b.householdMemberId !== null)
   const open = members.find((b) => b.balance !== 0) ?? members[0]

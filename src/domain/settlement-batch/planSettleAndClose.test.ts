@@ -65,11 +65,18 @@ describe('listCloseTransfers: 選んだ行が無いとき(残高を丸ごと振�
     ])
   })
 
-  it('未収金と未払金の両方に残高があれば、方向どうしを相殺せず、未収金・未払金の順に両方返す', () => {
-    const summary = summaryOf([line(PAYABLE_ID, 'credit', 1500), line(ADVANCE_ID, 'debit', 3200)])
+  it('世帯メンバーが違う未収金と未払金の両方に残高があれば、相殺せず、未収金・未払金の順に両方返す', () => {
+    const summary = summaryOf([line(PAYABLE_ID, 'credit', 1500, 2), line(ADVANCE_ID, 'debit', 3200, 1)])
     expect(listCloseTransfers(summary)).toEqual([
       { direction: 'advance', householdMemberId: 1, amount: 3200, destination: 'loss' },
-      { direction: 'payable', householdMemberId: 1, amount: 1500, destination: 'gain' },
+      { direction: 'payable', householdMemberId: 2, amount: 1500, destination: 'gain' },
+    ])
+  })
+
+  it('同じ世帯メンバーの未収金と未払金は純額で返す(3200−1500=1700を雑損失へ。計画Issue #362)', () => {
+    const summary = summaryOf([line(PAYABLE_ID, 'credit', 1500), line(ADVANCE_ID, 'debit', 3200)])
+    expect(listCloseTransfers(summary)).toEqual([
+      { direction: 'advance', householdMemberId: 1, amount: 1700, destination: 'loss' },
     ])
   })
 
@@ -107,10 +114,10 @@ describe('listCloseTransfers: 選んだ行を紐づけて精算するとき', ()
   })
 
   it('精算した方向の対象者の残高は、クローズの振替に二重に数えず、もう一方の方向の残高だけを足す', () => {
-    const summary = summaryOf([line(ADVANCE_ID, 'debit', 3200), line(PAYABLE_ID, 'credit', 1500)])
+    const summary = summaryOf([line(ADVANCE_ID, 'debit', 3200), line(PAYABLE_ID, 'credit', 1500, 2)])
     expect(listCloseTransfers(summary, { direction: 'advance', householdMemberId: 1, diff: -1200 })).toEqual([
       { direction: 'advance', householdMemberId: 1, amount: 1200, destination: 'loss' },
-      { direction: 'payable', householdMemberId: 1, amount: 1500, destination: 'gain' },
+      { direction: 'payable', householdMemberId: 2, amount: 1500, destination: 'gain' },
     ])
   })
 })
@@ -120,7 +127,7 @@ describe('summaryAfterSettling: 選んだ行を紐づけた後の集計', () => 
     const summary = summaryOf([
       line(ADVANCE_ID, 'debit', 3200, 1),
       line(ADVANCE_ID, 'debit', 700, 2),
-      line(PAYABLE_ID, 'credit', 1500, 1),
+      line(PAYABLE_ID, 'credit', 1500, 3),
     ])
     const after = summaryAfterSettling(summary, 'advance', 1)
     expect(after.advance?.breakdown).toEqual([

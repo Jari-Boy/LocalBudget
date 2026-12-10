@@ -9,6 +9,8 @@ export type JournalEntrySourceType =
   | 'expense_splitting'
   /** 残高の基準点に合わせて自動で入る調整仕訳(元手を含む、計画Issue #205)。利用者は編集・削除・関連付けできない */
   | 'auto_balance_adjustment'
+  /** 精算で自動で作る仕訳(精算完了のクローズの、相殺・振替・差額の調整。計画Issue #362)。利用者が手で起票した精算の仕訳(manual)と区別する */
+  | 'settlement_close'
 
 export interface JournalLine {
   id: number

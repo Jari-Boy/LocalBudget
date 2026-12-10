@@ -71,7 +71,7 @@ describe('tagCandidatesToBatch', () => {
       target: { kind: 'householdMember', householdMemberId: 2 },
       candidates: [{ entry: picked.entry, lineId: 11, amount: 6000, convert: true }],
       diff: 0,
-      createAdjustment: false,
+      buildAdjustment: false,
       repositories: repos,
     })
 
@@ -96,7 +96,7 @@ describe('tagCandidatesToBatch', () => {
         { entry, lineId: 12, amount: 100 },
       ],
       diff: 0,
-      createAdjustment: false,
+      buildAdjustment: false,
       repositories: repos,
     })
 
@@ -118,7 +118,7 @@ describe('tagCandidatesToBatch', () => {
       target: { kind: 'householdMember', householdMemberId: 2 },
       candidates: [candidate(1, 11, 6000)],
       diff: 0,
-      createAdjustment: false,
+      buildAdjustment: false,
       repositories: repos,
     })
 
@@ -127,26 +127,27 @@ describe('tagCandidatesToBatch', () => {
     expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([100], [1])
   })
 
-  it('差額があって調整を選ぶと、立替金は多く受け取った分を雑収入に計上する調整仕訳を作る', async () => {
+  it('差額があって調整を選ぶと、立替金は多く受け取った分を雑収入に計上する調整仕訳の入力を返す。仕訳はここでは作らない(クローズの1本にまとめる、計画Issue #362)', async () => {
     const { repos, created } = fakeRepos()
 
-    await tagCandidatesToBatch({
+    const result = await tagCandidatesToBatch({
       ...base,
       direction: 'advance',
       accountId: ADVANCE,
       target: { kind: 'householdMember', householdMemberId: 2 },
       candidates: [candidate(1, 11, 6150)],
       diff: 150,
-      createAdjustment: true,
+      buildAdjustment: true,
       repositories: repos,
     })
 
-    expect(created).toHaveLength(1)
-    expect(created[0].lines.some((l) => l.accountId === GAIN && l.amount === 150)).toBe(true)
-    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([100], [1, 901])
+    expect(created).toEqual([])
+    expect(result.adjustment?.lines.some((l) => l.accountId === GAIN && l.amount === 150)).toBe(true)
+    // 関連仕訳グループへは、タグを付けた仕訳だけを合流させる(調整は、クローズの仕訳が合流する)
+    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([100], [1])
   })
 
-  it('調整仕訳を作ったときは、そのidを返す(精算完了のクローズで、再オープンで消せるよう記録するため)。作らなければnull(計画Issue #359)', async () => {
+  it('差額が0なら調整仕訳の入力はnullで返す', async () => {
     const { repos } = fakeRepos()
     const params = {
       ...base,
@@ -154,46 +155,47 @@ describe('tagCandidatesToBatch', () => {
       accountId: ADVANCE,
       target: { kind: 'householdMember' as const, householdMemberId: 2 },
       candidates: [candidate(1, 11, 6150)],
-      createAdjustment: true,
+      buildAdjustment: true,
       repositories: repos,
     }
 
-    expect(await tagCandidatesToBatch({ ...params, diff: 150 })).toEqual({ adjustmentEntryId: 901 })
-    expect(await tagCandidatesToBatch({ ...params, diff: 0 })).toEqual({ adjustmentEntryId: null })
+    expect((await tagCandidatesToBatch({ ...params, diff: 150 })).adjustment).not.toBeNull()
+    expect(await tagCandidatesToBatch({ ...params, diff: 0 })).toEqual({ adjustment: null })
   })
 
-  it('未払金は多く払った分(過払い)を雑損失に計上する', async () => {
-    const { repos, created } = fakeRepos()
+  it('未払金は多く払った分(過払い)を雑損失に計上する調整仕訳の入力を返す', async () => {
+    const { repos } = fakeRepos()
 
-    await tagCandidatesToBatch({
+    const result = await tagCandidatesToBatch({
       ...base,
       direction: 'payable',
       accountId: PAYABLE,
       target: { kind: 'householdMember', householdMemberId: 2 },
       candidates: [candidate(1, 11, 6150)],
       diff: 150,
-      createAdjustment: true,
+      buildAdjustment: true,
       repositories: repos,
     })
 
-    expect(created[0].lines.some((l) => l.accountId === LOSS && l.amount === 150)).toBe(true)
+    expect(result.adjustment?.lines.some((l) => l.accountId === LOSS && l.amount === 150)).toBe(true)
   })
 
-  it('調整を選ばなければ、差額があっても調整仕訳は作らない(未精算として残す)', async () => {
+  it('調整を選ばなければ、差額があっても調整仕訳の入力は返さない(未精算として残す)', async () => {
     const { repos, created } = fakeRepos()
 
-    await tagCandidatesToBatch({
+    const result = await tagCandidatesToBatch({
       ...base,
       direction: 'advance',
       accountId: ADVANCE,
       target: { kind: 'householdMember', householdMemberId: 2 },
       candidates: [candidate(1, 11, 5000)],
       diff: -1000,
-      createAdjustment: false,
+      buildAdjustment: false,
       repositories: repos,
     })
 
     expect(created).toEqual([])
+    expect(result.adjustment).toBeNull()
   })
 })
 

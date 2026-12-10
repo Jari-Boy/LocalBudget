@@ -92,7 +92,7 @@ describe('toJournalResultItem', () => {
 })
 
 describe('SOURCE_TAGS', () => {
-  it('作成経路7種すべてにモックアップの表示名が定義されている', () => {
+  it('作成経路8種すべてに表示名が定義されている(精算は計画Issue #362)', () => {
     expect(Object.fromEntries(Object.entries(SOURCE_TAGS).map(([k, v]) => [k, v.label]))).toEqual({
       external_import: '外部明細',
       manual: '手入力',
@@ -101,6 +101,7 @@ describe('SOURCE_TAGS', () => {
       initial_balance: '初期残高',
       balance_adjustment: '残高調整',
       auto_balance_adjustment: '自動調整',
+      settlement_close: '精算',
     })
   })
 })

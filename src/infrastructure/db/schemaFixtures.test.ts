@@ -55,7 +55,8 @@ describe('スキーマの固定データ(フィクスチャ)と差分の整合',
         ],
       },
     }
-    const forgotten: MigrationPlan = { ...withDiff, diffs: {} }
+    // 差分を登録していないバージョンは失敗になるため、「中身を書き忘れた」状態は空の差分で表す
+    const forgotten: MigrationPlan = { ...withDiff, diffs: { 2: [] } }
 
     expect(findSchemaDifferences(await migrateFixture(v1Sql, withDiff), await createFresh(withDiff))).toEqual([])
     expect(findSchemaDifferences(await migrateFixture(v1Sql, forgotten), await createFresh(forgotten)).length).toBeGreaterThan(0)

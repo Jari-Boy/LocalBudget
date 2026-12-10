@@ -14,6 +14,8 @@ export function canCreateRuleFromEntry(entry: Pick<JournalEntry, 'sourceType'>):
     case 'initial_balance':
     case 'balance_adjustment':
       return { allowed: false, reason: '初期残高・残高調整の仕訳は、定期仕訳にできません' }
+    case 'settlement_close':
+      return { allowed: false, reason: '精算のクローズの仕訳は一回きりのため、定期仕訳にできません' }
     default:
       return { allowed: true }
   }

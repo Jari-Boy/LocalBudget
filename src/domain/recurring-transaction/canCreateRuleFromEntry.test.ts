@@ -16,7 +16,7 @@ describe('canCreateRuleFromEntry', () => {
     },
   )
 
-  it.each<JournalEntrySourceType>(['expense_splitting', 'initial_balance', 'balance_adjustment'])(
+  it.each<JournalEntrySourceType>(['expense_splitting', 'initial_balance', 'balance_adjustment', 'settlement_close'])(
     '%s の仕訳は、定期仕訳にできず、理由を返す',
     (sourceType) => {
       const result = canCreateRuleFromEntry({ sourceType })
