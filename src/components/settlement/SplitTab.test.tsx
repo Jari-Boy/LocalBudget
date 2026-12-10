@@ -542,6 +542,25 @@ describe('SplitTab', () => {
     expect(created.householdMemberId).toBe(1)
   })
 
+  it('互いの立替が完全に打ち消し合うときは、プレビューにエラーを出し、記録しても何も作らずエラーを出す(計画Issue #356)', async () => {
+    const byWife = { ...entry(5, '2026-10-06', 'ランチ妻', 'manual', [line(51, 5, 'debit', 1, 1200, { householdMemberId: 2 }), line(52, 5, 'credit', 6, 1200, { householdMemberId: 2 })]), householdMemberId: 2 }
+    const { repositories, onChanged } = setup(makeData([byWife]))
+
+    fireEvent.click(debitBox('ランチ'))
+    fireEvent.click(debitBox('ランチ妻'))
+    choosePartnersAndCase()
+
+    const preview = screen.getByRole('region', { name: '割勘仕訳のプレビュー' })
+    expect(within(preview).getByRole('alert')).toHaveTextContent('互いの立替が打ち消し合い、記録する仕訳がありません')
+    expect(within(preview).queryByRole('table', { name: '割勘仕訳' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
+    await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(1))
+    expect(repositories.settlementBatchRepository.create).not.toHaveBeenCalled()
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
   it('摘要は割勘仕訳の摘要になり、精算バッチの名前には使わない(名前は「案件 | 世帯メンバー × 相手」)', async () => {
     const { repositories } = setup()
 
