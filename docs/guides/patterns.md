@@ -546,3 +546,10 @@ tags: [guide, patterns, history]
 **原因**: `key`は部品の種類が違っても、兄弟の間で一意である必要がある。対象が変わったら作り直す目的でIDを`key`にすると、同じ対象を扱う部品が並んだときに衝突する。
 **対策**: 用途の接頭辞を付ける(`work-<id>`・`actions-<id>`)。テストは`console.error`に"same key"が出ないことを確認する。
 **該当箇所(例)**: `src/components/settlement/SettleTab.tsx`、`SettleTab.test.tsx`
+
+## ダイアログ本文のスクロール枠の中で、`overflow: hidden`の枠が縮んで一覧が切れる(計画Issue #367)
+
+**症状**: 関連仕訳の追加ダイアログで、一覧が縮んで先頭の数行しか見えず、選べなかった。
+**原因**: ダイアログの本文はflexの縦並びでスクロールする。その子の`overflow: hidden`の枠は、flexの既定の縮み(`flex-shrink: 1`)で本文の高さに合わせて縮められ、中身が切れる。
+**対策**: 縮んではいけない枠には`flex: 0 0 auto`を付け、スクロールは本文側に任せる。
+**該当箇所(例)**: `src/components/journal-entry/RelatedEntryPickerDialog.tsx`、`docs/decisions/2026-12-10-07.md`
