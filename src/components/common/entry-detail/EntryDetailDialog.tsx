@@ -19,7 +19,7 @@ export interface EntryDetailDialogProps {
   batches: readonly { id: number; name: string }[]
   projects: readonly { id: number; name: string }[]
   onClose: () => void
-  /** 渡すと「仕訳を編集」ボタンを出す。押すと、その仕訳を編集できる仕訳画面へ移る(計画Issue #339) */
+  /** 渡すと「この仕訳を編集」ボタンを出す。押すと、その仕訳を編集できる仕訳画面へ移る(計画Issue #339) */
   onEdit?: (entryId: number) => void
 }
 

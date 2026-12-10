@@ -94,7 +94,7 @@ test.describe('分析画面', () => {
     // 詳細の「仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る
     await flow.getByRole('button', { name: new RegExp(`^${thisMonth}月`) }).click()
     await list.getByRole('button', { name: /分析用のスーパー/ }).click()
-    await detail.getByRole('button', { name: '仕訳を編集' }).click()
+    await detail.getByRole('button', { name: 'この仕訳を編集' }).click()
     await expect(page.getByRole('heading', { name: '仕訳', level: 1 })).toBeVisible()
     await expect(page).toHaveURL(/\/journal\/entries\/\d+$/)
   })

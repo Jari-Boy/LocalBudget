@@ -175,12 +175,12 @@ describe('ChartsTab(グラフ)', () => {
     expect(cells[5]).toHaveTextContent('現金')
   })
 
-  it('仕訳の詳細の「仕訳を編集」を押すと、その仕訳の編集先を開く', async () => {
+  it('仕訳の詳細の「この仕訳を編集」を押すと、その仕訳の編集先を開く', async () => {
     const onOpenEntry = vi.fn()
     await openCharts(onOpenEntry)
     const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
-    fireEvent.click(screen.getByRole('button', { name: '仕訳を編集' }))
+    fireEvent.click(screen.getByRole('button', { name: 'この仕訳を編集' }))
     const supermarket = (await repositories.journalEntryRepository.findAll()).find((e) => e.memo === 'スーパー')!
     expect(onOpenEntry).toHaveBeenCalledWith(supermarket.id)
   })

@@ -703,12 +703,12 @@ describe('JournalScreen', () => {
     expect(within(detail()).getByRole('region', { name: '関連仕訳' })).toBeInTheDocument()
   })
 
-  it('関連仕訳の詳細ダイアログの「仕訳を編集」を押すと、その仕訳を仕訳画面で開く', async () => {
+  it('関連仕訳の詳細ダイアログの「この仕訳を編集」を押すと、その仕訳を仕訳画面で開く', async () => {
     setup()
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
     fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: '仕訳を編集' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
 
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
     expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('割勘の夕食')

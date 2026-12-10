@@ -28,7 +28,7 @@ export interface BudgetComparisonTabProps {
   /** 単位(月・年)と基準の年月。予算画面の共通の期間バーで選ぶ */
   unit: AnalysisPeriodUnit
   anchor: AnalysisAnchor
-  /** 仕訳の詳細の「仕訳を編集」。省略時はボタンを出さない */
+  /** 仕訳の詳細の「この仕訳を編集」。省略時はボタンを出さない */
   onOpenEntry?: (entryId: number) => void
 }
 
