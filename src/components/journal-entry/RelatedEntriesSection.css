@@ -73,51 +73,6 @@
   gap: 8px;
 }
 
-.related-entries__popup {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 9;
-  width: min(640px, 80vw);
-  box-sizing: border-box;
-  padding: 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-popup);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.related-entries__candidates {
-  max-height: 240px;
-  overflow-y: auto;
-  border-top: 1px solid var(--color-border-soft);
-  display: flex;
-  flex-direction: column;
-}
-
-.related-entries__candidate {
-  font: inherit;
-  font-size: var(--font-size-base);
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: var(--control-height);
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: none;
-  color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
-}
-
-.related-entries__candidate:hover {
-  background: var(--color-accent-soft);
-}
-
 .related-entries__empty {
   margin: 0;
   padding: 8px;
@@ -125,9 +80,49 @@
   color: var(--color-text-muted);
 }
 
-.related-entries__popup-actions {
-  display: flex;
-  justify-content: flex-end;
+/* 追加ダイアログ(計画Issue #367)。枠・余白・ボタンの骨格は ModalDialog・共通の絞り込み欄・一覧が持つ */
+.related-entries__result {
+  /* 本文(.modal-dialog__body)は縦のflexでスクロールする。overflow: hidden の枠は縮められるため、縮めないと一覧が切られて下の行に届かない */
+  flex: 0 0 auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.related-entries__result .journal-result-list {
+  border: 0;
+  border-radius: 0;
+}
+
+.related-entries__status {
+  margin-right: auto;
+  align-self: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.related-entries__submit {
+  min-height: var(--control-height);
+  padding: 0 14px;
+  font: inherit;
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  color: #fff;
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.related-entries__submit:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.related-entries__submit:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-field-subtle);
+  border-color: var(--color-border-strong);
+  cursor: default;
 }
 
 /* 行末の「⋯」メニュー(計画Issue #364)。通常は薄く、行にカーソルを載せる・フォーカスすると濃くなる */

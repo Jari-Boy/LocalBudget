@@ -138,6 +138,7 @@ export interface JournalScreenProps {
       | 'findAllMemberships'
       | 'findAllGroups'
       | 'createGroup'
+      | 'addMember'
       | 'joinOrCreateGroups'
       | 'renameGroup'
       | 'removeMember'
@@ -993,12 +994,21 @@ export function JournalScreen(props: JournalScreenProps) {
 
   const relationAction = (action: () => Promise<void> | void) =>
     run(async () => {
-      await action()
-      const current = selectionRef.current
-      const d = await fetchAll()
-      setData(d)
-      setDeleteArmed(false)
-      if (current?.kind === 'entry') setSelection(current)
+      try {
+        await action()
+      } finally {
+        // 複数件の追加が途中で失敗しても、保存できた分を画面と候補に反映するため、成否にかかわらず読み直す(計画Issue #367)
+        const current = selectionRef.current
+        try {
+          const d = await fetchAll()
+          setData(d)
+          setDeleteArmed(false)
+          if (current?.kind === 'entry') setSelection(current)
+        } catch {
+          // 読み直しの失敗で、元のエラーを隠さない
+        }
+      }
+      return true
     }, t('relateEntryError'))
 
   const findCandidates = (candidateFilter: JournalEntryFilter) =>
@@ -1899,14 +1909,22 @@ export function JournalScreen(props: JournalScreenProps) {
                       journalEntryLinkGroupRepository.moveMember(sourceGroupId, targetGroupId, selectedEntry.id, entryId),
                     )
                   }
-                  onAdd={(entryId) =>
-                    void relationAction(() => journalEntryLinkGroupRepository.joinOrCreateGroups([selectedEntry.id], [entryId]))
+                  accountNameOf={accountNameOf}
+                  onAdd={(entryIds) =>
+                    relationAction(() => journalEntryLinkGroupRepository.joinOrCreateGroups([selectedEntry.id], entryIds))
                   }
-                  onAddToNewGroup={(entryId) =>
-                    void relationAction(async () => {
-                      await journalEntryLinkGroupRepository.createGroup([selectedEntry.id, entryId])
+                  onAddToNewGroup={async (entryIds, groupId) => {
+                    // 最初の追加でグループを作り、続けての追加はそのグループへ合流させる(計画Issue #367)
+                    let resultGroupId = groupId
+                    const done = await relationAction(async () => {
+                      if (groupId === null) {
+                        resultGroupId = (await journalEntryLinkGroupRepository.createGroup([selectedEntry.id, ...entryIds])).id
+                      } else {
+                        for (const entryId of entryIds) await journalEntryLinkGroupRepository.addMember(groupId, entryId)
+                      }
                     })
-                  }
+                    return done ? resultGroupId : null
+                  }}
                 />
               )}
               </>
