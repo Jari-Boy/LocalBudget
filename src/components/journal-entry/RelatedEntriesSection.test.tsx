@@ -88,6 +88,7 @@ const openNew = () => {
   return screen.getByRole('dialog', { name: NEW_TITLE })
 }
 const check = (dialog: HTMLElement, name: RegExp) => fireEvent.click(within(dialog).getByRole('checkbox', { name }))
+const nth = (dialog: HTMLElement, memo: string) => within(dialog).getByRole('checkbox', { name: new RegExp(`${memo}(?!\\d)`) })
 
 describe('RelatedEntriesSection', () => {
   it('2つの入口は、それぞれ見出しの違うダイアログを開く。開く前は何も出ない', () => {
@@ -102,9 +103,8 @@ describe('RelatedEntriesSection', () => {
     renderSection()
     const dialog = openJoin()
     expect(within(dialog).getByPlaceholderText('摘要で検索')).toBeInTheDocument()
-    const row = within(dialog).getByRole('checkbox', { name: /候補の仕訳/ })
-    expect(within(row).getByText('手入力')).toBeInTheDocument()
-    expect(within(row).getByText(/食費 \/ 現金/)).toBeInTheDocument()
+    expect(within(dialog).getAllByText('手入力').length).toBeGreaterThan(0)
+    expect(within(dialog).getAllByText(/食費 \/ 現金/).length).toBeGreaterThan(0)
   })
 
   it('行を選んだだけでは追加されず、未選択のあいだ「追加」は押せない', () => {
@@ -129,7 +129,7 @@ describe('RelatedEntriesSection', () => {
     expect(await within(dialog).findByText('2件を関連付けました')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: JOIN_TITLE })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: '追加' })).toBeDisabled()
-    expect(within(dialog).getByRole('checkbox', { name: /候補の仕訳/ })).toHaveAttribute('aria-checked', 'false')
+    expect(within(dialog).getByRole('checkbox', { name: /候補の仕訳/ })).not.toBeChecked()
   })
 
   it('追加に失敗した(onAdd が false)ときは、選択を残し、成功の通知を出さない', async () => {
@@ -181,6 +181,26 @@ describe('RelatedEntriesSection', () => {
     await waitFor(() => expect(props.onAddToNewGroup).toHaveBeenLastCalledWith([11], null))
   })
 
+  it('Shift+クリックで、前にチェックした行からの範囲をまとめてチェックできる(マスタ・精算の表と同じ操作)', () => {
+    const many = Array.from({ length: 10 }, (_, i) => entry(100 + i, `仕訳${i}`, 100 + i))
+    renderSection({ findCandidates: () => many })
+    const dialog = openJoin()
+    fireEvent.click(nth(dialog, '仕訳2'))
+    fireEvent.click(nth(dialog, '仕訳5'), { shiftKey: true })
+
+    expect(['仕訳2', '仕訳3', '仕訳4', '仕訳5'].every((m) => (nth(dialog, m) as HTMLInputElement).checked)).toBe(true)
+    expect(nth(dialog, '仕訳6')).not.toBeChecked()
+    expect(within(dialog).getByRole('button', { name: '追加(4件)' })).toBeEnabled()
+  })
+
+  it('一覧の行は本物のチェックボックスで、行の本文を押してもチェックは変わらない', () => {
+    renderSection()
+    const dialog = openJoin()
+    fireEvent.click(within(dialog).getByText('候補の仕訳'))
+    expect(within(dialog).getByRole('button', { name: '追加' })).toBeDisabled()
+    expect(within(dialog).getByRole('checkbox', { name: /候補の仕訳/ }).tagName).toBe('INPUT')
+  })
+
   it('候補が150件を超えるときは150件ずつページ送りし、ページをまたいでも選択が残る', async () => {
     const many = Array.from({ length: 151 }, (_, i) => entry(100 + i, `仕訳${i}`, 100 + i))
     const props = renderSection({ findCandidates: () => many })
@@ -193,6 +213,17 @@ describe('RelatedEntriesSection', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '追加(2件)' }))
 
     await waitFor(() => expect(props.onAdd).toHaveBeenCalledWith([100, 250]))
+  })
+
+  it('ページ送りは一覧の上と下の両方にあり、下のページ送りからも移動できる', () => {
+    const many = Array.from({ length: 151 }, (_, i) => entry(100 + i, `仕訳${i}`, 100 + i))
+    renderSection({ findCandidates: () => many })
+    const dialog = openJoin()
+    expect(within(dialog).getByRole('navigation', { name: 'ページ送り(表の上)' })).toBeInTheDocument()
+    const bottom = within(dialog).getByRole('navigation', { name: 'ページ送り(表の下)' })
+
+    fireEvent.click(within(bottom).getByRole('button', { name: '2ページ目' }))
+    expect(within(bottom).getByText('151–151 / 151件')).toBeInTheDocument()
   })
 
   it('絞り込み条件を変えると、一覧は先頭ページへ戻る', () => {

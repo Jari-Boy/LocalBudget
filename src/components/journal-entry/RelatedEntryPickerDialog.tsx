@@ -25,8 +25,8 @@ export interface RelatedEntryPickerDialogProps {
 
 /**
  * 関連仕訳の追加ダイアログ(計画Issue #367)。以前は詳細パネルの中に絶対配置で出すポップアップで、下が見切れていた。
- * 共通のModalDialog(wide)の中に、共通の絞り込み欄(JournalFilterPanel)と仕訳一覧(JournalResultList、複数選択)、
- * ページ送り(ListPager、150件ずつ)を置く。チェックした仕訳を「追加(N件)」でまとめて追加するが、追加しても閉じない
+ * 共通のModalDialog(wide)の中に、共通の絞り込み欄(JournalFilterPanel)と仕訳一覧(JournalResultList、チェックボックスでの複数選択。Shift+クリックで範囲、Ctrl/Cmd+クリックで1件ずつ切り替え)、
+ * ページ送り(ListPager、150件ずつ。長い一覧を下までスクロールしても送れるよう、上と下の両方)を置く。チェックした仕訳を「追加(N件)」でまとめて追加するが、追加しても閉じない
  * (追加した仕訳は候補から外れ、選択は空になって続けて選べる)。「新しいグループ」では、1回目の追加でグループを作り、
  * 閉じるまでの続けての追加は、そのグループへ合流させる。選択はページをまたいで保つ。絞り込みで外れている仕訳は、数えず・追加せず、
  * 条件を戻すと選択が戻る。
@@ -111,13 +111,18 @@ export function RelatedEntryPickerDialog({
         <ListPager position="top" total={candidates.length} page={range.page} pageSize={pageSize} onPage={setPage} />
         <JournalResultList
           items={pageItems}
-          selectionMode="multiple"
-          selectedIds={selectedIds}
-          onSelectionChange={(ids) => {
-            setSelectedIds(ids)
-            setNotice('')
+          selectionMode="none"
+          selectedIds={[]}
+          onSelectionChange={() => undefined}
+          checkable={{
+            checkedIds: selectedIds,
+            onChange: (ids) => {
+              setSelectedIds(ids)
+              setNotice('')
+            },
           }}
         />
+        <ListPager position="bottom" total={candidates.length} page={range.page} pageSize={pageSize} onPage={setPage} />
       </div>
     </ModalDialog>
   )
