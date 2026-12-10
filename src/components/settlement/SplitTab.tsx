@@ -153,8 +153,6 @@ export function SplitTab({
    */
   const [listHeadElement, setListHeadElement] = useState<HTMLDivElement | null>(null)
   const listHeadHeight = useElementHeight(listHeadElement)
-  /** 絞り込み欄の、いま見えている高さ(閉じているとき・下スクロールで隠れているときは0)。表の見出しの複製の固定位置に足す(計画Issue #355) */
-  const [filterVisibleHeight, setFilterVisibleHeight] = useState(0)
   /**
    * 上部に固定する分担のバーの要素と高さ(計画Issue #301)。バーの高さは、分担相手の行・エラー・たたみ方で変わるため測る。
    * 表の見出しの複製の固定位置(--sticky-bulk-h)に足し、バーの下に出す
@@ -649,8 +647,9 @@ export function SplitTab({
           {
             // 見出しの行の固定位置(分担のバーの下)
             '--split-bar-h': `${barHeight}px`,
-            // 表の見出しの複製の固定位置に足す高さ: 分担のバー + 見出しの行 + 見えている絞り込み欄(隠れているときは0)
-            '--sticky-bulk-h': `${barHeight + listHeadHeight + filterVisibleHeight}px`,
+            // 表の見出しの複製の固定位置に足す高さ: 分担のバー + 見出しの行 + 見えている絞り込み欄(隠れた分は減る。
+            // 見えている高さは、ScrollHideBar が --scroll-hide-visible-h としてこの要素に入れる。閉じているときは変数が無く0)
+            '--sticky-bulk-h': `calc(${barHeight + listHeadHeight}px + var(--scroll-hide-visible-h, 0px))`,
           } as CSSProperties
         }
       >
@@ -958,7 +957,7 @@ export function SplitTab({
               id="split-settle-filter"
               className="split-settle__filter-bar"
               top={`calc(var(--sticky-head-h, 0px) + ${barHeight + listHeadHeight}px)`}
-              onVisibleHeightChange={setFilterVisibleHeight}
+              scopeSelector=".split-settle__stack"
             >
               <JournalFilterPanel filter={filter} onChange={changeFilter} options={derived.filterOptions} resultCount={shown.length} />
             </ScrollHideBar>

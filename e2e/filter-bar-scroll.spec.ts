@@ -1,8 +1,8 @@
 /**
  * 仕訳の絞り込み欄の置き場所・スクロールでの出し入れ・起票者での絞り込み(計画Issue #355)のE2Eテスト。
- * 割勘タブで、絞り込み欄が候補の表のカードの中・ページ送り(表の上)の直上にあること、下へスクロールすると隠れて上へスクロールすると出ること
- * (開閉ボタンの行は残る)、欄が隠れた・出たのに合わせて表の見出しの固定位置が動き、重ならず隙間も空かないこと、欄の中にフォーカスがある間は隠れないこと、
- * 動きを減らす設定ではアニメーションがないこと、起票者で仕訳を絞り込めることを実ブラウザ(Chromium)で検証する。
+ * 割勘タブで、絞り込み欄が候補の表のカードの中・ページ送り(表の上)の直上にあること、スクロールした分だけ少しずつ隠れ(下)・出てくる(上)こと
+ * (開閉ボタンの行は残る。アニメーションの遅れはない)、欄の見えている分に表の見出しの固定位置が追従し、重ならず隙間も空かないこと、
+ * 欄の中にフォーカスがある間・選択欄の一覧が開いている間は隠れないこと、起票者で仕訳を絞り込めることを実ブラウザ(Chromium)で検証する。
  * CSS(position: sticky・transform)の効き方はjsdomで再現できないため、Playwrightで検証する。
  * 外部依存: Playwright(実ブラウザ、ネットワークアクセスなし)。
  */
@@ -54,11 +54,15 @@ async function boxOf(locator: ReturnType<Page['locator']>) {
   return box!
 }
 
-/** スクロールのあと、欄の出入りのアニメーションが終わるのを待つ */
+/** スクロールして、scroll イベントの反映を待つ */
 async function scrollTo(page: Page, y: number) {
   await page.evaluate((top) => window.scrollTo(0, top), y)
-  await page.waitForTimeout(400)
+  await page.waitForTimeout(150)
 }
+
+/** 絞り込み欄の、いま見えている高さ(ScrollHideBar が固定の容器に入れる CSS 変数) */
+const visibleHeight = (page: Page) =>
+  page.locator('.split-settle__stack').evaluate((el) => Number.parseFloat((el as HTMLElement).style.getPropertyValue('--scroll-hide-visible-h')))
 
 test.describe('絞り込み欄の置き場所とスクロールでの出し入れ(割勘タブ)', () => {
   test('絞り込み欄は、候補の表のカードの中で、ページ送り(表の上)の直上にある(タブ直下ではない)', async ({ page }) => {
@@ -75,46 +79,55 @@ test.describe('絞り込み欄の置き場所とスクロールでの出し入�
     expect(filter.y).toBeGreaterThan(tabs.y + tabs.height + 100)
   })
 
-  test('下へスクロールすると隠れ、上へスクロールすると出る。開閉ボタンの行は隠れた間も見える', async ({ page }) => {
+  test('下へ大きくスクロールすると全部隠れ、上へ大きくスクロールすると全部出る。開閉ボタンの行は隠れた間も見える', async ({ page }) => {
     await openSplitTabWithFilter(page)
     await expect(filterBar(page)).toHaveAttribute('data-hidden', 'false')
 
     await scrollTo(page, 700)
     await expect(filterBar(page)).toHaveAttribute('data-hidden', 'true')
+    expect(await visibleHeight(page)).toBe(0)
     await expect(page.getByRole('button', { name: /^絞り込みを閉じる/ })).toBeInViewport({ ratio: 1 })
 
-    await scrollTo(page, 640)
+    await scrollTo(page, 250)
     await expect(filterBar(page)).toHaveAttribute('data-hidden', 'false')
     await expect(page.getByRole('search', { name: '仕訳の絞り込み' })).toBeInViewport({ ratio: 1 })
   })
 
-  test('小さなスクロール(しきい値未満)では、欄は隠れない', async ({ page }) => {
+  test('スクロールした分だけ少しずつ出てくる(ほんの少し上へ動かしただけで、その分だけ出る)。下へ動かすとその分だけ隠れる', async ({ page }) => {
     await openSplitTabWithFilter(page)
     await scrollTo(page, 700)
-    await scrollTo(page, 640)
-    await expect(filterBar(page)).toHaveAttribute('data-hidden', 'false')
+    expect(await visibleHeight(page)).toBe(0)
+
+    await scrollTo(page, 680)
+    expect(Math.abs((await visibleHeight(page)) - 20)).toBeLessThan(2)
+
+    await scrollTo(page, 600)
+    expect(Math.abs((await visibleHeight(page)) - 100)).toBeLessThan(2)
 
     await scrollTo(page, 650)
-
-    await expect(filterBar(page)).toHaveAttribute('data-hidden', 'false')
+    expect(Math.abs((await visibleHeight(page)) - 50)).toBeLessThan(2)
   })
 
-  test('欄が隠れると表の見出しは見出しの行の直下へ、出ると欄の下へ固定され、重ならず隙間も空かない', async ({ page }) => {
+  test('欄の見えている分に、表の見出しの固定位置が追従し、重ならず隙間も空かない(隠れたとき・途中・全部出たとき)', async ({ page }) => {
     await openSplitTabWithFilter(page)
     await scrollTo(page, 700)
     await expect(floatingHeader(page)).toHaveAttribute('data-stuck', 'true')
-    await expect(filterBar(page)).toHaveAttribute('data-hidden', 'true')
-
     const head = await boxOf(headLine(page))
-    const hiddenHeader = await boxOf(floatingHeader(page))
-    expect(Math.abs(hiddenHeader.y - (head.y + head.height))).toBeLessThan(3)
+    const headBottom = head.y + head.height
 
-    await scrollTo(page, 640)
+    // 全部隠れているとき: 見出しは見出しの行の直下
+    expect(Math.abs((await boxOf(floatingHeader(page))).y - headBottom)).toBeLessThan(3)
+
+    // 途中(100px見えている): 見出しは、見えている100pxの下
+    await scrollTo(page, 600)
+    expect(Math.abs((await boxOf(floatingHeader(page))).y - (headBottom + 100))).toBeLessThan(3)
+
+    // 全部出たとき: 欄は見出しの行の直下に付き、見出しは欄の下
+    await scrollTo(page, 250)
     await expect(filterBar(page)).toHaveAttribute('data-hidden', 'false')
-
     const filter = await boxOf(filterBar(page))
     const shownHeader = await boxOf(floatingHeader(page))
-    expect(Math.abs(filter.y - (head.y + head.height))).toBeLessThan(3)
+    expect(Math.abs(filter.y - headBottom)).toBeLessThan(3)
     expect(Math.abs(shownHeader.y - (filter.y + filter.height))).toBeLessThan(3)
   })
 
@@ -137,27 +150,6 @@ test.describe('絞り込み欄の置き場所とスクロールでの出し入�
     await scrollTo(page, 900)
 
     await expect(filterBar(page)).toHaveAttribute('data-hidden', 'false')
-  })
-
-  test('動きを減らす設定のときは、欄の出入りにアニメーションがない', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await openSplitTabWithFilter(page)
-
-    const duration = await filterBar(page)
-      .locator('.scroll-hide-bar__inner')
-      .evaluate((element) => getComputedStyle(element).transitionDuration)
-
-    expect(duration).toBe('0s')
-  })
-
-  test('通常の設定では、欄の出入りにアニメーションがある', async ({ page }) => {
-    await openSplitTabWithFilter(page)
-
-    const duration = await filterBar(page)
-      .locator('.scroll-hide-bar__inner')
-      .evaluate((element) => getComputedStyle(element).transitionDuration)
-
-    expect(duration).not.toBe('0s')
   })
 })
 

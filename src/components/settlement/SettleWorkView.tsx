@@ -128,8 +128,6 @@ export function SettleWorkView({
    */
   const [headElement, setHeadElement] = useState<HTMLElement | null>(null)
   const headHeight = useElementHeight(headElement)
-  /** 絞り込み欄の、いま見えている高さ(閉じているとき・下スクロールで隠れているときは0)。表の見出しの複製の固定位置に足す */
-  const [filterVisibleHeight, setFilterVisibleHeight] = useState(0)
   const columns = useJournalLineTableColumns(COLUMN_WIDTHS_STORAGE_KEY)
   const { widths, widthsRef } = columns
   const lineCardRef = useRef<HTMLElement>(null)
@@ -517,8 +515,9 @@ export function SettleWorkView({
         {
           // 見出しの固定位置(分担のバーの下)
           '--split-bar-h': `${barHeight}px`,
-          // 表の見出しの複製の固定位置に足す高さ: 分担のバー + 見出し + 見えている絞り込み欄(隠れているときは0)
-          '--sticky-bulk-h': `${barHeight + headHeight + filterVisibleHeight}px`,
+          // 表の見出しの複製の固定位置に足す高さ: 分担のバー + 見出し + 見えている絞り込み欄(隠れた分は減る。
+          // 見えている高さは、ScrollHideBar が --scroll-hide-visible-h としてこの要素に入れる。閉じているときは変数が無く0)
+          '--sticky-bulk-h': `calc(${barHeight + headHeight}px + var(--scroll-hide-visible-h, 0px))`,
         } as CSSProperties
       }
     >
@@ -715,7 +714,7 @@ export function SettleWorkView({
                 id="settle-candidate-filter"
                 className="split-settle__filter-bar"
                 top={`calc(var(--sticky-head-h, 0px) + ${barHeight + headHeight}px)`}
-                onVisibleHeightChange={setFilterVisibleHeight}
+                scopeSelector=".split-settle__stack"
               >
                 <JournalFilterPanel
                   filter={filter}

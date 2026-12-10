@@ -197,15 +197,15 @@ test.describe('上部固定の一括編集バーとタブ、表の見出し(明�
 
     // 下へスクロールすると欄は隠れ、バーはタブの行のすぐ下に固定される
     await page.evaluate(() => window.scrollTo(0, 1100))
-    await page.waitForTimeout(400)
+    await page.waitForTimeout(150)
     await expect(filterFrame).toHaveAttribute('data-hidden', 'true')
     const hiddenBar = await boxOf(bulkBar(page))
     expect(hiddenBar.y).toBeGreaterThanOrEqual(tabs.y + tabs.height - 1)
     expect(hiddenBar.y).toBeLessThan(tabs.y + tabs.height + 20)
 
-    // 上へスクロールすると欄が出て、バーと表の見出しはその下に並ぶ
-    await page.evaluate(() => window.scrollTo(0, 1040))
-    await page.waitForTimeout(400)
+    // 上へ欄の高さ以上スクロールすると欄が全部出て、バーと表の見出しはその下に並ぶ(少しだけなら、その分だけ出る)
+    await page.evaluate(() => window.scrollTo(0, 500))
+    await page.waitForTimeout(150)
     await expect(filterFrame).toHaveAttribute('data-hidden', 'false')
     const filter = await boxOf(page.getByRole('search', { name: '仕訳の絞り込み' }))
     const bar = await boxOf(bulkBar(page))

@@ -293,10 +293,6 @@ export function JournalScreen(props: JournalScreenProps) {
   const [stickyElement, setStickyElement] = useState<HTMLDivElement | null>(null)
   /** タブの行の高さ(絞り込み欄を含まない)。絞り込み欄の固定位置になる(計画Issue #355) */
   const tabsHeight = useElementHeight(stickyElement)
-  /** 絞り込み欄の、いま見えている高さ(閉じているとき・下スクロールで隠れているときは0)。下に固定する要素の位置に足す(計画Issue #355) */
-  const [filterVisibleHeight, setFilterVisibleHeight] = useState(0)
-  /** 上部に固定した領域(タブの行 + 見えている絞り込み欄)の高さ。下の固定要素(一括編集バー・表の見出しの複製・右のパネル)の top になる */
-  const stickyHeight = tabsHeight + filterVisibleHeight
   /** 明細行単位の表の枠。一括編集バーの出入りで表が上下にずれる分を、ページのスクロールで補正する位置の基準にする(計画Issue #266) */
   const [lineRegion, setLineRegion] = useState<HTMLDivElement | null>(null)
   /** いまのページ(1始まり、計画Issue #318)。範囲外は pageRange が収める。絞り込み条件を変えると先頭に戻す。保存しない */
@@ -1379,7 +1375,9 @@ export function JournalScreen(props: JournalScreenProps) {
   return (
     <div
       className={`journal-screen${bulkBarShown ? ' journal-screen--bulk' : ''}`}
-      style={{ '--sticky-head-h': `${stickyHeight}px` } as CSSProperties}
+      // 上部に固定した領域(タブの行 + 見えている絞り込み欄)の高さ。下の固定要素(一括編集バー・表の見出しの複製・右のパネル)の top になる。
+      // 見えている高さは、ScrollHideBar が --scroll-hide-visible-h としてこの要素に入れる(閉じているときは変数が無く0)
+      style={{ '--sticky-head-h': `calc(${tabsHeight}px + var(--scroll-hide-visible-h, 0px))` } as CSSProperties}
     >
       <div className="journal-screen__head">
         <h1 className="journal-screen__title">仕訳</h1>
@@ -1469,7 +1467,7 @@ export function JournalScreen(props: JournalScreenProps) {
           id="journal-screen-filter"
           className="journal-screen__filter"
           top={`${tabsHeight}px`}
-          onVisibleHeightChange={setFilterVisibleHeight}
+          scopeSelector=".journal-screen"
         >
           <JournalFilterPanel filter={filter} onChange={changeFilter} options={filterOptions} resultCount={matchedEntries.length} />
         </ScrollHideBar>

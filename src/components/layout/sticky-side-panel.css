@@ -23,8 +23,6 @@
     --sticky-side-panel-top: calc(var(--sticky-head-h, 0px) + var(--sticky-head-extra, 0px) + var(--sticky-side-panel-gap, 8px));
     position: sticky;
     top: var(--sticky-side-panel-top);
-    /* 上に固定した絞り込み欄が隠れる・出るのに合わせて、追従する位置がなめらかに動く(計画Issue #355) */
-    transition: top 0.2s ease;
     /*
      * 下に空ける余白は、main の下余白(40px)に合わせる。ページの一番下までスクロールすると、パネルは親(一覧との囲み)の下端で止まり、
      * 親の下端は画面の下端から main の下余白の分だけ上にある。余白が足りないと、パネルが上へ押し上げられて、固定したタブに重なる(計画Issue #318)
@@ -33,14 +31,5 @@
     max-height: calc(100vh - var(--sticky-side-panel-top) - var(--sticky-side-panel-bottom));
     max-height: calc(100dvh - var(--sticky-side-panel-top) - var(--sticky-side-panel-bottom));
     overflow-y: auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .master-split > .master-panel,
-  .journal-screen__body > .journal-screen__detail,
-  .split-settle__body > .split-settle__side,
-  .split-settle__body > .split-settle__panel {
-    transition: none;
   }
 }
