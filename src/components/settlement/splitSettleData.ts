@@ -38,7 +38,7 @@ export interface SplitSettleRepositories {
   journalEntryRepository: MaybeAsync<Pick<JournalEntryRepository, 'findAll' | 'create' | 'update' | 'delete'>> &
     Partial<MaybeAsync<Pick<JournalEntryRepository, 'findExpenseSplitSourceLinks'>>>
   journalEntryLinkGroupRepository: MaybeAsync<
-    Pick<JournalEntryLinkGroupRepository, 'findAllMemberships' | 'joinOrCreateGroups'>
+    Pick<JournalEntryLinkGroupRepository, 'findAllMemberships' | 'joinOrCreateGroups' | 'linkAllAnchors'>
   >
   accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll'>>
   accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll'>>

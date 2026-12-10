@@ -20,7 +20,7 @@ export interface SubmitExpenseSplitRepositories {
     create(input: CreateJournalEntryInput): JournalEntry | Promise<JournalEntry>
   }
   journalEntryLinkGroupRepository: {
-    joinOrCreateGroups(anchorEntryIds: readonly number[], newEntryIds: readonly number[]): void | Promise<void>
+    linkAllAnchors(anchorEntryIds: readonly number[], newEntryIds: readonly number[]): void | Promise<void>
   }
 }
 
@@ -78,7 +78,7 @@ export interface SubmitExpenseSplitParams {
  * 別の相手の残高まで消し込むことはない(以前の「分担相手ごとに1件の仕訳」は、バッチが相手ごとに分かれる前の理由によるもの)。使うバッチは組ごとに selections で選べ、
  * 選ばなければ、選んだ案件(精算バッチのグループ)に同じ組の有効なバッチがあればそれ、なければ「案件 | 世帯メンバー × 相手」
  * の名前で案件の中に新しく作る(世帯メンバー2人の組は順序なし)。割勘仕訳は、選んだ行を持つ元の仕訳と同じ関連仕訳グループへ
- * 合流させ(joinOrCreateGroups)、元の行のidを割勘対象行の記録として仕訳に持たせる(割勘済みの判定に使う)。
+ * 結び(linkAllAnchors。選んだ全ての元仕訳から辿れるようにする、計画Issue #363)、元の行のidを割勘対象行の記録として仕訳に持たせる(割勘済みの判定に使う)。
  *
  * 均等・割合は、行ごとに行の金額を按分する(借方の行は正、貸方の行は負の負担額になる)。金額指定は、選んだ行の借方を正・
  * 貸方を負とした純額に対して、人ごとに入力した金額を行へ純額に対する割合で配分する(allocateSignedAcrossLines)。
@@ -186,7 +186,7 @@ export async function submitExpenseSplit(params: SubmitExpenseSplitParams): Prom
     expenseSplitSourceLineIds: netted.sourceLineIds,
   }
   const createdEntry = await repositories.journalEntryRepository.create(merged)
-  await repositories.journalEntryLinkGroupRepository.joinOrCreateGroups(originalEntryIds, [createdEntry.id])
+  await repositories.journalEntryLinkGroupRepository.linkAllAnchors(originalEntryIds, [createdEntry.id])
   const createdEntries: JournalEntry[] = [createdEntry]
   return { ok: true, createdEntries }
 }
