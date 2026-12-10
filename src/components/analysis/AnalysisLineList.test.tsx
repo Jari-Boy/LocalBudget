@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * 分析画面の仕訳行の一覧(AnalysisLineSections、計画Issue #339・#351)のコンポーネントテスト。
- * ダイアログ(行数の上限なし)は「日付／摘要／コメント／金額」の表で、既定は日付の新しい順、列見出しで並び替えられ、
+ * ダイアログ(行数の上限なし)は「日付／でどころ／起票者／摘要／コメント／金額」の表(共通の EntryRowsTable、計画Issue #364)で、既定は日付の新しい順、列見出しで並び替えられ、
  * 行を押すと仕訳を開く。ホバー(上限あり)は表にせず、金額の大きい順に並べる。
  * ダイアログの日付は常に年つき(ホバーは複数の年にまたがるときだけ年を付ける)こと、列幅を見出しのつまみで調整でき、調整した幅を保存して復元することも検証する。外部依存なし。
  */
@@ -18,26 +18,36 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const line = (entryId: number, date: string, amount: number, comment: string | null = null): AnalysisLine => ({
+const line = (entryId: number, date: string, amount: number, comment: string | null = null, extra: Partial<AnalysisLine> = {}): AnalysisLine => ({
   entryId,
   lineId: entryId * 10,
   date,
   memo: `仕訳${entryId}`,
   comment,
+  sourceType: 'manual',
+  financialInstitutionName: null,
+  householdMemberId: 1,
   accountId: 1,
   accountName: '食費',
   amount,
+  ...extra,
 })
 
 function renderLines(lines: AnalysisLine[], limit?: number, onOpenLine?: (line: AnalysisLine) => void) {
   render(
     <I18nextProvider i18n={i18n}>
-      <AnalysisLineSections sections={[{ key: 'a', name: '食費', lines }]} limit={limit} onOpenLine={onOpenLine} />
+      <AnalysisLineSections
+        sections={[{ key: 'a', name: '食費', lines }]}
+        limit={limit}
+        onOpenLine={onOpenLine}
+        memberNameOf={(id) => (id === 2 ? '花子' : '太郎')}
+      />
     </I18nextProvider>,
   )
 }
 
-const memos = () => screen.getAllByTestId('analysis-line-memo').map((n) => n.textContent)
+/** ホバーの摘要とダイアログの表の摘要(どちらかだけが出る) */
+const memos = () => [...document.querySelectorAll('[data-testid="analysis-line-memo"], [data-testid="entry-row-memo"]')].map((n) => n.textContent)
 
 describe('AnalysisLineSections', () => {
   const lines = [line(1, '2026-07-05', 9000), line(2, '2026-07-20', 100), line(3, '2026-07-10', 500), line(4, '2026-07-20', 50)]
@@ -72,10 +82,22 @@ describe('AnalysisLineSections', () => {
     expect(screen.getByText('2025/12/30')).toBeInTheDocument()
   })
 
-  it('ダイアログは「日付・摘要・コメント・金額」の列を持つ表で、科目や取引先の列は出さない', () => {
+  it('ダイアログは「日付・でどころ・起票者・摘要・コメント・金額」の列を持つ表で、科目や取引先の列は出さない', () => {
     renderLines(lines)
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
-    expect(headers).toEqual(['日付', '摘要', 'コメント', '金額'])
+    expect(headers).toEqual(['日付', 'でどころ', '起票者', '摘要', 'コメント', '金額'])
+  })
+
+  it('でどころのタグと起票者の名前を出す(取込済みで金融機関名が分かれば、その名前)', () => {
+    renderLines([
+      line(1, '2026-07-05', 100, null, { sourceType: 'external_import', financialInstitutionName: '○○銀行', householdMemberId: 2 }),
+      line(2, '2026-07-04', 200),
+    ])
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(within(rows[0]).getByText('○○銀行')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('花子')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('手入力')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('太郎')).toBeInTheDocument()
   })
 
   it('コメントを出し、コメントが無い行は「—」にする', () => {
@@ -88,7 +110,7 @@ describe('AnalysisLineSections', () => {
   it('金額は右寄せの列に、桁区切りで出す', () => {
     renderLines([line(1, '2026-07-05', 9000)])
     const cell = screen.getByRole('cell', { name: '9,000' })
-    expect(cell).toHaveClass('analysis-lines__num')
+    expect(cell).toHaveClass('entry-rows-table__num')
   })
 
   it('見出しを押すたびに 昇順 → 降順 → 解除(日付の新しい順)に切り替わる', () => {
@@ -149,10 +171,12 @@ describe('AnalysisLineSections', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('列見出しの右端に、列幅を変えるつまみ(日付・摘要・コメント・金額)を出す', () => {
+  it('列見出しの右端に、列幅を変えるつまみ(日付・でどころ・起票者・摘要・コメント・金額)を出す', () => {
     renderLines(lines)
     expect(screen.getAllByRole('separator').map((h) => h.getAttribute('aria-label'))).toEqual([
       '日付の列幅',
+      'でどころの列幅',
+      '起票者の列幅',
       '摘要の列幅',
       'コメントの列幅',
       '金額の列幅',

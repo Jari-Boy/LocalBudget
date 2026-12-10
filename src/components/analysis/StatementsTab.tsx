@@ -13,6 +13,7 @@ import { TreeContextMenu, type TreeContextMenuSection } from '../common/tree-tab
 import type { AnalysisData } from './analysisData'
 import { signedYen, yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections } from './AnalysisLineList'
+import { memberNameResolver } from './memberNameResolver'
 
 export interface StatementsTabProps {
   data: AnalysisData
@@ -338,6 +339,7 @@ export function StatementsTab({
               },
             ]}
             onOpenLine={onOpenLine}
+            memberNameOf={memberNameResolver(data.members)}
           />
         </ModalDialog>
       )}

@@ -5,7 +5,7 @@
  * 概要(日付・摘要・起票者と、下段に幅いっぱいのコメント)、借方・貸方を1つの表(仕訳一覧の明細行単位と同じ
  * 「借方 | 貸方」の2段見出し・行番号で対応づけ・列はSIDE_COLUMNS)に出すこと、閉じる操作、
  * 列幅の調整(見出しのつまみ。借方と貸方の同じ種類の列は連動し、保存して復元する)、
- * 「仕訳を編集」ボタン(編集先を渡したときだけ出す、計画Issue #339)を、外部依存なしの固定データで検証する。
+ * 「この仕訳を編集」ボタン(編集先を渡したときだけ出す、計画Issue #339)を、外部依存なしの固定データで検証する。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -76,18 +76,18 @@ describe('EntryDetailDialog', () => {
     expect(screen.getByRole('table').parentElement).toHaveAttribute('tabindex', '0')
   })
 
-  it('編集先(onEdit)を渡すと「仕訳を編集」ボタンを出し、押すとその仕訳のidで呼ぶ', () => {
+  it('編集先(onEdit)を渡すと「この仕訳を編集」ボタンを出し、押すとその仕訳のidで呼ぶ', () => {
     const onEdit = vi.fn()
     render(
       <EntryDetailDialog entry={entry} accounts={accounts} members={[]} counterparties={[]} batches={[]} projects={[]} onClose={vi.fn()} onEdit={onEdit} />,
     )
-    fireEvent.click(screen.getByRole('button', { name: '仕訳を編集' }))
+    fireEvent.click(screen.getByRole('button', { name: 'この仕訳を編集' }))
     expect(onEdit).toHaveBeenCalledWith(3)
   })
 
-  it('編集先を渡さないと「仕訳を編集」ボタンは出さない', () => {
+  it('編集先を渡さないと「この仕訳を編集」ボタンは出さない', () => {
     renderDialog()
-    expect(screen.queryByRole('button', { name: '仕訳を編集' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'この仕訳を編集' })).toBeNull()
   })
 
   it('概要に日付・摘要・起票者・コメントを、この順で出す(日付は年/月/日)', () => {

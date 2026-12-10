@@ -249,7 +249,7 @@ describe('BudgetComparisonTab(月単位の主要な数字と一覧)', () => {
     fireEvent.click(within(lines).getByRole('button', { name: /スーパー/ }))
     const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
     expect(within(detail).getByText('2026/07/05')).toBeInTheDocument()
-    fireEvent.click(within(detail).getByRole('button', { name: '仕訳を編集' }))
+    fireEvent.click(within(detail).getByRole('button', { name: 'この仕訳を編集' }))
     expect(onOpenEntry).toHaveBeenCalled()
   })
 })

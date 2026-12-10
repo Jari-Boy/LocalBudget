@@ -16,6 +16,7 @@ import { Chart } from '../common/chart/Chart'
 import type { AnalysisData } from './analysisData'
 import { compactYen, percent, signedYen, trendAxisLabels, yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
+import { memberNameResolver } from './memberNameResolver'
 import { ExpenseBreakdown } from './ExpenseBreakdown'
 import { ExpenseTrendChart } from './ExpenseTrendChart'
 import { MonthlyTable } from './MonthlyTable'
@@ -129,7 +130,7 @@ export function ChartsTab({
   ]
 
   const tooltipOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} limit={TOOLTIP_LINE_COUNT} />
-  const detailOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} onOpenLine={onOpenLine} />
+  const detailOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} />
   const highlight = [rangeStart, rangeEnd] as const
 
   return (

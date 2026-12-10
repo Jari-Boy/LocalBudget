@@ -686,6 +686,34 @@ describe('JournalScreen', () => {
     expect(within(related).getByText(/割勘の夕食/)).toBeInTheDocument()
   })
 
+  it('関連仕訳の行を押すと、画面は移動せず、その仕訳の詳細ダイアログを出す。閉じると元の仕訳の詳細に戻る(計画Issue #364)', async () => {
+    setup()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+    const related = within(detail()).getByRole('region', { name: '関連仕訳' })
+    fireEvent.click(within(related).getByRole('button', { name: '割勘の夕食' }))
+
+    const dialog = screen.getByRole('dialog', { name: '仕訳の詳細' })
+    expect(dialog).toHaveTextContent('割勘の夕食')
+    // 開いている仕訳は変わらず、関連仕訳も見えたまま
+    expect(within(detail()).getByRole('region', { name: '関連仕訳' })).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+    expect(within(detail()).getByRole('region', { name: '関連仕訳' })).toBeInTheDocument()
+  })
+
+  it('関連仕訳の詳細ダイアログの「この仕訳を編集」を押すと、その仕訳を仕訳画面で開く', async () => {
+    setup()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+    fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+    expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('割勘の夕食')
+  })
+
   it('元の支出の詳細に、そこから生まれた割勘の履歴を出す(従来の仕訳詳細の表示を引き継ぐ)', async () => {
     // 立替金だけの仕訳は精算仕訳とみなされ履歴の起点にならないため、元の支出を費用の仕訳にする
     const originalExpense = [line(31, 3, 'debit', 1, 5000), line(32, 3, 'credit', 2, 5000)]
@@ -710,7 +738,8 @@ describe('JournalScreen', () => {
     const props = setup()
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
-    fireEvent.click(within(detail()).getByRole('button', { name: /割勘の夕食.*を解除/ }))
+    fireEvent.click(within(detail()).getByRole('button', { name: /割勘の夕食.*のグループ操作/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '関連から外す' }))
     await waitFor(() => expect(props.journalEntryLinkGroupRepository.removeMember).toHaveBeenCalledWith(5, 4))
   })
 

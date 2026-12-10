@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-10
 
+* **Add**: [decisions/2026-12-10-06.md](./decisions/2026-12-10-06.md)(関連仕訳と分析ダイアログの仕訳行を共通の6列の表に揃え、関連仕訳の操作を「⋯」メニューにまとめる。精算タブの「このバッチの仕訳」に起票者の列を足し、関連仕訳の行は詳細ダイアログを出し、ボタン名を「この仕訳を編集」に改める、計画Issue #364)を追加した。`2026-12-09-04` を一部置き換え済みにした。[domain/journal.md](./domain/journal.md)・[domain/financial-statements.md](./domain/financial-statements.md) ・[domain/settlement.md](./domain/settlement.md) に反映した。
 * **Add**: [decisions/2026-12-10-05.md](./decisions/2026-12-10-05.md)(割勘では、選んだ全ての元仕訳から割勘仕訳が辿れるよう、専用の関連仕訳グループの結び方を使う、計画Issue #363)を追加した。[domain/journal.md](./domain/journal.md)・[domain/expense-splitting.md](./domain/expense-splitting.md) に反映した。
 * **Add**: [decisions/2026-12-10-04.md](./decisions/2026-12-10-04.md)(精算タブで、同じ世帯メンバーの未収金と未払金を純額で出し、精算完了のクローズで相殺する。向きのカードは純額が0でない組ごと、計画Issue #362)を追加した。`2026-12-06-01`・`2026-11-09-02` を一部置き換え済みにした。[domain/settlement.md](./domain/settlement.md) 1.9に反映した。
 * **Add**: [decisions/2026-12-10-03.md](./decisions/2026-12-10-03.md)(精算タブの「バッチの操作」を廃止し、クローズを「精算完了」に集約する。精算済みバッチに「再オープン」を置き、固定バーを折りたためるようにする、計画Issue #359)を追加した。`2026-12-06-01`・`2026-11-23-04` を一部置き換え済みにした。[domain/settlement.md](./domain/settlement.md) 1.9に反映した。

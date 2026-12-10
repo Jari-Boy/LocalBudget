@@ -175,12 +175,12 @@ describe('ChartsTab(グラフ)', () => {
     expect(cells[5]).toHaveTextContent('現金')
   })
 
-  it('仕訳の詳細の「仕訳を編集」を押すと、その仕訳の編集先を開く', async () => {
+  it('仕訳の詳細の「この仕訳を編集」を押すと、その仕訳の編集先を開く', async () => {
     const onOpenEntry = vi.fn()
     await openCharts(onOpenEntry)
     const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
-    fireEvent.click(screen.getByRole('button', { name: '仕訳を編集' }))
+    fireEvent.click(screen.getByRole('button', { name: 'この仕訳を編集' }))
     const supermarket = (await repositories.journalEntryRepository.findAll()).find((e) => e.memo === 'スーパー')!
     expect(onOpenEntry).toHaveBeenCalledWith(supermarket.id)
   })
@@ -197,7 +197,7 @@ describe('ChartsTab(グラフ)', () => {
   it('純資産の推移は、純資産の増減の内訳(収益・費用に加えて初期残高の仕訳)をダイアログに出せる', async () => {
     await openCharts()
     const dialog = openMonth('純資産の推移', /^5月/, '2026年5月の内訳')
-    expect(within(dialog).getByText('初期残高', { selector: '[data-testid="analysis-line-memo"]' })).toBeInTheDocument()
+    expect(within(dialog).getByText('初期残高', { selector: '[data-testid="entry-row-memo"]' })).toBeInTheDocument()
   })
 
   const breakdownNames = (breakdown: HTMLElement) =>

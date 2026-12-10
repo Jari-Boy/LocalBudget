@@ -4,6 +4,8 @@ import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter
 import type { RelatedEntryGroup } from '../../domain/journal-link-group/groupRelatedEntriesByLinkGroup'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { JournalFilterPanel, type JournalFilterOptions } from '../common/journal-filter/JournalFilterPanel'
+import { EntryRowsTable, type EntryRow } from '../common/entry-rows-table/EntryRowsTable'
+import { GroupActionMenu } from './GroupActionMenu'
 import './RelatedEntriesSection.css'
 
 export interface RelatedEntriesSectionProps {
@@ -20,17 +22,35 @@ export interface RelatedEntriesSectionProps {
   onAdd: (entryId: number) => void
   /** 既存のグループには合流せず、この仕訳と選んだ仕訳で新しいグループを作る */
   onAddToNewGroup: (entryId: number) => void
+  /** 表の「起票者」の名前を、世帯メンバーidから引く */
+  memberNameOf: (householdMemberId: number) => string
 }
 
-const NEW_GROUP = 'new'
+/** 列幅の保存先(計画Issue #364)。仕訳一覧・分析の表とは別に持つ */
+const COLUMN_WIDTHS_STORAGE_KEY = 'localbudget:related-entries-column-widths'
 
 const debitTotal = (entry: JournalEntry) =>
   entry.lines.filter((l) => l.side === 'debit').reduce((sum, l) => sum + l.amount, 0)
 
+const toRow = (entry: JournalEntry, memberNameOf: (id: number) => string): EntryRow => ({
+  id: entry.id,
+  date: entry.entryDate,
+  sourceType: entry.sourceType,
+  financialInstitutionName: entry.financialInstitutionName ?? null,
+  memberName: memberNameOf(entry.householdMemberId),
+  memo: entry.memo,
+  comment: entry.comment,
+  amount: debitTotal(entry),
+  amountText: formatCurrency(debitTotal(entry), entry.currency),
+})
+
+const byDateAsc = (a: EntryRow, b: EntryRow) => a.date.localeCompare(b.date) || Number(a.id) - Number(b.id)
+
 /**
  * 仕訳の詳細の最下部に常に出す「関連仕訳」(計画Issue #152)。グループ単位で表示し、
  * グループ名の変更・解除・別グループへの移動・追加ができる。追加は、絞り込みパネルを開いた
- * ポップアップで条件を絞って選ぶ。「+ 新しいグループ」は既存グループに合流せず、新しいグループを作って追加する。ボタン起点のダイアログ(計画Issue #138)を置き換えた。
+ * ポップアップで条件を絞って選ぶ。各グループの仕訳は、日付／でどころ／起票者／摘要／コメント／金額の共通の表(EntryRowsTable)で並べ、
+ * 移動・解除は行末の「⋯」メニューにまとめる(計画Issue #364)。「+ 新しいグループ」は既存グループに合流せず、新しいグループを作って追加する。ボタン起点のダイアログ(計画Issue #138)を置き換えた。
  */
 export function RelatedEntriesSection({
   groups,
@@ -42,6 +62,7 @@ export function RelatedEntriesSection({
   onMove,
   onAdd,
   onAddToNewGroup,
+  memberNameOf,
 }: RelatedEntriesSectionProps) {
   const [popupMode, setPopupMode] = useState<'join' | 'new' | null>(null)
   const [filter, setFilter] = useState<JournalEntryFilter>({})
@@ -66,47 +87,32 @@ export function RelatedEntriesSection({
               }}
             />
           </div>
-          {group.entries.map((entry) => {
-            const label = `${entry.entryDate} ${entry.memo ?? '(摘要なし)'}`
-            return (
-              <div key={entry.id} className="related-entries__member">
-                <button type="button" className="related-entries__open" onClick={() => onOpenEntry(entry)}>
-                  {label}
-                </button>
-                <span className="related-entries__amount">{formatCurrency(debitTotal(entry), entry.currency)}</span>
-                {groups.length >= 1 && (
-                  <select
-                    className="related-entries__move"
-                    aria-label={`${label}を別のグループへ移動`}
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value === '') return
-                      onMove(group.groupId, e.target.value === NEW_GROUP ? null : Number(e.target.value), entry.id)
-                    }}
-                  >
-                    <option value="">移動</option>
-                    {groups
-                      .map((g, i) => ({ g, i }))
-                      .filter(({ g }) => g.groupId !== group.groupId)
-                      .map(({ g, i }) => (
-                        <option key={g.groupId} value={g.groupId}>
-                          {g.name ?? `グループ${i + 1}`}
-                        </option>
-                      ))}
-                    <option value={NEW_GROUP}>新しいグループ</option>
-                  </select>
-                )}
-                <button
-                  type="button"
-                  className="related-entries__remove"
-                  aria-label={`${label}を解除`}
-                  onClick={() => onRemove(group.groupId, entry.id)}
-                >
-                  解除
-                </button>
-              </div>
-            )
-          })}
+          <EntryRowsTable
+            rows={group.entries.map((entry) => toRow(entry, memberNameOf))}
+            storageKey={COLUMN_WIDTHS_STORAGE_KEY}
+            defaultCompare={byDateAsc}
+            onOpenRow={(row) => {
+              const entry = group.entries.find((candidate) => candidate.id === row.id)
+              if (entry) onOpenEntry(entry)
+            }}
+            actions={{
+              label: 'グループの操作',
+              render: (row) => {
+                const entry = group.entries.find((candidate) => candidate.id === row.id)
+                if (!entry) return null
+                return (
+                  <GroupActionMenu
+                    label={`${entry.entryDate} ${entry.memo ?? '(摘要なし)'}のグループ操作`}
+                    destinations={groups
+                      .map((g, i) => ({ groupId: g.groupId, name: g.name ?? `グループ${i + 1}` }))
+                      .filter((destination) => destination.groupId !== group.groupId)}
+                    onMove={(targetGroupId) => onMove(group.groupId, targetGroupId, entry.id)}
+                    onRemove={() => onRemove(group.groupId, entry.id)}
+                  />
+                )
+              },
+            }}
+          />
         </div>
       ))}
       {groups.length === 0 && <p className="related-entries__empty">関連付けられた仕訳はありません</p>}

@@ -17,7 +17,7 @@ export interface BudgetScreenProps {
   repositories: AnalysisRepositories
   /** テスト用に「今日」を注入できるようにする(最初に開く月の基準)。省略時は端末の今日の日付 */
   today?: string
-  /** 仕訳の詳細の「仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る。省略時はボタンを出さない */
+  /** 仕訳の詳細の「この仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る。省略時はボタンを出さない */
   onOpenEntry?: (entryId: number) => void
 }
 
