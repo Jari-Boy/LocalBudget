@@ -994,12 +994,20 @@ export function JournalScreen(props: JournalScreenProps) {
 
   const relationAction = (action: () => Promise<void> | void) =>
     run(async () => {
-      await action()
-      const current = selectionRef.current
-      const d = await fetchAll()
-      setData(d)
-      setDeleteArmed(false)
-      if (current?.kind === 'entry') setSelection(current)
+      try {
+        await action()
+      } finally {
+        // 複数件の追加が途中で失敗しても、保存できた分を画面と候補に反映するため、成否にかかわらず読み直す(計画Issue #367)
+        const current = selectionRef.current
+        try {
+          const d = await fetchAll()
+          setData(d)
+          setDeleteArmed(false)
+          if (current?.kind === 'entry') setSelection(current)
+        } catch {
+          // 読み直しの失敗で、元のエラーを隠さない
+        }
+      }
       return true
     }, t('relateEntryError'))
 

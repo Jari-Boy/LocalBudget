@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
 import { JournalFilterPanel, type JournalFilterOptions } from '../common/journal-filter/JournalFilterPanel'
@@ -48,11 +48,13 @@ export function RelatedEntryPickerDialog({
   /** 「新しいグループ」で最初の追加が作ったグループ(このダイアログを閉じるまで) */
   const [createdGroupId, setCreatedGroupId] = useState<number | null>(null)
 
-  const candidates = findCandidates(filter)
+  // チェックのたびに全件の絞り込み・並べ替えをやり直さないよう、絞り込み条件(と候補の元)が変わるときだけ求める
+  const candidates = useMemo(() => findCandidates(filter), [findCandidates, filter])
   const pageSize = JOURNAL_LIST_PAGE_SIZE.entry
   const range = pageRange({ total: candidates.length, page, pageSize })
   const pageItems = candidates.slice(range.start, range.end).map((entry) => toMatchedResultItem(entry, accountNameOf, undefined))
-  const targetIds = candidates.filter((entry) => selectedIds.includes(entry.id)).map((entry) => entry.id)
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
+  const targetIds = useMemo(() => candidates.filter((entry) => selectedSet.has(entry.id)).map((entry) => entry.id), [candidates, selectedSet])
 
   const add = async () => {
     if (targetIds.length === 0 || adding) return

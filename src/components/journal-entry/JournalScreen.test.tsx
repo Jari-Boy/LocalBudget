@@ -778,6 +778,28 @@ describe('JournalScreen', () => {
     expect(props.journalEntryLinkGroupRepository.createGroup).toHaveBeenCalledTimes(1)
   })
 
+  it('関連仕訳の「+ 新しいグループ」で、続けての追加が途中で失敗しても、保存できた分を反映するため読み直す', async () => {
+    const props = setup()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+    fireEvent.click(within(detail()).getByRole('button', { name: '+ 新しいグループ' }))
+    const popup = within(detail()).getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })
+    fireEvent.click(within(popup).getAllByRole('checkbox', { name: /ランチ/ })[0])
+    fireEvent.click(within(popup).getByRole('button', { name: '追加(1件)' }))
+    await within(popup).findByText('1件を関連付けました')
+
+    props.journalEntryLinkGroupRepository.addMember.mockRejectedValueOnce(new Error('保存に失敗'))
+    const readsBefore = props.journalEntryLinkGroupRepository.findAllMemberships.mock.calls.length
+    const remaining = within(within(popup).getByRole('group', { name: /仕訳一覧/ })).getAllByRole('checkbox')
+    fireEvent.click(remaining[0])
+    fireEvent.click(within(popup).getByRole('button', { name: '追加(1件)' }))
+
+    await waitFor(() =>
+      expect(props.journalEntryLinkGroupRepository.findAllMemberships.mock.calls.length).toBeGreaterThan(readsBefore),
+    )
+    expect(within(popup).queryByText('2件を関連付けました')).not.toBeInTheDocument()
+  })
+
   it('新規仕訳で保存して続けて入力すると、作成して空の新しい仕訳が開く', async () => {
     const props = setup()
     await ready()

@@ -153,6 +153,31 @@ describe('RelatedEntriesSection', () => {
     expect(props.onAdd).not.toHaveBeenCalled()
   })
 
+  it('Escと背景のクリックでもダイアログが閉じ、閉じただけでは何も追加されない', () => {
+    const props = renderSection()
+    let dialog = openJoin()
+    check(dialog, /候補の仕訳/)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    dialog = openJoin()
+    check(dialog, /候補の仕訳/)
+    fireEvent.click(screen.getByTestId('modal-backdrop'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(props.onAdd).not.toHaveBeenCalled()
+    expect(props.onAddToNewGroup).not.toHaveBeenCalled()
+  })
+
+  it('チェックボックスにフォーカスして Shift+↓ を押すと、チェックが次の行へ広がる(共通フックの範囲の拡張)', () => {
+    renderSection()
+    const dialog = openJoin()
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /候補の仕訳/ }))
+    fireEvent.keyDown(within(dialog).getByRole('checkbox', { name: /候補の仕訳/ }), { key: 'ArrowDown', shiftKey: true })
+
+    expect(within(dialog).getByRole('checkbox', { name: /もう一つの候補/ })).toBeChecked()
+    expect(within(dialog).getByRole('button', { name: '追加(2件)' })).toBeEnabled()
+  })
+
   it('「+ 新しいグループ」では、1回目の追加で新しいグループを作り(グループid null)、続けての追加はそのグループへ合流させる', async () => {
     const props = renderSection()
     const dialog = openNew()
