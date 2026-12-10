@@ -33,7 +33,6 @@ const ALLOWED: Record<string, Exception> = {
   'components/master/RuleEditForm.tsx': { count: 1, kind: FIXED, reason: '汎用の固定の選択肢(頻度・曜日など)' },
   'components/settlement/SplitTab.tsx': { count: 1, kind: FIXED, reason: '按分の方法(割合・均等・金額)の固定の選択肢' },
   'components/statement-import/StatementImportScreen.tsx': { count: 1, kind: FIXED, reason: '置き換え先(似た登録済み仕訳の候補)の選択で、マスタの実体ではない' },
-  'components/journal-entry/RelatedEntriesSection.tsx': { count: 1, kind: FIXED, reason: '仕訳の関連グループ(仕訳どうしを束ねる)の選択で、マスタのグループ(実体)ではない' },
 }
 
 /** ソースの中の生の `<select` の数 */
