@@ -3,9 +3,10 @@ import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
 import type { RelatedEntryGroup } from '../../domain/journal-link-group/groupRelatedEntriesByLinkGroup'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
-import { JournalFilterPanel, type JournalFilterOptions } from '../common/journal-filter/JournalFilterPanel'
+import type { JournalFilterOptions } from '../common/journal-filter/JournalFilterPanel'
 import { EntryRowsTable, type EntryRow } from '../common/entry-rows-table/EntryRowsTable'
 import { GroupActionMenu } from './GroupActionMenu'
+import { RelatedEntryPickerDialog } from './RelatedEntryPickerDialog'
 import './RelatedEntriesSection.css'
 
 export interface RelatedEntriesSectionProps {
@@ -18,12 +19,17 @@ export interface RelatedEntriesSectionProps {
   onRemove: (groupId: number, entryId: number) => void
   /** 別のグループへ移す。targetGroupId が null のときは新しいグループを作る */
   onMove: (sourceGroupId: number, targetGroupId: number | null, entryId: number) => void
-  /** 既存のグループへ(なければ新規に)合流させて追加する */
-  onAdd: (entryId: number) => void
-  /** 既存のグループには合流せず、この仕訳と選んだ仕訳で新しいグループを作る */
-  onAddToNewGroup: (entryId: number) => void
+  /** 既存のグループへ(なければ新規に)合流させて、選んだ仕訳をまとめて追加する。追加できたら true */
+  onAdd: (entryIds: number[]) => Promise<boolean>
+  /**
+   * 既存のグループには合流せず、この仕訳と選んだ仕訳で新しいグループを作る(groupId が null のとき)。
+   * groupId があるときは、先に作ったそのグループへ追加する。作った(または合流した)グループのidを返し、失敗したら null
+   */
+  onAddToNewGroup: (entryIds: number[], groupId: number | null) => Promise<number | null>
   /** 表の「起票者」の名前を、世帯メンバーidから引く */
   memberNameOf: (householdMemberId: number) => string
+  /** 追加の候補の「借方→貸方」の科目名を、科目idから引く */
+  accountNameOf: (accountId: number) => string
 }
 
 /** 列幅の保存先(計画Issue #364)。仕訳一覧・分析の表とは別に持つ */
@@ -49,7 +55,7 @@ const byDateAsc = (a: EntryRow, b: EntryRow) => a.date.localeCompare(b.date) || 
 /**
  * 仕訳の詳細の最下部に常に出す「関連仕訳」(計画Issue #152)。グループ単位で表示し、
  * グループ名の変更・解除・別グループへの移動・追加ができる。追加は、絞り込みパネルを開いた
- * ポップアップで条件を絞って選ぶ。各グループの仕訳は、日付／でどころ／起票者／摘要／コメント／金額の共通の表(EntryRowsTable)で並べ、
+ * ダイアログ(RelatedEntryPickerDialog、計画Issue #367)で条件を絞ってチェックで選ぶ。各グループの仕訳は、日付／でどころ／起票者／摘要／コメント／金額の共通の表(EntryRowsTable)で並べ、
  * 移動・解除は行末の「⋯」メニューにまとめる(計画Issue #364)。「+ 新しいグループ」は既存グループに合流せず、新しいグループを作って追加する。ボタン起点のダイアログ(計画Issue #138)を置き換えた。
  */
 export function RelatedEntriesSection({
@@ -63,11 +69,9 @@ export function RelatedEntriesSection({
   onAdd,
   onAddToNewGroup,
   memberNameOf,
+  accountNameOf,
 }: RelatedEntriesSectionProps) {
-  const [popupMode, setPopupMode] = useState<'join' | 'new' | null>(null)
-  const [filter, setFilter] = useState<JournalEntryFilter>({})
-  const candidates = popupMode !== null ? findCandidates(filter) : []
-  const togglePopup = (mode: 'join' | 'new') => setPopupMode((current) => (current === mode ? null : mode))
+  const [pickerMode, setPickerMode] = useState<'join' | 'new' | null>(null)
 
   return (
     <section id="related-entries" aria-label="関連仕訳" className="related-entries">
@@ -118,57 +122,24 @@ export function RelatedEntriesSection({
       {groups.length === 0 && <p className="related-entries__empty">関連付けられた仕訳はありません</p>}
 
       <div className="related-entries__add">
-        <button
-          type="button"
-          className="related-entries__add-button"
-          aria-expanded={popupMode === 'join'}
-          onClick={() => togglePopup('join')}
-        >
+        <button type="button" className="related-entries__add-button" onClick={() => setPickerMode('join')}>
           + 関連付ける仕訳を追加
         </button>
-        <button
-          type="button"
-          className="related-entries__add-button"
-          aria-expanded={popupMode === 'new'}
-          onClick={() => togglePopup('new')}
-        >
+        <button type="button" className="related-entries__add-button" onClick={() => setPickerMode('new')}>
           + 新しいグループ
         </button>
-        {popupMode !== null && (
-          <div
-            role="dialog"
-            aria-label={popupMode === 'new' ? '新しいグループに関連付ける仕訳を選ぶ' : '関連付ける仕訳を選ぶ'}
-            className="related-entries__popup"
-          >
-            <JournalFilterPanel filter={filter} onChange={setFilter} options={filterOptions} resultCount={candidates.length} />
-            <div className="related-entries__candidates">
-              {candidates.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className="related-entries__candidate"
-                  onClick={() => {
-                    if (popupMode === 'new') onAddToNewGroup(entry.id)
-                    else onAdd(entry.id)
-                    setPopupMode(null)
-                  }}
-                >
-                  <span>
-                    {entry.entryDate} {entry.memo ?? '(摘要なし)'}
-                  </span>
-                  <span className="related-entries__amount">{formatCurrency(debitTotal(entry), entry.currency)}</span>
-                </button>
-              ))}
-              {candidates.length === 0 && <p className="related-entries__empty">条件に合う仕訳はありません</p>}
-            </div>
-            <div className="related-entries__popup-actions">
-              <button type="button" className="related-entries__add-button" onClick={() => setPopupMode(null)}>
-                閉じる
-              </button>
-            </div>
-          </div>
-        )}
       </div>
+      {pickerMode !== null && (
+        <RelatedEntryPickerDialog
+          mode={pickerMode}
+          findCandidates={findCandidates}
+          filterOptions={filterOptions}
+          accountNameOf={accountNameOf}
+          onAdd={onAdd}
+          onAddToNewGroup={onAddToNewGroup}
+          onClose={() => setPickerMode(null)}
+        />
+      )}
     </section>
   )
 }

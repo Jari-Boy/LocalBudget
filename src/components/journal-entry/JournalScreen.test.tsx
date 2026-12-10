@@ -230,6 +230,7 @@ function setup(
       createGroup: vi.fn(async () => ({ id: 6, name: null, createdAt: '' })),
       renameGroup: vi.fn(async () => undefined),
       removeMember: vi.fn(async () => undefined),
+      addMember: vi.fn(async () => undefined),
       moveMember: vi.fn(async () => undefined),
     },
     accountRepository: { findAll: vi.fn(async () => accounts) },
@@ -749,11 +750,32 @@ describe('JournalScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
     fireEvent.click(within(detail()).getByRole('button', { name: '+ 新しいグループ' }))
     const popup = within(detail()).getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })
-    fireEvent.click(within(popup).getAllByRole('button', { name: /ランチ/ })[0])
+    fireEvent.click(within(popup).getAllByRole('checkbox', { name: /ランチ/ })[0])
+    fireEvent.click(within(popup).getByRole('button', { name: '追加(1件)' }))
     await waitFor(() =>
       expect(props.journalEntryLinkGroupRepository.createGroup).toHaveBeenCalledWith([expect.any(Number), expect.any(Number)]),
     )
     expect(props.journalEntryLinkGroupRepository.joinOrCreateGroups).not.toHaveBeenCalled()
+    // 追加しても閉じない(計画Issue #367)
+    expect(await within(popup).findByText('1件を関連付けました')).toBeInTheDocument()
+    expect(within(detail()).getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })).toBeInTheDocument()
+  })
+
+  it('関連仕訳の「+ 新しいグループ」で続けて追加すると、最初に作ったグループへ合流させる(新しいグループは増えない)', async () => {
+    const props = setup()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+    fireEvent.click(within(detail()).getByRole('button', { name: '+ 新しいグループ' }))
+    const popup = within(detail()).getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })
+    fireEvent.click(within(popup).getAllByRole('checkbox', { name: /ランチ/ })[0])
+    fireEvent.click(within(popup).getByRole('button', { name: '追加(1件)' }))
+    await within(popup).findByText('1件を関連付けました')
+
+    const remaining = within(within(popup).getByRole('group', { name: /仕訳一覧/ })).getAllByRole('checkbox')
+    fireEvent.click(remaining[0])
+    fireEvent.click(within(popup).getByRole('button', { name: '追加(1件)' }))
+    await waitFor(() => expect(props.journalEntryLinkGroupRepository.addMember).toHaveBeenCalledWith(6, expect.any(Number)))
+    expect(props.journalEntryLinkGroupRepository.createGroup).toHaveBeenCalledTimes(1)
   })
 
   it('新規仕訳で保存して続けて入力すると、作成して空の新しい仕訳が開く', async () => {
