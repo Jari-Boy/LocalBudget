@@ -2,6 +2,17 @@
   "appName": "LocalBudget",
   "close": "閉じる",
   "loading": "読み込み中...",
+  "entryRows": {
+    "columnWidth": "{{name}}の列幅",
+    "columns": {
+      "date": "日付",
+      "source": "でどころ",
+      "member": "起票者",
+      "memo": "摘要",
+      "comment": "コメント",
+      "amount": "金額"
+    }
+  },
   "entryDetail": {
     "title": "仕訳の詳細",
     "edit": "仕訳を編集",
