@@ -130,7 +130,7 @@ function setup(
       create: vi.fn(async () => ({ id: 500 }) as JournalEntry),
       delete: vi.fn(async () => {}),
     },
-    journalEntryLinkGroupRepository: { joinOrCreateGroups: vi.fn(async () => {}) },
+    journalEntryLinkGroupRepository: { linkAllAnchors: vi.fn(async () => {}) },
     settlementBatchRepository: {
       create: vi.fn(async (input: { name: string }) => ({ id: 77, name: input.name })),
       update: vi.fn(async () => ({})),
@@ -508,7 +508,7 @@ describe('SplitTab', () => {
     const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ expenseSplitSourceLineIds: number[]; memo: string }][])[0][0]
     expect(created.expenseSplitSourceLineIds).toEqual([11])
     expect(created.memo).toBe('ランチの割勘')
-    expect(repositories.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([1], [500])
+    expect(repositories.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1], [500])
     expect(screen.getByText('割勘を記録しました')).toBeInTheDocument()
   })
 

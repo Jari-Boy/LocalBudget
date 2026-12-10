@@ -48,4 +48,10 @@ export interface JournalEntryLinkGroupRepository {
    * (いずれも計画Issue #138)の両方から使われる単一のエントリポイント。
    */
   joinOrCreateGroups(anchorEntryIds: readonly number[], newEntryIds: readonly number[]): void
+  /**
+   * 割勘用(計画Issue #363)。anchorEntryIds(割勘の元仕訳)の全てから、newEntryIds(割勘仕訳)が辿れるように結ぶ。
+   * joinOrCreateGroupsと違い、既存グループに所属しない元仕訳も取りこぼさない(planLinkAllAnchors)。
+   * 元仕訳の既存グループ同士は統合しない
+   */
+  linkAllAnchors(anchorEntryIds: readonly number[], newEntryIds: readonly number[]): void
 }

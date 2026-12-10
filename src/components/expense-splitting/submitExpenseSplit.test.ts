@@ -121,7 +121,7 @@ function fakeRepos() {
         return { id: nextEntryId++ } as JournalEntry
       }),
     },
-    journalEntryLinkGroupRepository: { joinOrCreateGroups: vi.fn(async () => {}) },
+    journalEntryLinkGroupRepository: { linkAllAnchors: vi.fn(async () => {}) },
   } satisfies SubmitExpenseSplitRepositories
   return { repos, created }
 }
@@ -200,7 +200,7 @@ describe('submitExpenseSplit', () => {
       (l) => l.accountId === ADVANCE_ASSET || l.accountId === ADVANCE_LIABILITY,
     )
     expect(settlementLines.every((l) => l.settlementBatchId === 77 && l.amount === 500)).toBe(true)
-    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([1], [500])
+    expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1], [500])
   })
 
   it('選ばなかった行(同じ仕訳の別の費用の行)は割勘の対象にしない', async () => {
@@ -442,7 +442,7 @@ describe('submitExpenseSplit', () => {
     expect(result).toEqual({ ok: false, error: 'nothingToRecord' })
     expect(repos.settlementBatchRepository.create).not.toHaveBeenCalled()
     expect(created).toHaveLength(0)
-    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).not.toHaveBeenCalled()
+    expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).not.toHaveBeenCalled()
   })
 
   it('起票者を指定すると仕訳の起票者になり、行の世帯メンバー(立替金・未払金は立替者と相手)は変わらない。省略すると先頭の立替者(計画Issue #356)', async () => {
@@ -668,7 +668,7 @@ describe('submitExpenseSplit', () => {
 
     expect(created).toHaveLength(1)
     expect(created[0].expenseSplitSourceLineIds).toEqual([10, 20])
-    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([1, 2], [500])
-    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledTimes(1)
+    expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1, 2], [500])
+    expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledTimes(1)
   })
 })

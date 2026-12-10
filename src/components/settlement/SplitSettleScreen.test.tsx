@@ -48,7 +48,7 @@ function makeRepositories() {
       update: vi.fn(),
       delete: vi.fn(),
     },
-    journalEntryLinkGroupRepository: { findAllMemberships: vi.fn(async () => []), joinOrCreateGroups: vi.fn(async () => {}) },
+    journalEntryLinkGroupRepository: { findAllMemberships: vi.fn(async () => []), linkAllAnchors: vi.fn(async () => {}) },
     accountRepository: { findAll: vi.fn(async () => accounts) },
     accountGroupRepository: { findAll: vi.fn(async () => []) },
     counterpartyRepository: { findAll: vi.fn(async () => []), create: vi.fn() },

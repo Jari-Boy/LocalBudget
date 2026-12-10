@@ -2,6 +2,7 @@ import type { Database } from 'sql.js'
 import type { JournalEntryLinkGroup, JournalEntryLinkGroupMembership } from '../../domain/journal-link-group/JournalEntryLinkGroup'
 import type { JournalEntryLinkGroupRepository } from '../../domain/journal-link-group/JournalEntryLinkGroupRepository'
 import { planJoinOrCreateGroups } from '../../domain/journal-link-group/planJoinOrCreateGroups'
+import { planLinkAllAnchors } from '../../domain/journal-link-group/planLinkAllAnchors'
 
 /**
  * JournalEntryLinkGroupRepository(ドメイン層のポート)のsql.js実装(計画Issue #138)。
@@ -102,6 +103,20 @@ export class SqlJsJournalEntryLinkGroupRepository implements JournalEntryLinkGro
         this.addMember(groupId, entryId)
       }
     }
+  }
+
+  linkAllAnchors(anchorEntryIds: readonly number[], newEntryIds: readonly number[]): void {
+    const existingGroupIdsByEntryId = new Map(
+      anchorEntryIds.map((entryId) => [entryId, this.findGroupIdsForEntry(entryId)]),
+    )
+    const plan = planLinkAllAnchors(anchorEntryIds, newEntryIds, existingGroupIdsByEntryId)
+
+    for (const groupId of plan.joinGroupIds) {
+      for (const entryId of new Set(newEntryIds)) {
+        this.addMember(groupId, entryId)
+      }
+    }
+    if (plan.createGroupEntryIds !== null) this.createGroup(plan.createGroupEntryIds)
   }
 
   /** グループ作成のトランザクション非依存な部分(createGroup・moveMemberの新規グループ作成分岐から共用) */
