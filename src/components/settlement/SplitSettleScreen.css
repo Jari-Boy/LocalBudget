@@ -631,7 +631,8 @@
   --split-bar-gap: 8px;
   position: sticky;
   top: calc(var(--sticky-head-h, 0px) + var(--sticky-head-extra, 0px));
-  z-index: 15;
+  /* 下に固定する見出しの行(z-index: 15)の、上側に敷いた背景(::before)が、バーの下端に重なって枠を隠さないよう、1つ上にする */
+  z-index: 16;
   background: var(--color-bg);
   /*
    * バーと表の見出しの複製との間(.split-settle__stack の gap、16px)にも背景を敷く。敷かないと、固定中は
