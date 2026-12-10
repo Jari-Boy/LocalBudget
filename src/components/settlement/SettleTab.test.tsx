@@ -4,8 +4,9 @@
  * 最初にバッチの一覧(「残っている残高」に誰の未収金・未払金がいくら残っているか。「未精算」「精算済み」(=クローズ済み、計画Issue #249)の切り替え、
  * 案件ごとのまとめ)を出し、バッチを押すと作業画面(向きのカード、仕訳の全行を並べた候補の表、対象・変更して選べる行の選択、
  * 精算完了・差額の計上、精算の仕訳の起票、関連仕訳のダイアログと紐づけの解除)に切り替わること、行を選んだまま戻ると確認が出ること、
- * バッチ名の変更・クローズ・再オープン・削除が作業画面の「バッチの操作」ダイアログから行えること、残高0での「クローズしますか?」の案内を、
- * インメモリの偽Repository(vi.fn)で検証する。
+ * 「精算完了」が確認ダイアログのあとに、行の紐づけ・残高の雑損失/雑収入への振替・クローズまでを行うこと、精算済みの作業画面の
+ * 「再オープン」、固定バーの折りたたみ(計画Issue #359)、残高0での「クローズしますか?」の案内を、
+ * インメモリの偽Repository(vi.fn)で検証する(バッチ名の変更・削除はマスタタブにあり、ここでは扱わない)。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -177,6 +178,7 @@ function setup(
 ) {
   const { groups = [], initialBatchId = null, filterOpen = false } = options
   const updated: { id: number; input: UpdateJournalEntryInput }[] = []
+  let nextCreatedId = 900
   const repositories = {
     journalEntryRepository: {
       update: vi.fn(async (id: number, input: UpdateJournalEntryInput) => {
@@ -184,7 +186,7 @@ function setup(
         return { id } as JournalEntry
       }),
       delete: vi.fn(async () => {}),
-      create: vi.fn(async () => ({ id: 900 }) as JournalEntry),
+      create: vi.fn(async () => ({ id: nextCreatedId++ }) as JournalEntry),
     },
     journalEntryLinkGroupRepository: { joinOrCreateGroups: vi.fn(async () => {}) },
     settlementBatchRepository: {
@@ -235,6 +237,16 @@ const yen = (n: number) => formatCurrency(n, 'JPY')
 const rowOf = (memo: string) => within(lineTable()).getByRole('button', { name: memo }).closest('tr') as HTMLElement
 const checkOf = (memo: string, name: RegExp) => within(rowOf(memo)).getByRole('checkbox', { name }) as HTMLInputElement
 const openBatch = (name: string) => fireEvent.click(within(batchList()).getByRole('button', { name }))
+const completeDialog = () => screen.getByRole('dialog', { name: '精算完了の確認' })
+/** 「精算完了」を押して確認ダイアログを開く */
+const pressComplete = () => fireEvent.click(within(bar()).getByRole('button', { name: '精算完了' }))
+/** 確認ダイアログの決定ボタン(「仕訳を作って完了する」「完了する」) */
+const confirmComplete = () => fireEvent.click(within(completeDialog()).getByRole('button', { name: /完了する$/ }))
+/** 「精算完了」から確認まで通して押す */
+const complete = () => {
+  pressComplete()
+  confirmComplete()
+}
 
 describe('SettleTab: 精算バッチの一覧', () => {
   it('既定では未精算のバッチだけを出し、「残っている残高」に誰の未収金・未払金がいくら残っているかを出す', () => {
@@ -283,14 +295,18 @@ describe('SettleTab: 精算バッチの一覧', () => {
     expect(batchList()).toBeInTheDocument()
   })
 
-  it('クローズ済みのバッチを開くと、候補の表は出さず、クローズ済みの案内と「このバッチの仕訳」を出す', () => {
+  it('クローズ済みのバッチを開くと、候補の表と選んだ行の合計は出さず、精算済みの案内と「このバッチの仕訳」「再オープン」を出す', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: '精算済み 1' }))
 
     openBatch('9月分 割勘(妻)')
 
     expect(screen.queryByRole('region', { name: '精算する行' })).not.toBeInTheDocument()
-    expect(within(bar()).getByText(/クローズ済みのバッチです/)).toBeInTheDocument()
+    expect(screen.getByText(/精算済みのバッチです/)).toBeInTheDocument()
+    expect(within(bar()).queryByText('選んだ行')).not.toBeInTheDocument()
+    expect(within(bar()).queryByText('差額')).not.toBeInTheDocument()
+    expect(within(bar()).queryByRole('button', { name: '精算完了' })).not.toBeInTheDocument()
+    expect(within(bar()).getByRole('button', { name: '再オープン' })).toBeInTheDocument()
     expect(within(bar()).getByRole('button', { name: /^このバッチの仕訳/ })).toBeInTheDocument()
   })
 
@@ -361,11 +377,18 @@ describe('SettleTab: 作業画面の固定バー', () => {
     expect(within(bar()).getByRole('button', { name: '精算完了' })).toBeDisabled()
   })
 
-  it('選んだ行がなければ「精算完了」は押せず、案内文は「行を選ぶと、バッチに紐づけます」', () => {
+  it('「バッチの操作」のボタンは出さない(バッチ名の変更・削除はマスタタブで行う、計画Issue #359)', () => {
     setup(makeData(), { initialBatchId: 1 })
 
-    expect(within(bar()).getByRole('button', { name: '精算完了' })).toBeDisabled()
-    expect(within(bar()).getByRole('status')).toHaveTextContent('行を選ぶと、バッチに紐づけます')
+    expect(screen.queryByRole('button', { name: 'バッチの操作' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '精算バッチの操作' })).not.toBeInTheDocument()
+  })
+
+  it('選んだ行がなくても「精算完了」は押せ、バーに案内文は出さない(警告は確認ダイアログで出す、計画Issue #359)', () => {
+    setup(makeData(), { initialBatchId: 1 })
+
+    expect(within(bar()).getByRole('button', { name: '精算完了' })).toBeEnabled()
+    expect(within(bar()).queryByRole('status')).not.toBeInTheDocument()
   })
 })
 
@@ -477,7 +500,7 @@ describe('SettleTab: 候補の表(仕訳の全行を並べ、対象の行を選�
 })
 
 describe('SettleTab: 行を選んで精算する', () => {
-  it('残高と一致する行を選ぶと「¥0(一致)」と出て、「精算完了」を押すと、その行にバッチのタグを付ける', async () => {
+  it('残高と一致する行を選ぶと「¥0(一致)」と出て、「精算完了」を確認すると、その行にバッチのタグを付ける', async () => {
     const { updated, onChanged } = setup(makeData(), { initialBatchId: 1 })
 
     fireEvent.click(checkOf('妻から振込', /貸方/))
@@ -485,23 +508,25 @@ describe('SettleTab: 行を選んで精算する', () => {
     expect(within(bar()).getByText('選んだ合計').parentElement).toHaveTextContent(yen(6000))
     expect(within(bar()).getByText('差額').parentElement).toHaveTextContent('¥0(一致)')
     expect(within(bar()).queryByRole('button', { name: '未精算として残す' })).not.toBeInTheDocument()
-    fireEvent.click(within(bar()).getByRole('button', { name: '精算完了' }))
+    complete()
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(updated[0].id).toBe(101)
     expect(updated[0].input.lines?.find((l) => l.id === 1012)?.settlementBatchId).toBe(1)
   })
 
-  it('残高と合わない行を選ぶと差額と、差額を雑収入に計上する旨を出し、「精算完了」で調整仕訳を作る', async () => {
+  it('残高と合わない行を選ぶと差額を出し、確認ダイアログに「差額を雑収入へ」と出して、確認すると調整仕訳を作る', async () => {
     const { repositories } = setup(makeData(), { initialBatchId: 1 })
 
     fireEvent.click(checkOf('妻から振込(端数あり)', /貸方/))
 
     expect(within(bar()).getByText('差額').parentElement).toHaveTextContent(`+${yen(150)}`)
-    expect(within(bar()).getByRole('status')).toHaveTextContent('差額を雑収入に計上します')
-    fireEvent.click(within(bar()).getByRole('button', { name: '精算完了' }))
+    pressComplete()
+    expect(completeDialog()).toHaveTextContent(`立替金 ${yen(150)} → 雑収入`)
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    confirmComplete()
 
-    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalled())
     const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ lines: JournalLine[] }][])[0][0]
     expect(created.lines.some((l) => l.accountId === GAIN && l.amount === 150)).toBe(true)
   })
@@ -512,10 +537,11 @@ describe('SettleTab: 行を選んで精算する', () => {
     const { repositories } = setup({ ...makeData(), accounts: [decoy, ...renamed] }, { initialBatchId: 1 })
 
     fireEvent.click(checkOf('妻から振込(端数あり)', /貸方/))
-    expect(within(bar()).getByRole('status')).toHaveTextContent('その他の収入に計上します')
-    fireEvent.click(within(bar()).getByRole('button', { name: '精算完了' }))
+    pressComplete()
+    expect(completeDialog()).toHaveTextContent('→ その他の収入')
+    confirmComplete()
 
-    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalled())
     const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ lines: JournalLine[] }][])[0][0]
     expect(created.lines.some((l) => l.accountId === GAIN)).toBe(true)
     expect(created.lines.some((l) => l.accountId === 99)).toBe(false)
@@ -525,11 +551,136 @@ describe('SettleTab: 行を選んで精算する', () => {
     const { onChanged } = setup(makeData(), { initialBatchId: 1 })
 
     fireEvent.click(checkOf('妻から振込', /貸方/))
-    fireEvent.click(within(bar()).getByRole('button', { name: '精算完了' }))
+    complete()
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(await within(bar()).findByText('精算が完了しました')).toBeInTheDocument()
     expect(checkOf('妻から振込', /貸方/)).not.toBeChecked()
+  })
+})
+
+describe('SettleTab: 精算完了の確認とクローズ(計画Issue #359)', () => {
+  /** 立替金の方向だけ6000が残るバッチ(未払金の明細は無い) */
+  function advanceOnlyData() {
+    const data = makeData()
+    data.entries = data.entries.map((e) => (e.id === 100 ? { ...e, lines: e.lines.filter((l) => l.accountId !== PAYABLE) } : e))
+    return data
+  }
+
+  it('行を選ばずに押すと確認ダイアログが開き、未収金・未払金の残高と、振り替え先(雑損失・雑収入)を出す', () => {
+    setup(makeData(), { initialBatchId: 1 })
+
+    pressComplete()
+
+    const dialog = completeDialog()
+    expect(dialog).toHaveTextContent('未精算の残高があります')
+    expect(dialog).toHaveTextContent(`立替金 ${yen(6000)} → 雑損失`)
+    expect(dialog).toHaveTextContent(`未払金 ${yen(6000)} → 雑収入`)
+    expect(dialog).toHaveTextContent('上の残高を振り替えて、クローズします。')
+    expect(dialog).toHaveTextContent('再オープンすると、振替の仕訳は削除されます。')
+  })
+
+  it('残高が1か所だけなら、「○○に残高が¥X あります。この残高を雑損失に振り替えて、クローズします。」と出す', () => {
+    setup(advanceOnlyData(), { initialBatchId: 1 })
+
+    pressComplete()
+
+    expect(completeDialog()).toHaveTextContent(`立替金に残高が ${yen(6000)} あります。`)
+    expect(completeDialog()).toHaveTextContent('この残高を雑損失に振り替えて、クローズします。')
+    expect(completeDialog()).toHaveTextContent('再オープンすると、この仕訳は削除されます。')
+  })
+
+  it('「キャンセル」を押すと、何も起票せず、クローズもしない', () => {
+    const { repositories } = setup(makeData(), { initialBatchId: 1 })
+    pressComplete()
+
+    fireEvent.click(within(completeDialog()).getByRole('button', { name: 'キャンセル' }))
+
+    expect(screen.queryByRole('dialog', { name: '精算完了の確認' })).not.toBeInTheDocument()
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    expect(repositories.journalEntryRepository.update).not.toHaveBeenCalled()
+    expect(repositories.settlementBatchRepository.deactivate).not.toHaveBeenCalled()
+  })
+
+  it('行を選ばずに確認すると、残高を0にする振替仕訳を作って記録し、クローズ済みにして画面を更新し、完了の文言を出す', async () => {
+    const { repositories, onChanged } = setup(makeData(), { initialBatchId: 1 })
+
+    complete()
+
+    await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(1))
+    expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(2)
+    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(1, [900, 901])
+    expect(onChanged).toHaveBeenCalled()
+    expect(await within(bar()).findByText('精算が完了しました')).toBeInTheDocument()
+  })
+
+  it('残高が0のバッチは、行を選ばなくても完了でき、確認は「精算完了しますか?」の短いもので、振替仕訳は作らない', async () => {
+    const data = makeData()
+    data.batches = data.batches.map((b) => (b.id === 4 ? { ...b, isActive: true } : b))
+    const { repositories } = setup(data, { initialBatchId: 4 })
+
+    pressComplete()
+    expect(completeDialog()).toHaveTextContent('精算を完了しますか?')
+    expect(completeDialog()).toHaveTextContent('残高は0です。仕訳は作らず、クローズして精算済みにします。')
+    confirmComplete()
+
+    await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(4))
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    expect(repositories.settlementBatchRepository.recordCloseEntries).not.toHaveBeenCalled()
+  })
+
+  it('行を選んで精算すると、紐づけたあとに残る別の方向の残高も確認に出し、まとめて振り替えてクローズする', async () => {
+    const { repositories, updated } = setup(makeData(), { initialBatchId: 1 })
+
+    fireEvent.click(checkOf('妻から振込', /貸方/))
+    pressComplete()
+    // 立替金(夫)は選んだ行で一致するので、残るのは未払金(妻)の6000だけ
+    expect(completeDialog()).toHaveTextContent(`未払金に残高が ${yen(6000)} あります。`)
+    expect(completeDialog()).toHaveTextContent('この残高を雑収入に振り替えて、クローズします。')
+    confirmComplete()
+
+    await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(1))
+    expect(updated[0].id).toBe(101)
+    expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1)
+    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(1, [900])
+  })
+
+  it('行を選んで残高に合わない場合の差額の調整仕訳も、再オープンで消せるようにバッチへ記録する', async () => {
+    const { repositories } = setup(makeData(), { initialBatchId: 1 })
+
+    fireEvent.click(checkOf('妻から振込(端数あり)', /貸方/))
+    complete()
+
+    await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(1))
+    // 先に差額の調整仕訳(900)、次にクローズで未払金の残高を振り替える仕訳(901)。記録は振替仕訳→調整仕訳の順
+    expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(2)
+    expect(repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(1, [901, 900])
+  })
+
+  it('残高と一致する行を選び、ほかに残高も無ければ、振替仕訳は作らず「精算完了しますか?」の確認でクローズする', async () => {
+    const data = advanceOnlyData()
+    const { repositories, updated } = setup(data, { initialBatchId: 1 })
+
+    fireEvent.click(checkOf('妻から振込', /貸方/))
+    pressComplete()
+    expect(completeDialog()).toHaveTextContent('精算を完了しますか?')
+    expect(completeDialog()).toHaveTextContent('選んだ1行をバッチに紐づけ、クローズして精算済みにします。')
+    confirmComplete()
+
+    await waitFor(() => expect(repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(1))
+    expect(updated[0].id).toBe(101)
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    expect(repositories.settlementBatchRepository.recordCloseEntries).not.toHaveBeenCalled()
+  })
+
+  it('書き込みに失敗したら、クローズせずにエラーを出す', async () => {
+    const { repositories } = setup(makeData(), { initialBatchId: 1 })
+    repositories.journalEntryRepository.create.mockRejectedValueOnce(new Error('失敗'))
+
+    complete()
+
+    expect(await within(bar()).findByRole('alert')).toHaveTextContent('精算を記録できませんでした')
+    expect(repositories.settlementBatchRepository.deactivate).not.toHaveBeenCalled()
   })
 })
 
@@ -568,7 +719,8 @@ describe('SettleTab: 科目を変えて選べる行(計画Issue #342)', () => {
     expect(row).toHaveTextContent('友人A')
     expect(row).toHaveTextContent('外れます')
     expect(within(row).getByText('科目を変更')).toBeInTheDocument()
-    expect(within(bar()).getByRole('status')).toHaveTextContent('1行の科目を未払金に変えて')
+    pressComplete()
+    expect(completeDialog()).toHaveTextContent('1行の科目を未払金に変えて紐づけます。')
   })
 
   it('費用の行の科目を変えると、元の支出が損益から外れる旨を、行と案内に出す(計画Issue #342)', () => {
@@ -579,7 +731,8 @@ describe('SettleTab: 科目を変えて選べる行(計画Issue #342)', () => {
     fireEvent.click(checkOf('妻の口座から振込(未分類)', /借方の食費/))
 
     expect(rowOf('妻の口座から振込(未分類)')).toHaveTextContent('損益から外れます')
-    expect(within(bar()).getByRole('status')).toHaveTextContent('損益から外れます')
+    pressComplete()
+    expect(completeDialog()).toHaveTextContent('費用・収益の行は、損益から外れます。')
   })
 
   it('「精算完了」を押すと、行の科目を未払金に変え、取引先を外して、バッチのタグを付ける', async () => {
@@ -587,7 +740,7 @@ describe('SettleTab: 科目を変えて選べる行(計画Issue #342)', () => {
     toPayable()
 
     fireEvent.click(checkOf('妻の口座から振込(未分類)', /借方の食費/))
-    fireEvent.click(within(bar()).getByRole('button', { name: '精算完了' }))
+    complete()
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(updated).toHaveLength(1)
@@ -843,182 +996,89 @@ describe('SettleTab: このバッチの仕訳(ダイアログ)と紐づけの解
   })
 })
 
-describe('SettleTab: 作業画面の「バッチの操作」ダイアログ(バッチ名の変更・クローズ・再オープン・削除)', () => {
-  it('作業画面からダイアログを開いても、Reactのkeyの重複の警告を出さない', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+describe('SettleTab: 精算済みバッチの再オープン(計画Issue #249・#359)', () => {
+  const openClosed = () => {
+    fireEvent.click(screen.getByRole('button', { name: '精算済み 1' }))
+    openBatch('9月分 割勘(妻)')
+  }
+
+  it('振替仕訳があるときは、その件数と「再オープンすると削除されます」を案内し、押すと振替仕訳を削除して未精算に戻し、画面を更新する', async () => {
+    const data = makeData()
+    data.closeEntries = [{ batchId: 4, entryIds: [301, 302] }]
+    const view = setup(data)
+    view.repositories.settlementBatchRepository.findCloseEntryIds.mockResolvedValue([301, 302])
+    openClosed()
+
+    expect(screen.getByText(/残高を0にする振替仕訳が2件あります。再オープンすると削除されます。/)).toBeInTheDocument()
+    fireEvent.click(within(bar()).getByRole('button', { name: '再オープン' }))
+
+    await waitFor(() => expect(view.repositories.settlementBatchRepository.activate).toHaveBeenCalledWith(4))
+    expect(view.repositories.journalEntryRepository.delete).toHaveBeenCalledWith(301)
+    expect(view.repositories.journalEntryRepository.delete).toHaveBeenCalledWith(302)
+    expect(view.onChanged).toHaveBeenCalled()
+  })
+
+  it('振替仕訳が無いときは、削除せず、有効に戻すだけ', async () => {
+    const view = setup()
+    openClosed()
+
+    expect(screen.getByText(/振替仕訳はありません。再オープンすると未精算に戻ります。/)).toBeInTheDocument()
+    fireEvent.click(within(bar()).getByRole('button', { name: '再オープン' }))
+
+    await waitFor(() => expect(view.repositories.settlementBatchRepository.activate).toHaveBeenCalledWith(4))
+    expect(view.repositories.journalEntryRepository.delete).not.toHaveBeenCalled()
+  })
+
+  it('再オープンに失敗したら、エラーを出す', async () => {
+    const view = setup()
+    view.repositories.settlementBatchRepository.activate.mockRejectedValueOnce(new Error('失敗'))
+    openClosed()
+
+    fireEvent.click(within(bar()).getByRole('button', { name: '再オープン' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('再オープンできませんでした')
+  })
+})
+
+describe('SettleTab: 作業画面の固定バーの折りたたみ(計画Issue #359)', () => {
+  const fold = () => within(bar()).getByRole('button', { name: /精算の設定を(たたむ|開く)/ })
+
+  it('矢印のボタンは、開いている間 aria-expanded が true で、押すと2段目(精算バッチ・組・向きのカード)が隠れ、もう一度押すと戻る', () => {
     setup(makeData(), { initialBatchId: 1 })
 
-    fireEvent.click(screen.getByRole('button', { name: 'バッチの操作' }))
+    expect(fold()).toHaveAttribute('aria-expanded', 'true')
+    expect(within(bar()).getByRole('group', { name: '精算の方向' })).toBeInTheDocument()
 
-    expect(error.mock.calls.filter((call) => String(call[0]).includes('same key'))).toEqual([])
-    error.mockRestore()
+    fireEvent.click(fold())
+    expect(fold()).toHaveAttribute('aria-expanded', 'false')
+    expect(within(bar()).queryByRole('group', { name: '精算の方向' })).not.toBeInTheDocument()
+    expect(within(bar()).queryByText('精算バッチ')).not.toBeInTheDocument()
+    expect(within(bar()).queryByText('組(世帯メンバー × 相手)')).not.toBeInTheDocument()
+
+    fireEvent.click(fold())
+    expect(fold()).toHaveAttribute('aria-expanded', 'true')
+    expect(within(bar()).getByRole('group', { name: '精算の方向' })).toBeInTheDocument()
   })
 
-  /** 一覧のバッチを開き、作業画面のバーの「バッチの操作」からダイアログを開く */
-  const openActions = (name: string) => {
-    openBatch(name)
-    fireEvent.click(within(bar()).getByRole('button', { name: 'バッチの操作' }))
-  }
-  const actions = () => screen.getByRole('dialog', { name: '精算バッチの操作' })
+  it('たたんでも、1段目(← バッチ一覧・選んだ行・差額・精算完了)は残る', () => {
+    setup(makeData(), { initialBatchId: 1 })
 
-  it('バッチ名を変えて確定すると、バッチ名を更新して画面を更新する', async () => {
-    const { repositories, onChanged } = setup()
-    openActions('10月分 割勘(妻)')
+    fireEvent.click(fold())
 
-    const input = within(actions()).getByLabelText('バッチ名')
-    fireEvent.change(input, { target: { value: '10月分 生活費' } })
-    fireEvent.blur(input)
-
-    await waitFor(() => expect(repositories.settlementBatchRepository.update).toHaveBeenCalledWith(1, { name: '10月分 生活費' }))
-    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(within(bar()).getByRole('button', { name: '← バッチ一覧' })).toBeInTheDocument()
+    expect(within(bar()).getByText('選んだ行')).toBeInTheDocument()
+    expect(within(bar()).getByText('差額')).toBeInTheDocument()
+    expect(within(bar()).getByRole('button', { name: '精算完了' })).toBeInTheDocument()
   })
 
-  it('「閉じる」でダイアログを閉じる', () => {
-    setup()
-    openActions('10月分 割勘(妻)')
+  it('たたんだ状態は、画面の中だけで覚える(割勘のバーと同じ方式)。バッチ一覧へ戻って開き直すと、開いた状態になる', () => {
+    setup(makeData(), { initialBatchId: 1 })
+    fireEvent.click(fold())
 
-    fireEvent.click(within(actions()).getByRole('button', { name: '閉じる' }))
+    fireEvent.click(within(bar()).getByRole('button', { name: '← バッチ一覧' }))
+    openBatch('10月分 割勘(妻)')
 
-    expect(screen.queryByRole('dialog', { name: '精算バッチの操作' })).not.toBeInTheDocument()
-  })
-
-  describe('クローズと再オープン(計画Issue #249)', () => {
-    it('残高があるバッチは、クローズを押すと「残高があります」と振替仕訳の内容を確認に出し、やめれば何も書かない', () => {
-      const view = setup()
-      openActions('10月分 割勘(妻)')
-
-      fireEvent.click(within(actions()).getByRole('button', { name: 'このバッチをクローズ' }))
-
-      expect(within(actions()).getByText(/残高があります/)).toBeInTheDocument()
-      expect(within(actions()).getByText('借方 雑損失 / 貸方 立替金')).toBeInTheDocument()
-      expect(within(actions()).getByText('借方 未払金 / 貸方 雑収入')).toBeInTheDocument()
-      fireEvent.click(within(actions()).getByRole('button', { name: 'やめる' }))
-      expect(within(actions()).queryByText(/残高があります/)).not.toBeInTheDocument()
-      expect(view.repositories.settlementBatchRepository.deactivate).not.toHaveBeenCalled()
-      expect(view.repositories.journalEntryRepository.create).not.toHaveBeenCalled()
-    })
-
-    it('確認で「仕訳を作ってクローズする」を押すと、振替仕訳を作って記録し、クローズ済みにして画面を更新する', async () => {
-      const view = setup()
-      openActions('10月分 割勘(妻)')
-      fireEvent.click(within(actions()).getByRole('button', { name: 'このバッチをクローズ' }))
-
-      fireEvent.click(within(actions()).getByRole('button', { name: '仕訳を作ってクローズする' }))
-
-      await waitFor(() => expect(view.repositories.settlementBatchRepository.deactivate).toHaveBeenCalledWith(1))
-      expect(view.repositories.journalEntryRepository.create).toHaveBeenCalledTimes(2)
-      expect(view.repositories.settlementBatchRepository.recordCloseEntries).toHaveBeenCalledWith(1, [900, 900])
-      expect(view.onChanged).toHaveBeenCalled()
-    })
-
-    it('クローズ済みのバッチは、再オープンで振替仕訳を削除して未精算に戻し、画面を更新する', async () => {
-      const data = makeData()
-      data.closeEntries = [{ batchId: 4, entryIds: [301, 302] }]
-      const view = setup(data)
-      view.repositories.settlementBatchRepository.findCloseEntryIds.mockResolvedValue([301, 302])
-      fireEvent.click(screen.getByRole('button', { name: '精算済み 1' }))
-      openActions('9月分 割勘(妻)')
-
-      expect(within(actions()).getByText(/クローズ時の自動仕訳\(2件\)を削除し/)).toBeInTheDocument()
-      fireEvent.click(within(actions()).getByRole('button', { name: '再オープンして自動仕訳を削除' }))
-
-      await waitFor(() => expect(view.repositories.settlementBatchRepository.activate).toHaveBeenCalledWith(4))
-      expect(view.repositories.journalEntryRepository.delete).toHaveBeenCalledWith(301)
-      expect(view.repositories.journalEntryRepository.delete).toHaveBeenCalledWith(302)
-      expect(view.onChanged).toHaveBeenCalled()
-    })
-
-    it('振替仕訳が無いクローズ済みのバッチは、「再オープンする」で有効に戻すだけ', async () => {
-      const view = setup()
-      fireEvent.click(screen.getByRole('button', { name: '精算済み 1' }))
-      openActions('9月分 割勘(妻)')
-
-      fireEvent.click(within(actions()).getByRole('button', { name: '再オープンする' }))
-
-      await waitFor(() => expect(view.repositories.settlementBatchRepository.activate).toHaveBeenCalledWith(4))
-      expect(view.repositories.journalEntryRepository.delete).not.toHaveBeenCalled()
-    })
-
-    it('クローズ済みのバッチには、バッチの削除の節を出さない', () => {
-      setup()
-      fireEvent.click(screen.getByRole('button', { name: '精算済み 1' }))
-      openActions('9月分 割勘(妻)')
-
-      expect(within(actions()).queryByText('バッチの削除')).not.toBeInTheDocument()
-    })
-  })
-
-  describe('精算バッチの削除', () => {
-    const removeButton = () => within(actions()).getByRole('button', { name: 'このバッチを削除' })
-
-    it('割勘仕訳だけで成り立つ未精算のバッチは、2回押して、割勘仕訳ごと削除できる', async () => {
-      const data = makeData()
-      data.entries = data.entries.filter((e) => e.id !== 101 && e.id !== 102 && e.id !== 103)
-      const { repositories, onChanged } = setup(data)
-      openActions('10月分 割勘(妻)')
-
-      fireEvent.click(removeButton())
-      expect(within(actions()).getByText(/割勘仕訳1件とこのバッチを削除します/)).toBeInTheDocument()
-      expect(repositories.settlementBatchRepository.delete).not.toHaveBeenCalled()
-      fireEvent.click(within(actions()).getByRole('button', { name: '本当に削除する' }))
-
-      await waitFor(() => expect(repositories.settlementBatchRepository.delete).toHaveBeenCalledWith(1))
-      expect(repositories.journalEntryRepository.delete).toHaveBeenCalledWith(100)
-      expect(repositories.journalEntryRepository.delete).toHaveBeenCalledTimes(1)
-      await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    })
-
-    it('割勘仕訳を消したあとにバッチを消す順で、途中で失敗したらバッチは消さない', async () => {
-      const data = makeData()
-      data.entries = data.entries.filter((e) => e.id !== 101 && e.id !== 102 && e.id !== 103)
-      const { repositories } = setup(data)
-      repositories.journalEntryRepository.delete.mockRejectedValueOnce(new Error('失敗'))
-      openActions('10月分 割勘(妻)')
-
-      fireEvent.click(removeButton())
-      fireEvent.click(within(actions()).getByRole('button', { name: '本当に削除する' }))
-
-      expect(await within(actions()).findByRole('alert')).toHaveTextContent('削除できませんでした')
-      expect(repositories.settlementBatchRepository.delete).not.toHaveBeenCalled()
-    })
-
-    it('明細の無い空のバッチも、仕訳を消さずに削除できる', async () => {
-      const { repositories } = setup()
-      openActions('空のバッチ')
-
-      fireEvent.click(removeButton())
-      expect(within(actions()).getByText(/割勘仕訳0件とこのバッチを削除します/)).toBeInTheDocument()
-      fireEvent.click(within(actions()).getByRole('button', { name: '本当に削除する' }))
-
-      await waitFor(() => expect(repositories.settlementBatchRepository.delete).toHaveBeenCalledWith(5))
-      expect(repositories.journalEntryRepository.delete).not.toHaveBeenCalled()
-    })
-
-    it('割勘仕訳以外の仕訳(精算で紐づけた仕訳など)があるバッチは、削除ボタンを押せず、理由を出す', () => {
-      const data = makeData()
-      data.entries = data.entries.map((e) =>
-        e.id === 101 ? { ...e, lines: e.lines.map((l) => (l.id === 1012 ? { ...l, settlementBatchId: 1 } : l)) } : e,
-      )
-      setup(data)
-      openActions('10月分 割勘(妻)')
-
-      expect(removeButton()).toBeDisabled()
-      expect(within(actions()).getByText(/割勘仕訳以外の仕訳.*紐づいているため、削除できません/)).toBeInTheDocument()
-    })
-
-    it('割勘仕訳が他のバッチ(別の相手)にもまたがっているバッチは、削除ボタンを押せず、履歴から取り消す案内を出す(計画Issue #340)', () => {
-      const data = makeData()
-      data.entries = data.entries.filter((e) => e.id !== 101 && e.id !== 102 && e.id !== 103)
-      data.entries = data.entries.map((e) =>
-        e.id === 100 ? { ...e, lines: e.lines.map((l, i) => (i === e.lines.length - 1 ? { ...l, settlementBatchId: 4 } : l)) } : e,
-      )
-      setup(data)
-      openActions('10月分 割勘(妻)')
-
-      expect(removeButton()).toBeDisabled()
-      expect(within(actions()).getByText(/他の精算バッチ.*にもまたがる/)).toBeInTheDocument()
-      expect(within(actions()).getByText(/履歴.*この割勘を取り消す/)).toBeInTheDocument()
-    })
+    expect(fold()).toHaveAttribute('aria-expanded', 'true')
   })
 })
 
@@ -1036,13 +1096,13 @@ describe('SettleTab: 精算して残高が0になったとき(計画Issue #249)'
     return { data, reloaded }
   }
 
-  /** 精算完了を押し、親が読み直したデータを渡し直して、残高が0になった状態にする */
+  /**
+   * 精算の仕訳の起票など、「精算完了」を通さずに残高が0になる経路を再現する(「精算完了」は確認のあとにそのままクローズするため、
+   * この案内は出ない、計画Issue #359)。親が読み直したデータを渡し直して、残高が0になった状態にする
+   */
   async function settleToZero() {
     const { data, reloaded } = dataSettledByTransfer()
     const view = setup(data, { initialBatchId: 1 })
-    fireEvent.click(checkOf('妻から振込', /貸方/))
-    fireEvent.click(within(bar()).getByRole('button', { name: '精算完了' }))
-    await waitFor(() => expect(view.onChanged).toHaveBeenCalled())
     view.rerender(reloaded)
     return view
   }
@@ -1114,7 +1174,7 @@ describe('SettleTab: 残高が負の精算(相手へ返す向きの割勘、計�
     fireEvent.click(checkOf('妻へ返金', /借方の立替金/))
 
     expect(within(bar()).getByText('差額').parentElement).toHaveTextContent('¥0(一致)')
-    fireEvent.click(within(bar()).getByRole('button', { name: '精算完了' }))
+    complete()
     await waitFor(() => expect(updated.map((u) => u.id)).toContain(110))
   })
 })

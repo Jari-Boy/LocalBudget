@@ -3,9 +3,9 @@ import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter
 import type { CreateJournalEntryInput, JournalLine, JournalLineSide } from '../../domain/journal/JournalEntry'
 import { listSettlementLineEntries, type SettlementLine } from '../../domain/settlement/listSettlementLineEntries'
 import { buildJournalEntryUpdateWithAssignedSettlementBatch } from '../../domain/settlement/buildJournalEntryUpdateWithAssignedSettlementBatch'
-import { resolveSettlementAdjustment } from '../../domain/settlement/resolveSettlementAdjustment'
 import { describeSettlementBatchPair } from '../../domain/settlement-batch/describeSettlementBatchPair'
 import { resolveSettlementTarget } from '../../domain/settlement-batch/resolveSettlementTarget'
+import { listCloseTransfers, summaryAfterSettling } from '../../domain/settlement-batch/planSettleAndClose'
 import { isClosedWithBalance, isWaitingToClose } from '../../domain/settlement-batch/settlementBatchStatus'
 import type { SettlementBatchSummary, SettlementDirection } from '../../domain/settlement-batch/summarizeSettlementBatch'
 import { findAccountBySystemRole } from '../../domain/account/findAccountBySystemRole'
@@ -15,6 +15,7 @@ import { formatDate } from '../../infrastructure/i18n/formatDate'
 import { runInHistoryGroup } from '../../infrastructure/history/historyGroupRunner'
 import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
 import { countActiveConditions } from '../common/journal-filter/journalFilterModel'
+import { closeSettlementBatch } from './closeSettlementBatch'
 import { EntrySourceTag } from './EntrySourceTag'
 import { JournalFilterPanel } from '../common/journal-filter/JournalFilterPanel'
 import { ListPager } from '../common/list-paging/ListPager'
@@ -77,8 +78,8 @@ export interface SettleWorkViewProps {
   onOpenEntry: (entryId: number) => void
   /** 残高が0のバッチの「クローズしますか?」の案内から、クローズする */
   onCloseBatch: (summary: SettlementBatchSummary) => void
-  /** バッチ名の変更・クローズ・再オープン・削除のダイアログを開く */
-  onOpenActions: () => void
+  /** 精算済みのバッチを再オープンする(振替仕訳の削除を含む、計画Issue #359)。実行中の表示・エラーは呼び出し側が持つ */
+  onReopen: (summary: SettlementBatchSummary) => void
 }
 
 /**
@@ -89,7 +90,9 @@ export interface SettleWorkViewProps {
  * ほかの行は参考として薄く出す。向きのカードは「○○の未収金を減らす」「○○の未払金を減らす」で、同じ債務を受け取る側・払う側のどちらの行で
  * 消すかを選ぶ。選んだ合計と残高が合えば精算完了、合わなければ差額を雑収入・雑損失に計上して完了する(docs/domain/settlement.md 1.9)。
  * 候補の有無によらず、精算の仕訳を起票できる。候補は150件ずつページ送りし、選んだ行はページをまたいで保つ。
- * バッチ名の変更・クローズ・削除は、一覧の行の「操作」から開くダイアログに移した。
+ * 「精算完了」は(計画Issue #359)、行を選ばなくても押せ、確認ダイアログのあとに、選んだ行の紐づけ・差額と残りの残高の
+ * 雑損失/雑収入への振替・クローズまでをまとめて行う(バッチの操作ダイアログは廃止。バッチ名の変更・削除はマスタタブ)。
+ * クローズ済みのバッチでは「再オープン」を出す。バーの矢印で、2段目(精算バッチ・組・向きのカード)をたためる(割勘の分担バーと同じ方式)。
  */
 export function SettleWorkView({
   summary,
@@ -106,7 +109,7 @@ export function SettleWorkView({
   onNavigate,
   onOpenEntry,
   onCloseBatch,
-  onOpenActions,
+  onReopen,
 }: SettleWorkViewProps) {
   const batch = summary.batch
   const [directionOverride, setDirectionOverride] = useState<SettlementDirection | null>(null)
@@ -116,6 +119,10 @@ export function SettleWorkView({
   const [relatedOpen, setRelatedOpen] = useState(false)
   const [pendingNavigate, setPendingNavigate] = useState<'list' | number | null>(null)
   const [entryDialogOpen, setEntryDialogOpen] = useState(false)
+  /** 「精算完了」の確認ダイアログ(計画Issue #359) */
+  const [confirming, setConfirming] = useState(false)
+  /** 固定バーの2段目をたたんでいるか。割勘の分担バーと同じく、この画面の中だけで覚える(計画Issue #359) */
+  const [barCollapsed, setBarCollapsed] = useState(false)
   const [flash, setFlash] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -142,8 +149,6 @@ export function SettleWorkView({
   const reversed = resolved.balance < 0
   const baseSide: JournalLineSide = direction === 'advance' ? 'credit' : 'debit'
   const side: JournalLineSide = reversed ? (baseSide === 'credit' ? 'debit' : 'credit') : baseSide
-  const baseCategory = direction === 'advance' ? 'asset' : 'liability'
-  const category = reversed ? (baseCategory === 'asset' ? 'liability' : 'asset') : baseCategory
   const balanceToSettle = Math.abs(resolved.balance)
   const canSettle = batch.isActive && !summary.isSettled
 
@@ -196,11 +201,6 @@ export function SettleWorkView({
   const lossAccount = findAccountBySystemRole(data.accounts, 'settlement_loss')
   const gainId = gainAccount?.id ?? null
   const lossId = lossAccount?.id ?? null
-  const adjustAccountName = mismatched
-    ? resolveSettlementAdjustment(diff, category).isGain
-      ? (gainAccount?.name ?? '雑収入')
-      : (lossAccount?.name ?? '雑損失')
-    : ''
   const taggedEntries = data.entries.filter((e) => e.lines.some((l) => l.settlementBatchId === batch.id))
   const taggedEntryIds = taggedEntries.map((e) => e.id)
   const entryHouseholdMemberId = resolved.target?.householdMemberId ?? data.members[0]?.id ?? null
@@ -275,33 +275,74 @@ export function SettleWorkView({
     }
   }
 
-  const settle = () => {
-    if (resolved.target === null || directionSummary === null || entryHouseholdMemberId === null) return
-    if (mismatched && (gainId === null || lossId === null)) {
+  /**
+   * 「精算完了」の確認ダイアログに出す、雑損失・雑収入への振替(計画Issue #359)。選んだ行があれば、その方向の差額を先頭に、
+   * 紐づけたあとに残る残高を続け、なければ残っている残高をすべて。実際に作る仕訳と同じ規則で求めるので、金額が食い違わない
+   */
+  const transfers = useMemo(
+    () =>
+      listCloseTransfers(
+        summary,
+        chosen.length > 0 && resolved.target !== null ? { direction, householdMemberId: resolved.target.householdMemberId, diff } : undefined,
+      ),
+    [summary, chosen.length, resolved.target, direction, diff],
+  )
+  const directionAccountName = (d: SettlementDirection) => accountName(summary[d]?.accountId ?? 0)
+  const destinationName = (destination: 'gain' | 'loss') => (destination === 'gain' ? (gainAccount?.name ?? '雑収入') : (lossAccount?.name ?? '雑損失'))
+
+  const openConfirm = () => {
+    setError('')
+    setFlash('')
+    setConfirming(true)
+  }
+
+  /**
+   * 確認のあとの「精算完了」。選んだ行があれば、行にバッチのタグを付け(差額は雑損失・雑収入へ計上)、そのあとクローズする。
+   * クローズは、紐づけたあとに残る残高(もう一方の方向など)を雑損失・雑収入へ振り替え、バッチをクローズ済みにする。
+   * 差額の調整仕訳も、振替仕訳と同じく再オープンで消せるようバッチに記録する。全体を操作履歴の1件にまとめる。
+   */
+  const completeSettlement = () => {
+    setConfirming(false)
+    const hasRows = chosen.length > 0
+    if (hasRows && (resolved.target === null || directionSummary === null || entryHouseholdMemberId === null)) return
+    if (transfers.length > 0 && (gainId === null || lossId === null)) {
       setError('差額を計上する科目(雑収入・雑損失)が見つかりません')
       return
     }
     void run(
       () =>
-        runInHistoryGroup(repositories.history, 'settlement.tagCandidates', () =>
-          tagCandidatesToBatch({
-            batchId: batch.id,
+        runInHistoryGroup(repositories.history, 'settlement.complete', async () => {
+          let adjustmentEntryId: number | null = null
+          if (hasRows) {
+            ;({ adjustmentEntryId } = await tagCandidatesToBatch({
+              batchId: batch.id,
+              taggedEntryIds,
+              direction,
+              accountId: directionSummary!.accountId,
+              target: resolved.target!,
+              entryHouseholdMemberId: entryHouseholdMemberId!,
+              resolveLineHouseholdMemberId: createLineHouseholdMemberResolver(data.accounts, entryHouseholdMemberId!),
+              repositories,
+              reversed,
+              candidates: chosen,
+              diff,
+              createAdjustment: true,
+              adjustmentAccountIds: { gain: gainId ?? 0, loss: lossId ?? 0 },
+              today,
+            }))
+          }
+          await closeSettlementBatch({
+            summary: hasRows ? summaryAfterSettling(summary, direction, resolved.target!.householdMemberId) : summary,
+            accounts: data.accounts,
             taggedEntryIds,
-            direction,
-            accountId: directionSummary.accountId,
-            target: resolved.target!,
-            entryHouseholdMemberId,
-            resolveLineHouseholdMemberId: createLineHouseholdMemberResolver(data.accounts, entryHouseholdMemberId),
+            gainAccountId: gainId ?? 0,
+            lossAccountId: lossId ?? 0,
+            entryDate: today,
+            extraCloseEntryIds: adjustmentEntryId === null ? [] : [adjustmentEntryId],
             repositories,
-            reversed,
-            candidates: chosen,
-            diff,
-            createAdjustment: true,
-            adjustmentAccountIds: { gain: gainId ?? 0, loss: lossId ?? 0 },
-            today,
-          }),
-        ),
-      mismatched ? `差額を${adjustAccountName}に計上して精算しました` : '精算が完了しました',
+          })
+        }),
+      '精算が完了しました',
     )
   }
 
@@ -481,14 +522,6 @@ export function SettleWorkView({
     }
   }
 
-  const stateNote =
-    checkedLineIds.size === 0
-      ? '行を選ぶと、バッチに紐づけます'
-      : (matched
-          ? `${convertCount > 0 ? `${convertCount}行の科目を${directionSummary === null ? '' : accountName(directionSummary.accountId)}に変えて、` : ''}合計が残高と一致しました。紐づけて精算を完了できます`
-          : `残高と一致しません。完了すると、差額を${adjustAccountName}に計上します`) +
-        (convertCount > 0 ? `(科目を変える${convertCount}行の費用・収益は、損益から外れます)` : '')
-
   /** 精算の仕訳の起票ダイアログに渡す、仕訳画面の新規仕訳と同じ入力欄のマスタ */
   const entryMaster = useMemo<JournalEditorMaster>(
     () => ({
@@ -525,32 +558,44 @@ export function SettleWorkView({
       <div className="split-settle__bar" ref={setBarElement}>
         <section aria-label="精算の対象" className="split-settle__card split-settle__bar-card">
           <div className="split-settle__bar-top">
+            <button
+              type="button"
+              className="split-settle__fold"
+              aria-expanded={!barCollapsed}
+              aria-controls={barCollapsed ? undefined : 'settle-bar-fields'}
+              aria-label={barCollapsed ? '精算の設定を開く' : '精算の設定をたたむ'}
+              title={barCollapsed ? '精算の設定を開く' : '精算の設定をたたむ'}
+              onClick={() => setBarCollapsed((v) => !v)}
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3.5 6l4.5 4.5L12.5 6" />
+              </svg>
+            </button>
             <button type="button" className="split-settle__btn split-settle__btn--small split-settle__btn--nowrap" onClick={() => requestNavigate('list')}>
               ← バッチ一覧
             </button>
             <div className="split-settle__bar-summary">
-              <div className="split-settle__totals">
-                <div className="split-settle__line">
-                  <span>選んだ行</span>
-                  <span className="split-settle__num">
-                    {chosen.length}行
-                    {otherPageCount > 0 && <span className="split-settle__other">(うち他のページ{otherPageCount}行)</span>}
-                  </span>
+              {batch.isActive && (
+                <div className="split-settle__totals">
+                  <div className="split-settle__line">
+                    <span>選んだ行</span>
+                    <span className="split-settle__num">
+                      {chosen.length}行
+                      {otherPageCount > 0 && <span className="split-settle__other">(うち他のページ{otherPageCount}行)</span>}
+                    </span>
+                  </div>
+                  <div className="split-settle__line">
+                    <span>選んだ合計</span>
+                    <span className="split-settle__num">{formatCurrency(total, 'JPY')}</span>
+                  </div>
+                  <div className="split-settle__line">
+                    <span>差額</span>
+                    <span className={`split-settle__num${mismatched ? ' split-settle__diff--warn' : ''}`}>
+                      {total === 0 ? formatCurrency(balanceToSettle, 'JPY') : matched ? '¥0(一致)' : signed(diff)}
+                    </span>
+                  </div>
                 </div>
-                <div className="split-settle__line">
-                  <span>選んだ合計</span>
-                  <span className="split-settle__num">{formatCurrency(total, 'JPY')}</span>
-                </div>
-                <div className="split-settle__line">
-                  <span>差額</span>
-                  <span className={`split-settle__num${mismatched ? ' split-settle__diff--warn' : ''}`}>
-                    {total === 0 ? formatCurrency(balanceToSettle, 'JPY') : matched ? '¥0(一致)' : signed(diff)}
-                  </span>
-                </div>
-              </div>
-              <span role="status" className={`split-settle__note${mismatched ? ' split-settle__note--warn-text' : ''}`}>
-                {canSettle ? stateNote : 'クローズ済みのバッチです。精算するには、一覧の「操作」から再オープンしてください'}
-              </span>
+              )}
               {error !== '' && (
                 <p role="alert" className="split-settle__error">
                   {error}
@@ -558,17 +603,29 @@ export function SettleWorkView({
               )}
               {flash !== '' && <span className="split-settle__flash">{flash}</span>}
             </div>
-            <button
-              type="button"
-              className="split-settle__btn split-settle__btn--small split-settle__btn--primary split-settle__btn--nowrap"
-              disabled={submitting || !canSettle || chosen.length === 0}
-              onClick={settle}
-            >
-              精算完了
-            </button>
+            {batch.isActive ? (
+              <button
+                type="button"
+                className="split-settle__btn split-settle__btn--small split-settle__btn--primary split-settle__btn--nowrap"
+                disabled={submitting || !summary.hasLines}
+                onClick={openConfirm}
+              >
+                精算完了
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="split-settle__btn split-settle__btn--small split-settle__btn--nowrap"
+                disabled={submitting}
+                onClick={() => onReopen(summary)}
+              >
+                再オープン
+              </button>
+            )}
           </div>
 
-          <div className="split-settle__bar-fields split-settle__work-fields">
+          {!barCollapsed && (
+          <div id="settle-bar-fields" className="split-settle__bar-fields split-settle__work-fields">
             <div className="split-settle__work-left">
               <div className="split-settle__field">
                 <span className="split-settle__label">精算バッチ</span>
@@ -584,9 +641,6 @@ export function SettleWorkView({
                   />
                   <button type="button" className="split-settle__btn split-settle__btn--nowrap" onClick={() => setRelatedOpen(true)}>
                     {`このバッチの仕訳 ${taggedEntries.length}件`}
-                  </button>
-                  <button type="button" className="split-settle__btn split-settle__btn--nowrap" onClick={onOpenActions}>
-                    バッチの操作
                   </button>
                 </div>
               </div>
@@ -624,6 +678,7 @@ export function SettleWorkView({
               </div>
             </div>
           </div>
+          )}
 
           {pendingNavigate !== null && (
             <div className="split-settle__closed-warn split-settle__leave" role="alert">
@@ -650,7 +705,17 @@ export function SettleWorkView({
       {isClosedWithBalance(summary) && (
         <p className="split-settle__closed-warn" role="alert">
           <strong>精算済みですが、残高が残っています。</strong>
-          <span>クローズ後に仕訳が編集された可能性があります。一覧の「操作」から再オープンして精算し直してください。</span>
+          <span>クローズ後に仕訳が編集された可能性があります。「再オープン」して精算し直してください。</span>
+        </p>
+      )}
+      {!batch.isActive && !isClosedWithBalance(summary) && (
+        <p className="split-settle__closed-warn" role="status">
+          <strong>精算済みのバッチです。</strong>
+          <span>
+            {closeEntryIds.length > 0
+              ? `残高を0にする振替仕訳が${closeEntryIds.length}件あります。再オープンすると削除されます。`
+              : '振替仕訳はありません。再オープンすると未精算に戻ります。'}
+          </span>
         </p>
       )}
       {isWaitingToClose(summary) && (
@@ -843,6 +908,58 @@ export function SettleWorkView({
           onSubmit={createEntry}
           onClose={() => setEntryDialogOpen(false)}
         />
+      )}
+
+      {confirming && (
+        <div className="split-settle__backdrop">
+          <div role="dialog" aria-modal="true" aria-label="精算完了の確認" className="split-settle__dialog split-settle__dialog--small">
+            <h3 className="split-settle__dialog-title">{transfers.length > 0 ? '未精算の残高があります' : '精算を完了しますか?'}</h3>
+            <div className="split-settle__dialog-body">
+              {convertCount > 0 && (
+                <div>{`${convertCount}行の科目を${directionSummary === null ? '' : accountName(directionSummary.accountId)}に変えて紐づけます。費用・収益の行は、損益から外れます。`}</div>
+              )}
+              {transfers.length === 0 ? (
+                <>
+                  <div>
+                    {chosen.length > 0
+                      ? `選んだ${chosen.length}行をバッチに紐づけ、クローズして精算済みにします。`
+                      : '残高は0です。仕訳は作らず、クローズして精算済みにします。'}
+                  </div>
+                  <div>あとで再オープンもできます。</div>
+                </>
+              ) : transfers.length === 1 ? (
+                <>
+                  <div>{`${directionAccountName(transfers[0].direction)}に残高が ${formatCurrency(transfers[0].amount, 'JPY')} あります。`}</div>
+                  <div>{`この残高を${destinationName(transfers[0].destination)}に振り替えて、クローズします。`}</div>
+                  <div>再オープンすると、この仕訳は削除されます。</div>
+                </>
+              ) : (
+                <>
+                  {transfers.map((t) => (
+                    <div key={`${t.direction}:${t.householdMemberId}`}>
+                      {`${directionAccountName(t.direction)} ${formatCurrency(t.amount, 'JPY')} → ${destinationName(t.destination)}`}
+                    </div>
+                  ))}
+                  <div>上の残高を振り替えて、クローズします。</div>
+                  <div>再オープンすると、振替の仕訳は削除されます。</div>
+                </>
+              )}
+            </div>
+            <div className="split-settle__dialog-actions">
+              <button type="button" className="split-settle__btn split-settle__btn--small" onClick={() => setConfirming(false)}>
+                キャンセル
+              </button>
+              <button
+                type="button"
+                className="split-settle__btn split-settle__btn--small split-settle__btn--primary"
+                disabled={submitting}
+                onClick={completeSettlement}
+              >
+                {transfers.length > 0 ? '仕訳を作って完了する' : '完了する'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {relatedOpen && (
