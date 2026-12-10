@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
-import { buildSettlementCloseEntries } from '../../domain/settlement-batch/buildSettlementCloseEntries'
-import { planSettlementBatchDeletion } from '../../domain/settlement-batch/planSettlementBatchDeletion'
 import { isClosedWithBalance, isWaitingToClose, sortClosedWithBalanceFirst } from '../../domain/settlement-batch/settlementBatchStatus'
 import type { SettlementBatchSummary } from '../../domain/settlement-batch/summarizeSettlementBatch'
 import { summarizeSettlementBatches } from '../../domain/settlement-batch/summarizeSettlementBatches'
@@ -14,7 +12,6 @@ import { buildCaseGroupRows } from './buildCaseGroupRows'
 import { CaseGroupHeaderRow, caseIndent } from './CaseGroupHeaderRow'
 import { closeSettlementBatch, reopenSettlementBatch } from './closeSettlementBatch'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
-import { SettleBatchActionsDialog } from './SettleBatchActionsDialog'
 import { SettleWorkView } from './SettleWorkView'
 import type { SplitSettleData, SplitSettleDerived, SplitSettleRepositories } from './splitSettleData'
 import './SplitSettleScreen.css'
@@ -59,7 +56,8 @@ const listFor = (summaries: readonly SettlementBatchSummary[], key: StatusFilter
  * 未払金がいくら残っているかを出す。「未精算」「精算済み」(=クローズ済み、計画Issue #249)で切り替える)を出し、バッチを押すと、
  * 同じタブの中で作業画面(SettleWorkView。紐づける仕訳の行を選ぶ)に切り替わる。作業画面のバッチは親が持ち(URLにも持つ)、
  * 「← バッチ一覧」で一覧へ戻る。残高0になったバッチは「クローズしますか?」のダイアログと一覧の印で促す(計画Issue #249)。
- * バッチ名の変更・クローズ・再オープン・削除は、作業画面のバーの「バッチの操作」から開くダイアログ(SettleBatchActionsDialog)で行う。一覧は行のどこを押しても作業画面を開く。
+ * クローズは作業画面の「精算完了」、再オープンは精算済みバッチの作業画面の「再オープン」で行う(計画Issue #359。「バッチの操作」ダイアログは廃止。
+ * バッチ名の変更・削除はマスタタブ)。一覧は行のどこを押しても作業画面を開く。
  */
 export function SettleTab({
   data,
@@ -78,8 +76,6 @@ export function SettleTab({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [detailEntryId, setDetailEntryId] = useState<number | null>(null)
-  /** 「操作」ダイアログを開いているバッチ */
-  const [actionsBatchId, setActionsBatchId] = useState<number | null>(null)
   /** 「クローズしますか?」のダイアログを出しているバッチ(残高が0になったとき) */
   const [closeDialogId, setCloseDialogId] = useState<number | null>(null)
 
@@ -113,7 +109,6 @@ export function SettleTab({
   )
 
   const memberName = (id: number | null) => data.members.find((m) => m.id === id)?.name ?? ''
-  const accountName = (id: number) => data.accounts.find((a) => a.id === id)?.name ?? ''
 
   // 作業画面のバッチ。開いたまま削除などで無くなったら、一覧へ戻す
   const workSummary = selectedBatchId === null ? null : (summaries.find((s) => s.batch.id === selectedBatchId) ?? null)
@@ -139,7 +134,6 @@ export function SettleTab({
   const gainId = findAccountBySystemRole(data.accounts, 'settlement_gain')?.id ?? null
   const lossId = findAccountBySystemRole(data.accounts, 'settlement_loss')?.id ?? null
 
-  const actionsSummary = summaries.find((s) => s.batch.id === actionsBatchId) ?? null
   const closeDialogSummary = summaries.find((s) => s.batch.id === closeDialogId && isWaitingToClose(s))
   const detailEntry = data.entries.find((e) => e.id === detailEntryId)
   const closeEntryIdsOf = (batchId: number) => data.closeEntries.find((c) => c.batchId === batchId)?.entryIds ?? []
@@ -178,7 +172,6 @@ export function SettleTab({
         }),
       )
       setCloseDialogId(null)
-      setActionsBatchId(null)
       setStatusFilter('settled')
     }, 'クローズできませんでした')
   }
@@ -188,36 +181,8 @@ export function SettleTab({
       await runInHistoryGroup(repositories.history, 'settlement.reopen', () =>
         reopenSettlementBatch({ batchId: target.batch.id, repositories }),
       )
-      setActionsBatchId(null)
       setStatusFilter('open')
     }, '再オープンできませんでした')
-
-  // 割勘仕訳を消してから、最後にバッチを消す(紐づく明細があるバッチはDBが削除を拒否するため)
-  const deleteBatch = async (target: SettlementBatchSummary) => {
-    if (submitting) return
-    const deletion = planSettlementBatchDeletion(target.batch.id, data.entries)
-    setSubmitting(true)
-    setError('')
-    try {
-      await runInHistoryGroup(repositories.history, 'settlement.deleteBatch', async () => {
-        for (const id of deletion.splitEntryIds) await repositories.journalEntryRepository.delete(id)
-        await repositories.settlementBatchRepository.delete(target.batch.id)
-      })
-      setActionsBatchId(null)
-      if (selectedBatchId === target.batch.id) onSelectBatch(null)
-      await onChanged()
-    } catch {
-      setError('精算バッチを削除できませんでした。画面を読み直して、残りを確認してください')
-      await onChanged()
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const renameBatch = (target: SettlementBatchSummary, name: string) =>
-    void run(async () => {
-      await repositories.settlementBatchRepository.update(target.batch.id, { name })
-    }, 'バッチ名を変更できませんでした')
 
   /** 一覧の「残っている残高」。誰の未収金・未払金がいくら残っているかを、世帯メンバーごとに出す。0円・明細なしは出さない */
   const remainingOf = (s: SettlementBatchSummary) => {
@@ -229,18 +194,6 @@ export function SettleTab({
     }
     return parts
   }
-
-  const actionsClosePreview =
-    actionsSummary !== null && actionsSummary.batch.isActive && !actionsSummary.isSettled
-      ? buildSettlementCloseEntries({
-          summary: actionsSummary,
-          accounts: data.accounts,
-          gainAccountId: gainId ?? 0,
-          lossAccountId: lossId ?? 0,
-          entryDate: today,
-          memo: null,
-        })
-      : []
 
   return (
     <>
@@ -261,10 +214,8 @@ export function SettleTab({
           onNavigate={(target) => onSelectBatch(target === 'list' ? null : target)}
           onOpenEntry={setDetailEntryId}
           onCloseBatch={closeBatch}
-          onOpenActions={() => {
-            setError('')
-            setActionsBatchId(workSummary.batch.id)
-          }}
+          onCompleted={() => setStatusFilter('settled')}
+          onReopen={reopenBatch}
         />
       ) : summaries.length === 0 ? (
         <p className="split-settle__note">精算バッチはまだありません。割勘を記録すると作られます。</p>
@@ -339,23 +290,10 @@ export function SettleTab({
         </div>
       )}
 
-      {actionsSummary !== null && (
-        <SettleBatchActionsDialog
-          key={`actions-${actionsSummary.batch.id}`}
-          summary={actionsSummary}
-          closeEntryCount={closeEntryIdsOf(actionsSummary.batch.id).length}
-          closePreview={actionsClosePreview}
-          accountName={accountName}
-          deletion={planSettlementBatchDeletion(actionsSummary.batch.id, data.entries)}
-          today={today}
-          submitting={submitting}
-          error={error}
-          onRename={(name) => renameBatch(actionsSummary, name)}
-          onClose={() => closeBatch(actionsSummary)}
-          onReopen={() => reopenBatch(actionsSummary)}
-          onDelete={() => void deleteBatch(actionsSummary)}
-          onDismiss={() => setActionsBatchId(null)}
-        />
+      {error !== '' && (
+        <p role="alert" className="split-settle__error">
+          {error}
+        </p>
       )}
 
       {closeDialogSummary !== undefined && (

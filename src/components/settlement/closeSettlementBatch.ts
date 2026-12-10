@@ -27,6 +27,11 @@ export interface CloseSettlementBatchParams {
   lossAccountId: number
   /** 振替仕訳の取引日(YYYY-MM-DD) */
   entryDate: string
+  /**
+   * 精算完了で、選んだ行の差額として先に作った調整仕訳のid(計画Issue #359)。振替仕訳と同じく、再オープンで削除できるよう
+   * バッチに記録する(関連仕訳グループへは、行の紐づけのときに合流済みなのでここでは足さない)
+   */
+  extraCloseEntryIds?: readonly number[]
   repositories: CloseSettlementRepositories
 }
 
@@ -34,6 +39,7 @@ export interface CloseSettlementBatchParams {
  * 精算バッチをクローズする(計画Issue #249)。残高が残っていれば、残りを雑損失・雑収入へ振り替える仕訳を作り、
  * バッチに記録して(再オープンで削除するため)、バッチの既存の仕訳と同じ関連仕訳グループへ合流させる。
  * そのうえでバッチをクローズ済みにする。残高が0なら、仕訳は作らずクローズ済みにするだけ。
+ * 精算完了(計画Issue #359)では、選んだ行の差額の調整仕訳(extraCloseEntryIds)も、同じ記録に加えて再オープンで消せるようにする。
  * 複数の書き込みは、呼び出し側が操作履歴の1件にまとめる(runInHistoryGroup)。
  */
 export async function closeSettlementBatch(params: CloseSettlementBatchParams): Promise<{ createdEntryIds: number[] }> {
@@ -51,8 +57,9 @@ export async function closeSettlementBatch(params: CloseSettlementBatchParams): 
   for (const input of inputs) {
     createdEntryIds.push((await repositories.journalEntryRepository.create(input)).id)
   }
+  const recorded = [...createdEntryIds, ...(params.extraCloseEntryIds ?? [])]
+  if (recorded.length > 0) await repositories.settlementBatchRepository.recordCloseEntries(summary.batch.id, recorded)
   if (createdEntryIds.length > 0) {
-    await repositories.settlementBatchRepository.recordCloseEntries(summary.batch.id, createdEntryIds)
     await repositories.journalEntryLinkGroupRepository.joinOrCreateGroups(params.taggedEntryIds, createdEntryIds)
   }
   await repositories.settlementBatchRepository.deactivate(summary.batch.id)

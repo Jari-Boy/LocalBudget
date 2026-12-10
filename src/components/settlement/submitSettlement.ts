@@ -63,11 +63,13 @@ export interface TagCandidatesParams extends CommonParams {
  * 差額を雑収入・雑損失へ計上する調整仕訳も追加する(向きはresolveSettlementAdjustmentが決める)。
  * タグを付けた仕訳と調整仕訳は、バッチの既存の仕訳と同じ関連仕訳グループへ合流させる。
  * 旧精算画面のhandleAssignSelectedを画面から切り出したもの(計画Issue #153、docs/domain/settlement.md 1.9)。
+ * 作った調整仕訳のidを返す(精算完了のクローズで、再オープンで消せるようバッチに記録するため、計画Issue #359)。
  * 同じ仕訳の行は1回の更新にまとめる(計画Issue #342。1行ずつ更新すると、古い仕訳の内容で前の割り当てが巻き戻るため)。
  */
-export async function tagCandidatesToBatch(params: TagCandidatesParams): Promise<void> {
+export async function tagCandidatesToBatch(params: TagCandidatesParams): Promise<{ adjustmentEntryId: number | null }> {
   const { repositories, batchId, candidates } = params
   const newEntryIds: number[] = []
+  let adjustmentEntryId: number | null = null
   const byEntry = new Map<number, { entry: TagCandidate['entry']; items: TagCandidate[] }>()
   for (const candidate of candidates) {
     const group = byEntry.get(candidate.entry.id)
@@ -102,11 +104,13 @@ export async function tagCandidatesToBatch(params: TagCandidatesParams): Promise
       }),
     )
     newEntryIds.push(created.id)
+    adjustmentEntryId = created.id
   }
 
   if (newEntryIds.length > 0) {
     await repositories.journalEntryLinkGroupRepository.joinOrCreateGroups(params.taggedEntryIds, newEntryIds)
   }
+  return { adjustmentEntryId }
 }
 
 export interface CreateSettlementEntryFromInputParams {

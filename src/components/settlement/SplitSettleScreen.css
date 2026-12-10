@@ -123,12 +123,6 @@
   font-weight: 600;
 }
 
-.split-settle__h3 {
-  margin: 0 0 6px;
-  font-size: var(--font-size-base);
-  font-weight: 600;
-}
-
 .split-settle__note {
   margin: 0;
   font-size: var(--font-size-sm);
@@ -352,17 +346,6 @@
   color: var(--color-danger);
 }
 
-.split-settle__btn--danger-solid {
-  border-color: var(--color-danger);
-  background: var(--color-danger);
-  color: #fff;
-}
-
-.split-settle__btn--danger-solid:hover:not(:disabled) {
-  background: var(--color-danger);
-  filter: brightness(0.9);
-}
-
 .split-settle__btn--small {
   min-height: 30px;
   padding: 0 10px;
@@ -456,14 +439,6 @@
   color: var(--color-accent);
   background: var(--color-accent-soft);
   border-radius: var(--radius-md);
-}
-
-.split-settle__section {
-  border-top: 1px solid var(--color-border);
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .split-settle__filter-row {
@@ -656,7 +631,8 @@
   --split-bar-gap: 8px;
   position: sticky;
   top: calc(var(--sticky-head-h, 0px) + var(--sticky-head-extra, 0px));
-  z-index: 15;
+  /* 下に固定する見出しの行(z-index: 15)の、上側に敷いた背景(::before)が、バーの下端に重なって枠を隠さないよう、1つ上にする */
+  z-index: 16;
   background: var(--color-bg);
   /*
    * バーと表の見出しの複製との間(.split-settle__stack の gap、16px)にも背景を敷く。敷かないと、固定中は
@@ -928,35 +904,8 @@
   flex-direction: column;
 }
 
-.split-settle__close-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border: 1px solid var(--color-warning-line);
-  background: var(--color-warning-soft);
-  border-radius: var(--radius-md);
-}
-
 .split-settle__note--warn-text {
   color: var(--color-warning-text);
-}
-
-.split-settle__close-preview {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.split-settle__close-preview-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 6px 0;
-  border-top: 1px solid var(--color-border-soft);
-  font-size: var(--font-size-sm);
 }
 
 /* 「クローズしますか?」のダイアログ */
@@ -1253,10 +1202,6 @@
 
 .split-settle__note--foot {
   padding-bottom: 10px;
-}
-
-.split-settle__dialog--medium {
-  width: 640px;
 }
 
 /* 割勘タブの「割勘する仕訳を探す」見出し。精算タブと同じく枠なしで、下の表との間を少し狭める */

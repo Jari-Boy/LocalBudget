@@ -146,6 +146,22 @@ describe('tagCandidatesToBatch', () => {
     expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).toHaveBeenCalledWith([100], [1, 901])
   })
 
+  it('調整仕訳を作ったときは、そのidを返す(精算完了のクローズで、再オープンで消せるよう記録するため)。作らなければnull(計画Issue #359)', async () => {
+    const { repos } = fakeRepos()
+    const params = {
+      ...base,
+      direction: 'advance' as const,
+      accountId: ADVANCE,
+      target: { kind: 'householdMember' as const, householdMemberId: 2 },
+      candidates: [candidate(1, 11, 6150)],
+      createAdjustment: true,
+      repositories: repos,
+    }
+
+    expect(await tagCandidatesToBatch({ ...params, diff: 150 })).toEqual({ adjustmentEntryId: 901 })
+    expect(await tagCandidatesToBatch({ ...params, diff: 0 })).toEqual({ adjustmentEntryId: null })
+  })
+
   it('未払金は多く払った分(過払い)を雑損失に計上する', async () => {
     const { repos, created } = fakeRepos()
 
