@@ -49,9 +49,10 @@ export interface JournalEntryLinkGroupRepository {
    */
   joinOrCreateGroups(anchorEntryIds: readonly number[], newEntryIds: readonly number[]): void
   /**
-   * 割勘用(計画Issue #363)。anchorEntryIds(割勘の元仕訳)の全てから、newEntryIds(割勘仕訳)が辿れるように結ぶ。
-   * joinOrCreateGroupsと違い、既存グループに所属しない元仕訳も取りこぼさない(planLinkAllAnchors)。
-   * 元仕訳の既存グループ同士は統合しない
+   * 割勘用(計画Issue #363・#369)。anchorEntryIds(割勘の元仕訳)の全てと newEntryIds(割勘仕訳)だけを、
+   * 新規の関連仕訳グループ1つにまとめる。元仕訳が既に所属するグループへは参加せず、統合もしない
+   * (割勘仕訳の関連仕訳欄が複数の塊に分かれないようにし、元仕訳の既存の関連には触れない)。
+   * joinOrCreateGroupsと違い、既存グループの有無で判定を変えない
    */
   linkAllAnchors(anchorEntryIds: readonly number[], newEntryIds: readonly number[]): void
 }
