@@ -108,14 +108,26 @@
   border-bottom-color: var(--color-accent);
 }
 
+/*
+ * 絞り込み欄(計画Issue #355)。タブの行の下に固定し、固定の仕組み・隠し方は ScrollHideBar が持つ(top は画面側が渡す)。
+ * 固定中に通り過ぎる行が透けないよう、枠の外側にも背景を敷く(下に8pxの余白。タブの行の下の余白と同じ見え方)。
+ * 隠れた部分は ScrollHideBar が背景ごと切り取る。
+ */
 .journal-screen__filter {
+  background: var(--color-bg);
+  padding-bottom: 8px;
+  /* 画面の縦の間隔(gap、16px)を打ち消し、タブの領域(下に8pxの余白を持つ)のすぐ下に続ける */
+  margin-top: -16px;
+}
+
+.journal-screen__filter > .scroll-hide-bar__inner {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: 10px 12px;
 }
 
-/* 外側の枠(.journal-screen__filter)があるので、パネル自身の枠線と余白は消して二重にしない(計画Issue #314) */
+/* 外側の枠(.journal-screen__filter の中身)があるので、パネル自身の枠線と余白は消して二重にしない(計画Issue #314) */
 .journal-screen__filter .journal-filter {
   padding: 0;
   border: none;

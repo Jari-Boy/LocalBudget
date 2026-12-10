@@ -52,51 +52,17 @@
   border-bottom-color: var(--color-accent);
 }
 
-/* 絞り込み欄は、タブの行の下に固定する。タブの行の高さは画面側が --sticky-head-h に入れる */
-.split-settle__filter {
-  position: sticky;
-  /* タブの行との間に隙間を空ける(計画Issue #301。幅は SplitTab が --split-filter-gap で渡す)。隙間は ::before で背景を敷き、スクロールで通り過ぎる行が透けないようにする */
-  top: calc(var(--sticky-head-h, 0px) + var(--split-filter-gap, 0px));
-  z-index: 15;
+/*
+ * 絞り込み欄(計画Issue #355)。候補の表のカードの中、ページ送り(表の上)の直上に置く。固定の仕組み・隠し方は ScrollHideBar が持つ。
+ * 固定する位置(top)は SplitTab・SettleWorkView が渡す(タブの行・分担のバー・見出しの行の下)。固定中に行が透けないよう、不透明な背景を敷く。
+ * 隠れた部分は ScrollHideBar が枠の背景ごと切り取る。
+ */
+.split-settle__filter-bar {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 10px 12px;
-}
-
-/* 外側の枠(.split-settle__filter)があるので、パネル自身の枠線と余白は消して二重にしない(計画Issue #314) */
-.split-settle__filter .journal-filter {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-}
-
-.split-settle__filter::before {
-  content: '';
-  position: absolute;
-  /* 枠線の1pxの外側から、隙間の高さの分 */
-  top: calc(-1px - var(--split-filter-gap, 0px));
-  left: -1px;
-  right: -1px;
-  height: var(--split-filter-gap, 0px);
-  background: var(--color-bg);
-}
-
-/* 精算タブの「精算する仕訳を探す」の絞り込み欄(計画Issue #321 D)。固定はせず、見出しの下に通常の流れで開く。パネル自身の枠線と余白は外側の枠に任せる */
-.split-settle__filter-inline {
-  box-sizing: border-box;
-  max-width: 100%;
-  margin-bottom: 10px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 10px 12px;
-}
-
-.split-settle__filter-inline .journal-filter {
-  padding: 0;
-  border: none;
-  border-radius: 0;
+  border-bottom: 1px solid var(--color-border-soft);
+  /* 下はページ送りとの間の余白。パネル自身の枠線(.journal-filter の border)は残す */
+  padding: 10px 12px 14px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
 .split-settle__body {
@@ -1224,8 +1190,18 @@
   padding: 0;
 }
 
-.split-settle__head .split-settle__filter-inline {
-  margin: 4px 0;
+/*
+ * 精算タブの「精算する仕訳を探す」の見出し。割勘タブの見出しの行と同じく、分担のバーの下に固定する(計画Issue #355)。
+ * 上下に余白と背景を敷き、固定中に通り過ぎる行が透けないようにする(余白の分は負のマージンで相殺する)。
+ */
+.split-settle__head--sticky {
+  position: sticky;
+  top: calc(var(--sticky-head-h, 0px) + var(--split-bar-h, 0px));
+  z-index: 15;
+  background: var(--color-bg);
+  padding-top: 6px;
+  padding-bottom: 8px;
+  margin-top: -6px;
 }
 
 /* 候補の表の、行の種類の印 */
@@ -1289,6 +1265,20 @@
   margin-bottom: -8px;
 }
 
+/*
+ * 「〜する仕訳を探す」の見出しの行(絞り込みの開閉ボタンを含む)。分担のバーの下に固定し、絞り込み欄が隠れても開閉ボタンが見えるようにする(計画Issue #355)。
+ * 上下に余白と背景を敷き、固定中にスクロールで通り過ぎる行が透けないようにする。余白の分は負のマージンで相殺して、固定していないときの並びは変えない。
+ * 分担のバーの高さは、.split-settle__stack が --split-bar-h に入れる。
+ */
+.split-settle__head-line--sticky {
+  position: sticky;
+  top: calc(var(--sticky-head-h, 0px) + var(--split-bar-h, 0px));
+  z-index: 15;
+  background: var(--color-bg);
+  padding: 6px 2px 8px;
+  margin-top: -6px;
+}
+
 /* 行全体を押すと詳細を開く表の行(割勘の履歴、バッチの仕訳のダイアログ) */
 .split-settle__row-click {
   cursor: pointer;
@@ -1296,4 +1286,16 @@
 
 .split-settle__row-click:hover {
   background: var(--color-hover);
+}
+
+/* 固定中、分担バーとの間にわずかな隙間ができても、通り過ぎる表の行が透けないよう、上側にも背景を敷く(計画Issue #355) */
+.split-settle__head-line--sticky::before,
+.split-settle__head--sticky::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 16px;
+  background: var(--color-bg);
 }

@@ -179,6 +179,17 @@ export function setMemberValues(
   return replaceScopeKeys(filter, scope, ['householdMemberIds'], values.length === 0 ? {} : { householdMemberIds: values.map(Number) })
 }
 
+/** 起票者の選択欄の値(数値IDの文字列)の取り出し(計画Issue #355)。起票者は仕訳単位の軸で、借方・貸方には分けない */
+export function getEntryMemberValues(filter: JournalEntryFilter): string[] {
+  return (filter.entryMemberIds ?? []).map(String)
+}
+
+/** 起票者の選択欄の値を書く。空配列で指定を消す。世帯メンバー(明細行の軸)の条件には触れない */
+export function setEntryMemberValues(filter: JournalEntryFilter, values: readonly string[]): JournalEntryFilter {
+  if (values.length === 0) return without(filter, ['entryMemberIds'])
+  return { ...filter, entryMemberIds: values.map(Number) }
+}
+
 /** 借方・貸方に分けるとき(計画Issue #314)。競合する「まとめて」の軸(科目・取引先・プロジェクト・世帯メンバー・精算バッチ)を消す。摘要・期間・金額・出どころは残す */
 export function toSplitMode(filter: JournalEntryFilter): JournalEntryFilter {
   return without(filter, SIDE_AXIS_KEYS)
@@ -331,6 +342,7 @@ export function countActiveConditions(filter: JournalEntryFilter): number {
     hasItems(filter.counterpartyIds) || hasItems(filter.counterpartyGroupIds),
     hasItems(filter.projectIds) || hasItems(filter.projectGroupIds),
     hasItems(filter.householdMemberIds),
+    hasItems(filter.entryMemberIds),
     hasItems(filter.settlementBatchIds),
     hasItems(filter.sourceTypes) || hasItems(filter.financialInstitutionNames),
   ]

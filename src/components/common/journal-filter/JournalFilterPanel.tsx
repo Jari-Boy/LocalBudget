@@ -7,6 +7,7 @@ import type { TreeSelectCategory } from '../tree-select/treeSelectModel'
 import {
   countActiveConditions,
   getBatchValues,
+  getEntryMemberValues,
   getMemberValues,
   getSourceValues,
   getTreeValues,
@@ -15,6 +16,7 @@ import {
   setAmount,
   setBatchValues,
   setDate,
+  setEntryMemberValues,
   setMemberValues,
   setMemo,
   setSourceValues,
@@ -54,8 +56,8 @@ export interface JournalFilterOptions {
   maxAmount?: number
 }
 
-/** 隠せる項目(計画Issue #153。精算の候補探しでは、精算バッチで絞り込まない) */
-export type JournalFilterFieldKey = 'account' | 'counterparty' | 'project' | 'member' | 'batch' | 'source'
+/** 隠せる項目(計画Issue #153。精算の候補探しでは、精算バッチで絞り込まない)。entryMember は起票者(計画Issue #355) */
+export type JournalFilterFieldKey = 'account' | 'counterparty' | 'project' | 'member' | 'batch' | 'source' | 'entryMember'
 
 export interface JournalFilterPanelProps {
   filter: JournalEntryFilter
@@ -208,6 +210,21 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
                 values={getSourceValues(filter)}
                 onValuesChange={(values) => onChange(setSourceValues(filter, values))}
                 allowGroupSelect
+                emptyLabel="指定なし"
+              />
+            </div>
+          </div>
+        )}
+        {shows('entryMember') && (
+          <div className="journal-filter__range">
+            <span className="journal-filter__label">起票者</span>
+            <div className="journal-filter__source">
+              <TreeSelect
+                label="起票者"
+                categories={flat(options.members)}
+                multiple
+                values={getEntryMemberValues(filter)}
+                onValuesChange={(values) => onChange(setEntryMemberValues(filter, values))}
                 emptyLabel="指定なし"
               />
             </div>

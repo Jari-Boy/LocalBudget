@@ -122,7 +122,7 @@ const CASE_GROUP: SettlementBatchGroup = { id: 300, name: '10月の飲み会', p
 
 function setup(
   data: SplitSettleData = makeData(),
-  extraProps: { initialCheckedEntryIds?: readonly number[]; onCaseCreated?: (group: SettlementBatchGroup) => void } = {},
+  extraProps: { initialCheckedEntryIds?: readonly number[]; onCaseCreated?: (group: SettlementBatchGroup) => void; filterOpen?: boolean } = {},
   groups: readonly SettlementBatchGroup[] = [CASE_GROUP],
 ) {
   const repositories = {
@@ -1410,5 +1410,28 @@ describe('SplitTab: 列の並びとプロジェクトの列(計画Issue #325)', 
     expect(first[0]).toBe('食費')
     expect(first[2]).toBe('夏の旅行')
     expect(first[7]).toBe('夏の旅行')
+  })
+})
+
+/**
+ * 絞り込み欄の置き場所(計画Issue #355)。絞り込み欄は、タブ直下ではなく、候補の表のカードの中、ページ送り(表の上)の直上に置く。
+ * 下スクロールで隠れ・上スクロールで出る枠(ScrollHideBar)に入っており、開閉ボタンの行(見出し)は欄が隠れても残る。
+ */
+describe('SplitTab: 絞り込み欄の置き場所(計画Issue #355)', () => {
+  it('絞り込み欄は候補の表のカードの中にあり、ページ送り(表の上)より前に並ぶ', () => {
+    setup(makeData(), { filterOpen: true })
+
+    const card = screen.getByRole('region', { name: '割勘する行' })
+    const panel = within(card).getByRole('search', { name: '仕訳の絞り込み' })
+    const pagerTop = within(card).getByRole('navigation', { name: 'ページ送り(表の上)' })
+
+    expect(panel.compareDocumentPosition(pagerTop) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('絞り込みの開閉ボタンは欄の外(見出しの行)にあり、欄を閉じていても出ている', () => {
+    setup(makeData(), { filterOpen: false })
+
+    expect(screen.getByRole('button', { name: '絞り込みを開く' })).toBeInTheDocument()
+    expect(screen.queryByRole('search', { name: '仕訳の絞り込み' })).not.toBeInTheDocument()
   })
 })
