@@ -122,25 +122,30 @@ describe('joinOrCreateGroups', () => {
   })
 })
 
-describe('linkAllAnchors(割勘、計画Issue #363)', () => {
-  it('一部の元仕訳だけが既存グループに所属していても、未所属の元仕訳を含め全ての元仕訳が割勘仕訳と結ばれる', () => {
+describe('linkAllAnchors(割勘、計画Issue #369)', () => {
+  it('一部の元仕訳だけが既存グループに所属していても、全ての元仕訳と割勘仕訳で新規グループ1つを作り、既存グループは変えない', () => {
     const entryA = createEntry()
     const entryB = createEntry()
     const entryC = createEntry()
     const split = createEntry()
-    const groupA = repository.createGroup([entryA, createEntry()])
+    const otherA = createEntry()
+    const groupA = repository.createGroup([entryA, otherA])
 
     repository.linkAllAnchors([entryA, entryB, entryC], [split])
 
     const splitGroups = repository.findGroupIdsForEntry(split)
-    expect(splitGroups).toContain(groupA.id)
-    // 未所属だったB・Cは、割勘仕訳と同じ(新しい)グループに入る
-    const groupsOfB = repository.findGroupIdsForEntry(entryB)
-    expect(groupsOfB).toHaveLength(1)
-    expect(splitGroups).toContain(groupsOfB[0])
-    expect(repository.findGroupIdsForEntry(entryC)).toEqual(groupsOfB)
-    // Aの所属は既存グループのまま増えない
-    expect(repository.findGroupIdsForEntry(entryA)).toEqual([groupA.id])
+    expect(splitGroups).toHaveLength(1)
+    expect(splitGroups).not.toContain(groupA.id)
+    // 全ての元仕訳が、割勘仕訳と同じグループに入る(Aは既存グループにも残る)
+    expect(repository.findGroupIdsForEntry(entryB)).toEqual(splitGroups)
+    expect(repository.findGroupIdsForEntry(entryC)).toEqual(splitGroups)
+    expect(repository.findGroupIdsForEntry(entryA)).toEqual([groupA.id, ...splitGroups])
+    // 既存グループのメンバーは変わらない(割勘仕訳は加わらない)
+    const membersOfGroupA = repository
+      .findAllMemberships()
+      .filter((m) => m.linkGroupId === groupA.id)
+      .map((m) => m.journalEntryId)
+    expect(membersOfGroupA.sort()).toEqual([entryA, otherA].sort())
   })
 
   it('全ての元仕訳が未所属なら、元仕訳と割勘仕訳をまとめた新規グループ1つを作る', () => {
@@ -156,7 +161,7 @@ describe('linkAllAnchors(割勘、計画Issue #363)', () => {
     expect(repository.findGroupIdsForEntry(entryB)).toEqual(groupIds)
   })
 
-  it('元仕訳が別々の既存グループに所属するなら、割勘仕訳を全グループに加え、グループは統合しない', () => {
+  it('元仕訳が別々の既存グループに所属しても、割勘仕訳は新規グループ1つだけに属し、既存グループは統合も変更もしない', () => {
     const entryA = createEntry()
     const entryB = createEntry()
     const split = createEntry()
@@ -165,12 +170,41 @@ describe('linkAllAnchors(割勘、計画Issue #363)', () => {
 
     repository.linkAllAnchors([entryA, entryB], [split])
 
-    expect(new Set(repository.findGroupIdsForEntry(split))).toEqual(new Set([groupA.id, groupB.id]))
-    expect(repository.findGroupIdsForEntry(entryA)).toEqual([groupA.id])
-    expect(repository.findGroupIdsForEntry(entryB)).toEqual([groupB.id])
+    const splitGroups = repository.findGroupIdsForEntry(split)
+    expect(splitGroups).toHaveLength(1)
+    expect(splitGroups).not.toContain(groupA.id)
+    expect(splitGroups).not.toContain(groupB.id)
+    expect(repository.findGroupIdsForEntry(entryA)).toEqual([groupA.id, ...splitGroups])
+    expect(repository.findGroupIdsForEntry(entryB)).toEqual([groupB.id, ...splitGroups])
+    expect(repository.findAllMemberships().filter((m) => m.linkGroupId === groupA.id)).toHaveLength(2)
+    expect(repository.findAllMemberships().filter((m) => m.linkGroupId === groupB.id)).toHaveLength(2)
+  })
+
+  it('元仕訳が1件で既存グループに所属していても、既存グループへは加えず、元仕訳と割勘仕訳の新規グループを作る', () => {
+    const entryA = createEntry()
+    const split = createEntry()
+    const groupA = repository.createGroup([entryA, createEntry()])
+
+    repository.linkAllAnchors([entryA], [split])
+
+    const splitGroups = repository.findGroupIdsForEntry(split)
+    expect(splitGroups).toHaveLength(1)
+    expect(splitGroups).not.toContain(groupA.id)
+    expect(repository.findGroupIdsForEntry(entryA)).toEqual([groupA.id, ...splitGroups])
+  })
+
+  it('元仕訳・割勘仕訳のidが重複して渡されても、重複なく1グループにまとめる', () => {
+    const entryA = createEntry()
+    const entryB = createEntry()
+    const split = createEntry()
+
+    repository.linkAllAnchors([entryA, entryA, entryB], [split, split])
+
+    const groupIds = repository.findGroupIdsForEntry(split)
+    expect(groupIds).toHaveLength(1)
+    expect(repository.findAllMemberships().filter((m) => m.linkGroupId === groupIds[0])).toHaveLength(3)
   })
 })
-
 describe('findAllMemberships', () => {
   it('作成した全グループの所属関係を返す', () => {
     const entryA = createEntry()

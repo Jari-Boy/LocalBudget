@@ -130,6 +130,27 @@ describe('traceExpenseSplittingHistory', () => {
     expect(result).toEqual([{ splitEntry, settlementEntries: [] }])
   })
 
+  it('元仕訳が割勘とは別の既存グループにも所属していても、割勘仕訳だけを辿る(割勘は専用の新規グループで結ぶ、計画Issue #369)', () => {
+    const originalEntry = buildOriginalEntry(1)
+    const otherRelated = buildOriginalEntry(3)
+    const splitEntry = buildSplitEntry(2)
+    // 元仕訳1は、既存グループ(3と)と割勘専用グループ(2と)の両方に所属する
+    const relatedEntryIdsByEntryId = new Map([
+      [1, new Set([2, 3])],
+      [2, new Set([1])],
+      [3, new Set([1])],
+    ])
+
+    const result = traceExpenseSplittingHistory(
+      originalEntry,
+      [originalEntry, splitEntry, otherRelated],
+      ACCOUNTS,
+      relatedEntryIdsByEntryId,
+    )
+
+    expect(result).toEqual([{ splitEntry, settlementEntries: [] }])
+  })
+
   it('精算後(割勘仕訳+精算仕訳)の場合、元仕訳→割勘仕訳→精算仕訳の一連の流れを辿る', () => {
     const originalEntry = buildOriginalEntry(1)
     const splitEntry = buildSplitEntry(2)
