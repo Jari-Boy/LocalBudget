@@ -5,7 +5,7 @@
  * - listEquityChangeLines: 純資産の増減に効く明細(純資産・収益・費用)を、純資産への影響額で返す
  *   (初期残高や残高調整の仕訳も含む)
  * 世帯メンバー・プロジェクト・取引先の絞り込み(FinancialStatementFilter)も合わせて検証する。
- * 内訳の切り口(取引先・プロジェクト・精算バッチ、計画Issue #339)の行を取り出すため、明細行の取引先・プロジェクト・精算バッチ
+ * 仕訳の出どころ・起票者(行の一覧に出す、計画Issue #364)も持つこと。内訳の切り口(取引先・プロジェクト・精算バッチ、計画Issue #339)の行を取り出すため、明細行の取引先・プロジェクト・精算バッチ
  * (未設定=null を含む)で絞る選択も検証する。
  * DB非依存、外部依存なし。
  */
@@ -126,6 +126,17 @@ describe('listPeriodLines', () => {
     expect(lines.map((l) => [l.memo, l.comment])).toEqual([
       ['スーパー', '会社の同僚と'],
       ['食費の返金', null],
+    ])
+  })
+
+  it('仕訳の出どころ・取込時の金融機関名・起票者(世帯メンバーid)を持つ。一覧の行にでどころと起票者を出す(計画Issue #364)', () => {
+    const imported = entries.map((e) =>
+      e.id === 3 ? { ...e, sourceType: 'external_import' as const, financialInstitutionName: '○○銀行', householdMemberId: 2 } : e,
+    )
+    const lines = listPeriodLines(imported, accounts, OCTOBER, {}, { categories: ['expense'] })
+    expect(lines.map((l) => [l.memo, l.sourceType, l.financialInstitutionName, l.householdMemberId])).toEqual([
+      ['スーパー', 'external_import', '○○銀行', 2],
+      ['食費の返金', 'manual', null, 1],
     ])
   })
 

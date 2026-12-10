@@ -1,5 +1,5 @@
 import type { Account, AccountCategory } from '../account/Account'
-import type { JournalEntry, JournalLine } from '../journal/JournalEntry'
+import type { JournalEntry, JournalEntrySourceType, JournalLine } from '../journal/JournalEntry'
 import type { FinancialStatementFilter } from '../financial-statement/FinancialStatementFilter'
 import type { Period } from '../financial-statement/Period'
 import { filterJournalLinesByFinancialStatementFilter } from '../financial-statement/filterJournalLinesByFinancialStatementFilter'
@@ -12,6 +12,12 @@ export interface AnalysisLine {
   memo: string | null
   /** 仕訳のコメント(一覧の行に出す。計画Issue #351)。無ければ null */
   comment: string | null
+  /** 仕訳の出どころ(一覧の「でどころ」に出す。計画Issue #364) */
+  sourceType: JournalEntrySourceType
+  /** 取り込んだ金融機関名(出どころのタグの文言になる)。分からなければ null */
+  financialInstitutionName: string | null
+  /** 起票者(仕訳の世帯メンバー)のid。名前は呼び出し側が引く */
+  householdMemberId: number
   accountId: number
   accountName: string
   /** 文脈ごとの符号つきの金額(listPeriodLines・listEquityChangeLinesの説明を参照) */
@@ -57,6 +63,9 @@ function collect(
         date: entry.entryDate,
         memo: entry.memo,
         comment: entry.comment,
+        sourceType: entry.sourceType,
+        financialInstitutionName: entry.financialInstitutionName ?? null,
+        householdMemberId: entry.householdMemberId,
         accountId: account.id,
         accountName: account.name,
         amount,
