@@ -710,7 +710,8 @@ describe('JournalScreen', () => {
     const props = setup()
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
-    fireEvent.click(within(detail()).getByRole('button', { name: /割勘の夕食.*を解除/ }))
+    fireEvent.click(within(detail()).getByRole('button', { name: /割勘の夕食.*のグループ操作/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '関連から外す' }))
     await waitFor(() => expect(props.journalEntryLinkGroupRepository.removeMember).toHaveBeenCalledWith(5, 4))
   })
 

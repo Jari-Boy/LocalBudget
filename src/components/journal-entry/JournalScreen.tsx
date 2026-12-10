@@ -1882,6 +1882,7 @@ export function JournalScreen(props: JournalScreenProps) {
               {selection.kind === 'entry' && selectedEntry && (
                 <RelatedEntriesSection
                   groups={relatedGroups}
+                  memberNameOf={(id) => data.members.find((m) => m.id === id)?.name ?? ''}
                   findCandidates={findCandidates}
                   filterOptions={filterOptions}
                   onOpenEntry={(entry) =>

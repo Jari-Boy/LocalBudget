@@ -44,39 +44,11 @@
   background: var(--color-surface);
 }
 
-.related-entries__member {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px 4px 12px;
-  border-top: 1px solid var(--color-border-soft);
-  font-size: var(--font-size-sm);
-}
-
-.related-entries__open {
-  font: inherit;
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
-}
-
-.related-entries__open:hover {
-  color: var(--color-accent);
-  text-decoration: underline;
-}
-
 .related-entries__amount {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.related-entries__move,
-.related-entries__remove,
 .related-entries__add-button {
   font: inherit;
   font-size: var(--font-size-xs);
@@ -156,4 +128,75 @@
 .related-entries__popup-actions {
   display: flex;
   justify-content: flex-end;
+}
+
+/* 行末の「⋯」メニュー(計画Issue #364)。通常は薄く、行にカーソルを載せる・フォーカスすると濃くなる */
+.group-action-menu__button {
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  width: 32px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-border-strong);
+  cursor: pointer;
+}
+
+tr:hover .group-action-menu__button,
+.group-action-menu__button:focus-visible,
+.group-action-menu__button[aria-expanded='true'] {
+  color: var(--color-text);
+  background: var(--color-field-subtle);
+}
+
+.group-action-menu {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popup);
+  font-size: var(--font-size-sm);
+}
+
+.group-action-menu__heading {
+  padding: 4px 8px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.group-action-menu__item {
+  font: inherit;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-action-menu__item:hover,
+.group-action-menu__item:focus-visible {
+  background: var(--color-accent-soft);
+  outline: none;
+}
+
+.group-action-menu__item--danger {
+  color: var(--color-danger);
+  border-top: 1px solid var(--color-border-soft);
+  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+  margin-top: 4px;
+}
+
+.group-action-menu__item--new {
+  border-top: 1px solid var(--color-border-soft);
+  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+  margin-top: 4px;
 }
