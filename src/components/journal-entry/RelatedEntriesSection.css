@@ -82,6 +82,8 @@
 
 /* 追加ダイアログ(計画Issue #367)。枠・余白・ボタンの骨格は ModalDialog・共通の絞り込み欄・一覧が持つ */
 .related-entries__result {
+  /* 本文(.modal-dialog__body)は縦のflexでスクロールする。overflow: hidden の枠は縮められるため、縮めないと一覧が切られて下の行に届かない */
+  flex: 0 0 auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
