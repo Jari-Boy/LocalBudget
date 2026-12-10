@@ -51,25 +51,26 @@ export interface TagCandidatesParams extends CommonParams {
   candidates: readonly TagCandidate[]
   /** 選んだ仕訳の合計 − 方向の残高 */
   diff: number
-  /** trueなら差額を雑収入・雑損失に計上してバッチの残高を0にする。falseならタグを付けるだけ */
-  createAdjustment: boolean
+  /** trueなら差額を雑収入・雑損失に計上する調整仕訳の入力を組み立てて返す(仕訳はここでは作らない)。falseならタグを付けるだけ */
+  buildAdjustment: boolean
   adjustmentAccountIds: { gain: number; loss: number }
   /** 調整仕訳の取引日(YYYY-MM-DD) */
   today: string
 }
 
 /**
- * 選んだ未割当の仕訳の対象行にバッチのタグを付ける(新規の仕訳は作らない)。createAdjustmentなら、
- * 差額を雑収入・雑損失へ計上する調整仕訳も追加する(向きはresolveSettlementAdjustmentが決める)。
- * タグを付けた仕訳と調整仕訳は、バッチの既存の仕訳と同じ関連仕訳グループへ合流させる。
+ * 選んだ未割当の仕訳の対象行にバッチのタグを付ける(新規の仕訳は作らない)。buildAdjustmentなら、
+ * 差額を雑収入・雑損失へ計上する調整仕訳の入力(向きはresolveSettlementAdjustmentが決める)を返す。調整仕訳はここでは作らず、
+ * 精算完了のクローズが、相殺・振替と同じ1本の仕訳にまとめて作る(closeSettlementBatchのadjustmentInput、計画Issue #362)。
+ * タグを付けた仕訳は、バッチの既存の仕訳と同じ関連仕訳グループへ合流させる。
  * 旧精算画面のhandleAssignSelectedを画面から切り出したもの(計画Issue #153、docs/domain/settlement.md 1.9)。
- * 作った調整仕訳のidを返す(精算完了のクローズで、再オープンで消せるようバッチに記録するため、計画Issue #359)。
+ * 調整仕訳の入力を返す(精算完了のクローズで、再オープンで消せるようバッチに記録する仕訳の一部にするため、計画Issue #359・#362)。
  * 同じ仕訳の行は1回の更新にまとめる(計画Issue #342。1行ずつ更新すると、古い仕訳の内容で前の割り当てが巻き戻るため)。
  */
-export async function tagCandidatesToBatch(params: TagCandidatesParams): Promise<{ adjustmentEntryId: number | null }> {
+export async function tagCandidatesToBatch(params: TagCandidatesParams): Promise<{ adjustment: CreateJournalEntryInput | null }> {
   const { repositories, batchId, candidates } = params
   const newEntryIds: number[] = []
-  let adjustmentEntryId: number | null = null
+  let adjustment: CreateJournalEntryInput | null = null
   const byEntry = new Map<number, { entry: TagCandidate['entry']; items: TagCandidate[] }>()
   for (const candidate of candidates) {
     const group = byEntry.get(candidate.entry.id)
@@ -88,29 +89,25 @@ export async function tagCandidatesToBatch(params: TagCandidatesParams): Promise
     newEntryIds.push(entry.id)
   }
 
-  if (params.createAdjustment && params.diff !== 0) {
-    const adjustment = resolveSettlementAdjustment(params.diff, categoryOf(params.direction, params.reversed))
-    const created = await repositories.journalEntryRepository.create(
-      buildSettlementJournalEntryInput({
-        settlementBatchId: batchId,
-        settlementAccountId: params.accountId,
-        settlementAccountCategory: adjustment.effectiveCategory,
-        counterAccountId: adjustment.isGain ? params.adjustmentAccountIds.gain : params.adjustmentAccountIds.loss,
-        amount: adjustment.amount,
-        settlementHouseholdMemberId: params.target.householdMemberId,
-        entryHouseholdMemberId: params.entryHouseholdMemberId,
-        entryDate: params.today,
-        resolveLineHouseholdMemberId: params.resolveLineHouseholdMemberId,
-      }),
-    )
-    newEntryIds.push(created.id)
-    adjustmentEntryId = created.id
+  if (params.buildAdjustment && params.diff !== 0) {
+    const resolved = resolveSettlementAdjustment(params.diff, categoryOf(params.direction, params.reversed))
+    adjustment = buildSettlementJournalEntryInput({
+      settlementBatchId: batchId,
+      settlementAccountId: params.accountId,
+      settlementAccountCategory: resolved.effectiveCategory,
+      counterAccountId: resolved.isGain ? params.adjustmentAccountIds.gain : params.adjustmentAccountIds.loss,
+      amount: resolved.amount,
+      settlementHouseholdMemberId: params.target.householdMemberId,
+      entryHouseholdMemberId: params.entryHouseholdMemberId,
+      entryDate: params.today,
+      resolveLineHouseholdMemberId: params.resolveLineHouseholdMemberId,
+    })
   }
 
   if (newEntryIds.length > 0) {
     await repositories.journalEntryLinkGroupRepository.joinOrCreateGroups(params.taggedEntryIds, newEntryIds)
   }
-  return { adjustmentEntryId }
+  return { adjustment }
 }
 
 export interface CreateSettlementEntryFromInputParams {

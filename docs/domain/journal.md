@@ -168,6 +168,7 @@ tags: [domain, journal]
 | `recurring_generated` | 定期仕訳([recurring-transactions.md](./recurring-transactions.md))の提案をレビュー確認(承認)して作成された。ルールの行(2行でも3行以上でも)が仕訳の明細行になり、ルールの行に精算バッチが設定されていれば、未収金・未払金(精算バッチ)の行にそのバッチのタグが付く(計画Issue #180)。起票者はルール単位、行の世帯メンバーは 科目の既定 > 行 > 起票者 の順で決まる |
 | `auto_balance_adjustment` | 残高の基準点に合わせて自動で入る調整仕訳(元手=初期残高を含む、計画Issue #205)。科目ごとの計算で導出されるデータで、利用者は編集・削除・関連付けできない([reconciliation.md 1.6](./reconciliation.md#16-基準点に合わせた自動調整仕訳)、[accounts.md 4.3](./accounts.md#43-初期残高最初の基準点の自動仕訳))。一覧には「自動調整」のタグで表示する |
 | `initial_balance` | (旧)口座/カード開設時の初期残高仕訳。計画Issue #205で「初期残高」の入力を最初の基準点に統合したため新規には作らない。旧データの表示用に値だけ残す |
+| `settlement_close` | 精算で自動で作る仕訳(精算完了のクローズの、同じ世帯メンバーの未収金と未払金の相殺・残りの残高の振替・選んだ行の差額の調整を、1本にまとめたもの。計画Issue #362)。画面の出どころタグは「精算」。利用者が手で起票した精算の仕訳(`manual`)と区別する。バッチに記録され、再オープンで削除される([settlement.md](./settlement.md))。編集・削除は通常の仕訳と同じ |
 | `balance_adjustment` | (旧)残高調整。計画Issue #205の自動調整仕訳(`auto_balance_adjustment`)に置き換えた。旧データの表示用に値だけ残す |
 | `expense_splitting` | 割勘機能で作った仕訳([expense-splitting.md](./expense-splitting.md)、計画Issue #149)。割勘かどうかは科目構成ではなくこの値で判定する。精算の仕訳は分類を増やさず、口座明細からなら`external_import`、手で起票したものなら`manual`とする |
 

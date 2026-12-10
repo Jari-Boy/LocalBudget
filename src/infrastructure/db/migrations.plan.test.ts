@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Database } from 'sql.js'
 import { createTestDatabase } from './createTestDatabase'
-import { getUserVersion, needsMigration, runMigrations, type MigrationPlan } from './migrations'
+import { SCHEMA_PLAN, getUserVersion, needsMigration, runMigrations, type MigrationPlan } from './migrations'
 import { MigrationFailedError, SchemaTooNewError } from './migrationErrors'
 
 /** 最新(v3)は t(id, a, b, c)。v1は t(id, a)、v2でb、v3でcを足す */
@@ -113,6 +113,22 @@ describe('runMigrations(plan)', () => {
 
     expect(db.exec('SELECT COUNT(*) FROM p')[0].values[0][0]).toBe(1)
     expect(getUserVersion(db)).toBe(1)
+  })
+
+  it('差分が登録されていないバージョンを跨ぐと、黙ってバージョンだけ進めず、MigrationFailedErrorで巻き戻す', async () => {
+    const db = await createV1Database()
+    const plan: MigrationPlan = { latestVersion: 3, createLatest: () => {}, diffs: { 2: ['ALTER TABLE t ADD COLUMN b TEXT'] } }
+
+    expect(() => runMigrations(db, plan)).toThrow(MigrationFailedError)
+
+    expect(getUserVersion(db)).toBe(1)
+    expect(columnsOf(db)).toEqual(['id', 'a'])
+  })
+
+  it('実アプリの計画は、2から最新までのすべてのバージョンに差分を登録している', () => {
+    for (let version = 2; version <= SCHEMA_PLAN.latestVersion; version++) {
+      expect(SCHEMA_PLAN.diffs[version], `v${version} の差分`).toBeDefined()
+    }
   })
 
   it('成功・失敗のどちらでも、終わったあとは外部キー制約が有効に戻る', async () => {

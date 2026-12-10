@@ -107,6 +107,10 @@ export function toSchemaV14(sql: string): string {
  * v16 の差分と重ならないようにするために使う。該当の記述が無いDDLには何もしない。
  */
 export function toSchemaV15(sql: string): string {
+  return toSchemaV15Base(toSchemaV16(sql))
+}
+
+function toSchemaV15Base(sql: string): string {
   if (!sql.includes('other_household_member_id') && !sql.includes('restrict_settlement_batch_line_member')) return sql
   const v15 = sql
     .replace(
@@ -120,4 +124,16 @@ export function toSchemaV15(sql: string): string {
     throw new Error('v15のDDLに精算バッチの組の記述が残っている')
   }
   return v15
+}
+
+/**
+ * テスト専用: 最新のDDLから、スキーマ v17(計画Issue #362)で足した仕訳の出どころ `settlement_close` を、journal_entries の
+ * source_type のCHECKから取り除いて、v16 のDDLにする。v16 以前のDBを最新のDDLから作って差分を流すテストが、
+ * v17 の差分と重ならないようにするために使う。該当の記述が無いDDLには何もしない。
+ */
+export function toSchemaV16(sql: string): string {
+  if (!sql.includes("'settlement_close'")) return sql
+  const v16 = sql.replace(/,\n {6}-- 精算で自動で作る仕訳[\s\S]*?\n {6}'settlement_close'/, '')
+  if (v16.includes('settlement_close')) throw new Error('v16のDDLに精算の出どころの記述が残っている')
+  return v16
 }

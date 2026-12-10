@@ -1098,6 +1098,12 @@
   flex: 1 1 520px;
 }
 
+/* 見出しの横の注記(未収金・未払金は純額で表示する、計画Issue #362)。見出しより目立たせない */
+.split-settle__label-note {
+  margin-left: 8px;
+  font-weight: 400;
+}
+
 .split-settle__directions--work {
   grid-template-columns: repeat(2, minmax(0, 280px));
 }

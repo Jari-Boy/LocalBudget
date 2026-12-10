@@ -17,7 +17,10 @@ CREATE TABLE journal_entries (
       'expense_splitting',
       -- 残高の基準点に合わせて自動で入る調整仕訳(元手を含む、計画Issue #205)。導出データで、
       -- 利用者は編集・削除・関連付けできない。initial_balance・balance_adjustmentは旧データ用に残す
-      'auto_balance_adjustment'
+      'auto_balance_adjustment',
+      -- 精算で自動で作る仕訳(精算完了のクローズの、相殺・振替・差額の調整。計画Issue #362)。利用者が手で起票した精算の仕訳(manual)と
+      -- 区別する。バッチに記録して、再オープンで削除する
+      'settlement_close'
     )),
   -- 起票者(この仕訳を切った主体)。NOT NULL(docs/domain/journal.md 1.1「起票者」)。
   -- journal_lines.household_member_id(誰の行か)とは別の列。明細行の世帯メンバーの入力時の
