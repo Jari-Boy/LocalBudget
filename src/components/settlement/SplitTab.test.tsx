@@ -107,8 +107,8 @@ function makeData(extraEntries: JournalEntry[] = []): SplitSettleData {
     projects: [],
     projectGroups: [],
     members: [
-      { id: 1, name: '夫' },
-      { id: 2, name: '妻' },
+      { id: 1, name: '夫', isActive: true },
+      { id: 2, name: '妻', isActive: true },
     ] as never,
     batches: [],
     memberships: [],
@@ -325,7 +325,7 @@ describe('SplitTab', () => {
     choosePartnersAndCase()
 
     const preview = screen.getByRole('region', { name: '割勘仕訳のプレビュー' })
-    expect(within(preview).getByRole('table', { name: '妻さん分の割勘仕訳' })).toBeInTheDocument()
+    expect(within(preview).getByRole('table', { name: '割勘仕訳' })).toBeInTheDocument()
     expect(within(preview).queryByText('元の行')).not.toBeInTheDocument()
     // 借方600−貸方100の差し引き500が立替金・未払金になる(借方・貸方の合計は一致)
     expect(within(preview).getAllByText(formatCurrency(500, 'JPY')).length).toBeGreaterThan(0)
@@ -512,6 +512,55 @@ describe('SplitTab', () => {
     expect(screen.getByText('割勘を記録しました')).toBeInTheDocument()
   })
 
+  it('起票者の欄は、既定が先頭の立替者で、選ぶと割勘仕訳の起票者になる。行の世帯メンバーは変わらない(計画Issue #356)', async () => {
+    const { repositories } = setup()
+
+    fireEvent.click(debitBox('ランチ'))
+    choosePartnersAndCase()
+    expect(screen.getByRole('button', { name: /^起票者/ })).toHaveTextContent('夫')
+    fireEvent.click(screen.getByRole('button', { name: /^起票者/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '起票者' })).getByRole('button', { name: '妻' }))
+    expect(screen.getByRole('button', { name: /^起票者/ })).toHaveTextContent('妻')
+    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
+
+    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1))
+    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ householdMemberId: number; lines: { accountId: number; householdMemberId: number }[] }][])[0][0]
+    expect(created.householdMemberId).toBe(2)
+    // 食費の付け替えは立替者(夫)と相手(妻)の行のまま
+    expect(created.lines.filter((l) => l.accountId === 1).map((l) => l.householdMemberId).sort()).toEqual([1, 2])
+  })
+
+  it('起票者を選ばなければ、先頭の立替者が仕訳の起票者になる(計画Issue #356)', async () => {
+    const { repositories } = setup()
+
+    fireEvent.click(debitBox('ランチ'))
+    choosePartnersAndCase()
+    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
+
+    await waitFor(() => expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1))
+    const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ householdMemberId: number }][])[0][0]
+    expect(created.householdMemberId).toBe(1)
+  })
+
+  it('互いの立替が完全に打ち消し合うときは、プレビューにエラーを出し、記録しても何も作らずエラーを出す(計画Issue #356)', async () => {
+    const byWife = { ...entry(5, '2026-10-06', 'ランチ妻', 'manual', [line(51, 5, 'debit', 1, 1200, { householdMemberId: 2 }), line(52, 5, 'credit', 6, 1200, { householdMemberId: 2 })]), householdMemberId: 2 }
+    const { repositories, onChanged } = setup(makeData([byWife]))
+
+    fireEvent.click(debitBox('ランチ'))
+    fireEvent.click(debitBox('ランチ妻'))
+    choosePartnersAndCase()
+
+    const preview = screen.getByRole('region', { name: '割勘仕訳のプレビュー' })
+    expect(within(preview).getByRole('alert')).toHaveTextContent('互いの立替が打ち消し合い、記録する仕訳がありません')
+    expect(within(preview).queryByRole('table', { name: '割勘仕訳' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
+    await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(1))
+    expect(repositories.settlementBatchRepository.create).not.toHaveBeenCalled()
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
   it('摘要は割勘仕訳の摘要になり、精算バッチの名前には使わない(名前は「案件 | 世帯メンバー × 相手」)', async () => {
     const { repositories } = setup()
 
@@ -666,12 +715,12 @@ describe('SplitTab', () => {
     await waitFor(() => expect(onCaseCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 300, name: '11月の旅行' })))
   })
 
-  it('割勘仕訳のプレビューの表は、列幅を固定した同じ列の構成にする(分担相手ごとの表で、金額などの縦線がそろう)', () => {
+  it('割勘仕訳のプレビューの表は、列幅を固定した同じ列の構成にする(金額などの縦線がそろう)', () => {
     setup()
     fireEvent.click(debitBox('ランチ'))
     choosePartnersAndCase()
 
-    const table = screen.getByRole('table', { name: '妻さん分の割勘仕訳' })
+    const table = screen.getByRole('table', { name: '割勘仕訳' })
     const cols = Array.from(table.querySelectorAll('colgroup col')) as HTMLElement[]
     expect(cols).toHaveLength(10)
     expect(cols.every((c) => c.style.width.endsWith('%'))).toBe(true)
@@ -1343,10 +1392,10 @@ describe('SplitTab: 列の並びとプロジェクトの列(計画Issue #325)', 
     fireEvent.click(debitBox('宿代'))
     choosePartnersAndCase()
 
-    const table = screen.getByRole('table', { name: '妻さん分の割勘仕訳' })
+    const table = screen.getByRole('table', { name: '割勘仕訳' })
     const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent)
     expect(heads).toEqual([
-      '妻さん分 借方の科目',
+      '借方の科目',
       '取引先・精算バッチ',
       'プロジェクト',
       '世帯メンバー',

@@ -371,14 +371,95 @@ describe('submitExpenseSplit', () => {
     expect(created[0].lines.find((l) => l.accountId === ADVANCE_LIABILITY)).toMatchObject({ side: 'credit', amount: 300 })
   })
 
-  it('貸方の行だけを選ぶと、立替金は貸方・未払金は借方になる(相手へ返す向き)', async () => {
+  it('貸方の行だけを選ぶと、相手へ返す向きになる(相手が未収金の借方、立替者が未払金の貸方。ペアの純額の債権・債務)', async () => {
     const { repos, created } = fakeRepos()
     const e = withRefund(1, 1000, 400)
 
     await submitExpenseSplit({ ...base, selectedLines: pick(e, 2), participants: SPLIT_50, repositories: repos })
 
-    expect(created[0].lines.find((l) => l.accountId === ADVANCE_ASSET)).toMatchObject({ side: 'credit', amount: 200 })
-    expect(created[0].lines.find((l) => l.accountId === ADVANCE_LIABILITY)).toMatchObject({ side: 'debit', amount: 200 })
+    expect(created[0].lines.find((l) => l.accountId === ADVANCE_ASSET)).toMatchObject({ householdMemberId: 2, side: 'debit', amount: 200 })
+    expect(created[0].lines.find((l) => l.accountId === ADVANCE_LIABILITY)).toMatchObject({ householdMemberId: 1, side: 'credit', amount: 200 })
+  })
+
+  it('同じ科目の行を何件選んでも、付け替えの行は科目ごとの純額の1組にまとまる(計画Issue #356)', async () => {
+    const { repos, created } = fakeRepos()
+
+    await submitExpenseSplit({
+      ...base,
+      selectedLines: [...pick(original(1, 1000), 0), ...pick(original(2, 600), 0), ...pick(original(3, 400), 0)],
+      participants: SPLIT_50,
+      repositories: repos,
+    })
+
+    const food = created[0].lines.filter((l) => l.accountId === FOOD)
+    expect(food.map((l) => [l.householdMemberId, l.side, l.amount])).toEqual([
+      [2, 'debit', 1000],
+      [1, 'credit', 1000],
+    ])
+    expect(created[0].expenseSplitSourceLineIds).toEqual([10, 20, 30])
+  })
+
+  it('互いに立て替えた行を一緒に割ると、付け替えの行も立替金・未払金も差し引きの1組にまとまる(計画Issue #356)', async () => {
+    const { repos, created } = fakeRepos()
+    const byMember2 = {
+      ...entryOf(2, [{ ...line(FOOD, 'debit', 400, 20), householdMemberId: 2 }, line(CASH, 'credit', 400, 21)]),
+      householdMemberId: 2,
+    }
+
+    await submitExpenseSplit({
+      ...base,
+      selectedLines: [...pick(original(1, 1000), 0), { entry: byMember2, line: byMember2.lines[0] }],
+      participants: SPLIT_50,
+      repositories: repos,
+    })
+
+    // メンバー1の立替1000のうち相手(2)の負担500、メンバー2の立替400のうち相手(1)の負担200 → 差し引きで1→2へ300
+    expect(repos.settlementBatchRepository.create).toHaveBeenCalledTimes(1)
+    expect(created[0].lines.filter((l) => l.accountId === FOOD).map((l) => [l.householdMemberId, l.side, l.amount])).toEqual([
+      [2, 'debit', 300],
+      [1, 'credit', 300],
+    ])
+    expect(created[0].lines.filter((l) => l.settlementBatchId != null).map((l) => [l.accountId, l.householdMemberId, l.side, l.amount])).toEqual([
+      [ADVANCE_ASSET, 1, 'debit', 300],
+      [ADVANCE_LIABILITY, 2, 'credit', 300],
+    ])
+  })
+
+  it('互いの立替が完全に打ち消し合うときは、何も書き込まず(精算バッチも作らず)エラーを返す(計画Issue #356)', async () => {
+    const { repos, created } = fakeRepos()
+    const byMember2 = {
+      ...entryOf(2, [{ ...line(FOOD, 'debit', 1000, 20), householdMemberId: 2 }, line(CASH, 'credit', 1000, 21)]),
+      householdMemberId: 2,
+    }
+
+    const result = await submitExpenseSplit({
+      ...base,
+      selectedLines: [...pick(original(1, 1000), 0), { entry: byMember2, line: byMember2.lines[0] }],
+      participants: SPLIT_50,
+      repositories: repos,
+    })
+
+    expect(result).toEqual({ ok: false, error: 'nothingToRecord' })
+    expect(repos.settlementBatchRepository.create).not.toHaveBeenCalled()
+    expect(created).toHaveLength(0)
+    expect(repos.journalEntryLinkGroupRepository.joinOrCreateGroups).not.toHaveBeenCalled()
+  })
+
+  it('起票者を指定すると仕訳の起票者になり、行の世帯メンバー(立替金・未払金は立替者と相手)は変わらない。省略すると先頭の立替者(計画Issue #356)', async () => {
+    const withBookkeeper = fakeRepos()
+    await submitExpenseSplit({
+      ...base,
+      bookkeeperMemberId: 2,
+      selectedLines: pick(original(1, 1000), 0),
+      participants: SPLIT_50,
+      repositories: withBookkeeper.repos,
+    })
+    const byDefault = fakeRepos()
+    await submitExpenseSplit({ ...base, selectedLines: pick(original(1, 1000), 0), participants: SPLIT_50, repositories: byDefault.repos })
+
+    expect(withBookkeeper.created[0].householdMemberId).toBe(2)
+    expect(byDefault.created[0].householdMemberId).toBe(1)
+    expect(withBookkeeper.created[0].lines).toEqual(byDefault.created[0].lines)
   })
 
   it('金額指定の按分では、入力した金額を選んだ行へ純額に対する割合で配分する(複数の行でも使える)', async () => {

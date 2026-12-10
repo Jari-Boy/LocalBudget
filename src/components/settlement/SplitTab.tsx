@@ -31,6 +31,8 @@ import { submitExpenseSplit, type SubmitExpenseSplitError } from '../expense-spl
 import { EntitySelect } from '../common/entity-select/EntitySelect'
 import { planSplitBatches } from '../expense-splitting/planSplitBatches'
 import { splitBatchPair, splitBatchPairKey } from '../expense-splitting/splitBatchPairing'
+import { payersOf } from '../expense-splitting/buildNettedSplitLines'
+import { MemberSelect } from '../master/MemberSelect'
 import { BatchSelect } from '../master/BatchSelect'
 import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
@@ -40,7 +42,7 @@ import type { SplitSettleData, SplitSettleDerived, SplitSettleRepositories } fro
 import { SPLIT_LIST_PAGE_SIZE } from './splitListPaging'
 import { buildPartnerCategories, parsePartnerValue, splitEvenly, toPartnerValue } from './splitSettleModel'
 import { buildSplitLineTableRows, selectableLineIdsBySide } from './splitLineTableModel'
-import { buildSplitPreviews } from './splitPreviewModel'
+import { buildSplitPreview } from './splitPreviewModel'
 import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
 import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
 import { compareJournalSort, cycleJournalSort, type JournalSort, type JournalSortKey, type JournalSortLookup } from '../journal-entry/journalEntrySort'
@@ -80,6 +82,7 @@ const ERROR_TEXT: Record<SubmitExpenseSplitError, string> = {
   amountTotalMismatch: '負担額の合計を、選んだ行の合計に合わせてください',
   caseRequired: '案件を選んでください',
   settlementBatchInvalid: '選んだ精算バッチは使えません。選び直してください',
+  nothingToRecord: '互いの立替が打ち消し合い、記録する仕訳がありません。選んだ行か負担を見直してください',
   amountNetZero: '選んだ行の借方と貸方が差し引きで0円のため、金額を指定できません。割合か均等で分けてください',
 }
 
@@ -195,6 +198,8 @@ export function SplitTab({
   /** 組(splitBatchPairKey)ごとに選んだ精算バッチ('new'か既存のid)。選ばなければ、案件の中の同じ組のバッチ、なければ新規 */
   const [batchPicks, setBatchPicks] = useState<Readonly<Record<string, string>>>({})
   const [memoInput, setMemoInput] = useState('')
+  /** 仕訳の起票者として自分で選んだ世帯メンバーのid。選ばなければnullで、既定の先頭の立替者になる(計画Issue #356) */
+  const [bookkeeperPick, setBookkeeperPick] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [flash, setFlash] = useState('')
   const [error, setError] = useState('')
@@ -293,6 +298,9 @@ export function SplitTab({
   const plan = planLineExpenseSplit({ selectedLines: chosen, accounts: data.accounts, participants: partners, allocationMode: mode })
   const burdenOf = (key: number): number | null => (plan.ok ? (plan.burdens.get(key) ?? 0) : null)
   const allSelected = partners.every((p) => p.targetId !== null)
+  /** 起票者の既定値(先頭の立替者)。分担が決まらないあいだは空 */
+  const defaultBookkeeperId = plan.ok && plan.recipients.length > 0 ? (payersOf(chosen, plan.recipients[0].signedShares)[0] ?? null) : null
+  const bookkeeperId = bookkeeperPick ?? defaultBookkeeperId
 
   /** 入力した負担の合計(行を選んでいない・相手を選んでいない行も含む)。割合は100%、金額は選んだ行の純額に合うことを求める */
   const ratioSum = partners.reduce((sum, p) => sum + (Number(p.ratioInput) || 0), 0)
@@ -336,9 +344,9 @@ export function SplitTab({
     () => new Map(planned.batches.map((b) => [b.key, [{ value: 'new', label: '+ 新しく作る', detail: b.name, action: true, selectedLabel: b.name }]])),
     [planned],
   )
-  const previews = useMemo(
+  const preview = useMemo(
     () =>
-      buildSplitPreviews({
+      buildSplitPreview({
         selectedLines: chosen,
         accounts: data.accounts,
         participants: partners,
@@ -455,6 +463,7 @@ export function SplitTab({
           participants: partners,
           allocationMode: mode,
           memo: memoInput.trim(),
+          bookkeeperMemberId: bookkeeperPick,
           caseGroup,
           selections: Object.fromEntries(planned.batches.map((b) => [b.key, pickOf(b) === 'new' ? 'new' : Number(pickOf(b))])),
           memberName: memberNameOf,
@@ -471,6 +480,7 @@ export function SplitTab({
       }
       setCheckedIds(new Set())
       setMemoInput('')
+      setBookkeeperPick(null)
       setBatchPicks({})
       await onChanged()
       setFlash('割勘を記録しました')
@@ -877,6 +887,20 @@ export function SplitTab({
                       setFlash('')
                     }}
                   />
+                  {/* 仕訳の起票者(計画Issue #356)。既定は先頭の立替者。行の世帯メンバー(立替金・未払金は立替者と相手)には影響しない */}
+                  <span className="split-settle__label split-settle__label--spaced">
+                    <span>起票者</span>
+                    <span className="split-settle__label-note">(既定は先頭の立替者)</span>
+                  </span>
+                  <MemberSelect
+                    label="起票者"
+                    members={data.members}
+                    value={bookkeeperId === null ? '' : String(bookkeeperId)}
+                    onChange={(value) => {
+                      setBookkeeperPick(value === '' ? null : Number(value))
+                      setFlash('')
+                    }}
+                  />
                 </div>
 
                 <div className="split-settle__field split-settle__field--batch">
@@ -1014,17 +1038,21 @@ export function SplitTab({
           <ListPager position="bottom" total={shown.length} page={listPage.page} pageSize={SPLIT_LIST_PAGE_SIZE.candidate} onPage={goToPage} />
         </section>
 
-        {previews.length > 0 && (
+        {preview !== null && (
           <section aria-label="割勘仕訳のプレビュー" className="split-settle__card split-settle__card--table journal-line-table">
             <div className="split-settle__preview-head">
               <h2 className="split-settle__h2">割勘仕訳のプレビュー</h2>
               <span className="split-settle__note">
-                {`取引日 ${today}・${effectiveMemo === '' ? '案件が未選択です' : `摘要「${effectiveMemo}」`}。1件の仕訳として記録します(相手ごとの内訳を並べています)。`}
+                {`取引日 ${today}・${effectiveMemo === '' ? '案件が未選択です' : `摘要「${effectiveMemo}」`}。1件の仕訳として記録します(相殺できる金額はネットした行だけを並べています)。`}
               </span>
             </div>
-            {previews.map((preview) => (
-              <div key={preview.rowKey} className="split-settle__scroll">
-                <table className="journal-line-table__table split-settle__preview-table" aria-label={`${preview.partnerName}さん分の割勘仕訳`}>
+            {preview.nothingToRecord ? (
+              <p role="alert" className="split-settle__error split-settle__note--pad">
+                {ERROR_TEXT.nothingToRecord}
+              </p>
+            ) : (
+              <div className="split-settle__scroll">
+                <table className="journal-line-table__table split-settle__preview-table" aria-label="割勘仕訳">
                   {/* 列幅は割合で固定し、分担相手ごとの表で縦線(特に金額の列)をそろえる */}
                   <colgroup>
                     {PREVIEW_COLUMN_PERCENTS.map((percent, i) => (
@@ -1045,7 +1073,7 @@ export function SplitTab({
                                   : undefined
                             }
                           >
-                            {key === 'account' ? (side === 'debit' ? `${preview.partnerName}さん分 借方の科目` : '貸方の科目') : label}
+                            {key === 'account' ? (side === 'debit' ? '借方の科目' : '貸方の科目') : label}
                           </th>
                         )),
                       )}
@@ -1093,10 +1121,10 @@ export function SplitTab({
                   </tbody>
                 </table>
               </div>
-            ))}
+            )}
             <p className="split-settle__note split-settle__note--pad">
-              貸方の行(返金・値引き・収益)は、費用・収益の付け替えを逆向きにします。未収金と未払金は、借方・貸方の差し引き(純額)で
-              1行ずつにします。
+              貸方の行(返金・値引き・収益)は、費用・収益の付け替えを逆向きにします。科目・プロジェクト・取引先・世帯メンバーが同じ行は、
+              借方・貸方の差し引き(純額)で1行にします。未収金と未払金も、精算バッチごとの純額で1行ずつにします。
             </p>
           </section>
         )}
