@@ -1119,7 +1119,8 @@ describe('AccountMasterTab: 残高の照合欄(計画Issue #205)', () => {
     await waitFor(() => expect(balanceRecords.findByAccount(cash.id)).toHaveLength(1))
     const row = await section().findByRole('row', { name: /2026-01-31/ })
     expect(within(row).getByText('初期残高')).toBeInTheDocument()
-    expect(within(row).getByText('¥10,000')).toBeInTheDocument()
+    // 残高の列と自動調整の列に同じ数字が出る(円記号なし)
+    expect(within(row).getAllByText('10,000')).toHaveLength(2)
     expect(entries.findAll().filter((e) => e.sourceType === 'auto_balance_adjustment')).toHaveLength(1)
   })
 
@@ -1134,8 +1135,8 @@ describe('AccountMasterTab: 残高の照合欄(計画Issue #205)', () => {
     fireEvent.change(section().getByLabelText('日付'), { target: { value: '2026-02-28' } })
     fireEvent.change(section().getByLabelText('金額'), { target: { value: '7000' } })
 
-    expect(await section().findByText(/この日の帳簿残高 ¥8,000/)).toBeInTheDocument()
-    expect(section().getByText(/記録すると −¥1,000 の調整が入ります/)).toBeInTheDocument()
+    expect(await section().findByText(/この日の帳簿残高 8,000/)).toBeInTheDocument()
+    expect(section().getByText(/記録すると △1,000 の調整が入ります/)).toBeInTheDocument()
   })
 
   it('2つ目以降の記録の食い違いは自動調整として表に載り、下に合計(初期残高を除く)が出る', async () => {
@@ -1150,9 +1151,9 @@ describe('AccountMasterTab: 残高の照合欄(計画Issue #205)', () => {
 
     const row = await section().findByRole('row', { name: /2026-02-28/ })
     expect(within(row).getByText('2026-02-01〜2026-02-28')).toBeInTheDocument()
-    expect(within(row).getByText('−¥1,000')).toBeInTheDocument()
+    expect(within(row).getByText('△1,000')).toBeInTheDocument()
     const total = section().getByRole('row', { name: /自動調整の合計\(初期残高を除く\)/ })
-    expect(within(total).getByText('−¥1,000')).toBeInTheDocument()
+    expect(within(total).getByText('△1,000')).toBeInTheDocument()
   })
 
   it('記録は行ごとに編集・削除でき、反映すると調整も計算し直される', async () => {
@@ -1198,6 +1199,8 @@ describe('AccountMasterTab: 残高の照合欄(計画Issue #205)', () => {
     await open('楽天銀行')
     await ready()
 
+    // 差異のない行は既定でたたまれるので、展開して表の行を確かめる(計画Issue #374)
+    fireEvent.click(await section().findByRole('button', { name: 'すべて展開' }))
     expect(await section().findByRole('row', { name: /2026-02-10/ })).toBeInTheDocument()
     expect(section().queryByRole('button', { name: '残高を記録する' })).toBeNull()
     expect(section().queryByRole('button', { name: /の記録を編集/ })).toBeNull()
@@ -1214,7 +1217,89 @@ describe('AccountMasterTab: 残高の照合欄(計画Issue #205)', () => {
     await ready()
 
     const row = await section().findByRole('row', { name: /2026-02-28/ })
-    expect(within(row).getByText('ずれ −¥3,000')).toBeInTheDocument()
+    expect(within(row).getByText('ずれ △3,000')).toBeInTheDocument()
+  })
+
+  describe('表を差異の前後だけに絞る(計画Issue #374)', () => {
+    /** 初期残高 → 差異なし → 2/12 に△1,000の調整 → 差異なし、の7つの基準点を持つ現金を作って開く */
+    async function openCashWithOneDifference() {
+      const cash = accounts.create({ category: 'asset', name: '現金', isReconcilable: false, hasExternalStatement: false })
+      for (const [date, balance] of [
+        ['2026-01-10', 10000],
+        ['2026-01-20', 10000],
+        ['2026-02-05', 10000],
+        ['2026-02-10', 10000],
+        ['2026-02-12', 9000],
+        ['2026-02-20', 9000],
+        ['2026-02-28', 9000],
+      ] as const) {
+        balanceRecords.create({ accountId: cash.id, recordDate: date, balance })
+      }
+      renderTab()
+      await open('現金')
+      await ready()
+      return cash
+    }
+    const rowOf = (date: string) => section().queryByRole('row', { name: date })
+
+    it('既定では、調整のある行・その直前の基準点の行・初期残高の行だけを出し、他は「他N件は差異なし」にたたむ', async () => {
+      await openCashWithOneDifference()
+
+      expect(await section().findByRole('row', { name: '2026-02-12' })).toBeInTheDocument()
+      expect(rowOf('2026-02-10')).toBeInTheDocument()
+      expect(rowOf('2026-01-10')).toBeInTheDocument()
+      for (const hidden of ['2026-02-28', '2026-02-20', '2026-02-05', '2026-01-20']) expect(rowOf(hidden)).toBeNull()
+      expect(section().getAllByRole('button', { name: /他2件は差異なし/ })).toHaveLength(2)
+    })
+
+    it('たたんだ行のボタンを押すと全行が出て、「差異の前後だけ表示」を押すと元に戻る', async () => {
+      await openCashWithOneDifference()
+
+      fireEvent.click((await section().findAllByRole('button', { name: /他2件は差異なし/ }))[0])
+      expect(rowOf('2026-02-28')).toBeInTheDocument()
+      expect(rowOf('2026-01-20')).toBeInTheDocument()
+      expect(section().queryByRole('button', { name: /他\d+件は差異なし/ })).toBeNull()
+
+      fireEvent.click(section().getByRole('button', { name: '差異の前後だけ表示' }))
+      expect(rowOf('2026-02-28')).toBeNull()
+      expect(section().getAllByRole('button', { name: /他2件は差異なし/ })).toHaveLength(2)
+    })
+
+    it('たたまれた行の記録の編集・削除は、「すべて展開」すると行えるようになる', async () => {
+      await openCashWithOneDifference()
+      expect(await section().findByRole('button', { name: '2026-02-12の記録を編集' })).toBeInTheDocument()
+      expect(section().queryByRole('button', { name: '2026-02-20の記録を編集' })).toBeNull()
+
+      fireEvent.click(section().getByRole('button', { name: 'すべて展開' }))
+
+      expect(section().getByRole('button', { name: '2026-02-20の記録を編集' })).toBeInTheDocument()
+      expect(section().getByRole('button', { name: '2026-02-20の記録を削除' })).toBeInTheDocument()
+    })
+
+    it('差異がまったくないときは、初期残高の行と、残りをたたんだ1つだけを出す', async () => {
+      const cash = accounts.create({ category: 'asset', name: '現金', isReconcilable: false, hasExternalStatement: false })
+      balanceRecords.create({ accountId: cash.id, recordDate: '2026-01-10', balance: 10000 })
+      balanceRecords.create({ accountId: cash.id, recordDate: '2026-01-20', balance: 10000 })
+      renderTab()
+      await open('現金')
+      await ready()
+
+      expect(await section().findByRole('row', { name: '2026-01-10' })).toBeInTheDocument()
+      expect(rowOf('2026-01-20')).toBeNull()
+      expect(section().getAllByRole('button', { name: /他1件は差異なし/ })).toHaveLength(1)
+    })
+
+    it('たたむ行がないとき(すべて表示されるとき)は、展開・たたむのボタンを出さない', async () => {
+      const cash = accounts.create({ category: 'asset', name: '現金', isReconcilable: false, hasExternalStatement: false })
+      balanceRecords.create({ accountId: cash.id, recordDate: '2026-01-10', balance: 10000 })
+      renderTab()
+      await open('現金')
+      await ready()
+
+      expect(await section().findByRole('row', { name: '2026-01-10' })).toBeInTheDocument()
+      expect(section().queryByRole('button', { name: 'すべて展開' })).toBeNull()
+      expect(section().queryByRole('button', { name: '差異の前後だけ表示' })).toBeNull()
+    })
   })
 
   describe('キーワード(資産・負債の科目だけ、計画Issue #219)', () => {
