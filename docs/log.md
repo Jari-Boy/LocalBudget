@@ -2,6 +2,10 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-12-12
+
+* **Add**: [decisions/2026-12-12-02.md](./decisions/2026-12-12-02.md)(割勘タブの候補表の仕訳を、編集アイコンから開く編集ダイアログで直せるようにする、計画Issue #378)を追加した。`2026-11-23-03` を一部置き換え済みにした。[domain/expense-splitting.md](./domain/expense-splitting.md) 1.7に反映した。
+
 ## 2026-12-10
 
 * **Add**: [decisions/2026-12-10-08.md](./decisions/2026-12-10-08.md)(割勘の関連仕訳は、元仕訳の既存グループへ参加せず、元仕訳と割勘仕訳だけの新規グループ1つで結ぶ、計画Issue #369)を追加した。`2026-12-10-05` を置き換え済みにした。[domain/journal.md](./domain/journal.md)・[domain/expense-splitting.md](./domain/expense-splitting.md) に反映した。
