@@ -10,6 +10,7 @@ import type {
 import type { MaybeAsync } from './maybeAsync'
 import './master.css'
 import { localToday } from '../../domain/shared/localToday'
+import { reconciliationDisplayRows } from './reconciliationDisplayRows'
 
 export type ReconciliationRepository = MaybeAsync<
   Pick<
@@ -32,9 +33,10 @@ export interface AccountReconciliationSectionProps {
   reloadToken: unknown
 }
 
-const yen = (amount: number) => `¥${amount.toLocaleString('ja-JP')}`
-/** 符号付き(正は+、負は−)。0は「—」 */
-const signedYen = (amount: number) => (amount === 0 ? '—' : `${amount > 0 ? '+' : '−'}${yen(Math.abs(amount))}`)
+/** 円記号なしの金額。負は△(計画Issue #374) */
+const yen = (amount: number) => `${amount < 0 ? '△' : ''}${Math.abs(amount).toLocaleString('ja-JP')}`
+/** 調整額・ずれ。負は△、0は「—」 */
+const signedYen = (amount: number) => (amount === 0 ? '—' : yen(amount))
 
 /**
  * 資産・負債の科目の右パネルの「残高の照合」欄(計画Issue #205、docs/domain/reconciliation.md 1.5・1.6)。
@@ -54,6 +56,8 @@ export function AccountReconciliationSection(props: AccountReconciliationSection
   const [editing, setEditing] = useState<{ id: number; date: string; balance: string } | null>(null)
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
+  /** trueなら差異のない行も含めて全行を出す。既定は差異の前後だけ(計画Issue #374) */
+  const [expanded, setExpanded] = useState(false)
 
   const reload = useCallback(async () => {
     const [reconciliation, recorded] = await Promise.all([
@@ -87,7 +91,10 @@ export function AccountReconciliationSection(props: AccountReconciliationSection
   if (!data) return null
 
   const usesStatement = data.usesStatement
-  const rowsNewestFirst = [...data.rows].reverse()
+  const displayItems = expanded
+    ? [...data.rows].reverse().map((row) => ({ kind: 'row' as const, row }))
+    : reconciliationDisplayRows(data.rows)
+  const foldedCount = reconciliationDisplayRows(data.rows).reduce((sum, item) => sum + (item.kind === 'fold' ? item.count : 0), 0)
   const recordByDate = new Map(records.map((r) => [r.recordDate, r]))
   const adjustmentTotal = data.rows.filter((r) => !r.isCapital).reduce((sum, r) => sum + r.adjustment, 0)
   const disabled = busy || working
@@ -211,9 +218,22 @@ export function AccountReconciliationSection(props: AccountReconciliationSection
         </p>
       )}
 
-      {rowsNewestFirst.length === 0 ? (
+      {data.rows.length === 0 ? (
         <p className="master-note">{t('reconcile.empty')}</p>
       ) : (
+        <>
+        {foldedCount > 0 && (
+          <div className="master-reconcile__view">
+            <span className="master-note">
+              {expanded
+                ? t('reconcile.viewAll', { count: data.rows.length })
+                : t('reconcile.viewDiffOnly', { count: foldedCount })}
+            </span>
+            <button type="button" className="master-btn master-btn--small" onClick={() => setExpanded(!expanded)}>
+              {t(expanded ? 'reconcile.collapse' : 'reconcile.expandAll')}
+            </button>
+          </div>
+        )}
         <table className="master-reconcile__table">
           <thead>
             <tr>
@@ -226,7 +246,20 @@ export function AccountReconciliationSection(props: AccountReconciliationSection
             </tr>
           </thead>
           <tbody>
-            {rowsNewestFirst.map((row) => {
+            {displayItems.map((item, index) => {
+              if (item.kind === 'fold') {
+                return (
+                  <tr key={`fold-${index}`} className="master-reconcile__fold">
+                    <td colSpan={usesStatement ? 5 : 6}>
+                      <button type="button" className="master-reconcile__fold-btn" onClick={() => setExpanded(true)}>
+                        <span aria-hidden="true">▸ </span>
+                        {t('reconcile.folded', { count: item.count })}
+                      </button>
+                    </td>
+                  </tr>
+                )
+              }
+              const { row } = item
               const record = recordByDate.get(row.date)
               const isEditing = editing !== null && record !== undefined && editing.id === record.id
               return (
@@ -318,6 +351,7 @@ export function AccountReconciliationSection(props: AccountReconciliationSection
             </tr>
           </tfoot>
         </table>
+        </>
       )}
     </section>
   )
