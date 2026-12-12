@@ -2352,6 +2352,21 @@ describe('StatementImportScreen', () => {
       expect(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).toHaveValue('expense')
     })
 
+    it('表の相手科目の候補に、ユーザー作成の資本科目が出て選べ、システム管理の資本(初期残高)は出ない(計画Issue #376)', async () => {
+      accounts.create({ category: 'equity', name: '元入金', isReconcilable: null })
+      makeMapping()
+      renderScreen()
+      await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
+`)
+
+      fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: /^相手科目/ }))
+      const popup = within(screen.getByRole('dialog', { name: '相手科目' }))
+      expect(popup.queryByRole('button', { name: '初期残高' })).not.toBeInTheDocument()
+      fireEvent.click(popup.getByRole('button', { name: '元入金' }))
+
+      expect(rowOf(/スーパー/).getByRole('button', { name: /^相手科目: 元入金/ })).toBeInTheDocument()
+    })
+
     it('表の相手科目の「+ 科目を新規追加」でも、区分の既定は「費用」である', async () => {
       makeMapping()
       renderScreen()

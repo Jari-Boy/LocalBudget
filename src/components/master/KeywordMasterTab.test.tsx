@@ -121,6 +121,23 @@ describe('KeywordMasterTab', () => {
     expect(rules.findAll()[0]).toMatchObject({ pattern: 'ATM', accountId: cashId, counterpartyId: null })
   })
 
+  it('相手科目の選択欄に、ユーザー作成の資本科目は出て選べ、システム管理の「初期残高」は出ない(計画Issue #376)', async () => {
+    const accounts = new SqlJsAccountRepository(db)
+    const capital = accounts.create({ category: 'equity', name: '元入金', isReconcilable: null })
+    accounts.create({ category: 'equity', name: '初期残高', isReconcilable: null, isSystemManaged: true })
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: 'キーワードを追加' }))
+
+    fireEvent.change(screen.getByLabelText(/^キーワード\(摘要/), { target: { value: '出資' } })
+    fireEvent.click(screen.getByRole('button', { name: /^相手科目/ }))
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: '初期残高' })).not.toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '元入金' }))
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(rules.findAll()).toHaveLength(1))
+    expect(rules.findAll()[0]).toMatchObject({ pattern: '出資', accountId: capital.id })
+  })
+
   it('相手科目に資産・負債の科目を選ぶと、取引先は選べなくなる', async () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: 'キーワードを追加' }))
