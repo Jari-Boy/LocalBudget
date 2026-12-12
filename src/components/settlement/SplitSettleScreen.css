@@ -1250,3 +1250,43 @@
   height: 16px;
   background: var(--color-bg);
 }
+
+/* 候補表のコメントのセル(計画Issue #378)。編集アイコンをセルの右端に固定し、コメントの文字数で位置がずれないようにする。コメントはアイコンの手前で省略表示 */
+.split-settle__comment-cell {
+  position: relative;
+  padding-right: 36px;
+}
+
+.split-settle__comment-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.split-settle__edit-btn {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  transform: translateY(-50%);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  line-height: 1;
+  color: var(--color-accent);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.split-settle__edit-btn:hover {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.split-settle__edit-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

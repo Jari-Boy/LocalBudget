@@ -22,6 +22,10 @@ import { useElementHeight } from '../common/sticky/useElementHeight'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
 import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
+import type { JournalEditorMaster } from '../journal-entry/JournalEntryEditor'
+import { SplitEntryEditDialog } from './SplitEntryEditDialog'
+import { describeDroppedSelections, findDroppedSelections } from './splitEntryEditModel'
+import type { UpdateJournalEntryInput } from '../../domain/journal/JournalEntry'
 import {
   type ExpenseSplittingAllocationMode,
   type ExpenseSplittingParticipantRow,
@@ -59,8 +63,8 @@ export interface SplitTabProps {
   repositories: SplitSettleRepositories
   /** 割勘仕訳の取引日(YYYY-MM-DD) */
   today: string
-  /** 書き込みのあとにデータを読み直す */
-  onChanged: () => Promise<void>
+  /** 書き込みのあとにデータを読み直す。読み直したデータを返せるときは返す(仕訳の編集のあと、選んだ行が割勘の対象でなくなったかを調べるのに使う、計画Issue #378) */
+  onChanged: () => Promise<SplitSettleData | void>
   /** 「+ 案件を追加」で案件を作ったとき、作った案件を知らせる(履歴・精算タブの案件の表示に使う) */
   onCaseCreated?: (group: SettlementBatchGroup) => void
   /** 最初から選んだ状態にする仕訳(仕訳画面の「この仕訳を割勘」から来たとき)。その仕訳の選べる行をすべて選ぶ */
@@ -211,6 +215,10 @@ export function SplitTab({
   /** 候補の表のいまのページ(1始まり、計画Issue #318)。範囲外は pageRange が収める。絞り込み条件を変えると先頭に戻す */
   const [page, setPage] = useState(1)
   const [detailEntryId, setDetailEntryId] = useState<number | null>(null)
+  /** 編集ダイアログで開いている仕訳のid(計画Issue #378)。割勘の入力を保ったまま、仕訳画面と同じ入力欄で直す */
+  const [editEntryId, setEditEntryId] = useState<number | null>(null)
+  /** 編集の結果、選んだ行が割勘の対象でなくなって選択から外したことを知らせる文面。空なら出さない(計画Issue #378) */
+  const [dropNotice, setDropNotice] = useState('')
   /**
    * 候補の表の、列見出しでの並び替え(計画Issue #302)。見出しを押した時点に描画している候補(1ページ分)の値で並びを決め、
    * 以後は動かさない(チェックは行のid基準なので並べても保たれる)。絞り込み条件を変えると解除する
@@ -406,6 +414,7 @@ export function SplitTab({
     setCheckedIds(new Set())
     setFlash('')
     setError('')
+    setDropNotice('')
   }
   // Esc で行のチェックをすべて外す
   useEscapeToClear(checkedIds.size > 0 ? clearSelection : null)
@@ -495,6 +504,42 @@ export function SplitTab({
   }
 
   const detailEntry = data.entries.find((e) => e.id === detailEntryId)
+  const editEntry = data.entries.find((e) => e.id === editEntryId)
+  /** 編集ダイアログに渡す、仕訳画面の詳細パネルと同じ入力欄のマスタ(精算タブの起票ダイアログと同じ組み立て、計画Issue #378) */
+  const editMaster = useMemo<JournalEditorMaster>(
+    () => ({
+      accounts: data.accounts,
+      accountCategories: derived.accountCategories,
+      counterpartyCategories: derived.counterpartyCategories,
+      projectCategories: derived.projectCategories,
+      members: data.members,
+      batches: data.batches,
+    }),
+    [data.accounts, data.members, data.batches, derived.accountCategories, derived.counterpartyCategories, derived.projectCategories],
+  )
+
+  /**
+   * 編集ダイアログの保存(計画Issue #378)。仕訳画面の保存と同じ update(行のidによる差分更新)で書き、データを読み直して表に反映する。
+   * 割勘の入力(チェック・分担・案件・ページ・並び替え・絞り込み)は触らない。編集で割勘の対象でなくなった(科目を資産・負債に変えた等)
+   * 選択行は、黙って落とさず通知して選択から外す。金額・貸借を変えたときの合計・按分・プレビューは、読み直したデータから再計算される
+   */
+  const saveEdit = async (input: UpdateJournalEntryInput) => {
+    if (editEntry === undefined) return
+    const before = editEntry
+    await repositories.journalEntryRepository.update(before.id, input)
+    const fresh = await onChanged()
+    setEditEntryId(null)
+    setError('')
+    setFlash('仕訳を保存しました')
+    if (fresh === undefined) return
+    const after = listSplittableLineEntries(fresh.entries, fresh.accounts, buildRelatedEntryIdsByEntryId(fresh.memberships), fresh.sourceLinks)
+    const dropped = findDroppedSelections(checkedIds, after, [before])
+    if (dropped.length > 0) {
+      const droppedIds = new Set(dropped.map((d) => d.lineId))
+      setCheckedIds((prev) => new Set([...prev].filter((id) => !droppedIds.has(id))))
+    }
+    setDropNotice(describeDroppedSelections(dropped))
+  }
   const accountName = (id: number) => data.accounts.find((a) => a.id === id)?.name ?? '(不明な科目)'
   const memberName = (id: number) => data.members.find((m) => m.id === id)?.name ?? ''
   const projectName = (id: number | null) => (id === null ? '' : (data.projects.find((p) => p.id === id)?.name ?? ''))
@@ -731,6 +776,11 @@ export function SplitTab({
                   </p>
                 )}
                 {flash !== '' && <span className="split-settle__flash">{flash}</span>}
+                {dropNotice !== '' && (
+                  <p role="status" className="split-settle__note split-settle__note--warn">
+                    {dropNotice}
+                  </p>
+                )}
               </div>
               <button type="button" className="split-settle__btn split-settle__btn--small" disabled={chosen.length === 0} onClick={clearSelection}>
                 選択をすべて解除
@@ -1024,8 +1074,25 @@ export function SplitTab({
                         </button>
                       )}
                     </td>
-                    <td className="journal-line-table__cell" title={row.isFirst ? (row.entry.comment ?? undefined) : undefined}>
-                      {row.isFirst ? (row.entry.comment ?? '') : ''}
+                    <td
+                      className="journal-line-table__cell split-settle__comment-cell"
+                      title={row.isFirst ? (row.entry.comment ?? undefined) : undefined}
+                    >
+                      <span className="split-settle__comment-text">{row.isFirst ? (row.entry.comment ?? '') : ''}</span>
+                      {row.isFirst && (
+                        <button
+                          type="button"
+                          className="split-settle__edit-btn"
+                          title="仕訳を編集"
+                          aria-label={`仕訳「${memo === '' ? '(摘要なし)' : memo}」を編集`}
+                          onClick={() => {
+                            setDropNotice('')
+                            setEditEntryId(row.entry.id)
+                          }}
+                        >
+                          ✎
+                        </button>
+                      )}
                     </td>
                     {sideCells(row.debit, 'debit')}
                     {sideCells(row.credit, 'credit')}
@@ -1139,6 +1206,10 @@ export function SplitTab({
           projects={data.projects}
           onClose={() => setDetailEntryId(null)}
         />
+      )}
+
+      {editEntry !== undefined && (
+        <SplitEntryEditDialog key={editEntry.id} entry={editEntry} master={editMaster} onSave={saveEdit} onClose={() => setEditEntryId(null)} />
       )}
 
       {createCaseOpen && (

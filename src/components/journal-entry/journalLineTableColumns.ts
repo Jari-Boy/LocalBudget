@@ -34,7 +34,7 @@ export const DEFAULT_COLUMN_WIDTHS: ColumnWidths = {
   date: 104,
   source: 84,
   memo: 220,
-  comment: 170,
+  comment: 190,
   account: 120,
   partner: 150,
   project: 120,
