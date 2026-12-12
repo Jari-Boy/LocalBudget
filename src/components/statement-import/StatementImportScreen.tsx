@@ -3146,7 +3146,6 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
               groups={data.accountGroups}
               householdMembers={data.members}
               initialCategory="expense"
-              categories={NO_EQUITY_CATEGORIES}
               onCreateGroup={createAccountGroup}
               onCreated={(created) => {
                 setData((prev) => (prev ? { ...prev, accounts: [...prev.accounts, created] } : prev))
@@ -3171,7 +3170,8 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
               householdMembers={data.members}
               // 取込先は資産、相手科目は費用が既定(計画Issue #218)
               initialCategory={createTarget.kind === 'targetAccount' ? 'asset' : 'expense'}
-              categories={NO_EQUITY_CATEGORIES}
+              // 取込先は資産・負債だけなので資本を出さない。相手科目は資本も選べる(計画Issue #376)
+              categories={createTarget.kind === 'targetAccount' ? NO_EQUITY_CATEGORIES : undefined}
               onCreateGroup={createAccountGroup}
               mappingLinking={{
                 definitions: allDefinitions,

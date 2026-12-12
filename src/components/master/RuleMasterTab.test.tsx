@@ -573,7 +573,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     expect(picker.queryByRole('button', { name: '初期残高' })).not.toBeInTheDocument()
   })
 
-  it('定期仕訳の行から開く科目の登録フォームでは、区分に「資本」を出さない(計画Issue #316。その場で登録する科目の区分は資本を除く)', async () => {
+  it('定期仕訳の行から開く科目の登録フォームでは、区分に「資本」を選べる(計画Issue #376。行の科目欄がユーザー作成の資本を選べるのと揃える)', async () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
     const form = panel('定期仕訳の追加')
@@ -582,7 +582,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ }))
 
     const options = within(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).getAllByRole('option')
-    expect(options.map((o) => o.textContent)).toEqual(['資産', '負債', '収益', '費用'])
+    expect(options.map((o) => o.textContent)).toEqual(['資産', '負債', '収益', '費用', '資本'])
   })
 
   it('「確認時の金額の初期値」は、借方・貸方の行編集の下、回ごとの金額表の上に置く(計画Issue #321)', async () => {

@@ -86,8 +86,8 @@ describe('isStatementImportCounterAccountEligible', () => {
     expect(isStatementImportCounterAccountEligible(counter({ category: 'liability', isReconcilable: false, isSystemManaged: true }))).toBe(true)
   })
 
-  it('利用者が作った資本(equity)科目は、システム管理でなくても相手科目の候補にならない(計画Issue #316。取込での資本の扱いは要望が出てから決める)', () => {
-    expect(isStatementImportCounterAccountEligible(counter({ category: 'equity', isSystemManaged: false }))).toBe(false)
+  it('利用者が作った資本(equity)科目は、システム管理でなければ相手科目の候補になる(計画Issue #376。#316の除外を狭めた)', () => {
+    expect(isStatementImportCounterAccountEligible(counter({ category: 'equity', isSystemManaged: false }))).toBe(true)
   })
 
   it('それ以外のシステム管理科目(初期残高・残高調整等)は相手科目の候補にならない', () => {

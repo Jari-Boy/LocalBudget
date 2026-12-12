@@ -83,6 +83,27 @@ describe('負債科目(liability、クレジットカード未払金)の場合',
   })
 })
 
+describe('相手科目が資本(equity)の場合(計画Issue #376)', () => {
+  const build = (amount: number) =>
+    buildConfirmedJournalEntryInput({
+      record: record({ amount }),
+      externalId: 'HASH-EQ',
+      targetAccountId: 1,
+      targetAccountCategory: 'asset',
+      counterAccountId: 2,
+      entryHouseholdMemberId: 99,
+      resolveLineHouseholdMemberId,
+    })
+
+  it('入金: 借方・貸方は取込先の区分だけで決まり、取込先が借方・資本の相手科目が貸方になる', () => {
+    expect(build(5000).lines.map((l) => [l.accountId, l.side, l.amount])).toEqual([[1, 'debit', 5000], [2, 'credit', 5000]])
+  })
+
+  it('出金: 取込先が貸方・資本の相手科目が借方になる(事業主貸のように資本を減らす向き)', () => {
+    expect(build(-5000).lines.map((l) => [l.accountId, l.side, l.amount])).toEqual([[2, 'debit', 5000], [1, 'credit', 5000]])
+  })
+})
+
 describe('共通のヘッダー情報', () => {
   it('entryDate/memo/sourceType(external_import)を設定する', () => {
     const input = buildConfirmedJournalEntryInput({
