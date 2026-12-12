@@ -1465,7 +1465,24 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
       journalEntryLinkGroupRepository: { linkAllAnchors: vi.fn() },
       settlementBatchRepository: { create: vi.fn(), update: vi.fn(), delete: vi.fn() },
       settlementBatchGroupRepository: { create: vi.fn() },
-      counterpartyRepository: { create: vi.fn() },
+      counterpartyRepository: {
+        create: vi.fn(async (input: { name: string; counterpartyGroupId?: number | null }) => {
+          const created = { id: 50, name: input.name, counterpartyGroupId: input.counterpartyGroupId ?? null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
+          server = { ...server, counterparties: [...server.counterparties, created] }
+          return created
+        }),
+      },
+      counterpartyGroupRepository: { create: vi.fn() },
+      projectRepository: {
+        create: vi.fn(async (input: { name: string; projectGroupId?: number | null }) => {
+          const created = { id: 60, name: input.name, projectGroupId: input.projectGroupId ?? null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
+          server = { ...server, projects: [...server.projects, created] }
+          return created
+        }),
+      },
+      projectGroupRepository: { create: vi.fn() },
+      accountRepository: { create: vi.fn() },
+      accountGroupRepository: { create: vi.fn() },
     }
     const onChanged = vi.fn(async () => server)
     function Harness() {
@@ -1491,7 +1508,7 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
       )
     }
     render(<Harness />)
-    return { update, onChanged }
+    return { update, onChanged, repositories }
   }
 
   /** 摘要を書き換えるサーバー側の編集 */
@@ -1637,6 +1654,76 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
     // 摘要を変えて文字コード順では最後になっても、並びは固定のまま
     expect(memos()).toEqual(['コーヒー', 'ん夕食'])
     expect(screen.getAllByRole('columnheader', { name: /^摘要/ })[0]).toHaveAttribute('aria-sort', 'ascending')
+  })
+
+  describe('「+ 新規追加」(仕訳画面と同じ扱い)', () => {
+    const inEditor = () => within(screen.getByRole('dialog', { name: '仕訳を編集' }))
+    const dialogNamed = (name: string) => within(screen.getByRole('dialog', { name }))
+
+    it('科目の選択欄に「+ 新規追加」が出る', () => {
+      setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^科目/ })[0])
+      expect(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ })).toBeInTheDocument()
+    })
+
+    it('取引先の「+ 新規追加」で作ると、Repositoryで作成して読み直し、作った取引先が行に選ばれる(編集中の内容は消えない)', async () => {
+      const { repositories, onChanged } = setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+      fireEvent.change(screen.getByDisplayValue('ランチ'), { target: { value: '夕食' } })
+
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^取引先/ })[0])
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.change(dialogNamed('取引先を追加').getByLabelText('取引先名'), { target: { value: '新しい店' } })
+      fireEvent.click(dialogNamed('取引先を追加').getByRole('button', { name: '追加' }))
+
+      await waitFor(() => expect(repositories.counterpartyRepository.create).toHaveBeenCalledWith({ name: '新しい店', counterpartyGroupId: null }))
+      await waitFor(() => expect(onChanged).toHaveBeenCalled())
+      await waitFor(() => expect(inEditor().getAllByRole('button', { name: /^取引先/ })[0]).toHaveTextContent('新しい店'))
+      expect(screen.getByDisplayValue('夕食')).toBeInTheDocument()
+    })
+
+    it('プロジェクトの「+ 新規追加」で作ると、Repositoryで作成して読み直し、作ったプロジェクトが行に選ばれる', async () => {
+      const { repositories } = setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^プロジェクト/ })[0])
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.change(dialogNamed('プロジェクトを追加').getByLabelText('プロジェクト名'), { target: { value: '夏の旅行' } })
+      fireEvent.click(dialogNamed('プロジェクトを追加').getByRole('button', { name: '追加' }))
+
+      await waitFor(() => expect(repositories.projectRepository.create).toHaveBeenCalledWith({ name: '夏の旅行', projectGroupId: null }))
+      await waitFor(() => expect(inEditor().getAllByRole('button', { name: /^プロジェクト/ })[0]).toHaveTextContent('夏の旅行'))
+    })
+
+    it('追加ダイアログは、編集ダイアログより前面(入れ子用のz-index)に出る', () => {
+      setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^取引先/ })[0])
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+      expect(screen.getByRole('dialog', { name: '取引先を追加' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
+    })
+
+    it('科目の「+ 新規追加」を押すと、編集ダイアログより前面に「科目を登録」のダイアログが開く', () => {
+      setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^科目/ })[0])
+      fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ }))
+      expect(screen.getByRole('dialog', { name: '科目を登録' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
+    })
+
+    it('精算バッチの欄(立替金の行)の選択欄に「+ 新しいバッチ」が出る', () => {
+      const data = makeData([
+        entry(9, '2026-10-08', '立替の入力', 'manual', [line(91, 9, 'debit', 1, 500), line(92, 9, 'credit', 3, 500, { settlementBatchId: 7 })]),
+      ])
+      data.batches = [
+        { id: 7, name: '沖縄旅行', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' },
+      ] as never
+      setupEditable(data)
+      fireEvent.click(editButton('立替の入力'))
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^精算バッチ/ })[0])
+      expect(within(screen.getByRole('dialog', { name: '精算バッチ' })).getByRole('button', { name: /新しいバッチ/ })).toBeInTheDocument()
+    })
   })
 
   it('変更があるままキャンセルすると、破棄の確認を挟み、保存(update)は呼ばない', () => {

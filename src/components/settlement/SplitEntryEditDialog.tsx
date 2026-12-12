@@ -1,14 +1,22 @@
 import { useMemo, useState } from 'react'
 import type { JournalEntry, UpdateJournalEntryInput } from '../../domain/journal/JournalEntry'
 import { ConfirmDialog } from '../common/confirm-dialog/ConfirmDialog'
-import { JournalEntryEditor, type JournalEditorMaster, type JournalEditorValue } from '../journal-entry/JournalEntryEditor'
+import { JournalEntryEditor, type JournalEditorMaster, type JournalEditorValue, type JournalEntryEditorProps } from '../journal-entry/JournalEntryEditor'
 import { buildEditorValueFromEntry, buildEntryUpdateInput, isEditorValueDirty } from './splitEntryEditModel'
 import './SplitEntryEditDialog.css'
 import './SplitSettleScreen.css'
 
+/** 選択欄の「+ 新規追加」(仕訳画面の詳細パネルと同じ。計画Issue #378)。渡したものだけ出す */
+export type SplitEntryEditCreation = Pick<
+  JournalEntryEditorProps,
+  'onCreateBatch' | 'onRequestCreateCounterparty' | 'onRequestCreateProject' | 'onRequestCreateAccount'
+>
+
 export interface SplitEntryEditDialogProps {
   entry: JournalEntry
   master: JournalEditorMaster
+  /** 科目・取引先・プロジェクト・精算バッチをその場で作る導線。作るダイアログは呼び出し側が持つ */
+  creation?: SplitEntryEditCreation
   /** 入力が揃ったとき、保存用の入力を渡す。書き込みは呼び出し側が行い、失敗は例外で知らせる(ダイアログの中にエラーを出して開いたままにする) */
   onSave: (input: UpdateJournalEntryInput) => Promise<void>
   /** 保存の成功後、またはキャンセル(破棄の確認を経たもの)で閉じる */
@@ -22,7 +30,7 @@ export interface SplitEntryEditDialogProps {
  * 未保存の変更があるまま閉じる(キャンセル・Esc)ときは、「変更を破棄しますか?」の確認を出す(計画Issue #237)。
  * 選択欄のポップアップを背面に隠さないよう、ModalDialog ではなく、精算の仕訳の起票ダイアログ(SettleEntryDialog)と同じ作りにする。
  */
-export function SplitEntryEditDialog({ entry, master, onSave, onClose }: SplitEntryEditDialogProps) {
+export function SplitEntryEditDialog({ entry, master, creation, onSave, onClose }: SplitEntryEditDialogProps) {
   const initial = useMemo(() => buildEditorValueFromEntry(entry), [entry])
   const [value, setValue] = useState<JournalEditorValue>(initial)
   const [error, setError] = useState('')
@@ -68,7 +76,7 @@ export function SplitEntryEditDialog({ entry, master, onSave, onClose }: SplitEn
         }}
       >
         <h2 className="split-entry-edit__title">仕訳を編集</h2>
-        <JournalEntryEditor value={value} onChange={setValue} master={master} />
+        <JournalEntryEditor value={value} onChange={setValue} master={master} {...creation} />
         <div className="split-entry-edit__actions">
           <button type="button" className="split-settle__btn split-settle__btn--primary" disabled={saving} onClick={() => void save()}>
             保存
