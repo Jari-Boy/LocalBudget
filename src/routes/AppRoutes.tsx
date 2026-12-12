@@ -464,6 +464,7 @@ export function AppRoutes() {
             journalEntryLinkGroupRepository={journalEntryLinkGroupRepository}
             accountRepository={accountRepository}
             accountGroupRepository={accountGroupRepository}
+            accountBalanceRecordRepository={accountBalanceRecordRepository}
             counterpartyRepository={counterpartyRepository}
             counterpartyGroupRepository={counterpartyGroupRepository}
             projectRepository={projectRepository}

@@ -1435,3 +1435,305 @@ describe('SplitTab: 絞り込み欄の置き場所(計画Issue #355)', () => {
     expect(screen.queryByRole('search', { name: '仕訳の絞り込み' })).not.toBeInTheDocument()
   })
 })
+
+/**
+ * 割勘タブの候補表からの仕訳の編集(計画Issue #378、承認済みモックアップ)。仕訳の先頭行のコメントの右に編集アイコンがあり、
+ * 押すと仕訳画面と同じ入力欄の編集ダイアログが開く。保存しても割勘画面から移動せず、チェック・並び替えを保ち、
+ * 編集で割勘の対象でなくなった選択行は通知して外し、金額が変わったら合計を再計算する。
+ * 保存は偽Repositoryの update が「サーバー側のデータ」を書き換え、onChanged がそれを読み直して返す形で再現する。
+ */
+describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => {
+  const coffee = () =>
+    entry(5, '2026-10-04', 'コーヒー', 'manual', [line(51, 5, 'debit', 1, 400), line(52, 5, 'credit', 2, 400)])
+
+  /** 編集アイコン(仕訳の先頭行のコメントの右) */
+  const editButton = (memo: string) => within(rowOf(memo)).getByRole('button', { name: `仕訳「${memo}」を編集` })
+
+  /**
+   * 編集つきの割勘タブ。applyEdit は、保存(update)が呼ばれたときの「サーバー側のデータの変化」。onChanged は変化後のデータを
+   * 画面へ渡し、そのデータを返す(SplitSettleScreen の読み直しと同じ)
+   */
+  function setupEditable(initial: SplitSettleData, applyEdit: (data: SplitSettleData) => SplitSettleData = (d) => d, updateError?: Error) {
+    let server = initial
+    const update = vi.fn(async (_id: number, _input: unknown) => {
+      if (updateError !== undefined) throw updateError
+      server = applyEdit(server)
+      return {} as JournalEntry
+    })
+    const repositories = {
+      journalEntryRepository: { create: vi.fn(), update, delete: vi.fn() },
+      journalEntryLinkGroupRepository: { linkAllAnchors: vi.fn() },
+      settlementBatchRepository: { create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+      settlementBatchGroupRepository: { create: vi.fn() },
+      counterpartyRepository: {
+        create: vi.fn(async (input: { name: string; counterpartyGroupId?: number | null }) => {
+          const created = { id: 50, name: input.name, counterpartyGroupId: input.counterpartyGroupId ?? null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
+          server = { ...server, counterparties: [...server.counterparties, created] }
+          return created
+        }),
+      },
+      counterpartyGroupRepository: { create: vi.fn() },
+      projectRepository: {
+        create: vi.fn(async (input: { name: string; projectGroupId?: number | null }) => {
+          const created = { id: 60, name: input.name, projectGroupId: input.projectGroupId ?? null, sortOrder: 0, isActive: true, createdAt: '', updatedAt: '' }
+          server = { ...server, projects: [...server.projects, created] }
+          return created
+        }),
+      },
+      projectGroupRepository: { create: vi.fn() },
+      accountRepository: { create: vi.fn() },
+      accountGroupRepository: { create: vi.fn() },
+    }
+    const onChanged = vi.fn(async () => server)
+    function Harness() {
+      const [data, setData] = useState(initial)
+      return (
+        <SettlementBatchGroupsContext.Provider value={[CASE_GROUP]}>
+          <SplitTab
+            data={data}
+            derived={deriveSplitSettle(data)}
+            repositories={repositories as unknown as SplitSettleRepositories}
+            today="2026-10-31"
+            onChanged={async () => {
+              const next = await onChanged()
+              setData(next)
+              return next
+            }}
+            filter={{}}
+            onFilterChange={() => {}}
+            filterOpen={false}
+            onFilterOpenChange={() => {}}
+          />
+        </SettlementBatchGroupsContext.Provider>
+      )
+    }
+    render(<Harness />)
+    return { update, onChanged, repositories }
+  }
+
+  /** 摘要を書き換えるサーバー側の編集 */
+  const renameEntry = (id: number, memo: string) => (d: SplitSettleData) => ({
+    ...d,
+    entries: d.entries.map((e) => (e.id === id ? { ...e, memo } : e)),
+  })
+
+  it('編集アイコンは、仕訳の先頭行のコメントのセルの中にあり、コメントの文字は別の要素で出す', () => {
+    setupEditable(makeData())
+    const commentCell = editButton('ランチ').closest('td') as HTMLElement
+    expect(commentCell).toBe(rowOf('ランチ').querySelectorAll('td')[3])
+    expect(editButton('ランチ')).toHaveAttribute('title', '仕訳を編集')
+  })
+
+  it('複合仕訳でも、編集アイコンは仕訳の先頭行にだけ出す', () => {
+    const multi = entry(8, '2026-10-07', 'まとめ買い', 'manual', [
+      line(81, 8, 'debit', 1, 700),
+      line(82, 8, 'debit', 1, 300),
+      line(83, 8, 'credit', 2, 1000),
+    ])
+    setupEditable(makeData([multi]))
+    expect(screen.getAllByRole('button', { name: '仕訳「まとめ買い」を編集' })).toHaveLength(1)
+  })
+
+  it('編集アイコンを押すと、割勘画面のまま編集ダイアログが開き、チェックの状態は変わらない', () => {
+    setupEditable(makeData())
+    fireEvent.click(debitBox('ランチ'))
+
+    fireEvent.click(editButton('ランチ'))
+
+    expect(screen.getByRole('dialog', { name: '仕訳を編集' })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('ランチ')).toBeInTheDocument()
+    expect(debitBox('ランチ')).toBeChecked()
+  })
+
+  it('編集アイコンを押しても、その行のチェックは切り替わらない', () => {
+    setupEditable(makeData())
+    fireEvent.click(editButton('ランチ'))
+    expect(debitBox('ランチ')).not.toBeChecked()
+  })
+
+  it('編集ダイアログに「仕訳を削除」はない', () => {
+    setupEditable(makeData())
+    fireEvent.click(editButton('ランチ'))
+    expect(screen.queryByRole('button', { name: /仕訳を削除/ })).not.toBeInTheDocument()
+  })
+
+  it('保存すると、Repositoryの update を仕訳のidで呼び、ダイアログを閉じて、候補を読み直して表に反映する(チェックは保たれる)', async () => {
+    const { update, onChanged } = setupEditable(makeData(), renameEntry(1, '夕食'))
+    fireEvent.click(debitBox('ランチ'))
+    fireEvent.click(editButton('ランチ'))
+    fireEvent.change(screen.getByDisplayValue('ランチ'), { target: { value: '夕食' } })
+
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '仕訳を編集' })).not.toBeInTheDocument())
+    expect(update).toHaveBeenCalledWith(1, expect.objectContaining({ memo: '夕食', lines: [expect.objectContaining({ id: 11 }), expect.objectContaining({ id: 12 })] }))
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    expect(debitBox('夕食')).toBeChecked()
+  })
+
+  it('保存したら、バーに「仕訳を保存しました」と出す', async () => {
+    setupEditable(makeData(), renameEntry(1, '夕食'))
+    fireEvent.click(editButton('ランチ'))
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('仕訳を保存しました')).toBeInTheDocument()
+  })
+
+  it('保存に失敗したら、ダイアログを閉じずにエラーを出し、候補は読み直さない', async () => {
+    const { onChanged } = setupEditable(makeData(), (d) => d, new Error('保存できませんでした'))
+    fireEvent.click(editButton('ランチ'))
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('保存できませんでした')
+    expect(screen.getByRole('dialog', { name: '仕訳を編集' })).toBeInTheDocument()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('編集で科目が資産に変わって割勘の対象でなくなった選択行は、通知して選択から外し、合計を再計算する', async () => {
+    const toAsset = (d: SplitSettleData) => ({
+      ...d,
+      entries: d.entries.map((e) =>
+        e.id === 1 ? { ...e, lines: e.lines.map((l) => (l.id === 11 ? { ...l, accountId: 6 } : l)) } : e,
+      ),
+    })
+    setupEditable(makeData([coffee()]), toAsset)
+    fireEvent.click(debitBox('ランチ'))
+    fireEvent.click(debitBox('コーヒー'))
+    expect(screen.getByText('選択した合計').nextElementSibling).toHaveTextContent(formatCurrency(1600, 'JPY'))
+
+    fireEvent.click(editButton('ランチ'))
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(await screen.findByText('「ランチ」の1行は、割勘の対象ではなくなったため、選択から外しました。')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('選択した合計').nextElementSibling).toHaveTextContent(formatCurrency(400, 'JPY')))
+    expect(debitBox('コーヒー')).toBeChecked()
+  })
+
+  it('割勘の対象でなくなった行が選ばれていなかったら、通知を出さない', async () => {
+    const toAsset = (d: SplitSettleData) => ({
+      ...d,
+      entries: d.entries.map((e) =>
+        e.id === 1 ? { ...e, lines: e.lines.map((l) => (l.id === 11 ? { ...l, accountId: 6 } : l)) } : e,
+      ),
+    })
+    setupEditable(makeData([coffee()]), toAsset)
+    fireEvent.click(debitBox('コーヒー'))
+    fireEvent.click(editButton('ランチ'))
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByText('仕訳を保存しました')
+    expect(screen.queryByText(/割勘の対象ではなくなった/)).not.toBeInTheDocument()
+  })
+
+  it('編集で金額が変わったら、選んだ行の合計を再計算する', async () => {
+    const raise = (d: SplitSettleData) => ({
+      ...d,
+      entries: d.entries.map((e) =>
+        e.id === 1 ? { ...e, lines: e.lines.map((l) => (l.id === 11 || l.id === 12 ? { ...l, amount: 1500 } : l)) } : e,
+      ),
+    })
+    setupEditable(makeData(), raise)
+    fireEvent.click(debitBox('ランチ'))
+    fireEvent.click(editButton('ランチ'))
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() => expect(screen.getByText('選択した合計').nextElementSibling).toHaveTextContent(formatCurrency(1500, 'JPY')))
+  })
+
+  it('並び替えは押した時点の値で固定され、編集で並びの基準の値が変わっても、並びは保たれる', async () => {
+    const lunchLate = (d: SplitSettleData) => ({
+      ...d,
+      entries: d.entries.map((e) => (e.id === 1 ? { ...e, memo: 'ん夕食' } : e)),
+    })
+    setupEditable(makeData([coffee()]), lunchLate)
+    const memos = () => Array.from(document.querySelectorAll('.journal-line-table__memo')).map((b) => b.textContent)
+    // 摘要の昇順: コーヒー < ランチ
+    fireEvent.click(screen.getAllByRole('button', { name: /^摘要$/ })[0])
+    expect(memos()).toEqual(['コーヒー', 'ランチ'])
+
+    fireEvent.click(editButton('ランチ'))
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    await screen.findByText('仕訳を保存しました')
+    // 摘要を変えて文字コード順では最後になっても、並びは固定のまま
+    expect(memos()).toEqual(['コーヒー', 'ん夕食'])
+    expect(screen.getAllByRole('columnheader', { name: /^摘要/ })[0]).toHaveAttribute('aria-sort', 'ascending')
+  })
+
+  describe('「+ 新規追加」(仕訳画面と同じ扱い)', () => {
+    const inEditor = () => within(screen.getByRole('dialog', { name: '仕訳を編集' }))
+    const dialogNamed = (name: string) => within(screen.getByRole('dialog', { name }))
+
+    it('科目の選択欄に「+ 新規追加」が出る', () => {
+      setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^科目/ })[0])
+      expect(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ })).toBeInTheDocument()
+    })
+
+    it('取引先の「+ 新規追加」で作ると、Repositoryで作成して読み直し、作った取引先が行に選ばれる(編集中の内容は消えない)', async () => {
+      const { repositories, onChanged } = setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+      fireEvent.change(screen.getByDisplayValue('ランチ'), { target: { value: '夕食' } })
+
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^取引先/ })[0])
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.change(dialogNamed('取引先を追加').getByLabelText('取引先名'), { target: { value: '新しい店' } })
+      fireEvent.click(dialogNamed('取引先を追加').getByRole('button', { name: '追加' }))
+
+      await waitFor(() => expect(repositories.counterpartyRepository.create).toHaveBeenCalledWith({ name: '新しい店', counterpartyGroupId: null }))
+      await waitFor(() => expect(onChanged).toHaveBeenCalled())
+      await waitFor(() => expect(inEditor().getAllByRole('button', { name: /^取引先/ })[0]).toHaveTextContent('新しい店'))
+      expect(screen.getByDisplayValue('夕食')).toBeInTheDocument()
+    })
+
+    it('プロジェクトの「+ 新規追加」で作ると、Repositoryで作成して読み直し、作ったプロジェクトが行に選ばれる', async () => {
+      const { repositories } = setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^プロジェクト/ })[0])
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.change(dialogNamed('プロジェクトを追加').getByLabelText('プロジェクト名'), { target: { value: '夏の旅行' } })
+      fireEvent.click(dialogNamed('プロジェクトを追加').getByRole('button', { name: '追加' }))
+
+      await waitFor(() => expect(repositories.projectRepository.create).toHaveBeenCalledWith({ name: '夏の旅行', projectGroupId: null }))
+      await waitFor(() => expect(inEditor().getAllByRole('button', { name: /^プロジェクト/ })[0]).toHaveTextContent('夏の旅行'))
+    })
+
+    it('追加ダイアログは、編集ダイアログより前面(入れ子用のz-index)に出る', () => {
+      setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^取引先/ })[0])
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+      expect(screen.getByRole('dialog', { name: '取引先を追加' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
+    })
+
+    it('科目の「+ 新規追加」を押すと、編集ダイアログより前面に「科目を登録」のダイアログが開く', () => {
+      setupEditable(makeData())
+      fireEvent.click(editButton('ランチ'))
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^科目/ })[0])
+      fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ }))
+      expect(screen.getByRole('dialog', { name: '科目を登録' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
+    })
+
+    it('精算バッチの欄(立替金の行)の選択欄に「+ 新しいバッチ」が出る', () => {
+      const data = makeData([
+        entry(9, '2026-10-08', '立替の入力', 'manual', [line(91, 9, 'debit', 1, 500), line(92, 9, 'credit', 3, 500, { settlementBatchId: 7 })]),
+      ])
+      data.batches = [
+        { id: 7, name: '沖縄旅行', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' },
+      ] as never
+      setupEditable(data)
+      fireEvent.click(editButton('立替の入力'))
+      fireEvent.click(inEditor().getAllByRole('button', { name: /^精算バッチ/ })[0])
+      expect(within(screen.getByRole('dialog', { name: '精算バッチ' })).getByRole('button', { name: /新しいバッチ/ })).toBeInTheDocument()
+    })
+  })
+
+  it('変更があるままキャンセルすると、破棄の確認を挟み、保存(update)は呼ばない', () => {
+    const { update } = setupEditable(makeData())
+    fireEvent.click(editButton('ランチ'))
+    fireEvent.change(screen.getByDisplayValue('ランチ'), { target: { value: '夕食' } })
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(screen.getByRole('dialog', { name: '変更を破棄しますか?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '破棄する' }))
+    expect(screen.queryByRole('dialog', { name: '仕訳を編集' })).not.toBeInTheDocument()
+    expect(update).not.toHaveBeenCalled()
+  })
+})

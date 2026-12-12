@@ -3,6 +3,7 @@ import type { Account } from '../../domain/account/Account'
 import type { AccountGroup } from '../../domain/account-group/AccountGroup'
 import type { AccountGroupRepository } from '../../domain/account-group/AccountGroupRepository'
 import type { AccountRepository } from '../../domain/account/AccountRepository'
+import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
 import type { Counterparty } from '../../domain/counterparty/Counterparty'
 import type { CounterpartyRepository } from '../../domain/counterparty/CounterpartyRepository'
 import type { CounterpartyGroup } from '../../domain/counterparty-group/CounterpartyGroup'
@@ -40,12 +41,15 @@ export interface SplitSettleRepositories {
   journalEntryLinkGroupRepository: MaybeAsync<
     Pick<JournalEntryLinkGroupRepository, 'findAllMemberships' | 'joinOrCreateGroups' | 'linkAllAnchors'>
   >
-  accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll'>>
-  accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll'>>
+  /** 仕訳の編集ダイアログの「+ 新規追加」(科目・グループ)に create を使う(計画Issue #378) */
+  accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll' | 'create'>>
+  accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll' | 'create'>>
+  /** 科目を作るときの最初の残高の記録の保存先(計画Issue #378)。渡さなければ、その欄を出さない */
+  accountBalanceRecordRepository?: MaybeAsync<Pick<AccountBalanceRecordRepository, 'create'>>
   counterpartyRepository: MaybeAsync<Pick<CounterpartyRepository, 'findAll' | 'create'>>
-  counterpartyGroupRepository: MaybeAsync<Pick<CounterpartyGroupRepository, 'findAll'>>
-  projectRepository: MaybeAsync<Pick<ProjectRepository, 'findAll'>>
-  projectGroupRepository: MaybeAsync<Pick<ProjectGroupRepository, 'findAll'>>
+  counterpartyGroupRepository: MaybeAsync<Pick<CounterpartyGroupRepository, 'findAll' | 'create'>>
+  projectRepository: MaybeAsync<Pick<ProjectRepository, 'findAll' | 'create'>>
+  projectGroupRepository: MaybeAsync<Pick<ProjectGroupRepository, 'findAll' | 'create'>>
   householdMemberRepository: MaybeAsync<Pick<HouseholdMemberRepository, 'findAll'>>
   /** 割勘の案件(精算バッチのグループ)を作る(計画Issue #340) */
   settlementBatchGroupRepository: MaybeAsync<Pick<SettlementBatchGroupRepository, 'create'>>

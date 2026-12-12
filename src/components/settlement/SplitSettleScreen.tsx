@@ -67,7 +67,15 @@ export function SplitSettleScreen({
   const tabbarHeight = useElementHeight(tabbarElement)
   const [data, setData] = useState<SplitSettleData | null>(null)
 
-  const reload = async () => setData(await loadSplitSettleData(repositories))
+  /** データを読み直して画面に反映し、読み直したデータを返す(割勘タブの仕訳の編集が、選んだ行の変化を調べるのに使う、計画Issue #378) */
+  const reloadData = async () => {
+    const next = await loadSplitSettleData(repositories)
+    setData(next)
+    return next
+  }
+  const reload = async () => {
+    await reloadData()
+  }
 
   useEffect(() => {
     void reload()
@@ -132,7 +140,7 @@ export function SplitSettleScreen({
             derived={derived}
             repositories={repositories}
             today={date}
-            onChanged={reload}
+            onChanged={reloadData}
             onCaseCreated={(group) => setCreatedGroups((prev) => [...prev, group])}
             initialCheckedEntryIds={initialCheckedEntryIds}
             filter={filter}
