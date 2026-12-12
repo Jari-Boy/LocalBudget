@@ -214,7 +214,7 @@ test.describe('割勘タブ', () => {
 
     await openSplitSettle(page)
     const table = page.getByRole('region', { name: '割勘する行' })
-    const memoCell = table.getByRole('button', { name: longMemo }).locator('xpath=ancestor::td')
+    const memoCell = table.getByRole('button', { name: longMemo, exact: true }).locator('xpath=ancestor::td')
     const handle = table.getByRole('separator', { name: '摘要の列幅' })
     const before = (await memoCell.boundingBox())!.width
 
@@ -226,7 +226,7 @@ test.describe('割勘タブ', () => {
     expect(after).toBeLessThan(before - 100)
     expect(after).toBeLessThanOrEqual(60)
     // 摘要のボタンは、列からはみ出さない(省略表示)
-    const button = table.getByRole('button', { name: longMemo })
+    const button = table.getByRole('button', { name: longMemo, exact: true })
     expect((await button.boundingBox())!.width).toBeLessThanOrEqual(after)
   })
 
