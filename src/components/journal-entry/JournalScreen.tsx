@@ -252,6 +252,17 @@ function inactiveIds(items: ReadonlyArray<{ id: number; isActive: boolean }>): S
 }
 
 /**
+ * 右の詳細パネルを先頭へスクロールする(計画Issue #382)。幅が広く、パネルが画面に追従して中だけスクロールするとき(2026-11-14-02)は、
+ * パネルの中を先頭に戻す。幅が狭く、パネルが一覧の下へ折り返しているときは、パネルの上端が見えるよう画面もスクロールする
+ * (追従していて上端が見えているときは、画面を動かさない)。
+ */
+function scrollPanelToTop(panel: HTMLElement) {
+  panel.scrollTop = 0
+  const top = panel.getBoundingClientRect().top
+  if (top < 0 || top >= window.innerHeight) panel.scrollIntoView?.({ block: 'start' })
+}
+
+/**
  * 仕訳画面(計画Issue #152)。絞り込み・結果一覧・詳細を1画面にまとめ、「仕訳一覧」「下書き」
  * 「承認待ちの定期仕訳」の3つのタブが同じ詳細パネルを使う。確定済みの仕訳は編集・削除・割勘への移動、
  * 下書きは貸借が合わなくても保存でき完成すれば確定、定期仕訳の提案は金額を直して確定か「今回は見送る」
@@ -337,6 +348,10 @@ export function JournalScreen(props: JournalScreenProps) {
   const [leaveRequest, setLeaveRequest] = useState<(() => void) | null>(null)
   /** 関連仕訳の行を押して詳細ダイアログに出している仕訳のid(画面は移動しない。計画Issue #364) */
   const [relatedDetailId, setRelatedDetailId] = useState<number | null>(null)
+  /** 右の詳細パネル。関連仕訳からの遷移などで、その仕訳の先頭(編集する行)が見えるよう先頭へスクロールするのに使う(計画Issue #382) */
+  const detailPanelRef = useRef<HTMLElement>(null)
+  /** 次に仕訳を開いたとき、右パネルを先頭へスクロールする。一覧の行の選択など、ほかの選択ではスクロールしない */
+  const scrollPanelOnOpen = useRef(false)
   const guard = useUnsavedChangesGuard()
   const lineKey = useRef(0)
   const selectionRef = useRef<Selection | null>(null)
@@ -687,6 +702,8 @@ export function JournalScreen(props: JournalScreenProps) {
         props.initialEntryId !== undefined && d.entries.some((e) => e.id === props.initialEntryId)
           ? { kind: 'entry', id: props.initialEntryId }
           : firstOf(initialTab, d, sorted)
+      // URLで直接仕訳を指定したときは、その仕訳の編集欄が見える位置まで右パネルをスクロールする(計画Issue #382)
+      scrollPanelOnOpen.current = props.initialEntryId !== undefined && target?.kind === 'entry' && target.id === props.initialEntryId
       open(target, d)
     })
     return () => {
@@ -694,6 +711,15 @@ export function JournalScreen(props: JournalScreenProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // 関連仕訳からの遷移・URLでの直接指定で仕訳を開いたあと、描画が済んでから右パネルを先頭へスクロールする(計画Issue #382)
+  useEffect(() => {
+    if (!scrollPanelOnOpen.current || editor === null) return
+    const panel = detailPanelRef.current
+    if (panel === null) return
+    scrollPanelOnOpen.current = false
+    scrollPanelToTop(panel)
+  }, [selection, editor])
 
   // 定期仕訳の提案は確定か見送りで処理するもので保存の対象ではないため、未保存の判定から外す
   const dirty =
@@ -1648,7 +1674,7 @@ export function JournalScreen(props: JournalScreenProps) {
         </div>
 
         {!lineView && (
-        <section aria-label="仕訳の詳細" className="journal-screen__detail" onKeyDown={escapeDiscard.onKeyDown}>
+        <section ref={detailPanelRef} aria-label="仕訳の詳細" className="journal-screen__detail" onKeyDown={escapeDiscard.onKeyDown}>
           {editor === null || selection === null ? (
             <p className="journal-screen__note">仕訳を選ぶか、「手入力で起票」を押してください</p>
           ) : (
@@ -2057,6 +2083,7 @@ export function JournalScreen(props: JournalScreenProps) {
             setRelatedDetailId(null)
             guarded(() => {
               setTab('list')
+              scrollPanelOnOpen.current = true
               open({ kind: 'entry', id: entryId }, data)
             })
           }}

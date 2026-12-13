@@ -177,6 +177,8 @@ function setup(
     /** 取引先・プロジェクトの追加ダイアログのグループ欄に出す、すでにあるグループ(計画Issue #207) */
     counterpartyGroups: ReturnType<typeof groupOf>[]
     projectGroups: ReturnType<typeof groupOf>[]
+    /** URL(/journal/entries/:id)で直接開く仕訳のid(計画Issue #382) */
+    initialEntryId: number
   }> = {},
 ) {
   let entries = overrides.entries ?? makeEntries()
@@ -332,6 +334,7 @@ function setup(
     onOpenAccountReconciliation: overrides.onOpenAccountReconciliation,
     onStartStatementImport: overrides.onStartStatementImport,
     initialFilter: overrides.initialFilter,
+    initialEntryId: overrides.initialEntryId,
     rulesPanel: overrides.rulesPanel,
     banner: overrides.banner,
     templatesPanel: overrides.templatesPanel,
@@ -713,6 +716,71 @@ describe('JournalScreen', () => {
 
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
     expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('割勘の夕食')
+  })
+
+  describe('右パネルの先頭へのスクロール(計画Issue #382)', () => {
+    /** 画面外(上)にあるときの右パネルの位置を返し、scrollIntoViewの呼び出しを記録する(jsdomには描画がないため) */
+    function spyScroll(panelTop: number) {
+      const intoView = vi.fn()
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: intoView })
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const top = this.classList.contains('journal-screen__detail') ? panelTop : 0
+        return { top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100, x: 0, y: top, toJSON: () => ({}) }
+      })
+      return { intoView, restore: () => rect.mockRestore() }
+    }
+    const openRelatedDetail = async () => {
+      fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+      fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
+    }
+    afterEach(() => {
+      vi.restoreAllMocks()
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    })
+
+    it('関連仕訳の詳細の「この仕訳を編集」で遷移すると、右パネルの中のスクロールを先頭に戻す', async () => {
+      const spy = spyScroll(0)
+      setup()
+      await ready()
+      await openRelatedDetail()
+      detail().scrollTop = 480
+      fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+      await waitFor(() => expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('割勘の夕食'))
+      expect(detail().scrollTop).toBe(0)
+      // 右パネルが画面の中に見えているときは、画面全体はスクロールしない
+      expect(spy.intoView).not.toHaveBeenCalled()
+      spy.restore()
+    })
+
+    it('右パネルの上端が画面の外にあるとき(一覧の下に折り返した幅)は、右パネルの先頭が見える位置まで画面もスクロールする', async () => {
+      const spy = spyScroll(-900)
+      setup()
+      await ready()
+      await openRelatedDetail()
+      fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+      await waitFor(() => expect(spy.intoView).toHaveBeenCalledWith({ block: 'start' }))
+      expect(spy.intoView.mock.contexts[0]).toBe(detail())
+      spy.restore()
+    })
+
+    it('一覧の行を押して選んだときは、右パネルを先頭へスクロールしない', async () => {
+      const spy = spyScroll(-900)
+      setup()
+      await ready()
+      detail().scrollTop = 480
+      fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+      expect(detail().scrollTop).toBe(480)
+      expect(spy.intoView).not.toHaveBeenCalled()
+      spy.restore()
+    })
+
+    it('URL(/journal/entries/:id)で直接仕訳を開いたときは、右パネルの先頭が見える位置までスクロールする', async () => {
+      const spy = spyScroll(-900)
+      setup({ initialEntryId: 3 })
+      await ready()
+      await waitFor(() => expect(spy.intoView).toHaveBeenCalledWith({ block: 'start' }))
+      spy.restore()
+    })
   })
 
   it('元の支出の詳細に、そこから生まれた割勘の履歴を出す(従来の仕訳詳細の表示を引き継ぐ)', async () => {
