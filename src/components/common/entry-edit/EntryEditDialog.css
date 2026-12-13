@@ -1,5 +1,5 @@
 /* 割勘タブの「仕訳を編集」ダイアログ(計画Issue #378、承認済みモックアップ)。作りは精算の仕訳の起票ダイアログと同じ。値はdesign/tokens.cssのトークンを使う。 */
-.split-entry-edit__backdrop {
+.entry-edit__backdrop {
   position: fixed;
   inset: 0;
   /* 固定したバー(z-index 20)より上、選択欄のポップアップ・確認ダイアログ(z-index 30)より下に置く */
@@ -12,7 +12,7 @@
   background: rgba(23, 35, 31, 0.4);
 }
 
-.split-entry-edit {
+.entry-edit {
   width: min(1100px, 100%);
   box-sizing: border-box;
   display: flex;
@@ -25,25 +25,25 @@
   color: var(--color-text);
 }
 
-.split-entry-edit__title {
+.entry-edit__title {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
 }
 
-.split-entry-edit__actions {
+.entry-edit__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.split-entry-edit__note {
+.entry-edit__note {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
-.split-entry-edit__error {
+.entry-edit__error {
   flex: 1 1 100%;
   margin: 0;
   font-size: var(--font-size-sm);

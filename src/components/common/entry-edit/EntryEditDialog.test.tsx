@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 割勘タブの「仕訳を編集」ダイアログ(SplitEntryEditDialog、計画Issue #378)のコンポーネントテスト。
+ * 「仕訳を編集」ダイアログ(EntryEditDialog、計画Issue #378・#382。割勘タブ・分析・予算・割勘履歴・精算で共用)のコンポーネントテスト。
  * 仕訳画面の詳細パネルと同じ入力欄(JournalEntryEditor)で、取引日・摘要・コメント・起票者・明細を編集して保存できること、
  * 「仕訳を削除」がないこと、入力が足りないときは保存せずに理由を出すこと、保存に失敗したら閉じずにエラーを出すこと、
  * 未保存の変更があるまま閉じる(キャンセル・Esc)ときは破棄の確認を挟むことを検証する。外部依存なし(マスタ・仕訳は props で渡す)。
@@ -8,11 +8,11 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import '../../infrastructure/i18n/i18n'
-import type { Account } from '../../domain/account/Account'
-import type { JournalEntry } from '../../domain/journal/JournalEntry'
-import type { JournalEditorMaster } from '../journal-entry/JournalEntryEditor'
-import { SplitEntryEditDialog } from './SplitEntryEditDialog'
+import '../../../infrastructure/i18n/i18n'
+import type { Account } from '../../../domain/account/Account'
+import type { JournalEntry } from '../../../domain/journal/JournalEntry'
+import type { JournalEditorMaster } from '../../journal-entry/JournalEntryEditor'
+import { EntryEditDialog } from './EntryEditDialog'
 
 afterEach(cleanup)
 
@@ -63,17 +63,27 @@ const entry: JournalEntry = {
 
 function renderDialog(onSave = vi.fn(async () => {})) {
   const onClose = vi.fn()
-  render(<SplitEntryEditDialog entry={entry} master={master} onSave={onSave} onClose={onClose} />)
+  render(<EntryEditDialog entry={entry} master={master} onSave={onSave} onClose={onClose} />)
   return { onSave, onClose }
 }
 
-describe('SplitEntryEditDialog', () => {
+describe('EntryEditDialog', () => {
   it('仕訳の取引日・摘要・コメントを入力欄に出す', () => {
     renderDialog()
     expect(screen.getByRole('dialog', { name: '仕訳を編集' })).toBeInTheDocument()
     expect(screen.getByDisplayValue('ランチ')).toBeInTheDocument()
     expect(screen.getByDisplayValue('会社の近く')).toBeInTheDocument()
     expect(screen.getByDisplayValue('2026-10-05')).toBeInTheDocument()
+  })
+
+  it('注記は既定で、仕訳の削除は仕訳画面で行う旨だけを出す', () => {
+    renderDialog()
+    expect(screen.getByText('仕訳の削除は仕訳画面で行います。')).toBeInTheDocument()
+  })
+
+  it('note を渡すと、その文面を削除の案内の前に足して出す', () => {
+    render(<EntryEditDialog entry={entry} master={master} note="割勘の選択・分担は保たれます。" onSave={vi.fn(async () => {})} onClose={vi.fn()} />)
+    expect(screen.getByText('割勘の選択・分担は保たれます。仕訳の削除は仕訳画面で行います。')).toBeInTheDocument()
   })
 
   it('「仕訳を削除」のボタンを持たない', () => {
