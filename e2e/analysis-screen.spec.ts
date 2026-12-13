@@ -91,11 +91,19 @@ test.describe('分析画面', () => {
     await page.keyboard.press('Escape')
     await expect(list).toBeHidden()
 
-    // 詳細の「仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る
+    // 詳細の「この仕訳を編集」は、仕訳画面へ移らず、分析画面のまま編集ダイアログを開く(計画Issue #382)。保存すると内訳に反映される
     await flow.getByRole('button', { name: new RegExp(`^${thisMonth}月`) }).click()
     await list.getByRole('button', { name: /分析用のスーパー/ }).click()
     await detail.getByRole('button', { name: 'この仕訳を編集' }).click()
-    await expect(page.getByRole('heading', { name: '仕訳', level: 1 })).toBeVisible()
-    await expect(page).toHaveURL(/\/journal\/entries\/\d+$/)
+    const editDialog = page.getByRole('dialog', { name: '仕訳を編集' })
+    await expect(editDialog).toBeVisible()
+    await expect(detail).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: '分析', level: 1 })).toBeVisible()
+    await expect(page).toHaveURL(/\/reports\/analysis/)
+    await editDialog.getByLabel('摘要').fill('分析用のスーパー(訂正)')
+    await editDialog.getByRole('button', { name: '保存' }).click()
+    await expect(editDialog).toHaveCount(0)
+    await expect(list.getByRole('button', { name: /分析用のスーパー\(訂正\)/ })).toBeVisible()
+    await expect(page).toHaveURL(/\/reports\/analysis/)
   })
 })

@@ -12,6 +12,7 @@ import { buildCaseGroupRows } from './buildCaseGroupRows'
 import { CaseGroupHeaderRow, caseIndent } from './CaseGroupHeaderRow'
 import { closeSettlementBatch, reopenSettlementBatch } from './closeSettlementBatch'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
+import { EntryEditHost } from '../common/entry-edit/EntryEditHost'
 import { SettleWorkView } from './SettleWorkView'
 import type { SplitSettleData, SplitSettleDerived, SplitSettleRepositories } from './splitSettleData'
 import './SplitSettleScreen.css'
@@ -76,6 +77,8 @@ export function SettleTab({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [detailEntryId, setDetailEntryId] = useState<number | null>(null)
+  /** 詳細ダイアログの「この仕訳を編集」で開く編集ダイアログの仕訳のid(計画Issue #382)。画面は変えず、この画面の作業を保ったまま直す */
+  const [editEntryId, setEditEntryId] = useState<number | null>(null)
   /** 「クローズしますか?」のダイアログを出しているバッチ(残高が0になったとき) */
   const [closeDialogId, setCloseDialogId] = useState<number | null>(null)
 
@@ -136,6 +139,7 @@ export function SettleTab({
 
   const closeDialogSummary = summaries.find((s) => s.batch.id === closeDialogId && isWaitingToClose(s))
   const detailEntry = data.entries.find((e) => e.id === detailEntryId)
+  const editEntry = data.entries.find((e) => e.id === editEntryId)
   const closeEntryIdsOf = (batchId: number) => data.closeEntries.find((c) => c.batchId === batchId)?.entryIds ?? []
 
   const run = async (action: () => Promise<void>, failed: string) => {
@@ -334,7 +338,15 @@ export function SettleTab({
           batches={data.batches}
           projects={data.projects}
           onClose={() => setDetailEntryId(null)}
+          onEdit={(entryId) => {
+            setDetailEntryId(null)
+            setEditEntryId(entryId)
+          }}
         />
+      )}
+
+      {editEntry !== undefined && (
+        <EntryEditHost entry={editEntry} data={data} repositories={repositories} onChanged={onChanged} onClose={() => setEditEntryId(null)} />
       )}
     </>
   )
