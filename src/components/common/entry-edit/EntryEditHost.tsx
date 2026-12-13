@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Account } from '../../../domain/account/Account'
 import type { AccountGroup } from '../../../domain/account-group/AccountGroup'
 import type { AccountGroupRepository } from '../../../domain/account-group/AccountGroupRepository'
@@ -76,6 +76,13 @@ export function EntryEditHost<R>({ entry, data, repositories, onChanged, onSaved
   const [counterpartyDialog, setCounterpartyDialog] = useState<Applier<never> | null>(null)
   const [projectDialog, setProjectDialog] = useState<Applier<never> | null>(null)
   const [accountDialog, setAccountDialog] = useState<Applier<Account> | null>(null)
+
+  // 分析・予算では、内訳のダイアログ(ModalDialog、z-index 60)の上に編集ダイアログを重ねる。選択欄のポップアップ・確認ダイアログ(30)は
+  // 編集ダイアログの上に出す必要があるので、編集ダイアログを60より上げるのではなく、開いている間だけ読み物のダイアログを下げる(ModalDialog.css)
+  useEffect(() => {
+    document.body.setAttribute('data-entry-edit-open', '')
+    return () => document.body.removeAttribute('data-entry-edit-open')
+  }, [])
 
   const categories = useMemo(() => buildEditorCategories(data), [data])
   const master = useMemo<JournalEditorMaster>(

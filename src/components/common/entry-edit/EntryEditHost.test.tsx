@@ -134,6 +134,13 @@ describe('EntryEditHost', () => {
     expect(screen.getByRole('dialog', { name: '科目を登録' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
   })
 
+  it('開いている間は、読み物のダイアログ(ModalDialog、z-index 60)より編集ダイアログを前に出すため、body に印を付け、閉じたら外す', () => {
+    const { unmount } = render(<EntryEditHost entry={entry} data={data} repositories={{} as EntryEditRepositories} onChanged={async () => {}} onClose={() => {}} />)
+    expect(document.body).toHaveAttribute('data-entry-edit-open')
+    unmount()
+    expect(document.body).not.toHaveAttribute('data-entry-edit-open')
+  })
+
   it('note を渡すと、編集ダイアログの注記に出す', () => {
     const repositories = {} as EntryEditRepositories
     render(<EntryEditHost entry={entry} data={data} repositories={repositories} onChanged={async () => {}} onClose={() => {}} note="割勘の選択・分担は保たれます。" />)
