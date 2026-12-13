@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { shiftUnitAnchor, type AnalysisPeriodUnit } from '../../domain/analysis/analysisPeriod'
 import { loadAnalysisData, type AnalysisData, type AnalysisRepositories } from '../analysis/analysisData'
+import type { EntryEditRepositories } from '../common/entry-edit/EntryEditHost'
+import { AnalysisEntryEdit } from '../analysis/AnalysisEntryEdit'
 import { PeriodNavigator, PeriodUnitSwitch } from '../common/period-navigator/PeriodNavigator'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { anchorOfMonth, listMonthRange, monthOfAnchor, monthOfDate } from './budgetMonth'
@@ -17,8 +19,8 @@ export interface BudgetScreenProps {
   repositories: AnalysisRepositories
   /** テスト用に「今日」を注入できるようにする(最初に開く月の基準)。省略時は端末の今日の日付 */
   today?: string
-  /** 仕訳の詳細の「この仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る。省略時はボタンを出さない */
-  onOpenEntry?: (entryId: number) => void
+  /** 仕訳の詳細の「この仕訳を編集」で、仕訳画面へ移らずに編集ダイアログを開くためのRepository(計画Issue #382)。省略時はボタンを出さない */
+  entryEdit?: EntryEditRepositories
 }
 
 const TABS: BudgetTab[] = ['settings', 'comparison']
@@ -35,13 +37,15 @@ const MONTH_OPTIONS_AHEAD = 12
  * 上限は無い(先の月の予算を前もって入れられる)。予算を変更したあとはデータを読み直すが、期間とタブは変えない。
  * タブの行は画面の上部に固定し(analysis__tabs)、表の見出しは、スクロールしてもその下に固定する(StickyHeaderTable)。
  */
-export function BudgetScreen({ repositories, today, onOpenEntry }: BudgetScreenProps) {
+export function BudgetScreen({ repositories, today, entryEdit }: BudgetScreenProps) {
   const { t } = useTranslation('budget')
   const { t: tAnalysis } = useTranslation('analysis')
   const todayDate = today ?? localToday()
 
   const [data, setData] = useState<AnalysisData | null>(null)
   const [tab, setTab] = useState<BudgetTab>('settings')
+  /** 編集ダイアログで開いている仕訳のid(計画Issue #382)。期間・タブ・単位を保ったまま、仕訳画面へ移らずに直す */
+  const [editEntryId, setEditEntryId] = useState<number | null>(null)
   const [unit, setUnit] = useState<AnalysisPeriodUnit>('month')
   const [anchor, setAnchor] = useState(() => anchorOfMonth(monthOfDate(todayDate)))
   /** 上部に固定するタブの行と、その高さ。表の見出しは、この下に固定する(FloatingTableHeaderが --sticky-head-h を使う) */
@@ -59,7 +63,11 @@ export function BudgetScreen({ repositories, today, onOpenEntry }: BudgetScreenP
   }, [repositories])
 
   /** 予算を変更したあとなど、データを読み直す(期間とタブは変えない) */
-  const reload = async () => setData(await loadAnalysisData(repositories))
+  const reload = async () => {
+    const loaded = await loadAnalysisData(repositories)
+    setData(loaded)
+    return loaded
+  }
 
   const monthOptions = useMemo(() => {
     const current = monthOfDate(todayDate)
@@ -113,7 +121,13 @@ export function BudgetScreen({ repositories, today, onOpenEntry }: BudgetScreenP
       {tab === 'settings' && (
         <BudgetSettingsTab data={data} month={monthOfAnchor(anchor)} budgetRepository={repositories.budgetRepository} onChanged={reload} />
       )}
-      {tab === 'comparison' && <BudgetComparisonTab data={data} unit={unit} anchor={anchor} onOpenEntry={onOpenEntry} />}
+      {tab === 'comparison' && (
+        <BudgetComparisonTab data={data} unit={unit} anchor={anchor} onEditEntry={entryEdit && setEditEntryId} />
+      )}
+
+      {entryEdit && editEntryId !== null && (
+        <AnalysisEntryEdit entryId={editEntryId} data={data} repositories={entryEdit} onChanged={reload} onClose={() => setEditEntryId(null)} />
+      )}
     </div>
   )
 }

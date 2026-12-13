@@ -20,7 +20,7 @@ export interface BudgetSettingsTabProps {
   month: string
   budgetRepository: AnalysisRepositories['budgetRepository']
   /** 予算を変更したあと、画面のデータを読み直す */
-  onChanged: () => Promise<void> | void
+  onChanged: () => Promise<unknown> | void
 }
 
 /** 表の1科目ぶんの値。グループの行は配下の合計 */
