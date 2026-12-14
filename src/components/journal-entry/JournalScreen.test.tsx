@@ -440,8 +440,12 @@ describe('JournalScreen: 自動調整の仕訳(計画Issue #205)', () => {
 
     const panel = within(detail())
     expect(panel.getByText(/自動で作られました/)).toBeInTheDocument()
-    expect(panel.getByText('2026-09-01〜2026-09-30')).toBeInTheDocument()
+    expect(panel.getByText('種類: 残高の自動調整 ／ ずれた期間: 2026-09-01〜2026-09-30')).toBeInTheDocument()
     expect(panel.getByText('残高の自動調整(普通預金 09/01〜09/30)')).toBeInTheDocument()
+    // 通常の仕訳の詳細と同じ、借方・貸方の表で内容を出す(計画Issue #383)
+    expect(panel.getByRole('group', { name: '借方' })).toBeInTheDocument()
+    expect(panel.getByRole('group', { name: '貸方' })).toBeInTheDocument()
+    expect(panel.queryByRole('textbox')).toBeNull()
     expect(panel.queryByRole('button', { name: '保存' })).toBeNull()
     expect(panel.queryByRole('button', { name: '削除' })).toBeNull()
     expect(panel.queryByText(/関連仕訳/)).toBeNull()

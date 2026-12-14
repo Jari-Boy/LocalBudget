@@ -39,6 +39,11 @@ export interface JournalEntryEditorProps {
   master: JournalEditorMaster
   /** true のとき、科目・取引先・プロジェクト・世帯メンバーと行の追加・削除を編集できない(金額・摘要・コメントは編集できる) */
   readOnlyLines?: boolean
+  /**
+   * true のとき、入力欄を出さず、取引日・摘要・起票者・借方・貸方の表を文字だけで出す(計画Issue #383。自動調整仕訳の詳細)。
+   * 見た目の骨格は通常の詳細と同じ部品のまま。コメントは入っているときだけ出す
+   */
+  displayOnly?: boolean
   /** 固定する行のkey。JournalLinesEditorへそのまま渡す(精算の仕訳の起票の、精算バッチの行。計画Issue #341) */
   lockedLineKeys?: readonly number[]
   /**
@@ -83,6 +88,7 @@ export function JournalEntryEditor({
   onChange,
   master,
   readOnlyLines = false,
+  displayOnly = false,
   lockedLineKeys,
   lockEntryDate = false,
   hideEntryDate = false,
@@ -110,6 +116,27 @@ export function JournalEntryEditor({
       householdMemberId: next,
       lines: [...followBookkeeper(value.lines, defaultMemberOf, value.householdMemberId, next)],
     })
+
+  if (displayOnly) {
+    const bookkeeperName = master.members.find((m) => m.id === value.householdMemberId)?.name ?? '—'
+    const field = (modifier: string, label: string, text: string) => (
+      <div className={`journal-editor__field journal-editor__field--${modifier}`}>
+        <span className="journal-editor__label">{label}</span>
+        <span className="journal-editor__static-value">{text}</span>
+      </div>
+    )
+    return (
+      <div className="journal-editor">
+        <div className="journal-editor__head">
+          {!hideEntryDate && field('date', '取引日', value.entryDate.replaceAll('-', '/'))}
+          {field('memo', '摘要', value.memo)}
+          {field('bookkeeper', '起票者', bookkeeperName)}
+          {!hideComment && value.comment !== '' && field('comment', 'コメント', value.comment)}
+        </div>
+        <JournalLinesEditor lines={value.lines} onChange={() => {}} master={master} bookkeeperId={value.householdMemberId} displayOnly />
+      </div>
+    )
+  }
 
   return (
     <div className="journal-editor">

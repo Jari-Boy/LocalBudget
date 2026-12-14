@@ -287,6 +287,36 @@
   align-items: center;
 }
 
+/* 自動調整仕訳の詳細(計画Issue #383)。通常の詳細と同じ並び(説明の囲み → 日付・摘要・借方・貸方の表 → 導線)にする */
+.journal-screen__auto {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.journal-screen__auto-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--color-field-subtle);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.journal-screen__auto-note p {
+  margin: 0;
+}
+
+.journal-screen__auto-note .journal-screen__auto-summary {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
 .journal-screen__button {
   font: inherit;
   font-size: var(--font-size-base);

@@ -5,6 +5,7 @@ import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/sett
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { PlusIcon, TrashIcon } from '../icons/ActionIcons'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
+import { findTreeSelectItemName } from '../common/tree-select/findTreeSelectItemName'
 import { BatchSelect } from '../master/BatchSelect'
 import { JournalMemberSelect } from './JournalMemberSelect'
 import { createEmptyJournalEntryFormLine, isCounterpartyEligibleCategory, type JournalEntryFormLine } from './journalEntryFormLine'
@@ -24,6 +25,11 @@ export interface JournalLinesEditorProps {
   bookkeeperId: number | null
   /** true のとき、科目・取引先・プロジェクト・世帯メンバーと行の追加・削除は編集できない(金額だけ編集できる) */
   readOnlyLines?: boolean
+  /**
+   * true のとき、入力欄も行の追加・削除も出さず、借方・貸方の表を文字だけで出す(計画Issue #383。自動調整仕訳の詳細)。
+   * 行は「科目・金額」と、入っている項目(取引先・プロジェクト・精算バッチ・世帯メンバー)の名前だけを出す。列の合計と貸借一致は出す
+   */
+  displayOnly?: boolean
   /**
    * 固定する行のkey(精算の仕訳の起票、計画Issue #341。精算バッチの行)。その行は科目・精算バッチ・世帯メンバーを変えられず、
    * 削除もできない。金額・プロジェクトは編集でき、列への行の追加も通常どおりできる
@@ -69,6 +75,7 @@ export function JournalLinesEditor({
   master,
   bookkeeperId,
   readOnlyLines = false,
+  displayOnly = false,
   lockedLineKeys = [],
   memberNoneLabel,
   allowBlankAmounts = false,
@@ -114,6 +121,30 @@ export function JournalLinesEditor({
                 const account = line.accountId === null ? undefined : accountById.get(line.accountId)
                 const accountName = account?.name
                 const defaultMember = account?.householdMemberId == null ? undefined : memberById.get(account.householdMemberId)
+                if (displayOnly) {
+                  const amount = Number(line.amountInput)
+                  const details: [string, string | null][] = [
+                    ['取引先', findTreeSelectItemName(master.counterpartyCategories, line.counterpartyId === null ? null : String(line.counterpartyId))],
+                    ['プロジェクト', findTreeSelectItemName(master.projectCategories, line.projectId === null ? null : String(line.projectId))],
+                    ['精算バッチ', master.batches.find((b) => b.id === line.settlementBatchId)?.name ?? null],
+                    ['世帯メンバー', line.householdMemberId === null ? null : (memberById.get(line.householdMemberId)?.name ?? null)],
+                  ].filter((d): d is [string, string] => d[1] !== null)
+                  return (
+                    <div key={key} className="journal-editor__line journal-editor__line--display">
+                      <div className="journal-editor__line-body">
+                        <div className="journal-editor__display-main">
+                          <span className="journal-editor__static">{accountName ?? '未選択'}</span>
+                          <span className="journal-editor__amount-text">
+                            {Number.isFinite(amount) && line.amountInput.trim() !== '' ? amount.toLocaleString('ja-JP') : line.amountInput}
+                          </span>
+                        </div>
+                        {details.map(([label, name]) => (
+                          <div key={label} className="journal-editor__display-detail">{`${label}: ${name}`}</div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                }
                 return (
                   <div key={key} className="journal-editor__line">
                     <div className="journal-editor__line-body">
@@ -238,16 +269,18 @@ export function JournalLinesEditor({
                   </div>
                 )
               })}
-              <button
-                type="button"
-                className="journal-editor__add"
-                aria-label={`+ ${label}の行を追加`}
-                disabled={readOnlyLines}
-                onClick={() => addLine(side)}
-              >
-                <PlusIcon />
-                <span>{`${label}の行を追加`}</span>
-              </button>
+              {!displayOnly && (
+                <button
+                  type="button"
+                  className="journal-editor__add"
+                  aria-label={`+ ${label}の行を追加`}
+                  disabled={readOnlyLines}
+                  onClick={() => addLine(side)}
+                >
+                  <PlusIcon />
+                  <span>{`${label}の行を追加`}</span>
+                </button>
+              )}
             </section>
           )
         })}

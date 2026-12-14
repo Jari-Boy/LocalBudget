@@ -5,7 +5,8 @@
  * 列ごとの合計と貸借一致/差額の表示、行の追加・削除、読み取り専用(readOnlyLines)のときは科目と行の
  * 追加・削除が編集できず金額だけ編集できること、起票者が未決定(null)でも行を追加できること(定期仕訳のルール)、
  * 科目の区分に応じて取引先・精算バッチの欄が出ること、固定する行(lockedLineKeys、計画Issue #341)は科目・精算バッチ・世帯メンバー・削除だけを固定し
- * 金額・プロジェクトは編集でき、ほかの行は通常どおり編集できること。外部依存なし(マスタは props で渡す)。
+ * 金額・プロジェクトは編集でき、ほかの行は通常どおり編集できること。表示専用(displayOnly、計画Issue #383)では、科目・金額・世帯メンバー
+ * (入っていれば取引先・プロジェクト・精算バッチ)を文字で出し、入力欄と行の追加・削除を出さず、列の合計と貸借一致は出すこと。外部依存なし(マスタは props で渡す)。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -379,5 +380,63 @@ describe('JournalLinesEditor: 固定する行(計画Issue #341)', () => {
     render(<Harness initial={initial} lockedLineKeys={[2]} />)
 
     expect(screen.getByRole('button', { name: '+ 貸方の行を追加' })).toBeEnabled()
+  })
+})
+
+describe('JournalLinesEditor: 表示専用(displayOnly、計画Issue #383)', () => {
+  const displayMaster: JournalEditorMaster = {
+    ...master,
+    counterpartyCategories: [{ key: 'c', name: '取引先', nodes: [{ kind: 'item', value: '11', name: 'スーパーA', isActive: true }] }],
+    projectCategories: [{ key: 'p', name: 'プロジェクト', nodes: [{ kind: 'item', value: '21', name: '旅行2026', isActive: true }] }],
+  }
+  const renderDisplayOnly = (lines: JournalEditorLine[]) =>
+    render(<JournalLinesEditor lines={lines} onChange={vi.fn()} master={displayMaster} bookkeeperId={1} displayOnly />)
+
+  it('科目名・金額・世帯メンバーを文字で出し、入力欄・選択欄は出さない', () => {
+    renderDisplayOnly([line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')])
+
+    const debit = within(screen.getByRole('group', { name: '借方' }))
+    expect(debit.getByText('食費')).toBeInTheDocument()
+    expect(debit.getByText('1,200')).toBeInTheDocument()
+    expect(debit.getByText('世帯メンバー: 夫')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByLabelText(/金額/)).toBeNull()
+  })
+
+  it('行の追加・削除のボタンを出さない', () => {
+    renderDisplayOnly([line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')])
+
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('列の合計と「貸借一致」は通常どおり出す', () => {
+    renderDisplayOnly([line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')])
+
+    expect(within(screen.getByRole('group', { name: '借方' })).getByText('￥1,200')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('貸借一致')
+  })
+
+  it('取引先・プロジェクトが入っている行だけ、その名前を出す。空の行は出さない', () => {
+    const withTags: JournalEditorLine = {
+      key: 1,
+      line: { accountId: 1, side: 'debit', amountInput: '1200', projectId: 21, householdMemberId: 1, counterpartyId: 11 },
+    }
+    renderDisplayOnly([withTags, line(2, 'credit', 2, '1200')])
+
+    expect(screen.getByText('取引先: スーパーA')).toBeInTheDocument()
+    expect(screen.getByText('プロジェクト: 旅行2026')).toBeInTheDocument()
+    expect(screen.getAllByText(/^取引先: /)).toHaveLength(1)
+    expect(screen.getAllByText(/^プロジェクト: /)).toHaveLength(1)
+  })
+
+  it('精算バッチが付いた行は、バッチの名前を出す', () => {
+    const batched: JournalEditorLine = {
+      key: 1,
+      line: { accountId: 3, side: 'debit', amountInput: '500', projectId: null, householdMemberId: 1, counterpartyId: null, settlementBatchId: 1 },
+    }
+    renderDisplayOnly([batched, line(2, 'credit', 2, '500')])
+
+    expect(screen.getByText('精算バッチ: 6月の割勘')).toBeInTheDocument()
   })
 })
