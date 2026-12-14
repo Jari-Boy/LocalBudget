@@ -220,6 +220,7 @@ describe('fromJournalEntryDraftLine', () => {
       projectId: 2,
       householdMemberId: 3,
       counterpartyId: 4,
+      settlementBatchId: null,
       side: 'debit',
       amount: 7000,
       createdAt: '2026-08-11T00:00:00.000Z',
@@ -231,6 +232,7 @@ describe('fromJournalEntryDraftLine', () => {
       projectId: 2,
       householdMemberId: 3,
       counterpartyId: 4,
+      settlementBatchId: null,
     })
   })
 
@@ -242,6 +244,7 @@ describe('fromJournalEntryDraftLine', () => {
       projectId: null,
       householdMemberId: null,
       counterpartyId: null,
+      settlementBatchId: null,
       side: null,
       amount: null,
       createdAt: '2026-08-11T00:00:00.000Z',
@@ -253,6 +256,7 @@ describe('fromJournalEntryDraftLine', () => {
       projectId: null,
       householdMemberId: null,
       counterpartyId: null,
+      settlementBatchId: null,
     })
   })
 })
@@ -338,6 +342,7 @@ describe('行id(lineId)の保持(計画Issue #132)', () => {
       projectId: null,
       householdMemberId: null,
       counterpartyId: null,
+      settlementBatchId: null,
       side: 'debit',
       amount: 7000,
       createdAt: '2026-08-11T00:00:00.000Z',
@@ -412,8 +417,45 @@ describe('精算バッチタグ(settlementBatchId)の保持(計画Issue #144)', 
     expect(input?.settlementBatchId ?? null).toBeNull()
   })
 
-  it('下書き保存用の変換にはタグを持ち込まない(下書きは精算バッチを参照しない)', () => {
+  it('下書き保存用の変換にもタグを持ち込む(下書きの保存・再開・確定で精算バッチを保つ、計画Issue #387)', () => {
     const tagged = { ...fromJournalLine(taggedJournalLine) }
-    expect(toJournalEntryDraftLineInput(tagged)).not.toHaveProperty('settlementBatchId')
+    expect(toJournalEntryDraftLineInput(tagged)).toHaveProperty('settlementBatchId', taggedJournalLine.settlementBatchId)
+  })
+})
+
+describe('下書き明細の精算バッチ(計画Issue #387)', () => {
+  const formLine = {
+    accountId: 1,
+    side: 'credit' as const,
+    amountInput: '3000',
+    projectId: null,
+    householdMemberId: 3,
+    counterpartyId: null,
+  }
+
+  it('toJournalEntryDraftLineInputは、フォーム行の精算バッチを下書き明細の入力に引き継ぐ', () => {
+    expect(toJournalEntryDraftLineInput({ ...formLine, settlementBatchId: 9 }).settlementBatchId).toBe(9)
+    expect(toJournalEntryDraftLineInput({ ...formLine, settlementBatchId: null }).settlementBatchId).toBeNull()
+  })
+
+  it('toJournalEntryDraftLineInputは、精算バッチが未設定(undefined)のフォーム行ではフィールドを出さない', () => {
+    expect('settlementBatchId' in toJournalEntryDraftLineInput(formLine)).toBe(false)
+  })
+
+  it('fromJournalEntryDraftLineは、保存済みの下書き明細の精算バッチをフォーム行に復元する', () => {
+    const draftLine: JournalEntryDraftLine = {
+      id: 1,
+      journalEntryDraftId: 1,
+      accountId: 1,
+      projectId: null,
+      householdMemberId: 3,
+      counterpartyId: null,
+      settlementBatchId: 9,
+      side: 'credit',
+      amount: 3000,
+      createdAt: '2026-12-01',
+    }
+    expect(fromJournalEntryDraftLine(draftLine).settlementBatchId).toBe(9)
+    expect(fromJournalEntryDraftLine({ ...draftLine, settlementBatchId: null }).settlementBatchId).toBeNull()
   })
 })

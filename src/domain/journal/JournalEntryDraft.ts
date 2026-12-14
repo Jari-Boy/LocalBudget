@@ -9,6 +9,8 @@ export interface JournalEntryDraftLine {
   projectId: number | null
   householdMemberId: number | null
   counterpartyId: number | null
+  /** 精算バッチのタグ(計画Issue #387)。下書き段階では検証せず、確定時にJournalEntryRepositoryが検証する */
+  settlementBatchId: number | null
   side: JournalLineSide | null
   amount: number | null
   createdAt: string
@@ -33,6 +35,7 @@ export interface JournalEntryDraftLineInput {
   projectId?: number | null
   householdMemberId?: number | null
   counterpartyId?: number | null
+  settlementBatchId?: number | null
   side?: JournalLineSide | null
   amount?: number | null
 }

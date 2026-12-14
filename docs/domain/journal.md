@@ -378,6 +378,7 @@ tags: [domain, journal]
 | `project_id` | プロジェクトID | FK、任意 |
 | `household_member_id` | 世帯メンバーID | FK、任意。NULL許容のまま(下書き段階の未入力を許容)。確定時に世帯メンバーのない明細行があれば`JournalLineHouseholdMemberRequiredError`で確定を拒否する(計画Issue #169)。下書きを再開したときは、未入力の世帯メンバーを科目の既定メンバー、無ければ起票者で補う |
 | `counterparty_id` | 取引先ID | FK、任意。[2.1](#21-フィールド定義)の`journal_lines.counterparty_id`と異なり、下書き段階ではPL科目行への限定をTRIGGERで強制しない(確定時に`journal_lines`側のTRIGGERで検証される) |
+| `settlement_batch_id` | 精算バッチID | FK(`settlement_batches`、削除時は参照だけ外すON DELETE SET NULL)、任意(計画Issue #387、スキーマv19)。下書き段階ではバッチの検証(立替金・未払金への限定、組に属する世帯メンバー)をせず保存できる。下書きの保存・再開・確定でバッチを保つ。確定時は`JournalEntryRepository.create`が検証して拒否する(`SettlementBatchOnNonAdvanceAccountError`など)。参照するバッチがクローズ済みなら、バッチを黙って外さず`SettlementBatchClosedError`で確定を止め、下書きを残す |
 | `side` | 借方/貸方 | ENUM: debit/credit、任意。未選択状態を許容するためNULL可 |
 | `amount` | 金額 | 任意。未入力状態を許容するためNULL可、`journal_lines.amount`と異なり`amount > 0`のCHECKは課さない |
 | `created_at` | 作成日時 | |

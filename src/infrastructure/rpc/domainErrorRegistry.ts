@@ -3,6 +3,7 @@ import { AutoBalanceAdjustmentEntryReadOnlyError } from '../../domain/journal/Au
 import { ExpenseSplitSourceLineLockedError } from '../../domain/journal/ExpenseSplitSourceLineLockedError'
 import { JournalLineHouseholdMemberRequiredError } from '../../domain/journal/JournalLineHouseholdMemberRequiredError'
 import { SettlementBatchOnNonAdvanceAccountError } from '../../domain/journal/SettlementBatchOnNonAdvanceAccountError'
+import { SettlementBatchClosedError } from '../../domain/journal/SettlementBatchClosedError'
 import { InvalidRecurringScheduleError } from '../../domain/recurring-transaction/InvalidRecurringScheduleError'
 import { InvalidJournalTemplateError } from '../../domain/journal-template/InvalidJournalTemplateError'
 import { RecurringTransactionHouseholdMemberRequiredError } from '../../domain/recurring-transaction/RecurringTransactionHouseholdMemberRequiredError'
@@ -35,6 +36,8 @@ const DOMAIN_ERROR_REVIVERS: Record<string, DomainErrorReviver> = {
     ),
   SettlementBatchOnNonAdvanceAccountError: (_message, extra) =>
     new SettlementBatchOnNonAdvanceAccountError(extra.accountId as number),
+  SettlementBatchClosedError: (_message, extra) =>
+    new SettlementBatchClosedError(extra.settlementBatchId as number),
   AutoBalanceAdjustmentEntryReadOnlyError: (_message, extra) =>
     new AutoBalanceAdjustmentEntryReadOnlyError(extra.entryId as number),
   ExpenseSplitSourceLineLockedError: (_message, extra) =>

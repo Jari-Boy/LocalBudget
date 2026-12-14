@@ -81,6 +81,8 @@ export function toJournalEntryDraftLineInput(
     projectId: line.projectId,
     householdMemberId: line.householdMemberId,
     counterpartyId: line.counterpartyId,
+    // 未設定(undefined)のフォーム行はフィールドを出さない。下書きに精算バッチを引き継ぐ(計画Issue #387)
+    ...(line.settlementBatchId === undefined ? {} : { settlementBatchId: line.settlementBatchId }),
   }
 }
 
@@ -136,6 +138,7 @@ export function fromJournalEntryDraftLine(draftLine: JournalEntryDraftLine): Jou
     projectId: draftLine.projectId,
     householdMemberId: draftLine.householdMemberId,
     counterpartyId: draftLine.counterpartyId,
+    settlementBatchId: draftLine.settlementBatchId,
   }
 }
 

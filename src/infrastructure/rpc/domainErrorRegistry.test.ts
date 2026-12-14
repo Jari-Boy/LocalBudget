@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { UnbalancedJournalEntryError } from '../../domain/journal/UnbalancedJournalEntryError'
 import { JournalLineHouseholdMemberRequiredError } from '../../domain/journal/JournalLineHouseholdMemberRequiredError'
 import { SettlementBatchOnNonAdvanceAccountError } from '../../domain/journal/SettlementBatchOnNonAdvanceAccountError'
+import { SettlementBatchClosedError } from '../../domain/journal/SettlementBatchClosedError'
 import { AutoBalanceAdjustmentEntryReadOnlyError } from '../../domain/journal/AutoBalanceAdjustmentEntryReadOnlyError'
 import { ExpenseSplitSourceLineLockedError } from '../../domain/journal/ExpenseSplitSourceLineLockedError'
 import { InvalidRecurringScheduleError } from '../../domain/recurring-transaction/InvalidRecurringScheduleError'
@@ -26,6 +27,7 @@ describe('isDomainError', () => {
   it('登録済みのドメインエラーをtrueと判定する', () => {
     expect(isDomainError(new UnbalancedJournalEntryError(100, 90))).toBe(true)
     expect(isDomainError(new SettlementBatchOnNonAdvanceAccountError(1))).toBe(true)
+    expect(isDomainError(new SettlementBatchClosedError(1))).toBe(true)
     expect(isDomainError(new AutoBalanceAdjustmentEntryReadOnlyError(1))).toBe(true)
     expect(isDomainError(new InvalidRecurringScheduleError('invalid'))).toBe(true)
     expect(isDomainError(new RecurringTransactionHouseholdMemberRequiredError(1))).toBe(true)
@@ -72,6 +74,13 @@ describe('serializeDomainError / deserializeDomainError', () => {
 
     expect(revived).toBeInstanceOf(SettlementBatchOnNonAdvanceAccountError)
     expect((revived as SettlementBatchOnNonAdvanceAccountError).accountId).toBe(12)
+  })
+
+  it('SettlementBatchClosedError(クローズ済みの精算バッチの下書きの確定、計画Issue #387)のsettlementBatchIdを保持して往復する', () => {
+    const revived = deserializeDomainError(serializeDomainError(new SettlementBatchClosedError(4)))
+
+    expect(revived).toBeInstanceOf(SettlementBatchClosedError)
+    expect((revived as SettlementBatchClosedError).settlementBatchId).toBe(4)
   })
 
   it('JournalLineHouseholdMemberRequiredError(下書きの確定時、世帯メンバーのない明細行がある、計画Issue #169)を往復する', () => {

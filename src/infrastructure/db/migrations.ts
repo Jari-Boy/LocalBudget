@@ -33,6 +33,7 @@ import { MIGRATION_V14_SETTLEMENT_BATCH_GROUPS } from './migrationV14SettlementB
 import { MIGRATION_V15_OPERATION_HISTORY } from './migrationV15OperationHistory'
 import { MIGRATION_V16_SETTLEMENT_BATCH_PAIR } from './migrationV16SettlementBatchPair'
 import { MIGRATION_V17_SETTLEMENT_CLOSE_SOURCE } from './migrationV17SettlementCloseSource'
+import { MIGRATION_V19_DRAFT_SETTLEMENT_BATCH } from './migrationV19DraftSettlementBatch'
 
 /**
  * 最新スキーマと差分の2本立て(計画Issue #42、docs/decisions/2026-11-15-06.md。
@@ -52,7 +53,7 @@ export interface MigrationPlan {
   diffs: Readonly<Record<number, readonly MigrationStep[]>>
 }
 
-export const LATEST_SCHEMA_VERSION = 18
+export const LATEST_SCHEMA_VERSION = 19
 
 // household_members → accounts(household_membersを参照) → projects/counterparties
 // → settlement_batches(counterpartiesを参照) → journal(accounts/projects/counterparties/
@@ -122,6 +123,8 @@ export const SCHEMA_PLAN: MigrationPlan = {
     // v18(計画Issue #362): v17の修復。v17の差分を登録する前に起動したDBは、CHECKが古いまま user_version = 17 になった。
     // v17と同じ処理を流す(冪等。すでに直っているDBには何もしない)
     18: MIGRATION_V17_SETTLEMENT_CLOSE_SOURCE,
+    // v19(計画Issue #387): 仕訳の下書き明細に精算バッチの列(journal_entry_draft_lines.settlement_batch_id)を追加
+    19: MIGRATION_V19_DRAFT_SETTLEMENT_BATCH,
   },
 }
 
