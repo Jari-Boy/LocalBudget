@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-14
 
+* **Add**: [decisions/2026-12-14-08.md](./decisions/2026-12-14-08.md)(割勘仕訳を取り消したら、割勘専用の関連仕訳グループも消す)を追加した。[2026-12-10-08](./decisions/2026-12-10-08.md)に `partially_superseded_by` を足した。[domain/journal.md](./domain/journal.md)・[domain/expense-splitting.md](./domain/expense-splitting.md)・[schema/journal.sql](./schema/journal.sql)(スキーマv20)に反映した。
 * **Add**: [decisions/2026-12-14-07.md](./decisions/2026-12-14-07.md)(仕訳の行エディタと一覧のインライン編集の行操作と、行を線で区切る見た目、計画Issue #397)を追加した。[2026-11-29-02](./decisions/2026-11-29-02.md)・[2026-11-12-07](./decisions/2026-11-12-07.md)に `partially_superseded_by` を足した。表示専用の見た目も通常の行にそろえたため、[2026-12-14-01](./decisions/2026-12-14-01.md) にも足した。
 * **Add**: [decisions/2026-12-14-06.md](./decisions/2026-12-14-06.md)(仕訳の詳細ダイアログに「この仕訳に移動」を足し、仕訳一覧のその仕訳を仕訳単位で開く。仕訳を指定して開いた訪問だけ仕訳単位にし、保存済みの表示方式は書き換えない(計画Issue #391)。2026-11-12-07を一部置き換える)
 * **Add**: [decisions/2026-12-14-03.md](./decisions/2026-12-14-03.md)(仕訳の下書き明細に精算バッチの列を持たせ、保存時は検証せず確定時に検証する、計画Issue #387)を追加した。[domain/journal.md](./domain/journal.md)・[domain/settlement.md](./domain/settlement.md)・[architecture.md](./architecture.md) に反映した。
