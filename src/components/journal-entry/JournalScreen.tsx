@@ -149,8 +149,8 @@ export interface JournalScreenProps {
       /** 相殺仕訳の保存時に、元の仕訳と新しい仕訳だけを結ぶ(計画Issue #385) */
       | 'linkAllAnchors'
       | 'renameGroup'
-      | 'removeMember'
-      | 'moveMember'
+      | 'removeMembers'
+      | 'moveMembers'
     >
   >
   accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll' | 'create'>>
@@ -2004,12 +2004,12 @@ export function JournalScreen(props: JournalScreenProps) {
                   filterOptions={filterOptions}
                   onOpenEntry={(entry) => setRelatedDetailId(entry.id)}
                   onRename={(groupId, name) => void relationAction(() => journalEntryLinkGroupRepository.renameGroup(groupId, name))}
-                  onRemove={(groupId, entryId) =>
-                    void relationAction(() => journalEntryLinkGroupRepository.removeMember(groupId, entryId))
+                  onRemove={(groupId, entryIds) =>
+                    void relationAction(() => journalEntryLinkGroupRepository.removeMembers(groupId, entryIds))
                   }
-                  onMove={(sourceGroupId, targetGroupId, entryId) =>
+                  onMove={(sourceGroupId, targetGroupId, entryIds) =>
                     void relationAction(() =>
-                      journalEntryLinkGroupRepository.moveMember(sourceGroupId, targetGroupId, selectedEntry.id, entryId),
+                      journalEntryLinkGroupRepository.moveMembers(sourceGroupId, targetGroupId, selectedEntry.id, entryIds),
                     )
                   }
                   accountNameOf={accountNameOf}
