@@ -5,7 +5,8 @@
  * 概要(日付・摘要・起票者と、下段に幅いっぱいのコメント)、借方・貸方を1つの表(仕訳一覧の明細行単位と同じ
  * 「借方 | 貸方」の2段見出し・行番号で対応づけ・列はSIDE_COLUMNS)に出すこと、閉じる操作、
  * 列幅の調整(見出しのつまみ。借方と貸方の同じ種類の列は連動し、保存して復元する)、
- * 「この仕訳を編集」ボタン(編集先を渡したときだけ出す、計画Issue #339)を、外部依存なしの固定データで検証する。
+ * 「この仕訳を編集」ボタン(編集先を渡したときだけ出す、計画Issue #339)、
+ * 「この仕訳に移動」ボタン(移動先を渡したときだけ出す。ルーター無しで検証できる、計画Issue #391)を、外部依存なしの固定データで検証する。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -88,6 +89,41 @@ describe('EntryDetailDialog', () => {
   it('編集先を渡さないと「この仕訳を編集」ボタンは出さない', () => {
     renderDialog()
     expect(screen.queryByRole('button', { name: 'この仕訳を編集' })).toBeNull()
+  })
+
+  it('移動先(onNavigate)を渡すと「この仕訳に移動」ボタンを出し、押すとその仕訳のidで呼ぶ', () => {
+    const onNavigate = vi.fn()
+    render(
+      <EntryDetailDialog entry={entry} accounts={accounts} members={[]} counterparties={[]} batches={[]} projects={[]} onClose={vi.fn()} onNavigate={onNavigate} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'この仕訳に移動' }))
+    expect(onNavigate).toHaveBeenCalledWith(3)
+  })
+
+  it('移動先を渡さないと「この仕訳に移動」ボタンは出さない', () => {
+    renderDialog()
+    expect(screen.queryByRole('button', { name: 'この仕訳に移動' })).toBeNull()
+  })
+
+  it('移動と編集の両方を渡すと、操作行に「移動 → 編集 → 閉じる」の順で並べる', () => {
+    render(
+      <EntryDetailDialog
+        entry={entry}
+        accounts={accounts}
+        members={[]}
+        counterparties={[]}
+        batches={[]}
+        projects={[]}
+        onClose={vi.fn()}
+        onNavigate={vi.fn()}
+        onEdit={vi.fn()}
+      />,
+    )
+    const names = within(screen.getByRole('dialog', { name: '仕訳の詳細' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter((name) => ['この仕訳に移動', 'この仕訳を編集', '閉じる'].includes(name ?? ''))
+    expect(names).toEqual(['この仕訳に移動', 'この仕訳を編集', '閉じる'])
   })
 
   it('概要に日付・摘要・起票者・コメントを、この順で出す(日付は年/月/日)', () => {

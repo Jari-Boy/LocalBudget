@@ -21,6 +21,8 @@ export interface EntryDetailDialogProps {
   onClose: () => void
   /** 渡すと「この仕訳を編集」ボタンを出す。押すと、その仕訳を編集できる仕訳画面へ移る(計画Issue #339) */
   onEdit?: (entryId: number) => void
+  /** 渡すと「この仕訳に移動」ボタンを出す。押すと、その仕訳を仕訳一覧の仕訳単位の表示で開く(計画Issue #391) */
+  onNavigate?: (entryId: number) => void
 }
 
 const SIDES: readonly JournalLineSide[] = ['debit', 'credit']
@@ -35,8 +37,10 @@ const COLUMN_WIDTHS_STORAGE_KEY = 'localbudget:entry-detail-column-widths'
  * 「明細行単位」の表と同じく1つの表にして、「借方 | 貸方」の2段見出しの下に、明細行を行番号で対応づけて並べる
  * (列は共通のSIDE_COLUMNS。取引先と精算バッチは1列。計画Issue #351)。横に長いときは枠が横スクロールする。
  * 列幅は見出しの右端のつまみで調整でき(借方と貸方の同じ種類の列は連動)、localStorageに保存して復元する。
+ * 操作行は「この仕訳に移動(onNavigate)」「この仕訳を編集(onEdit)」「閉じる」の順で、渡されたものだけを出す。
+ * 移動の先は呼び出し側が決める(この部品はルーターに依存しない。計画Issue #391)。
  */
-export function EntryDetailDialog({ entry, accounts, members, counterparties, batches, projects, onClose, onEdit }: EntryDetailDialogProps) {
+export function EntryDetailDialog({ entry, accounts, members, counterparties, batches, projects, onClose, onEdit, onNavigate }: EntryDetailDialogProps) {
   const { t } = useTranslation('common')
   const nameOf = (list: readonly { id: number; name: string }[], id: number | null) =>
     list.find((item) => item.id === id)?.name ?? ''
@@ -73,10 +77,19 @@ export function EntryDetailDialog({ entry, accounts, members, counterparties, ba
       width="wide"
       onClose={onClose}
       actions={
-        onEdit && (
-          <button type="button" className="modal-dialog__button" onClick={() => onEdit(entry.id)}>
-            {t('entryDetail.edit')}
-          </button>
+        (onNavigate || onEdit) && (
+          <>
+            {onNavigate && (
+              <button type="button" className="modal-dialog__button" onClick={() => onNavigate(entry.id)}>
+                {t('entryDetail.navigate')}
+              </button>
+            )}
+            {onEdit && (
+              <button type="button" className="modal-dialog__button" onClick={() => onEdit(entry.id)}>
+                {t('entryDetail.edit')}
+              </button>
+            )}
+          </>
         )
       }
     >

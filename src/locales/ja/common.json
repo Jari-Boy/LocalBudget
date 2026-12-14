@@ -16,6 +16,7 @@
   "entryDetail": {
     "title": "仕訳の詳細",
     "edit": "この仕訳を編集",
+    "navigate": "この仕訳に移動",
     "date": "日付",
     "memo": "摘要",
     "bookkeeper": "起票者",

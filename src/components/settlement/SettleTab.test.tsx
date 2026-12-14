@@ -174,9 +174,15 @@ function makeData(): SplitSettleData {
 
 function setup(
   data: SplitSettleData = makeData(),
-  options: { groups?: readonly SettlementBatchGroup[]; initialBatchId?: number | null; filterOpen?: boolean } = {},
+  options: {
+    groups?: readonly SettlementBatchGroup[]
+    initialBatchId?: number | null
+    filterOpen?: boolean
+    /** 渡すと詳細ダイアログに「この仕訳に移動」が出る(計画Issue #391) */
+    onOpenJournalEntry?: (entryId: number) => void
+  } = {},
 ) {
-  const { groups = [], initialBatchId = null, filterOpen = false } = options
+  const { groups = [], initialBatchId = null, filterOpen = false, onOpenJournalEntry } = options
   const updated: { id: number; input: UpdateJournalEntryInput }[] = []
   let nextCreatedId = 900
   const repositories = {
@@ -219,6 +225,7 @@ function setup(
           onFilterChange={setFilter}
           filterOpen={filterOpen}
           onFilterOpenChange={() => {}}
+          onOpenJournalEntry={onOpenJournalEntry}
         />
       </SettlementBatchGroupsContext.Provider>
     )
@@ -424,6 +431,19 @@ describe('SettleTab: 候補の表(仕訳の全行を並べ、対象の行を選�
     expect(checkOf('妻から振込', /貸方/)).not.toBeChecked()
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+  })
+
+  it('詳細の「この仕訳に移動」を押すと、その仕訳のidで移動先を呼ぶ。渡さないときはボタンを出さない(計画Issue #391)', () => {
+    const onOpenJournalEntry = vi.fn()
+    setup(makeData(), { initialBatchId: 1, onOpenJournalEntry })
+    fireEvent.click(within(lineTable()).getByRole('button', { name: '妻から振込' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳に移動' }))
+    expect(onOpenJournalEntry).toHaveBeenCalledWith(expect.any(Number))
+    cleanup()
+
+    setup(makeData(), { initialBatchId: 1 })
+    fireEvent.click(within(lineTable()).getByRole('button', { name: '妻から振込' }))
+    expect(screen.queryByRole('button', { name: 'この仕訳に移動' })).not.toBeInTheDocument()
   })
 
   it('詳細の「この仕訳を編集」で、作業画面のまま編集ダイアログを開き、保存してもチェックは保たれる(計画Issue #382)', async () => {

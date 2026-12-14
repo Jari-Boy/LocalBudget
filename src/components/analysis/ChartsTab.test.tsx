@@ -15,7 +15,7 @@
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
 import { createTestDatabase } from '../../infrastructure/db/createTestDatabase'
@@ -91,10 +91,10 @@ afterEach(cleanup)
 /** 仕訳の編集に使うRepository(テストでは同じ実体が、読み取りも編集も兼ねる) */
 const entryEditOf = () => repositories as unknown as EntryEditRepositories
 
-async function openCharts(options: { withEdit?: boolean } = {}) {
+async function openCharts(options: { withEdit?: boolean; onOpenJournalEntry?: (entryId: number) => void } = {}) {
   render(
     <I18nextProvider i18n={i18n}>
-      <AnalysisScreen repositories={repositories} today="2026-07-20" entryEdit={options.withEdit ? entryEditOf() : undefined} />
+      <AnalysisScreen repositories={repositories} today="2026-07-20" entryEdit={options.withEdit ? entryEditOf() : undefined} onOpenJournalEntry={options.onOpenJournalEntry} />
     </I18nextProvider>,
   )
   fireEvent.click(await screen.findByRole('tab', { name: 'グラフ分析' }))
@@ -204,6 +204,22 @@ describe('ChartsTab(グラフ)', () => {
     const reopened = screen.getByRole('dialog', { name: '2026年7月の内訳' })
     expect(await within(reopened).findByText('八百屋')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'グラフ分析' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('仕訳の詳細の「この仕訳に移動」を押すと、その仕訳のidで移動先を呼ぶ。渡さないときはボタンを出さない(計画Issue #391)', async () => {
+    const onOpenJournalEntry = vi.fn()
+    await openCharts({ onOpenJournalEntry })
+    const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
+    fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳に移動' }))
+    expect(onOpenJournalEntry).toHaveBeenCalledTimes(1)
+    expect(onOpenJournalEntry).toHaveBeenCalledWith(expect.any(Number))
+    cleanup()
+
+    await openCharts()
+    const again = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
+    fireEvent.click(within(again).getByRole('button', { name: /スーパー/ }))
+    expect(screen.queryByRole('button', { name: 'この仕訳に移動' })).toBeNull()
   })
 
   it('編集用のRepositoryを渡さないときは、「この仕訳を編集」ボタンを出さない', async () => {
