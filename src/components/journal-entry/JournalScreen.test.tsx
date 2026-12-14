@@ -1489,7 +1489,7 @@ describe('JournalScreen', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /ネット代/ })[1])
 
       expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('ネット代')
-      expect(within(detail()).getByLabelText('家賃の金額')).toHaveValue('5200')
+      expect(within(detail()).getByLabelText('家賃の金額')).toHaveValue('5,200')
       expect(within(detail()).getByLabelText('取引日')).toHaveValue('2026-11-02')
     })
 
@@ -1889,8 +1889,8 @@ describe('JournalScreen(明細行単位)', () => {
       await setupLineView()
       fireEvent.click(screen.getByRole('button', { name: 'ランチ' }))
       expect(screen.getByLabelText('摘要')).toHaveValue('ランチ')
-      expect(screen.getByLabelText('借方の金額')).toHaveValue('1200')
-      expect(screen.getByLabelText('貸方の金額')).toHaveValue('1200')
+      expect(screen.getByLabelText('借方の金額')).toHaveValue('1,200')
+      expect(screen.getByLabelText('貸方の金額')).toHaveValue('1,200')
       expect(screen.getAllByLabelText('摘要')).toHaveLength(1)
       expect(screen.getByRole('button', { name: '家賃' })).toBeInTheDocument()
     })
@@ -2549,7 +2549,7 @@ describe('JournalScreen: テンプレートから起票(計画Issue #201)', () =
 
     await startFrom('ジム')
 
-    expect(within(detail()).getByLabelText('食費の金額')).toHaveValue('8800')
+    expect(within(detail()).getByLabelText('食費の金額')).toHaveValue('8,800')
     expect(within(detail()).getByText('貸借一致')).toBeInTheDocument()
   })
 
@@ -2643,8 +2643,8 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
     expect(within(detail()).getByLabelText('取引日')).toHaveValue('2027-01-01')
     expect(memoInput()).toHaveValue('ランチ')
-    expect(within(detail()).getByLabelText('食費の金額')).toHaveValue('1200')
-    expect(within(detail()).getByLabelText('普通預金の金額')).toHaveValue('1200')
+    expect(within(detail()).getByLabelText('食費の金額')).toHaveValue('1,200')
+    expect(within(detail()).getByLabelText('普通預金の金額')).toHaveValue('1,200')
     expect(within(detail()).getByText('貸借一致')).toBeInTheDocument()
     expect(within(detail()).queryByText(/相殺として起票します/)).not.toBeInTheDocument()
     expect(props.journalEntryRepository.create).not.toHaveBeenCalled()
@@ -2698,7 +2698,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
     expect(within(detail()).getByLabelText('取引日')).toHaveValue('2026-10-05')
     expect(memoInput()).toHaveValue('(相殺)ランチ')
-    expect(within(detail()).getByLabelText('食費の金額')).toHaveValue('1200')
+    expect(within(detail()).getByLabelText('食費の金額')).toHaveValue('1,200')
     expect(within(detail()).getByText('「2026/10/5 ランチ」の相殺として起票します。保存すると元の仕訳と関連仕訳に結ばれます。')).toBeInTheDocument()
     expect(props.journalEntryRepository.create).not.toHaveBeenCalled()
   })
@@ -2855,7 +2855,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
     expect(within(detail()).getByLabelText('取引日')).toHaveValue('2027-01-01')
     expect(memoInput()).toHaveValue('ランチ')
-    expect(within(detail()).getByLabelText('食費の金額')).toHaveValue('1200')
+    expect(within(detail()).getByLabelText('食費の金額')).toHaveValue('1,200')
     expect(within(detail()).getByText('「2026/10/5 ランチ」の関連仕訳として起票します。保存すると元の仕訳と関連仕訳に結ばれます。')).toBeInTheDocument()
     expect(props.journalEntryRepository.create).not.toHaveBeenCalled()
   })

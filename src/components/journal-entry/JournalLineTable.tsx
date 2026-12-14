@@ -1,5 +1,7 @@
 import type { Account } from '../../domain/account/Account'
-import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { AmountInput } from '../common/amount-input/AmountInput'
+import { useJournalRowOps } from './useJournalRowOps'
 import { FloatingTableHeader } from '../common/sticky/FloatingTableHeader'
 import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
 import type { JournalSort, JournalSortKey } from './journalEntrySort'
@@ -131,6 +133,10 @@ export interface JournalLineTableSort {
 const LEFT_COLUMNS = ['日付', '出どころ', '摘要', 'コメント'] as const
 /** 並び替えのキー(LEFT_COLUMNS と同じ並び。側ごとのキーは `debit-account` のように側を前に付けた SIDE_COLUMNS の key) */
 const LEFT_SORT_KEYS = ['date', 'source', 'memo', 'comment'] as const satisfies readonly JournalSortKey[]
+/** 編集中でないときの、行操作フックへの空の入力。毎回同じ参照を渡して、フックが「外からの置き換え」と見誤らないようにする */
+const NO_LINES: JournalEditorLine[] = []
+const NO_KEYS: readonly number[] = []
+
 const SIDE_LABEL: Record<JournalLineSide, string> = { debit: '借方', credit: '貸方' }
 /** 表の列数(日付・出どころ・摘要・コメント + 借方5列 + 貸方5列) */
 const COLUMN_COUNT = 4 + SIDE_COLUMNS.length * 2
@@ -249,6 +255,19 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     scopeOf: (id) => sideByLineId.get(id),
   })
 
+  // 編集中の仕訳の行の選択・コピー・貼り付け・削除・元に戻す(計画Issue #397)。行エディタと同じ部品(フック)を使う
+  const editingAccounts = editing?.master.accounts
+  const opsAccountById = useMemo(() => new Map((editingAccounts ?? []).map((a) => [a.id, a])), [editingAccounts])
+  const ops = useJournalRowOps({
+    lines: editing?.value.lines ?? NO_LINES,
+    onChange: (lines) => {
+      if (editing !== undefined) editing.onChange({ ...editing.value, lines })
+    },
+    accountById: opsAccountById,
+    lockedKeys: NO_KEYS,
+    selectable: editing !== undefined,
+  })
+
   if (entries.length === 0) {
     return <p className="journal-line-table__empty">該当する仕訳がありません</p>
   }
@@ -360,22 +379,17 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     if (editing !== undefined) editing.onChange({ ...editing.value, ...patch })
   }
 
-  const updateLine = (key: number, change: (line: JournalEntryFormLine) => JournalEntryFormLine) => {
+  /** 行を変えるときは、履歴に残すため ops.commit を使う。kind が同じ連続した変更は、元に戻す1操作にまとまる(金額の連続入力) */
+  const updateLine = (key: number, change: (line: JournalEntryFormLine) => JournalEntryFormLine, kind: string | null = null) => {
     if (editing === undefined) return
-    update({ lines: editing.value.lines.map((l) => (l.key === key ? { key, line: change(l.line) } : l)) })
+    ops.commit(editing.value.lines.map((l) => (l.key === key ? { key, line: change(l.line) } : l)), kind)
   }
 
   const addLine = (side: JournalLineSide) => {
     if (editing === undefined) return
     const lines = editing.value.lines
     const key = lines.reduce((max, l) => Math.max(max, l.key), 0) + 1
-    update({
-      lines: [...lines, { key, line: { ...createEmptyJournalEntryFormLine(), side, householdMemberId: editing.value.householdMemberId } }],
-    })
-  }
-
-  const removeLine = (key: number) => {
-    if (editing !== undefined) update({ lines: editing.value.lines.filter((l) => l.key !== key) })
+    ops.commit([...lines, { key, line: { ...createEmptyJournalEntryFormLine(), side, householdMemberId: editing.value.householdMemberId } }])
   }
 
   const changeAccount = (key: number, accountId: number | null, createdAccount?: Account) =>
@@ -383,7 +397,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
       applyAccountChange({ line, accountId, accountById, bookkeeperId: editing?.value.householdMemberId ?? null, createdAccount }),
     )
 
-  const editSideCells = (item: (JournalEditorLine & { side: JournalLineSide | null }) | null, side: JournalLineSide, sideCount: number): ReactNode[] => {
+  const editSideCells = (item: (JournalEditorLine & { side: JournalLineSide | null }) | null, side: JournalLineSide): ReactNode[] => {
     /** 編集中の行には選択のチェックボックスは出さない。選択の列は空白にせず、科目のセルを2列分にして埋める */
     const accountSpan = hasCheck ? 2 : undefined
     const accountClass = cellClass(0, side, false)
@@ -398,21 +412,35 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     const account = line.accountId === null ? undefined : accountById.get(line.accountId)
     const defaultMember = account?.householdMemberId == null ? undefined : memberById.get(account.householdMemberId)
 
+    const isSelected = ops.selected.has(key)
     const cells: ReactNode[] = [
-      <TreeSelect
-        key="account"
-        label={`${sideName}の科目`}
-        categories={master.accountCategories}
-        favoriteKind="account"
-        value={line.accountId === null ? '' : String(line.accountId)}
-        placeholder="未選択"
-        onChange={(v) => changeAccount(key, v === '' ? null : Number(v))}
-        onCreate={
-          editing.onRequestCreateAccount === undefined
-            ? undefined
-            : () => editing.onRequestCreateAccount?.((id, created) => changeAccount(key, id, created))
-        }
-      />,
+      // 科目の左に、行を選ぶハンドルを置く(計画Issue #397)。選択の列は足さず、科目のセルの中に収める
+      <span key="account" className="journal-line-table__account-edit">
+        <button
+          type="button"
+          data-row-ops=""
+          className="journal-line-table__handle"
+          aria-label={`${sideName}の行を選択`}
+          aria-pressed={isSelected}
+          title="クリックで行を選択"
+          onClick={(event) => ops.onHandleClick(key, event)}
+        >
+          ⋮⋮
+        </button>
+        <TreeSelect
+          label={`${sideName}の科目`}
+          categories={master.accountCategories}
+          favoriteKind="account"
+          value={line.accountId === null ? '' : String(line.accountId)}
+          placeholder="未選択"
+          onChange={(v) => changeAccount(key, v === '' ? null : Number(v))}
+          onCreate={
+            editing.onRequestCreateAccount === undefined
+              ? undefined
+              : () => editing.onRequestCreateAccount?.((id, created) => changeAccount(key, id, created))
+          }
+        />
+      </span>,
       // 取引先(費用・収益の科目)と精算バッチ(システム管理の立替金・未払金)は、どちらか一方しか持てないため1つのセルに出す
       account !== undefined && isCounterpartyEligibleCategory(account.category) ? (
         <TreeSelect
@@ -470,26 +498,22 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         />
       ),
       <span key="amount" className="journal-line-table__amount-edit">
-        <input
+        <AmountInput
           className="journal-line-table__control journal-line-table__amount-input"
           inputMode="numeric"
           aria-label={`${sideName}の金額`}
           value={line.amountInput}
-          onChange={(e) => updateLine(key, (l) => ({ ...l, amountInput: e.target.value }))}
+          onChange={(amountInput) => updateLine(key, (l) => ({ ...l, amountInput }), `amount:${key}`)}
+          onBlur={ops.endCoalescing}
         />
-        <button
-          type="button"
-          className="journal-line-table__remove"
-          aria-label={`${sideName}の行を削除`}
-          disabled={sideCount <= 1}
-          onClick={() => removeLine(key)}
-        >
-          ×
-        </button>
       </span>,
     ]
     return cells.map((cell, i) => (
-      <td key={SIDE_COLUMNS[i].key} colSpan={i === 0 ? accountSpan : undefined} className={i === 0 ? accountClass : cellClass(i, side, hasCheck)}>
+      <td
+        key={SIDE_COLUMNS[i].key}
+        colSpan={i === 0 ? accountSpan : undefined}
+        className={`${i === 0 ? accountClass : cellClass(i, side, hasCheck)}${isSelected ? ' journal-line-table__cell--row-selected' : ''}`}
+      >
         {cell}
       </td>
     ))
@@ -499,6 +523,58 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     const balance = summarizeBalance(e.value.lines.map((l) => l.line))
     return (
       <>
+        {/* 行の操作の帯(計画Issue #397): 選択中の行の操作と、元に戻す・やり直す */}
+        <tr className="journal-line-table__bar journal-line-table__bar--rowops">
+          <td colSpan={COLUMN_COUNT + (hasCheck ? 2 : 0)}>
+            <div className="journal-line-table__rowops" data-row-ops="">
+              {ops.selected.size > 0 && (
+                <>
+                  <b className="journal-line-table__selcount">{`${ops.selected.size}行を選択中`}</b>
+                  <button type="button" className="journal-line-table__small-button" onClick={ops.copy}>
+                    コピー <kbd>Ctrl+C</kbd>
+                  </button>
+                  <button type="button" className="journal-line-table__small-button" disabled={!ops.canPaste} onClick={ops.pasteOverwrite}>
+                    上書き貼り付け <kbd>Ctrl+V</kbd>
+                  </button>
+                  <button type="button" className="journal-line-table__small-button" disabled={!ops.canPaste} onClick={ops.pasteInsert}>
+                    下に挿入 <kbd>Ctrl+Shift+V</kbd>
+                  </button>
+                  <button type="button" className="journal-line-table__small-button journal-line-table__small-button--danger" onClick={ops.remove}>
+                    削除 <kbd>Delete</kbd>
+                  </button>
+                  <button type="button" className="journal-line-table__small-button" onClick={ops.clearSelection}>
+                    選択解除 <kbd>Esc</kbd>
+                  </button>
+                </>
+              )}
+              {ops.notice !== null && (
+                <span role="alert" className="journal-line-table__error">
+                  {ops.notice}
+                </span>
+              )}
+              <button
+                type="button"
+                className="journal-line-table__small-button"
+                aria-label="元に戻す"
+                title="元に戻す(Ctrl+Z)。この入力画面の行の編集を戻します"
+                disabled={!ops.canUndo}
+                onClick={ops.undo}
+              >
+                ↶ 元に戻す
+              </button>
+              <button
+                type="button"
+                className="journal-line-table__small-button"
+                aria-label="やり直す"
+                title="やり直す(Ctrl+Y)。この入力画面の行の編集をやり直します"
+                disabled={!ops.canRedo}
+                onClick={ops.redo}
+              >
+                ↷ やり直す
+              </button>
+            </div>
+          </td>
+        </tr>
         <tr className="journal-line-table__bar">
           <td colSpan={4} />
           <td colSpan={sideSpan} className="journal-line-table__debit-start">
@@ -701,10 +777,8 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
           if (isEditing) {
             const e = editing
             const items = e.value.lines.map((l) => ({ ...l, side: l.line.side }))
-            const debitCount = items.filter((l) => l.side === 'debit').length
-            const creditCount = items.filter((l) => l.side === 'credit').length
             return (
-              <tbody key={entry.id} data-entry-id={entry.id} className="journal-line-table__editing">
+              <tbody key={entry.id} data-entry-id={entry.id} className="journal-line-table__editing" onKeyDown={ops.onKeyDown}>
                 {pairLinesBySide(items).map((pair, index) => (
                   <tr key={index} className="journal-line-table__row--editing">
                     {/* 編集中は出どころのタグを出さず、その列の幅を取引日と摘要の入力欄に回す(日付・出どころ・摘要の3列分を1つのセルにする) */}
@@ -739,8 +813,8 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
                         />
                       )}
                     </td>
-                    {editSideCells(pair.debit, 'debit', debitCount)}
-                    {editSideCells(pair.credit, 'credit', creditCount)}
+                    {editSideCells(pair.debit, 'debit')}
+                    {editSideCells(pair.credit, 'credit')}
                   </tr>
                 ))}
                 {renderEditBar(e)}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * AmountInput(金額の入力欄。桁区切りのカンマを付けて表示する共通部品、計画Issue #339 フェーズC)のコンポーネントテスト。
- * 検証すること: (1)数字は3桁ごとにカンマを付けて表示する(全角数字は半角にして)、(2)入力(カンマ付きでも)は、カンマと空白を除いた
+ * 検証すること: (0)全角数字は半角にして onChange に渡す(計画Issue #397)、(1)数字は3桁ごとにカンマを付けて表示する(全角数字は半角にして)、(2)入力(カンマ付きでも)は、カンマと空白を除いた
  * 文字列を onChange に渡す、(3)数字として読めない文字(「abc」「-5」)は、直せるよう、そのまま表示する、(4)空欄は空欄のまま、
  * (5)aria-label・placeholder などの属性を input に渡す。カーソル位置の保持は、実ブラウザで確認する(jsdomは入力の途中のカーソルを再現できない)。
  * 外部依存: なし(jsdom)。
@@ -47,6 +47,18 @@ describe('AmountInput', () => {
     render(<AmountInput aria-label="金額" value="1234" onChange={onChange} />)
     fireEvent.change(screen.getByLabelText('金額'), { target: { value: '1,2345' } })
     expect(onChange).toHaveBeenCalledWith('12345')
+  })
+
+  it('全角数字の入力・貼り付けは、半角にして onChange に渡す(カンマ・全角カンマ・空白も除く。計画Issue #397)', () => {
+    const onChange = vi.fn()
+    render(<AmountInput aria-label="金額" value="" onChange={onChange} />)
+    const input = screen.getByLabelText('金額')
+    fireEvent.change(input, { target: { value: '１２３４' } })
+    expect(onChange).toHaveBeenLastCalledWith('1234')
+    fireEvent.change(input, { target: { value: '１，２００' } })
+    expect(onChange).toHaveBeenLastCalledWith('1200')
+    fireEvent.change(input, { target: { value: '１２　００' } })
+    expect(onChange).toHaveBeenLastCalledWith('1200')
   })
 
   it('数字として読めない入力は、直せるよう、そのまま表示する', () => {

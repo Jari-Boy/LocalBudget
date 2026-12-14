@@ -109,7 +109,7 @@ describe('EntryEditDialog', () => {
 
   it('金額が不正なときは保存せず、理由をダイアログに出す', async () => {
     const { onSave } = renderDialog()
-    fireEvent.change(screen.getAllByDisplayValue('1200')[0], { target: { value: '0' } })
+    fireEvent.change(screen.getAllByDisplayValue('1,200')[0], { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: '保存' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('金額には1以上の整数を入力してください。')
     expect(onSave).not.toHaveBeenCalled()

@@ -79,8 +79,8 @@ describe('CreateRuleFromEntryDialog', () => {
     const dialog = within(screen.getByRole('dialog', { name: '定期仕訳の作成' }))
     expect(dialog.getByLabelText('名称')).toHaveValue('ジム年会費')
     expectMember('起票者', '夫', dialog)
-    expect(within(dialog.getByRole('group', { name: '借方' })).getByLabelText('健康・運動の金額')).toHaveValue('9800')
-    expect(within(dialog.getByRole('group', { name: '貸方' })).getByLabelText('クレジットカードの金額')).toHaveValue('9800')
+    expect(within(dialog.getByRole('group', { name: '借方' })).getByLabelText('健康・運動の金額')).toHaveValue('9,800')
+    expect(within(dialog.getByRole('group', { name: '貸方' })).getByLabelText('クレジットカードの金額')).toHaveValue('9,800')
   })
 
   it('繰り返しの初期値は「毎月、その仕訳の日付の日」、開始日は元の仕訳の翌日', () => {
@@ -175,7 +175,7 @@ describe('CreateRuleFromEntryDialog', () => {
       const picker = openDebitPicker(withInitial)
 
       expect(picker.getByRole('button', { name: '初期残高' })).toBeInTheDocument()
-      expect(screen.getByLabelText('初期残高の金額')).toHaveValue('9800')
+      expect(screen.getByLabelText('初期残高の金額')).toHaveValue('9,800')
     })
   })
 

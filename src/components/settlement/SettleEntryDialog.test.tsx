@@ -121,11 +121,14 @@ describe('SettleEntryDialog', () => {
     expect(screen.getByRole('group', { name: '貸方' })).toBeInTheDocument()
   })
 
-  it('精算バッチの行(貸方の未収金)は、科目を変えられず削除できないが、金額は編集できる', () => {
+  it('精算バッチの行(貸方の未収金)は、科目を変えられず、選んで Delete を押しても削除できないが、金額は編集できる', () => {
     renderDialog()
 
     const credit = screen.getByRole('group', { name: '貸方' })
-    expect(within(credit).getByRole('button', { name: '未収金の行を削除' })).toBeDisabled()
+    const handle = within(credit).getByRole('button', { name: '未収金の行を選択' })
+    fireEvent.click(handle)
+    fireEvent.keyDown(handle, { key: 'Delete' })
+    expect(within(credit).getByLabelText('未収金の金額')).toBeInTheDocument()
     expect(within(credit).getByLabelText('未収金の金額')).toBeEnabled()
   })
 

@@ -299,24 +299,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.journal-line-table__remove {
-  flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--color-text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.journal-line-table__remove:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
 .journal-line-table__locked {
   display: block;
   padding: 0 8px;
@@ -349,6 +331,11 @@
 }
 
 .journal-line-table__small-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1;
   min-height: var(--control-height-sm);
   padding: 0 10px;
   border: 1px solid var(--color-border);
@@ -476,4 +463,70 @@
 .journal-line-table__head-leading {
   padding: 4px 6px;
   vertical-align: middle;
+}
+
+/* 編集中の行の選択(計画Issue #397)。科目の左のハンドルで行を選び、選んだ側の行のセルをアクセント色の薄い地にする */
+.journal-line-table__account-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.journal-line-table__account-edit > .tree-select {
+  flex: 1 1 auto;
+}
+
+.journal-line-table__handle {
+  flex: 0 0 18px;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-border-strong);
+  font: inherit;
+  letter-spacing: -2px;
+  cursor: pointer;
+}
+
+.journal-line-table__handle:hover {
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+}
+
+.journal-line-table__handle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.journal-line-table td.journal-line-table__cell--row-selected {
+  background: var(--color-accent-soft);
+}
+
+.journal-line-table__cell--row-selected .journal-line-table__handle {
+  color: var(--color-accent);
+}
+
+.journal-line-table__rowops {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.journal-line-table__selcount {
+  color: var(--color-accent);
+}
+
+.journal-line-table__small-button--danger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.journal-line-table__small-button kbd {
+  font: inherit;
+  color: var(--color-text-muted);
 }
