@@ -1848,23 +1848,13 @@ export function JournalScreen(props: JournalScreenProps) {
                 )}
                 {selection.kind === 'new' && cancelButton}
                 {selection.kind === 'entry' && selectedEntry && (
-                  <>
-                    <button
-                      type="button"
-                      className="journal-screen__button"
-                      disabled={busy || !ruleCheck.allowed}
-                      aria-describedby="journal-rule-reason"
-                      onClick={() => guarded(() => setRuleDialogEntry(selectedEntry))}
-                    >
-                      定期仕訳にする
-                    </button>
-                    <span id="journal-rule-reason" className="journal-screen__note">
-                      {ruleCheck.allowed ? '' : ruleCheck.reason}
-                    </span>
-                  </>
-                )}
-                {selection.kind === 'entry' && selectedEntry && (
-                  <EntryStartMenu reversible={reversible} disabled={busy} onPick={startFromEntry} />
+                  <EntryStartMenu
+                    reversible={reversible}
+                    ruleCheck={ruleCheck}
+                    disabled={busy}
+                    onPick={startFromEntry}
+                    onCreateRule={() => guarded(() => setRuleDialogEntry(selectedEntry))}
+                  />
                 )}
                 {selection.kind === 'draft' && (
                   <>

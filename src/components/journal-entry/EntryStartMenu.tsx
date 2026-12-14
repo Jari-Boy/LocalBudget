@@ -7,6 +7,10 @@ export interface EntryStartMenuProps {
   reversible: { ok: true } | { ok: false; reason: string }
   /** 項目を選んだとき。メニューは閉じてから呼ぶ */
   onPick: (mode: EntryStartMode) => void
+  /** 仕訳から定期仕訳を作れるか。できないときは、その項目を無効にして理由を出す */
+  ruleCheck: { allowed: true } | { allowed: false; reason: string }
+  /** 「定期仕訳にする」を選んだとき(定期仕訳の作成ダイアログを開く) */
+  onCreateRule: () => void
   disabled?: boolean
 }
 
@@ -20,11 +24,11 @@ const ITEMS: ReadonlyArray<{ mode: EntryStartMode; label: string }> = [
 
 /**
  * 確定済みの仕訳の詳細にある「この仕訳から起票」のメニュー(計画Issue #385)。同じ内容でのコピー(金額あり・なし)と、
- * 打ち消す仕訳(相殺)を、操作行のボタンを増やさずに1つのボタンにまとめる。選ぶと、下書きを作らず「新規仕訳」の
+ * 打ち消す仕訳(相殺)と、仕訳から定期仕訳のルールを作る「定期仕訳にする」(計画Issue #180)を、操作行のボタンを増やさずに1つのボタンにまとめる。選ぶと、下書きを作らず「新規仕訳」の
  * フォームへ展開する(展開は deriveEntryFromExisting)。メニューは操作行の枠に切られないよう、ボタンの位置から
  * position: fixed で出す。外を押す・Esc・スクロール・リサイズで閉じる。↑↓で項目を移れる。
  */
-export function EntryStartMenu({ reversible, onPick, disabled = false }: EntryStartMenuProps) {
+export function EntryStartMenu({ reversible, onPick, ruleCheck, onCreateRule, disabled = false }: EntryStartMenuProps) {
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -118,6 +122,19 @@ export function EntryStartMenu({ reversible, onPick, disabled = false }: EntrySt
               </button>
             )
           })}
+          <button
+            type="button"
+            role="menuitem"
+            className="entry-start-menu__item entry-start-menu__item--separated"
+            disabled={!ruleCheck.allowed}
+            onClick={() => {
+              close()
+              onCreateRule()
+            }}
+          >
+            定期仕訳にする
+            {!ruleCheck.allowed && <span className="entry-start-menu__reason">{ruleCheck.reason}</span>}
+          </button>
         </div>
       )}
     </>

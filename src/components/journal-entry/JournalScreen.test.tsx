@@ -502,7 +502,8 @@ describe('JournalScreen', () => {
     const props = setup()
     await ready()
 
-    fireEvent.click(within(detail()).getByRole('button', { name: '定期仕訳にする' }))
+    fireEvent.click(within(detail()).getByRole('button', { name: 'この仕訳から起票' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '定期仕訳にする' }))
     const dialog = screen.getByRole('dialog', { name: '定期仕訳の作成' })
     expect(within(dialog).getByLabelText('名称')).toHaveValue('ランチ')
     fireEvent.click(within(dialog).getByRole('button', { name: '登録' }))
@@ -531,8 +532,11 @@ describe('JournalScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /割勘の夕食/ }))
 
-    expect(within(detail()).getByRole('button', { name: '定期仕訳にする' })).toBeDisabled()
-    expect(within(detail()).getByText('割勘の仕訳は一回きりの精算のため、定期仕訳にできません')).toBeInTheDocument()
+    expect(within(detail()).queryByRole('button', { name: '定期仕訳にする' })).not.toBeInTheDocument()
+    fireEvent.click(within(detail()).getByRole('button', { name: 'この仕訳から起票' }))
+    const item = screen.getByRole('menuitem', { name: /定期仕訳にする/ })
+    expect(item).toBeDisabled()
+    expect(within(item).getByText('割勘の仕訳は一回きりの精算のため、定期仕訳にできません')).toBeInTheDocument()
   })
 
   it('タブは「仕訳一覧・下書き・承認待ち・定期仕訳」の順で、定期仕訳のタブには rulesPanel の中身が出る(計画Issue #180)', async () => {
@@ -2439,14 +2443,14 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(name) }))
   }
 
-  it('確定済みの仕訳の詳細に「この仕訳から起票」のメニューがあり、3つの項目が出る', async () => {
+  it('確定済みの仕訳の詳細に「この仕訳から起票」のメニューがあり、コピー・相殺・定期仕訳にするの4つの項目が出る', async () => {
     setup()
     await ready()
 
     fireEvent.click(startButton())
 
     const items = screen.getAllByRole('menuitem').map((x) => x.textContent)
-    expect(items).toEqual(['同じ内容で起票(金額あり)', '同じ内容で起票(金額なし)', '打ち消す仕訳を起票(相殺)'])
+    expect(items).toEqual(['同じ内容で起票(金額あり)', '同じ内容で起票(金額なし)', '打ち消す仕訳を起票(相殺)', '定期仕訳にする'])
   })
 
   it('新規仕訳・下書きの詳細にはメニューを出さない', async () => {
