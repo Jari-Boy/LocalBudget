@@ -19,6 +19,7 @@ import { filterJournalEntries } from '../../domain/journal/filterJournalEntries'
 import { filterJournalEntriesWithPinned, pinFilteredEntryIds } from '../../domain/journal/pinFilteredEntries'
 import { SettlementBatchOnNonAdvanceAccountError } from '../../domain/journal/SettlementBatchOnNonAdvanceAccountError'
 import { SettlementBatchClosedError } from '../../domain/journal/SettlementBatchClosedError'
+import { SettlementBatchMemberMismatchError } from '../../domain/journal/SettlementBatchMemberMismatchError'
 import { UnbalancedJournalEntryError } from '../../domain/journal/UnbalancedJournalEntryError'
 import type { JournalEntryLinkGroup, JournalEntryLinkGroupMembership } from '../../domain/journal-link-group/JournalEntryLinkGroup'
 import type { JournalEntryLinkGroupRepository } from '../../domain/journal-link-group/JournalEntryLinkGroupRepository'
@@ -840,6 +841,7 @@ export function JournalScreen(props: JournalScreenProps) {
     }
     if (err instanceof SettlementBatchOnNonAdvanceAccountError) return t('settlementBatchOnNonAdvanceAccountError')
     if (err instanceof SettlementBatchClosedError) return t('settlementBatchClosedError')
+    if (err instanceof SettlementBatchMemberMismatchError) return t('settlementBatchMemberMismatchError')
     if (err instanceof RecurringTransactionHouseholdMemberRequiredError) return '起票者を選んでください'
     return fallback
   }

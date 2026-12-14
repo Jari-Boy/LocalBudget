@@ -30,6 +30,7 @@ import type { JournalEntryDraft } from '../../domain/journal/JournalEntryDraft'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
 import { SettlementBatchOnNonAdvanceAccountError } from '../../domain/journal/SettlementBatchOnNonAdvanceAccountError'
 import { SettlementBatchClosedError } from '../../domain/journal/SettlementBatchClosedError'
+import { SettlementBatchMemberMismatchError } from '../../domain/journal/SettlementBatchMemberMismatchError'
 import { UnsavedChangesGuardProvider, useUnsavedChangesGuard } from '../common/unsaved-changes/unsavedChangesGuard'
 import { saveUnsavedWarningEnabled } from '../common/unsaved-changes/unsavedWarningSetting'
 import { chooseMember, expectMember, expectMembers, findMemberButton } from '../master/memberSelectTestHelpers'
@@ -1200,6 +1201,15 @@ describe('JournalScreen', () => {
       fireEvent.click(within(detail()).getByRole('button', { name: '確定して仕訳にする' }))
 
       expect(await within(detail()).findByText('クローズ済みの精算バッチが付いた明細があるため確定できません。精算バッチを選び直してください。')).toBeInTheDocument()
+    })
+
+    it('精算バッチの組に属さない世帯メンバーの明細の下書きの確定が拒否されたら、世帯メンバーを組の人に合わせるよう表示する', async () => {
+      const props = await openBatchDraft(setup({ drafts: [batchDraft(101, 'バッチ付きの下書き')] }))
+      props.journalEntryDraftRepository.confirm.mockRejectedValueOnce(new SettlementBatchMemberMismatchError(7, 2))
+
+      fireEvent.click(within(detail()).getByRole('button', { name: '確定して仕訳にする' }))
+
+      expect(await within(detail()).findByText('精算バッチの組に属さない世帯メンバーの明細があるため確定できません。世帯メンバーを精算バッチの組の人にしてください。')).toBeInTheDocument()
     })
 
     it('精算バッチを付けられない科目の下書きの確定が拒否されたら、未収金・未払金(精算バッチ)のままにするよう表示する', async () => {

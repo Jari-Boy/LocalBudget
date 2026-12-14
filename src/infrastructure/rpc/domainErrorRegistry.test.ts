@@ -10,6 +10,7 @@ import { UnbalancedJournalEntryError } from '../../domain/journal/UnbalancedJour
 import { JournalLineHouseholdMemberRequiredError } from '../../domain/journal/JournalLineHouseholdMemberRequiredError'
 import { SettlementBatchOnNonAdvanceAccountError } from '../../domain/journal/SettlementBatchOnNonAdvanceAccountError'
 import { SettlementBatchClosedError } from '../../domain/journal/SettlementBatchClosedError'
+import { SettlementBatchMemberMismatchError } from '../../domain/journal/SettlementBatchMemberMismatchError'
 import { AutoBalanceAdjustmentEntryReadOnlyError } from '../../domain/journal/AutoBalanceAdjustmentEntryReadOnlyError'
 import { ExpenseSplitSourceLineLockedError } from '../../domain/journal/ExpenseSplitSourceLineLockedError'
 import { InvalidRecurringScheduleError } from '../../domain/recurring-transaction/InvalidRecurringScheduleError'
@@ -28,6 +29,7 @@ describe('isDomainError', () => {
     expect(isDomainError(new UnbalancedJournalEntryError(100, 90))).toBe(true)
     expect(isDomainError(new SettlementBatchOnNonAdvanceAccountError(1))).toBe(true)
     expect(isDomainError(new SettlementBatchClosedError(1))).toBe(true)
+    expect(isDomainError(new SettlementBatchMemberMismatchError(1, 2))).toBe(true)
     expect(isDomainError(new AutoBalanceAdjustmentEntryReadOnlyError(1))).toBe(true)
     expect(isDomainError(new InvalidRecurringScheduleError('invalid'))).toBe(true)
     expect(isDomainError(new RecurringTransactionHouseholdMemberRequiredError(1))).toBe(true)
@@ -81,6 +83,14 @@ describe('serializeDomainError / deserializeDomainError', () => {
 
     expect(revived).toBeInstanceOf(SettlementBatchClosedError)
     expect((revived as SettlementBatchClosedError).settlementBatchId).toBe(4)
+  })
+
+  it('SettlementBatchMemberMismatchError(組に属さない世帯メンバーの明細、計画Issue #387)のバッチIDと世帯メンバーIDを保持して往復する', () => {
+    const revived = deserializeDomainError(serializeDomainError(new SettlementBatchMemberMismatchError(4, 9)))
+
+    expect(revived).toBeInstanceOf(SettlementBatchMemberMismatchError)
+    expect((revived as SettlementBatchMemberMismatchError).settlementBatchId).toBe(4)
+    expect((revived as SettlementBatchMemberMismatchError).householdMemberId).toBe(9)
   })
 
   it('JournalLineHouseholdMemberRequiredError(下書きの確定時、世帯メンバーのない明細行がある、計画Issue #169)を往復する', () => {

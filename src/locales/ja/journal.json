@@ -31,6 +31,7 @@
   "unbalancedError": "貸借が一致していません。金額を確認してください。",
   "insufficientLinesError": "仕訳には2行以上の明細が必要です。",
   "settlementBatchClosedError": "クローズ済みの精算バッチが付いた明細があるため確定できません。精算バッチを選び直してください。",
+  "settlementBatchMemberMismatchError": "精算バッチの組に属さない世帯メンバーの明細があるため確定できません。世帯メンバーを精算バッチの組の人にしてください。",
   "settlementBatchOnNonAdvanceAccountError": "精算バッチのタグが付いた明細の科目は、未収金・未払金(精算バッチ)のままにしてください。",
   "confirmError": "確定に失敗しました。もう一度お試しください。",
   "draftListTitle": "下書き一覧",

@@ -23,6 +23,7 @@ import { UnbalancedJournalEntryError } from '../../domain/journal/UnbalancedJour
 import { JournalLineHouseholdMemberRequiredError } from '../../domain/journal/JournalLineHouseholdMemberRequiredError'
 import { SettlementBatchOnNonAdvanceAccountError } from '../../domain/journal/SettlementBatchOnNonAdvanceAccountError'
 import { SettlementBatchClosedError } from '../../domain/journal/SettlementBatchClosedError'
+import { SettlementBatchMemberMismatchError } from '../../domain/journal/SettlementBatchMemberMismatchError'
 import { SqlJsSettlementBatchRepository } from './SqlJsSettlementBatchRepository'
 
 let db: Database
@@ -352,6 +353,24 @@ describe('下書き明細の精算バッチ(settlementBatchId、計画Issue #387
 
     expect(() => repository.confirm(created.id, journalEntryRepository)).toThrow(SettlementBatchOnNonAdvanceAccountError)
     expect(repository.findById(created.id)).not.toBeNull()
+  })
+
+  it('バッチの組に属さない世帯メンバーの明細の下書きは保存できて、確定はSettlementBatchMemberMismatchErrorで拒否され、下書きが残り仕訳は作られない', () => {
+    const otherMemberId = new SqlJsHouseholdMemberRepository(db).create({ name: '別の人' }).id
+    const created = repository.create({
+      entryDate: '2026-12-01',
+      householdMemberId,
+      lines: [
+        { accountId: foodExpenseAccountId, householdMemberId, side: 'debit', amount: 3000 },
+        { accountId: payableAccountId, householdMemberId: otherMemberId, side: 'credit', amount: 3000, settlementBatchId: batchId },
+      ],
+    })
+    expect(created.lines[1].settlementBatchId).toBe(batchId)
+
+    expect(() => repository.confirm(created.id, journalEntryRepository)).toThrow(SettlementBatchMemberMismatchError)
+
+    expect(repository.findById(created.id)!.lines[1].settlementBatchId).toBe(batchId)
+    expect(journalEntryRepository.findAll()).toHaveLength(0)
   })
 
   it('クローズ済みの精算バッチを参照する下書きの確定は、SettlementBatchClosedErrorで止まり、バッチも下書きも残る', () => {
