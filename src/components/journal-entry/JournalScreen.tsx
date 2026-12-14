@@ -1341,14 +1341,23 @@ export function JournalScreen(props: JournalScreenProps) {
   /** 選択した行に合わせて、選べなくなった項目の選択を外した、変える項目の選択 */
   const effectiveBulkPick = sanitizeBulkPick(bulkPick, bulkEditRules(bulkSelected, bulkPick, derived.accountById))
 
-  cancelEdit.current = () => open(selection, data)
+  // 「この仕訳から起票」で開いた新規仕訳(コピー・相殺)は、開いた直後(未編集)でも起票をやめられる。
+  // やめると、編集を捨てて元の仕訳の詳細へ戻る(計画Issue #385)。それ以外は、開いた時点の値で開き直す
+  const startedFromEntryId = selection?.kind === 'new' ? (selection.from?.entryId ?? null) : null
+  cancelEdit.current = () =>
+    open(
+      startedFromEntryId !== null && data.entries.some((e) => e.id === startedFromEntryId)
+        ? { kind: 'entry', id: startedFromEntryId }
+        : selection,
+      data,
+    )
   /** 保存系のボタンの並びの末尾に置く(押し間違いを避ける) */
   const cancelButton = (
     <button
       type="button"
       className="journal-screen__button"
-      disabled={busy || !canCancel}
-      title="未保存の変更を元に戻します"
+      disabled={busy || !(canCancel || startedFromEntryId !== null)}
+      title={startedFromEntryId !== null ? '起票をやめて、元の仕訳に戻ります' : '未保存の変更を元に戻します'}
       onClick={() => cancelEdit.current?.()}
     >
       キャンセル

@@ -2640,6 +2640,39 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
   })
 
+  it('コピー・相殺を開いた直後(未編集)でも「キャンセル」を押せ、押すと何も作らず元の仕訳の詳細に戻る', async () => {
+    for (const name of ['同じ内容で起票\\(金額あり\\)', '打ち消す仕訳を起票']) {
+      const props = setup()
+      await ready()
+      pick(name)
+      expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
+
+      const cancel = within(detail()).getByRole('button', { name: 'キャンセル' })
+      expect(cancel).toBeEnabled()
+      fireEvent.click(cancel)
+
+      expect(within(detail()).queryByRole('heading', { name: '新しい仕訳' })).not.toBeInTheDocument()
+      expect(memoInput()).toHaveValue('ランチ')
+      expect(within(detail()).queryByText(/相殺として起票します/)).not.toBeInTheDocument()
+      expect(props.journalEntryRepository.create).not.toHaveBeenCalled()
+      expect(props.journalEntryLinkGroupRepository.linkAllAnchors).not.toHaveBeenCalled()
+      cleanup()
+    }
+  })
+
+  it('コピーを編集したあとでも「キャンセル」で編集を捨てて、元の仕訳の詳細に戻る', async () => {
+    setup()
+    await ready()
+    pick('同じ内容で起票\\(金額あり\\)')
+    editMemo('書き換えた')
+
+    fireEvent.click(within(detail()).getByRole('button', { name: 'キャンセル' }))
+
+    expect(within(detail()).queryByRole('heading', { name: '新しい仕訳' })).not.toBeInTheDocument()
+    expect(memoInput()).toHaveValue('ランチ')
+    expect(leaveDialog()).not.toBeInTheDocument()
+  })
+
   it('Escでメニューを閉じる。項目は押していないので何も開かない', async () => {
     setup()
     await ready()
