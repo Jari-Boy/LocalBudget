@@ -341,7 +341,7 @@ tags: [domain, journal]
 |---|---|
 | 作成 | ユーザーが仕訳入力フォームを開始した時点、または明示的な「下書き保存」操作で作成 |
 | 更新 | フォームの内容が変わるたびに上書き保存(バランス等の検証は行わない) |
-| 確定 | フォームの内容を`JournalEntryRepository`経由で`journal_entries`/`journal_lines`に変換する。[1.3](#13-貸借バランスの検証)のバランス検証を含む通常の作成経路をそのまま通るため、下書き段階の不整合はここで弾かれる。確定に成功したら下書き行(`journal_entry_drafts`および配下の`journal_entry_draft_lines`)は削除する |
+| 確定 | フォームの内容を`JournalEntryRepository`経由で`journal_entries`/`journal_lines`に変換する。[1.3](#13-貸借バランスの検証)のバランス検証を含む通常の作成経路をそのまま通るため、下書き段階の不整合はここで弾かれる。下書き明細に精算バッチがあるときは、参照先がクローズ済みなら`SettlementBatchClosedError`、バッチの組に属さない世帯メンバーの明細なら`SettlementBatchMemberMismatchError`(DBのトリガーと同じ規則を`create`の前に確かめる)で確定を止め、下書きは残す(計画Issue #387)。確定に成功したら下書き行(`journal_entry_drafts`および配下の`journal_entry_draft_lines`)は削除する |
 | 破棄 | ユーザーの明示操作で削除。自動的な期限切れ・自動削除は設けない([1.6](#16-外部明細取込との関係)以下の他ドメインと同様、ユーザー操作に委ねる) |
 
 > **「開始した時点」とは、フォームの表示(マウント)ではなくユーザーが最初に入力した時点を指す**
