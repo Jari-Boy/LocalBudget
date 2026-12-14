@@ -299,6 +299,7 @@ tags: [domain, journal]
 | `id` | ID | PK |
 | `name` | 表示名 | NULL可(ユーザーが任意で設定、未設定時はUI側で「グループN」等の既定名を表示する。この既定名自体はDBに保存しない) |
 | `created_at` | 作成日時 | |
+| `origin_entry_id` | このグループを作った仕訳(割勘仕訳) | NULL可、FK(`journal_entries.id`)、親削除時CASCADE。割勘専用グループだけが持ち、その割勘仕訳を削除するとグループも所属行ごと消える。割勘以外のグループ・起票済み(スキーマv20より前)の割勘はNULL([1.8](#18-関連仕訳グループjournal_entry_link_groups)、決定2026-12-14-08) |
 
 **journal_entry_link_group_memberships**
 
