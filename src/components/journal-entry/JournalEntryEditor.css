@@ -234,6 +234,12 @@
   border-left: 1px solid var(--color-border-strong);
 }
 
+/* 列の境界の線は、貸方の列の box-shadow で引いている。使えない欄(世帯メンバーが固定のとき・取引先が対象外のとき)は、背景が不透明で
+ * position: relative の選択欄が、その線の上に描かれて隠してしまう。2段目の右端の欄だけ、線を欄の内側から描き足す */
+.journal-editor__line .journal-editor__line-sub > :last-child .tree-select__trigger:disabled {
+  box-shadow: inset -1px 0 0 var(--color-border-strong);
+}
+
 /* 使えない欄は消さず、薄い地で「この行では使えない」と分かるようにする(位置は変えない) */
 .journal-editor__line .tree-select__trigger:disabled,
 .journal-editor__line .journal-editor__control:disabled {
