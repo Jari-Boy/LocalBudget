@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CreateJournalEntryInput } from '../../domain/journal/JournalEntry'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
-import { JournalEntryEditor, type JournalEditorMaster, type JournalEditorValue } from '../journal-entry/JournalEntryEditor'
+import { JournalEntryEditor, type JournalEditorMaster, type JournalEditorValue, type JournalEntryEditorProps } from '../journal-entry/JournalEntryEditor'
 import { buildSettleEntryInput, SETTLEMENT_LINE_KEY, type SettleEntryBuildParams } from './settleEntryForm'
 import './SettleEntryDialog.css'
 import './SplitSettleScreen.css'
@@ -17,6 +17,8 @@ export interface SettleEntryDialogProps {
   /** 入力欄の初期値(buildSettleEntryInitialValue) */
   initialValue: JournalEditorValue
   master: JournalEditorMaster
+  /** 選択欄の「+ 新規追加」(科目・取引先・プロジェクト・精算バッチ)。渡したものだけ出す。作るダイアログは呼び出し側が持つ */
+  creation?: Pick<JournalEntryEditorProps, 'onRequestCreateAccount' | 'onRequestCreateCounterparty' | 'onRequestCreateProject' | 'onCreateBatch'>
   /** 起票時に精算バッチの行を固定値へ戻すための値 */
   buildParams: SettleEntryBuildParams
   submitting: boolean
@@ -40,6 +42,7 @@ export function SettleEntryDialog({
   balance,
   initialValue,
   master,
+  creation,
   buildParams,
   submitting,
   error,
@@ -93,7 +96,7 @@ export function SettleEntryDialog({
           <span className="settle-entry__lock-note">精算バッチの行は、科目・精算バッチ・世帯メンバーを固定しています(金額は変えられます)</span>
         </dl>
 
-        <JournalEntryEditor value={value} onChange={setValue} master={master} lockedLineKeys={[SETTLEMENT_LINE_KEY]} />
+        <JournalEntryEditor value={value} onChange={setValue} master={master} lockedLineKeys={[SETTLEMENT_LINE_KEY]} {...creation} />
 
         <div className="settle-entry__actions">
           <button type="button" className="split-settle__btn split-settle__btn--primary" disabled={submitting} onClick={submit}>

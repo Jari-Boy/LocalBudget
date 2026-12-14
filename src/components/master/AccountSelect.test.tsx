@@ -161,4 +161,22 @@ describe('AccountSelect', () => {
     render(<AccountSelect label="科目" accounts={accounts} accountGroups={groups} value="" onChange={vi.fn()} disabled />)
     expect(screen.getByRole('button', { name: /^科目/ })).toBeDisabled()
   })
+
+  it('onCreate を渡すと、検索欄の直下に「+ 新規追加」(createLabel)が出て、押すと onCreate を呼ぶ', () => {
+    const onCreate = vi.fn()
+    render(<AccountSelect label="科目" accounts={accounts} accountGroups={groups} value="" onChange={() => {}} onCreate={onCreate} createLabel="科目を追加" />)
+
+    fireEvent.click(screen.getByRole('button', { name: /^科目/ }))
+    fireEvent.click(screen.getByRole('button', { name: '+ 科目を追加' }))
+
+    expect(onCreate).toHaveBeenCalledTimes(1)
+  })
+
+  it('onCreate を渡さなければ、「+ 新規追加」は出ない', () => {
+    render(<AccountSelect label="科目" accounts={accounts} accountGroups={groups} value="" onChange={() => {}} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /^科目/ }))
+
+    expect(screen.queryByRole('button', { name: /新規追加/ })).not.toBeInTheDocument()
+  })
 })

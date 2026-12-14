@@ -90,6 +90,15 @@ function withCounterAccount() {
   return { ...value, lines: value.lines.map((l) => (l.line.accountId === null ? { ...l, line: { ...l.line, accountId: 2 } } : l)) }
 }
 
+/** 借方に費用の科目(食費)を入れた状態。取引先・プロジェクトの選択欄は、費用・収益の科目の行にだけ出る */
+function withExpenseDebit(): Partial<SettleEntryDialogProps> {
+  const value = buildSettleEntryInitialValue(seed)
+  return {
+    master: { ...master, accounts: [...accounts, account(4, '食費', 'expense')] },
+    initialValue: { ...value, lines: value.lines.map((l) => (l.line.accountId === null ? { ...l, line: { ...l.line, accountId: 4 } } : l)) },
+  }
+}
+
 describe('SettleEntryDialog', () => {
   it('「精算の仕訳を起票」のダイアログに、バッチ名・方向・組・精算する残高を出す', () => {
     renderDialog()
@@ -183,5 +192,28 @@ describe('SettleEntryDialog', () => {
 
     expect(onClose).toHaveBeenCalled()
     expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('作成の導線(creation)を渡すと、取引先・プロジェクトの選択欄に「+ 新規追加」が出て、押すと要求を呼ぶ', () => {
+    const onRequestCreateCounterparty = vi.fn()
+    const onRequestCreateProject = vi.fn()
+    renderDialog({ ...withExpenseDebit(), creation: { onRequestCreateCounterparty, onRequestCreateProject } })
+
+    const debit = screen.getByRole('group', { name: '借方' })
+    fireEvent.click(within(debit).getAllByRole('button', { name: /^取引先/ })[0])
+    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+    expect(onRequestCreateCounterparty).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(within(debit).getAllByRole('button', { name: /^プロジェクト/ })[0])
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+    expect(onRequestCreateProject).toHaveBeenCalledTimes(1)
+  })
+
+  it('作成の導線を渡さなければ、選択欄に「+ 新規追加」を出さない', () => {
+    renderDialog(withExpenseDebit())
+
+    const debit = screen.getByRole('group', { name: '借方' })
+    fireEvent.click(within(debit).getAllByRole('button', { name: /^取引先/ })[0])
+    expect(within(screen.getByRole('dialog', { name: '取引先' })).queryByRole('button', { name: /新規追加/ })).not.toBeInTheDocument()
   })
 })

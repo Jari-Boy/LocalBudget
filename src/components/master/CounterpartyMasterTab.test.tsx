@@ -60,6 +60,7 @@ function renderTab() {
         journalEntryRepository={new SqlJsJournalEntryRepository(db)}
         recurringTransactionRuleRepository={new SqlJsRecurringTransactionRuleRepository(db)}
         settlementBatchRepository={new SqlJsSettlementBatchRepository(db)}
+        householdMemberRepository={new SqlJsHouseholdMemberRepository(db)}
       />
     </I18nextProvider>,
   )
@@ -361,5 +362,35 @@ describe('CounterpartyMasterTab', () => {
 
     expect(screen.getByRole('button', { name: 'Amazon' }).closest('tr')).toHaveAttribute('draggable', 'false')
   })
-})
 
+  describe('キーワードの科目の選択欄からその場で追加', () => {
+    const pressCreate = async () => {
+      const aeon = counterparties.create({ name: 'イオン' })
+      const rule = rules.create({ pattern: 'イオン', counterpartyId: aeon.id })
+      renderTab()
+      await open('イオン')
+      fireEvent.click(panel('取引先の編集').getByRole('button', { name: /^イオンの科目/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'イオンの科目' })).getByRole('button', { name: /新規追加/ }))
+      return rule
+    }
+
+    it('「+ 新規追加」で「科目を登録」が開き、区分は費用・収益だけ(取引先を持てる科目だけが選択欄に出るため)で、費用で始まる', async () => {
+      await pressCreate()
+
+      const select = within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分') as HTMLSelectElement
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(['expense', 'revenue'])
+      expect(select.value).toBe('expense')
+    })
+
+    it('科目を登録すると、そのキーワードの科目に選ばれ、DBへ反映される', async () => {
+      const rule = await pressCreate()
+
+      const dialog = within(screen.getByRole('dialog', { name: '科目を登録' }))
+      fireEvent.change(dialog.getByLabelText('名称'), { target: { value: '新しい費用' } })
+      fireEvent.click(dialog.getByRole('button', { name: '登録' }))
+
+      await waitFor(() => expect(rules.findById(rule.id)!.accountId).not.toBeNull())
+      expect(rules.findById(rule.id)!.accountId).toBe(accounts.findAll().find((a) => a.name === '新しい費用')?.id)
+    })
+  })
+})

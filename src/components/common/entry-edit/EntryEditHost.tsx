@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { Account } from '../../../domain/account/Account'
 import type { AccountGroup } from '../../../domain/account-group/AccountGroup'
 import type { AccountGroupRepository } from '../../../domain/account-group/AccountGroupRepository'
@@ -18,9 +18,8 @@ import type { ProjectGroupRepository } from '../../../domain/project-group/Proje
 import type { NewSettlementBatchInput, SettlementBatch } from '../../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../../domain/settlement-batch/SettlementBatchRepository'
 import type { JournalEditorMaster } from '../../journal-entry/JournalEntryEditor'
-import { AccountCreateForm } from '../../master/AccountCreateForm'
+import { useEntityCreation } from '../entity-create/useEntityCreation'
 import type { MaybeAsync } from '../../master/maybeAsync'
-import { QuickCreateDialog } from '../../statement-import/QuickCreateDialog'
 import { buildEditorCategories } from './buildEditorCategories'
 import { EntryEditDialog, type EntryEditCreation } from './EntryEditDialog'
 
@@ -63,8 +62,6 @@ export interface EntryEditHostProps<R> {
   note?: string
 }
 
-type Applier<T> = { apply: (id: number, created?: T) => void }
-
 /**
  * 「仕訳を編集」の共通の受け口(計画Issue #382)。仕訳画面へ移らずに、画面のその場で仕訳を編集できるようにする。
  * 編集ダイアログ(EntryEditDialog)と、保存(Repositoryの update → 画面のデータの読み直し)、選択欄の「+ 新規追加」
@@ -73,9 +70,6 @@ type Applier<T> = { apply: (id: number, created?: T) => void }
  * 呼び出し側は、開いている仕訳を持ち、閉じる(onClose)とき・保存のあと(onSaved)に、自分の画面の状態を整える。
  */
 export function EntryEditHost<R>({ entry, data, repositories, onChanged, onSaved, onClose, note }: EntryEditHostProps<R>) {
-  const [counterpartyDialog, setCounterpartyDialog] = useState<Applier<never> | null>(null)
-  const [projectDialog, setProjectDialog] = useState<Applier<never> | null>(null)
-  const [accountDialog, setAccountDialog] = useState<Applier<Account> | null>(null)
 
   // 分析・予算では、内訳のダイアログ(ModalDialog、z-index 60)の上に編集ダイアログを重ねる。選択欄のポップアップ・確認ダイアログ(30)は
   // 編集ダイアログの上に出す必要があるので、編集ダイアログを60より上げるのではなく、開いている間だけ読み物のダイアログを下げる(ModalDialog.css)
@@ -103,12 +97,24 @@ export function EntryEditHost<R>({ entry, data, repositories, onChanged, onSaved
     await onChanged()
     return created
   }
-  const creation: EntryEditCreation = {
-    onCreateBatch: createBatch,
-    onRequestCreateCounterparty: (apply) => setCounterpartyDialog({ apply }),
-    onRequestCreateProject: (apply) => setProjectDialog({ apply }),
-    onRequestCreateAccount: (apply) => setAccountDialog({ apply }),
+  // 作ったものは、画面のデータの読み直しで選択肢に出す。作成ダイアログは編集ダイアログの上に重なる(入れ子)
+  const reload = async () => {
+    await onChanged()
   }
+  const { requests, dialogs: creationDialogs } = useEntityCreation({
+    repositories,
+    data,
+    nested: true,
+    onCreated: {
+      account: reload,
+      accountGroup: reload,
+      counterparty: reload,
+      counterpartyGroup: reload,
+      project: reload,
+      projectGroup: reload,
+    },
+  })
+  const creation: EntryEditCreation = { onCreateBatch: createBatch, ...requests }
 
   /** 仕訳画面の保存と同じ update(行のidによる差分更新)で書き、データを読み直す。失敗は例外のまま返し、ダイアログの中にエラーを出して開いたままにする */
   const save = async (input: UpdateJournalEntryInput) => {
@@ -122,78 +128,7 @@ export function EntryEditHost<R>({ entry, data, repositories, onChanged, onSaved
     <>
       <EntryEditDialog key={entry.id} entry={entry} master={master} creation={creation} note={note} onSave={save} onClose={onClose} />
 
-      {accountDialog !== null && (
-        <div className="import-dialog__backdrop import-dialog__backdrop--nested">
-          <div role="dialog" aria-modal="true" aria-label="科目を登録" className="import-dialog import-dialog--wide">
-            <AccountCreateForm
-              accountRepository={repositories.accountRepository}
-              balanceRecordRepository={repositories.accountBalanceRecordRepository}
-              groups={[...data.accountGroups]}
-              householdMembers={[...data.members]}
-              initialCategory="expense"
-              onCreateGroup={async (input) => {
-                const created = await repositories.accountGroupRepository.create(input)
-                await onChanged()
-                return created
-              }}
-              onCreated={async (created) => {
-                await onChanged()
-                accountDialog.apply(created.id, created)
-                setAccountDialog(null)
-              }}
-              onCancel={() => setAccountDialog(null)}
-            />
-          </div>
-        </div>
-      )}
-
-      {projectDialog !== null && (
-        <QuickCreateDialog
-          nested
-          title="プロジェクトを追加"
-          nameLabel="プロジェクト名"
-          groupField={{
-            label: 'プロジェクトグループ',
-            groups: [...data.projectGroups],
-            onCreate: async (name, parentGroupId) => {
-              const created = await repositories.projectGroupRepository.create({ name, parentGroupId })
-              await onChanged()
-              return created.id
-            },
-          }}
-          onSubmit={async (name, groupId) => {
-            const created = await repositories.projectRepository.create({ name, projectGroupId: groupId })
-            await onChanged()
-            projectDialog.apply(created.id)
-            setProjectDialog(null)
-          }}
-          onCancel={() => setProjectDialog(null)}
-        />
-      )}
-
-      {counterpartyDialog !== null && (
-        <QuickCreateDialog
-          nested
-          title="取引先を追加"
-          nameLabel="取引先名"
-          groupField={{
-            label: '取引先グループ',
-            groups: [...data.counterpartyGroups],
-            onCreate: async (name, parentGroupId) => {
-              const created = await repositories.counterpartyGroupRepository.create({ name, parentGroupId })
-              await onChanged()
-              return created.id
-            },
-          }}
-          onSubmit={async (name, groupId) => {
-            const created = await repositories.counterpartyRepository.create({ name, counterpartyGroupId: groupId })
-            await onChanged()
-            counterpartyDialog.apply(created.id)
-            setCounterpartyDialog(null)
-          }}
-          onCancel={() => setCounterpartyDialog(null)}
-        />
-      )}
+      {creationDialogs}
     </>
   )
 }

@@ -344,3 +344,69 @@ describe('JournalTemplateTab: 未保存の編集の警告(計画Issue #190)', ()
     await waitFor(() => expect(panel().getByLabelText('名称')).toHaveValue('B'))
   })
 })
+
+describe('JournalTemplateTab: 選択欄からその場で追加', () => {
+  const openCreate = (selectName: RegExp, popupName: string) => {
+    fireEvent.click(panel().getAllByRole('button', { name: selectName })[0])
+    fireEvent.click(within(screen.getByRole('dialog', { name: popupName })).getByRole('button', { name: /新規追加/ }))
+  }
+
+  it('行の取引先の「+ 新規追加」で取引先を作ると、その行に選ばれる(テンプレートの編集は保たれる)', async () => {
+    templates.create({ name: 'コンビニ', lines: blankLines() })
+    renderTab()
+    await open('コンビニ')
+
+    openCreate(/^取引先/, '取引先')
+    const dialog = within(screen.getByRole('dialog', { name: '取引先を追加' }))
+    fireEvent.change(dialog.getByLabelText('取引先名'), { target: { value: '新しい店' } })
+    fireEvent.click(dialog.getByRole('button', { name: '追加' }))
+
+    await waitFor(() => expect(new SqlJsCounterpartyRepository(db).findAll().map((c) => c.name)).toEqual(['新しい店']))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '取引先を追加' })).not.toBeInTheDocument())
+    expect(await panel().findByRole('button', { name: /新しい店/ })).toBeInTheDocument()
+  })
+
+  it('行のプロジェクトの「+ 新規追加」でプロジェクトを作ると、その行に選ばれる', async () => {
+    templates.create({ name: 'コンビニ', lines: blankLines() })
+    renderTab()
+    await open('コンビニ')
+
+    openCreate(/^プロジェクト/, 'プロジェクト')
+    const dialog = within(screen.getByRole('dialog', { name: 'プロジェクトを追加' }))
+    fireEvent.change(dialog.getByLabelText('プロジェクト名'), { target: { value: '夏の旅行' } })
+    fireEvent.click(dialog.getByRole('button', { name: '追加' }))
+
+    await waitFor(() => expect(new SqlJsProjectRepository(db).findAll().map((p) => p.name)).toEqual(['夏の旅行']))
+    expect(await panel().findByRole('button', { name: /夏の旅行/ })).toBeInTheDocument()
+  })
+
+  it('行の科目の「+ 新規追加」で「科目を登録」が開き、区分に資本は出ない(テンプレートの科目の選択欄に資本は出ないため)', async () => {
+    templates.create({ name: 'コンビニ', lines: blankLines() })
+    renderTab()
+    await open('コンビニ')
+
+    openCreate(/^科目/, '科目')
+
+    const select = within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分') as HTMLSelectElement
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(['asset', 'liability', 'revenue', 'expense'])
+    expect(select.value).toBe('expense')
+  })
+
+  it('精算バッチを持てる科目の行では、精算バッチの選択欄に「+ 新しいバッチ」が出て、押すと「精算バッチを追加」のダイアログが開く', async () => {
+    const receivableId = new SqlJsAccountRepository(db).create({ category: 'asset', name: '未収金', isReconcilable: false, isSystemManaged: true }).id
+    templates.create({
+      name: '立替',
+      lines: [
+        { side: 'debit', accountId: receivableId, amount: null },
+        { side: 'credit', accountId: cashId, amount: null },
+      ],
+    })
+    renderTab()
+    await open('立替')
+
+    fireEvent.click(panel().getAllByRole('button', { name: /^精算バッチ/ })[0])
+    fireEvent.click(within(screen.getByRole('dialog', { name: '精算バッチ' })).getByRole('button', { name: '+ 新しいバッチ' }))
+
+    expect(screen.getByRole('dialog', { name: '精算バッチを追加' })).toBeInTheDocument()
+  })
+})

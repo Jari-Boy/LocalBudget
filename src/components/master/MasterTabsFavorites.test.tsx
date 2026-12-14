@@ -95,6 +95,7 @@ const counterpartyTab = () => (
     counterpartyGroupRepository={new SqlJsCounterpartyGroupRepository(db)}
     accountRepository={accounts}
     accountGroupRepository={new SqlJsAccountGroupRepository(db)}
+    householdMemberRepository={new SqlJsHouseholdMemberRepository(db)}
     journalEntryRepository={new SqlJsJournalEntryRepository(db)}
     recurringTransactionRuleRepository={new SqlJsRecurringTransactionRuleRepository(db)}
     settlementBatchRepository={new SqlJsSettlementBatchRepository(db)}

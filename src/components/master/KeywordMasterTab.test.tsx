@@ -18,6 +18,7 @@ import { SqlJsAccountGroupRepository } from '../../infrastructure/db/SqlJsAccoun
 import { SqlJsAccountRepository } from '../../infrastructure/db/SqlJsAccountRepository'
 import { SqlJsCounterpartyGroupRepository } from '../../infrastructure/db/SqlJsCounterpartyGroupRepository'
 import { SqlJsCounterpartyRepository } from '../../infrastructure/db/SqlJsCounterpartyRepository'
+import { SqlJsHouseholdMemberRepository } from '../../infrastructure/db/SqlJsHouseholdMemberRepository'
 import { SqlJsKeywordRuleRepository } from '../../infrastructure/db/SqlJsKeywordRuleRepository'
 import { KeywordMasterTab } from './KeywordMasterTab'
 
@@ -48,6 +49,7 @@ function renderTab() {
         counterpartyGroupRepository={new SqlJsCounterpartyGroupRepository(db)}
         accountRepository={new SqlJsAccountRepository(db)}
         accountGroupRepository={new SqlJsAccountGroupRepository(db)}
+        householdMemberRepository={new SqlJsHouseholdMemberRepository(db)}
       />
     </I18nextProvider>,
   )
@@ -298,5 +300,57 @@ describe('KeywordMasterTab', () => {
     fireEvent.click(within(screen.getByRole('region', { name: '一括操作' })).getByRole('button', { name: '選択を解除' }))
 
     expect(screen.queryByRole('region', { name: '一括操作' })).not.toBeInTheDocument()
+  })
+
+  describe('選択欄からその場で追加', () => {
+    /** 選択欄を開き、検索欄の直下の「+ 新規追加」を押す */
+    const pressCreate = (label: RegExp, scope: { getByRole: typeof screen.getByRole } = screen) => {
+      fireEvent.click(scope.getByRole('button', { name: label }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /新規追加/ }))
+    }
+
+    it('編集パネルの取引先の「+ 新規追加」で取引先を作ると、その取引先が選ばれる(入力中のキーワードは保たれる)', async () => {
+      renderTab()
+      fireEvent.click(await screen.findByRole('button', { name: 'キーワードを追加' }))
+      fireEvent.change(screen.getByLabelText(/^キーワード\(摘要/), { target: { value: 'スタバ' } })
+
+      pressCreate(/^取引先/)
+      const dialog = within(screen.getByRole('dialog', { name: '取引先を追加' }))
+      fireEvent.change(dialog.getByLabelText('取引先名'), { target: { value: 'スターバックス' } })
+      fireEvent.click(dialog.getByRole('button', { name: '追加' }))
+
+      await waitFor(() => expect(new SqlJsCounterpartyRepository(db).findAll().map((c) => c.name)).toContain('スターバックス'))
+      expect(await screen.findByRole('button', { name: /^取引先.*スターバックス/ })).toBeInTheDocument()
+      expect(screen.getByLabelText(/^キーワード\(摘要/)).toHaveValue('スタバ')
+    })
+
+    it('編集パネルの科目の「+ 新規追加」で「科目を登録」が開き、区分は全区分から選べて、費用で始まる', async () => {
+      renderTab()
+      fireEvent.click(await screen.findByRole('button', { name: 'キーワードを追加' }))
+
+      pressCreate(/^相手科目/)
+
+      const select = within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分') as HTMLSelectElement
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(['asset', 'liability', 'revenue', 'expense', 'equity'])
+      expect(select.value).toBe('expense')
+    })
+
+    it('一括操作パネルの取引先の「+ 新規追加」で取引先を作ると、その取引先が選ばれる', async () => {
+      rules.create({ pattern: 'ATM', accountId: foodId })
+      rules.create({ pattern: 'VISA', accountId: foodId })
+      renderTab()
+      await screen.findByRole('table')
+      fireEvent.click(screen.getByLabelText('ATMを選択'))
+      fireEvent.click(screen.getByLabelText('VISAを選択'))
+      const panel = within(screen.getByRole('region', { name: '一括操作' }))
+
+      pressCreate(/^取引先/, panel)
+      const dialog = within(screen.getByRole('dialog', { name: '取引先を追加' }))
+      fireEvent.change(dialog.getByLabelText('取引先名'), { target: { value: '新しい店' } })
+      fireEvent.click(dialog.getByRole('button', { name: '追加' }))
+
+      await waitFor(() => expect(new SqlJsCounterpartyRepository(db).findAll().map((c) => c.name)).toContain('新しい店'))
+      expect(await panel.findByRole('button', { name: /^取引先.*新しい店/ })).toBeInTheDocument()
+    })
   })
 })

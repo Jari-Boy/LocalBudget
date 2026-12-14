@@ -39,6 +39,8 @@ export interface NewSettlementBatchInput {
   name: string
   householdMemberId: number
   partner: SettlementBatchPartner
+  /** 親のグループ(案件)。選ばなければ省略(グループに属さない) */
+  settlementBatchGroupId?: number | null
 }
 
 export interface CreateSettlementBatchInput {

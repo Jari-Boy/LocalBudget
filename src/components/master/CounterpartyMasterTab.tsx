@@ -17,6 +17,10 @@ import type { RecurringTransactionRule } from '../../domain/recurring-transactio
 import type { RecurringTransactionRuleRepository } from '../../domain/recurring-transaction/RecurringTransactionRuleRepository'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
+import type { HouseholdMember } from '../../domain/household-member/HouseholdMember'
+import type { HouseholdMemberRepository } from '../../domain/household-member/HouseholdMemberRepository'
+import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
+import { useEntityCreation } from '../common/entity-create/useEntityCreation'
 import { AccountSelect } from './AccountSelect'
 import { MergeDeleteCheck } from './MergeDeleteCheck'
 import { summarizeNames } from './summarizeNames'
@@ -47,9 +51,13 @@ export interface CounterpartyMasterTabProps {
   counterpartyGroupRepository: MaybeAsync<
     Pick<CounterpartyGroupRepository, 'findAll' | 'create' | 'update' | 'delete'>
   >
-  accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll'>>
+  accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll' | 'create'>>
   /** キーワードの科目の選択欄で、科目をグループの階層で見せるための科目グループ */
-  accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll'>>
+  accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll' | 'create'>>
+  /** 科目の登録フォームの名義の選択肢(世帯メンバー)。選択欄の「+ 新規追加」で科目を作るときに使う */
+  householdMemberRepository: MaybeAsync<Pick<HouseholdMemberRepository, 'findAll'>>
+  /** 科目を作るときの最初の残高の記録の保存先。渡さなければ、その欄を出さない */
+  accountBalanceRecordRepository?: MaybeAsync<Pick<AccountBalanceRecordRepository, 'create'>>
   journalEntryRepository: MaybeAsync<Pick<JournalEntryRepository, 'findAll'>>
   recurringTransactionRuleRepository: MaybeAsync<Pick<RecurringTransactionRuleRepository, 'findAll'>>
   settlementBatchRepository: MaybeAsync<Pick<SettlementBatchRepository, 'findAll'>>
@@ -60,6 +68,7 @@ interface LoadedData {
   groups: CounterpartyGroup[]
   accounts: Account[]
   accountGroups: AccountGroup[]
+  members: HouseholdMember[]
   entries: JournalEntry[]
   rules: RecurringTransactionRule[]
   batches: SettlementBatch[]
@@ -75,27 +84,30 @@ const LEAF_LABEL = '取引先'
  * 引き継ぐ)を持つ。仕訳・定期仕訳ルール・精算バッチの相手で使用中の取引先は削除できず、
  * 理由を表示する。パターンの削除は現行どおり確認なしで行う。
  */
-export function CounterpartyMasterTab({
-  counterpartyRepository,
-  keywordRuleRepository,
-  counterpartyGroupRepository,
-  accountRepository,
-  accountGroupRepository,
-  journalEntryRepository,
-  recurringTransactionRuleRepository,
-  settlementBatchRepository,
-}: CounterpartyMasterTabProps) {
+export function CounterpartyMasterTab(props: CounterpartyMasterTabProps) {
+  const {
+    counterpartyRepository,
+    keywordRuleRepository,
+    counterpartyGroupRepository,
+    accountRepository,
+    accountGroupRepository,
+    householdMemberRepository,
+    journalEntryRepository,
+    recurringTransactionRuleRepository,
+    settlementBatchRepository,
+  } = props
   const { t } = useTranslation('master')
   const { t: tCommon } = useTranslation('common')
   const [data, setData] = useState<LoadedData | null>(null)
   const [mergeResult, setMergeResult] = useState('')
 
   const load = useCallback(async () => {
-    const [counterparties, groups, accounts, accountGroups, entries, rules, batches] = await Promise.all([
+    const [counterparties, groups, accounts, accountGroups, members, entries, rules, batches] = await Promise.all([
       counterpartyRepository.findAll(),
       counterpartyGroupRepository.findAll(),
       accountRepository.findAll(),
       accountGroupRepository.findAll(),
+      householdMemberRepository.findAll(),
       journalEntryRepository.findAll(),
       recurringTransactionRuleRepository.findAll(),
       settlementBatchRepository.findAll(),
@@ -106,6 +118,7 @@ export function CounterpartyMasterTab({
       groups,
       accounts,
       accountGroups,
+      members,
       entries,
       rules,
       batches,
@@ -117,6 +130,7 @@ export function CounterpartyMasterTab({
     counterpartyGroupRepository,
     accountRepository,
     accountGroupRepository,
+    householdMemberRepository,
     journalEntryRepository,
     recurringTransactionRuleRepository,
     settlementBatchRepository,
@@ -125,6 +139,25 @@ export function CounterpartyMasterTab({
   useEffect(() => {
     void load()
   }, [load])
+
+  /** キーワードの科目の選択欄の「+ 新規追加」。作ったものは、読み込み済みのデータに足す */
+  const { requests: creation, dialogs: creationDialogs } = useEntityCreation({
+    repositories: { accountRepository, accountGroupRepository, accountBalanceRecordRepository: props.accountBalanceRecordRepository },
+    data: { accountGroups: data?.accountGroups ?? [], members: data?.members ?? [], counterpartyGroups: [], projectGroups: [] },
+    onCreated: {
+      account: (created) => setData((prev) => (prev === null ? prev : { ...prev, accounts: [...prev.accounts, created] })),
+      accountGroup: (created) => setData((prev) => (prev === null ? prev : { ...prev, accountGroups: [...prev.accountGroups, created] })),
+      counterparty: () => {},
+      counterpartyGroup: () => {},
+      project: () => {},
+      projectGroup: () => {},
+    },
+  })
+  /** この画面の科目の選択欄は費用・収益だけ(取引先を持てるため)なので、作る科目の区分も費用・収益だけにする */
+  const requestCreateAccount =
+    creation.onRequestCreateAccount === undefined
+      ? undefined
+      : (apply: (id: number) => void) => creation.onRequestCreateAccount?.(apply, { categories: ['expense', 'revenue'], initialCategory: 'expense' })
 
   const tree = useMemo(
     () =>
@@ -196,6 +229,7 @@ export function CounterpartyMasterTab({
   }
 
   return (
+    <>
     <GroupedMasterTab
       tree={tree}
       columns={['キーワード', '状態']}
@@ -219,6 +253,7 @@ export function CounterpartyMasterTab({
             repository={keywordRuleRepository}
             reload={reload}
             busy={busy}
+            onRequestCreateAccount={requestCreateAccount}
           />
         )
       }}
@@ -235,6 +270,8 @@ export function CounterpartyMasterTab({
         />
       )}
     />
+    {creationDialogs}
+    </>
   )
 }
 
@@ -248,6 +285,8 @@ interface CounterpartyExtraProps {
   repository: CounterpartyMasterTabProps['keywordRuleRepository']
   reload: () => Promise<void>
   busy: boolean
+  /** 渡すと、科目の選択欄に「+ 新規追加」を出す。作った科目のidを受け取る関数を渡して呼ぶ */
+  onRequestCreateAccount?: (apply: (id: number) => void) => void
 }
 
 /**
@@ -255,7 +294,7 @@ interface CounterpartyExtraProps {
  * 科目(費用・収益)を選べる。「既定の科目」の欄は無い(科目の対応はキーワードマスタに一本化した)。
  * 追加・編集・削除はキーワードタブ・勘定科目タブと共通の検証(keywordRuleForm)を通る。
  */
-function CounterpartyExtra({ counterparty, accounts, accountGroups, rules, repository, reload, busy }: CounterpartyExtraProps) {
+function CounterpartyExtra({ counterparty, accounts, accountGroups, rules, repository, reload, busy, onRequestCreateAccount }: CounterpartyExtraProps) {
   const { t } = useTranslation('master')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editDraft, setEditDraft] = useState('')
@@ -313,6 +352,7 @@ function CounterpartyExtra({ counterparty, accounts, accountGroups, rules, repos
       value={value === null ? '' : String(value)}
       emptyLabel={t('counterpartyTab.accountNone')}
       onChange={(next) => onChange(next === '' ? null : Number(next))}
+      onCreate={onRequestCreateAccount === undefined ? undefined : () => onRequestCreateAccount((id) => onChange(id))}
     />
   )
 
