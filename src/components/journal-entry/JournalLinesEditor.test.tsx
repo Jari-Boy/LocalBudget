@@ -133,10 +133,14 @@ describe('JournalLinesEditor', () => {
     expect(within(screen.getByRole('group', { name: '貸方' })).getAllByLabelText(/金額/)).toHaveLength(2)
   })
 
-  it('1行しかない列では、行を削除できない', () => {
+  it('1行しかない列では、行を選んで削除しようとしても、消さずに理由を知らせる(計画Issue #397)', () => {
     render(<Harness initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')]} />)
 
-    expect(screen.getByRole('button', { name: '食費の行を削除' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '食費の行を選択' }))
+    fireEvent.click(screen.getByRole('button', { name: /^削除/ }))
+
+    expect(screen.getByLabelText('食費の金額')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('借方・貸方には最低1行が必要です')
   })
 
   it('readOnlyLinesのときは、行の追加を押せず、金額だけ編集できる', () => {
@@ -171,14 +175,13 @@ describe('JournalLinesEditor', () => {
     expect(findBatchButton('精算バッチ', creditColumn)).toBeInTheDocument()
   })
 
-  it('行の削除は、ゴミ箱のアイコンの危険ボタンで、行の内容の本体とは別の操作の欄に置く(計画Issue #321 B)', () => {
+  it('行の削除は、左端のハンドルで行を選んでから行う。行の右端の削除アイコンは出さない(計画Issue #397。計画Issue #321 B を置き換える)', () => {
     render(<Harness initial={[line(1, 'debit', 1, '1200'), line(2, 'debit', 1, '300'), line(3, 'credit', 2, '1500')]} />)
 
-    const remove = screen.getAllByRole('button', { name: '食費の行を削除' })[0]
-    expect(remove.querySelector('svg')).not.toBeNull()
-    expect(remove).toHaveClass('journal-editor__icon-button--danger')
-    expect(remove.closest('.journal-editor__line-actions')).not.toBeNull()
-    expect(remove.closest('.journal-editor__line-body')).toBeNull()
+    expect(screen.queryByRole('button', { name: /の行を削除/ })).not.toBeInTheDocument()
+    const handle = screen.getAllByRole('button', { name: '食費の行を選択' })[0]
+    expect(handle.closest('.journal-editor__line')).not.toBeNull()
+    expect(handle.closest('.journal-editor__line-body')).toBeNull()
   })
 
   it('行の追加ボタンは、プラスのアイコン付きで、名前は「+ 〇方の行を追加」のまま(計画Issue #321 B)', () => {
@@ -361,14 +364,17 @@ describe('JournalLinesEditor: 新規追加で作った項目を選んだとき�
 describe('JournalLinesEditor: 固定する行(計画Issue #341)', () => {
   const initial = [line(1, 'debit', 1, '1200'), line(2, 'credit', 3, '1200')]
 
-  it('固定する行は、科目・精算バッチ・世帯メンバーを変えられず、削除もできない', () => {
+  it('固定する行は、科目・精算バッチ・世帯メンバーを変えられず、選んで Delete を押しても削除できない', () => {
     render(<Harness initial={[...initial, line(3, 'credit', 3, '0')]} lockedLineKeys={[2]} />)
     const locked = within(screen.getByRole('group', { name: '貸方' })).getAllByLabelText(/金額/)[0].closest('.journal-editor__line') as HTMLElement
 
     expect(findBatchButton('科目', within(locked))).toBeDisabled()
     expect(findBatchButton('精算バッチ', within(locked))).toBeDisabled()
     expect(findBatchButton('世帯メンバー', within(locked))).toBeDisabled()
-    expect(within(locked).getByRole('button', { name: '立替金の行を削除' })).toBeDisabled()
+    const handle = within(locked).getByRole('button', { name: '立替金の行を選択' })
+    fireEvent.click(handle)
+    fireEvent.keyDown(handle, { key: 'Delete' })
+    expect(within(screen.getByRole('group', { name: '貸方' })).getAllByLabelText(/金額/)).toHaveLength(2)
   })
 
   it('固定する行でも、金額とプロジェクトは編集できる', () => {
@@ -379,13 +385,16 @@ describe('JournalLinesEditor: 固定する行(計画Issue #341)', () => {
     expect(findBatchButton('プロジェクト', within(locked))).toBeEnabled()
   })
 
-  it('固定していない行は、通常どおり科目を変えられ、削除できる', () => {
+  it('固定していない行は、通常どおり科目を変えられ、選んで Delete で削除できる', () => {
     render(<Harness initial={[line(1, 'debit', 1, '600'), line(3, 'debit', 1, '600'), line(2, 'credit', 3, '1200')]} lockedLineKeys={[2]} />)
     const rows = within(screen.getByRole('group', { name: '借方' })).getAllByLabelText(/金額/)
     const free = rows[0].closest('.journal-editor__line') as HTMLElement
 
     expect(findBatchButton('科目', within(free))).toBeEnabled()
-    expect(within(free).getByRole('button', { name: '食費の行を削除' })).toBeEnabled()
+    const handle = within(free).getByRole('button', { name: '食費の行を選択' })
+    fireEvent.click(handle)
+    fireEvent.keyDown(handle, { key: 'Delete' })
+    expect(within(screen.getByRole('group', { name: '借方' })).getAllByLabelText(/金額/)).toHaveLength(1)
   })
 
   it('固定する行がある列にも、行を追加できる', () => {

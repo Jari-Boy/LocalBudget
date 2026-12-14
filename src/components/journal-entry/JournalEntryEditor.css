@@ -138,15 +138,48 @@
   color: var(--color-text-muted);
 }
 
-/* 行は、左に内容(1段目: 科目・金額、2段目: 取引先・プロジェクト・メンバー)、右に操作(削除)を置く。
- * 2段とも同じ3列の格子にして、左右の端をそろえる(計画Issue #321 B) */
+/* 行は、左端に選択のハンドル、その右に内容(1段目: 科目・金額、2段目: 取引先・プロジェクト・メンバー)を置く(計画Issue #397)。
+ * 入力欄は個別の枠を持たず、縦線・横線の区切りだけで分ける。区切り線は、行の余白の内側で止めず、行の端まで通す */
 .journal-editor__line {
-  padding: 8px 12px;
   border-bottom: 1px solid var(--color-border-soft);
   display: flex;
   flex-direction: row;
   align-items: stretch;
-  gap: 10px;
+}
+
+.journal-editor__line--selected {
+  background: var(--color-accent-soft);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+/* 選択のハンドル(行の左端の細い帯)。押すと行を選ぶ */
+.journal-editor__handle {
+  font: inherit;
+  flex: 0 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--color-border-soft);
+  background: none;
+  color: var(--color-border-strong);
+  letter-spacing: -2px;
+  cursor: pointer;
+}
+
+.journal-editor__handle:hover {
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+}
+
+.journal-editor__handle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.journal-editor__line--selected .journal-editor__handle {
+  color: var(--color-accent);
 }
 
 .journal-editor__line-body {
@@ -154,30 +187,51 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
-.journal-editor__line-main {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  align-items: center;
-}
-
+.journal-editor__line-main,
 .journal-editor__line-sub {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  align-items: center;
+  align-items: stretch;
 }
 
-/* 行の削除は、2段ぶんの右側に、区切り線で分けて縦中央に置く(この行全体の操作だと分かるように) */
-.journal-editor__line-actions {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  padding-left: 10px;
-  border-left: 1px solid var(--color-border-soft);
+.journal-editor__line-sub {
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.journal-editor__line-main > * + *,
+.journal-editor__line-sub > * + * {
+  border-left: 1px solid var(--color-border-strong);
+}
+
+/* 行の中の入力欄・選択欄は、個別の枠・角丸を持たない。フォーカス中の欄だけ、アクセント色の枠で示す */
+.journal-editor__line .journal-editor__control,
+.journal-editor__line .tree-select__trigger {
+  height: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.journal-editor__line .tree-select {
+  height: 100%;
+}
+
+.journal-editor__line .journal-editor__control:focus-visible,
+.journal-editor__line .tree-select__trigger:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+  background: var(--color-surface);
+}
+
+/* 使えない欄は消さず、薄い地で「この行では使えない」と分かるようにする(位置は変えない) */
+.journal-editor__line .tree-select__trigger:disabled,
+.journal-editor__line .journal-editor__control:disabled {
+  background: var(--color-field-subtle);
+  cursor: not-allowed;
 }
 
 .journal-editor__grow {
@@ -198,51 +252,6 @@
 
 .journal-editor__sub-field {
   min-width: 0;
-}
-
-/* 無効の選択欄は消さず、薄い地と破線で「この行では使えない」と分かるようにする(位置は変えない) */
-.journal-editor__line .tree-select__trigger:disabled {
-  border-style: dashed;
-  cursor: not-allowed;
-}
-
-/* 行の削除。誤爆を防ぐため、通常は灰色の控えめな表示で、ホバー・フォーカス時だけ赤くする */
-.journal-editor__icon-button {
-  font: inherit;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.journal-editor__icon-button svg {
-  width: 14px;
-  height: 14px;
-}
-
-.journal-editor__icon-button:hover:not(:disabled) {
-  background: var(--color-hover);
-  color: var(--color-text);
-}
-
-.journal-editor__icon-button--danger:hover:not(:disabled),
-.journal-editor__icon-button--danger:focus-visible {
-  color: var(--color-danger);
-  border-color: var(--color-danger);
-  background: var(--color-danger-soft);
-}
-
-.journal-editor__icon-button:disabled {
-  color: var(--color-border-strong);
-  cursor: default;
 }
 
 .journal-editor__small-button {
@@ -294,7 +303,7 @@
 }
 
 .journal-editor__balance {
-  align-self: flex-end;
+  margin-left: auto;
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-accent);
@@ -302,4 +311,54 @@
 
 .journal-editor__balance--off {
   color: var(--color-danger);
+}
+
+/* 行の操作の帯(計画Issue #397): 左に選択中の行の操作、右に元に戻す・やり直すと貸借の一致 */
+.journal-editor__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.journal-editor__bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.journal-editor__selbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.journal-editor__selcount {
+  color: var(--color-accent);
+}
+
+.journal-editor__notice {
+  color: var(--color-danger);
+}
+
+.journal-editor__small-button:disabled {
+  color: var(--color-border-strong);
+  cursor: default;
+}
+
+.journal-editor__small-button--danger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.journal-editor__small-button kbd {
+  font: inherit;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  margin-left: 4px;
 }

@@ -131,15 +131,18 @@ describe('JournalEntryEditor', () => {
     expect(within(screen.getByRole('group', { name: '借方' })).getAllByRole('button', { name: /^科目/ }).length).toBe(2)
   })
 
-  it('その側の最後の1行は削除できない', () => {
+  it('その側の最後の1行は、選んで削除しようとしても消えない(計画Issue #397)', () => {
     render(<Harness initial={value([debit(1, 1, '1000'), credit(2, 2, '1000')])} />)
-    expect(screen.getByRole('button', { name: '食費の行を削除' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '食費の行を選択' }))
+    fireEvent.click(screen.getByRole('button', { name: /^削除/ }))
+    expect(screen.getByLabelText('食費の金額')).toBeInTheDocument()
   })
 
-  it('2行以上あれば行を削除できる', () => {
+  it('2行以上あれば、行を選んで削除できる(計画Issue #397)', () => {
     render(<Harness initial={value([debit(1, 1, '600'), debit(3, 1, '400'), credit(2, 2, '1000')])} />)
-    fireEvent.click(screen.getAllByRole('button', { name: '食費の行を削除' })[0])
-    expect(screen.getAllByRole('button', { name: '食費の行を削除' })).toHaveLength(1)
+    fireEvent.click(screen.getAllByRole('button', { name: '食費の行を選択' })[0])
+    fireEvent.click(screen.getByRole('button', { name: /^削除/ }))
+    expect(screen.getAllByLabelText('食費の金額')).toHaveLength(1)
   })
 
   it('取引先欄は全行に同じ位置に出し、費用・収益の行だけ選べる(それ以外は無効表示。計画Issue #321 B)', () => {
@@ -232,11 +235,11 @@ describe('JournalEntryEditor', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ comment: 'メモ' }))
   })
 
-  it('readOnlyLines では行の追加・削除ボタンが無効で、金額・摘要・コメントだけ編集できる', () => {
+  it('readOnlyLines では行の追加ボタンが無効で、行の選択・削除はできず、金額・摘要・コメントだけ編集できる', () => {
     render(<Harness initial={value([debit(1, 1, '1000'), credit(2, 2, '1000')])} readOnlyLines />)
     expect(screen.getByRole('button', { name: '+ 借方の行を追加' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '+ 貸方の行を追加' })).toBeDisabled()
-    for (const button of screen.getAllByRole('button', { name: /の行を削除|^行を削除$/ })) expect(button).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /の行を選択/ })).not.toBeInTheDocument()
     expect(screen.getByLabelText('食費の金額')).not.toBeDisabled()
     expect(screen.getByLabelText('取引日')).not.toBeDisabled()
     expect(screen.getByLabelText('摘要(任意)')).not.toBeDisabled()
