@@ -2,10 +2,11 @@
  * 期間の選択(単位・◀▶・今月・期間を指定)の見た目(計画Issue #403)。分析画面・予算・仕訳の絞り込み・明細取込の絞り込みで共用する。
  * 値は design/tokens.css のトークンを使う。分析画面のCSS(analysis__*)には依存しない。
  */
+/* 絞り込みの期間欄(PeriodSelector)の、単位・期間・「期間を指定」の間隔。分析画面の条件バー(analysis__conditions-row)は別に16pxで並べる */
 .period-selector {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 8px;
   align-items: flex-end;
 }
 
