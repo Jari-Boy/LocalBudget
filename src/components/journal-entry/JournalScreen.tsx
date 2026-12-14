@@ -109,6 +109,7 @@ import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
 import { JOURNAL_LIST_PAGE_SIZE } from './journalListPaging'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
+import { EntryEditHost } from '../common/entry-edit/EntryEditHost'
 import { RelatedEntriesSection } from './RelatedEntriesSection'
 import { describeTemplateExpansionWarnings, expandJournalTemplate } from './expandJournalTemplate'
 import type { JournalTemplate } from '../../domain/journal-template/JournalTemplate'
@@ -348,9 +349,11 @@ export function JournalScreen(props: JournalScreenProps) {
   const [leaveRequest, setLeaveRequest] = useState<(() => void) | null>(null)
   /** 関連仕訳の行を押して詳細ダイアログに出している仕訳のid(画面は移動しない。計画Issue #364) */
   const [relatedDetailId, setRelatedDetailId] = useState<number | null>(null)
-  /** 右の詳細パネル。関連仕訳からの遷移などで、その仕訳の先頭(編集する行)が見えるよう先頭へスクロールするのに使う(計画Issue #382) */
+  /** 関連仕訳の詳細の「この仕訳を編集」で、編集ダイアログに出している仕訳のid。右パネルの仕訳は変えない(計画Issue #382) */
+  const [relatedEditId, setRelatedEditId] = useState<number | null>(null)
+  /** 右の詳細パネル。URLで直接仕訳を開いたとき、その仕訳の先頭(編集する行)が見えるよう先頭へスクロールするのに使う(計画Issue #382) */
   const detailPanelRef = useRef<HTMLElement>(null)
-  /** 次に仕訳を開いたとき、右パネルを先頭へスクロールする。一覧の行の選択など、ほかの選択ではスクロールしない */
+  /** 次に仕訳を開いたとき、右パネルを先頭へスクロールする。URLでの直接指定のときだけ立て、一覧の行の選択など、ほかの選択ではスクロールしない */
   const scrollPanelOnOpen = useRef(false)
   const guard = useUnsavedChangesGuard()
   const lineKey = useRef(0)
@@ -712,7 +715,7 @@ export function JournalScreen(props: JournalScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 関連仕訳からの遷移・URLでの直接指定で仕訳を開いたあと、描画が済んでから右パネルを先頭へスクロールする(計画Issue #382)
+  // URLでの直接指定で仕訳を開いたあと、描画が済んでから右パネルを先頭へスクロールする(計画Issue #382)
   useEffect(() => {
     if (!scrollPanelOnOpen.current || editor === null) return
     const panel = detailPanelRef.current
@@ -764,6 +767,7 @@ export function JournalScreen(props: JournalScreenProps) {
 
   const { accountNameOf, master, filterOptions, relatedIdsByEntryId, proposalRows } = derived
   const relatedDetail = relatedDetailId === null ? null : (data.entries.find((e) => e.id === relatedDetailId) ?? null)
+  const relatedEdit = relatedEditId === null ? null : (data.entries.find((e) => e.id === relatedEditId) ?? null)
 
   /** 画面内の移動。未保存の変更があれば、保存か破棄かを聞いてから実行する */
   const guarded = (action: () => void) => {
@@ -2080,13 +2084,24 @@ export function JournalScreen(props: JournalScreenProps) {
           projects={data.projects}
           onClose={() => setRelatedDetailId(null)}
           onEdit={(entryId) => {
+            // 右パネルの仕訳(未保存の変更を含む)は変えずに、その仕訳を編集ダイアログで直す(計画Issue #382)
             setRelatedDetailId(null)
-            guarded(() => {
-              setTab('list')
-              scrollPanelOnOpen.current = true
-              open({ kind: 'entry', id: entryId }, data)
-            })
+            setRelatedEditId(entryId)
           }}
+        />
+      )}
+
+      {relatedEdit && (
+        <EntryEditHost
+          entry={relatedEdit}
+          data={data}
+          repositories={props}
+          onChanged={async () => {
+            const d = await fetchAll()
+            setData(d)
+            return d
+          }}
+          onClose={() => setRelatedEditId(null)}
         />
       )}
     </div>
