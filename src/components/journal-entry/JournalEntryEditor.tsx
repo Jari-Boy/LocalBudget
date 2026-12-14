@@ -121,18 +121,18 @@ export function JournalEntryEditor({
     const bookkeeperName = master.members.find((m) => m.id === value.householdMemberId)?.name ?? '—'
     const field = (modifier: string, label: string, text: string) => (
       <div className={`journal-editor__field journal-editor__field--${modifier}`}>
-        <span className="journal-editor__label">{label}</span>
-        <span className="journal-editor__static-value">{text}</span>
+        <dt className="journal-editor__label">{label}</dt>
+        <dd className="journal-editor__static-value">{text}</dd>
       </div>
     )
     return (
       <div className="journal-editor">
-        <div className="journal-editor__head">
+        <dl className="journal-editor__head journal-editor__head--display">
           {!hideEntryDate && field('date', '取引日', value.entryDate.replaceAll('-', '/'))}
           {field('memo', '摘要', value.memo)}
           {field('bookkeeper', '起票者', bookkeeperName)}
           {!hideComment && value.comment !== '' && field('comment', 'コメント', value.comment)}
-        </div>
+        </dl>
         <JournalLinesEditor lines={value.lines} onChange={() => {}} master={master} bookkeeperId={value.householdMemberId} displayOnly />
       </div>
     )

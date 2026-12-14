@@ -341,6 +341,22 @@ describe('JournalEntryEditor: 表示専用(displayOnly、計画Issue #383)', () 
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('取引日・摘要・起票者・コメントは、見出し(dt)と値(dd)の組で出し、支援技術から対応が読み取れる', () => {
+    renderDisplayOnly({ ...value([debit(1, 1, '1200'), credit(2, 2, '1200')]), comment: '補足です' })
+
+    for (const [label, text] of [
+      ['取引日', '2026/10/05'],
+      ['摘要', 'ランチ'],
+      ['起票者', '夫'],
+      ['コメント', '補足です'],
+    ] as const) {
+      const term = screen.getByText(label, { selector: 'dt' })
+      expect(term.nextElementSibling).toHaveTextContent(text)
+      expect(term.nextElementSibling?.tagName).toBe('DD')
+      expect(term.closest('dl')).not.toBeNull()
+    }
+  })
+
   it('借方・貸方の表と「貸借一致」は通常の詳細と同じ部品で出す', () => {
     renderDisplayOnly(value([debit(1, 1, '1200'), credit(2, 2, '1200')]))
 

@@ -94,7 +94,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 表示専用(計画Issue #383): 入力欄と同じ高さ・余白の、編集できない値。入力欄より薄い地と枠で「編集できない」と分かるようにする */
+/* 表示専用(計画Issue #383): 見出しと値は dl/dt/dd で結び、ブラウザ既定の余白は消す */
+.journal-editor__head--display,
+.journal-editor__head--display dd {
+  margin: 0;
+}
+
+/* 入力欄と同じ高さ・余白の、編集できない値。入力欄より薄い地と枠で「編集できない」と分かるようにする */
 .journal-editor__static-value {
   box-sizing: border-box;
   display: flex;
