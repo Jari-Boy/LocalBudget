@@ -85,6 +85,15 @@ describe('AutoBalanceAdjustmentDetail', () => {
     expect(screen.getByText(/普通預金の残高の基準点に合わせて自動で作られました。編集・削除・関連付けはできません。/)).toBeInTheDocument()
   })
 
+  it('説明文は、自動で作られたことと、元手/調整の説明を別の行(別の段落)に分けて出す', () => {
+    renderDetail()
+    expect(screen.getByText('基準点の日の残高に合わせた、最初の残高(元手)の仕訳です。')).toBeInTheDocument()
+    cleanup()
+
+    renderDetail({ value: adjustmentValue, description: adjustment })
+    expect(screen.getByText('原因を直すと、この仕訳は消えるか金額が変わります。')).toBeInTheDocument()
+  })
+
   it('元手の仕訳は、補足に「種類」と「基準点の日」を1行で出す', () => {
     renderDetail()
 

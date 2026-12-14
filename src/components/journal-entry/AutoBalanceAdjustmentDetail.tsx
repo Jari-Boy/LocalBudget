@@ -36,10 +36,8 @@ export function AutoBalanceAdjustmentDetail({
   return (
     <div className="journal-screen__auto" role="group" aria-label="自動調整の内容">
       <div className="journal-screen__auto-note">
-        <p>
-          この仕訳は、{accountName}の残高の基準点に合わせて自動で作られました。編集・削除・関連付けはできません。
-          {isCapital ? '基準点の日の残高に合わせた、最初の残高(元手)の仕訳です。' : '原因を直すと、この仕訳は消えるか金額が変わります。'}
-        </p>
+        <p>この仕訳は、{accountName}の残高の基準点に合わせて自動で作られました。編集・削除・関連付けはできません。</p>
+        <p>{isCapital ? '基準点の日の残高に合わせた、最初の残高(元手)の仕訳です。' : '原因を直すと、この仕訳は消えるか金額が変わります。'}</p>
         <p className="journal-screen__auto-summary">{summary}</p>
       </div>
       <JournalEntryEditor value={value} onChange={() => {}} master={master} displayOnly />
