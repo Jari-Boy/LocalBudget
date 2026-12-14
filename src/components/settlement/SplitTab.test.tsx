@@ -1418,14 +1418,16 @@ describe('SplitTab: 列の並びとプロジェクトの列(計画Issue #325)', 
  * 下スクロールで隠れ・上スクロールで出る枠(ScrollHideBar)に入っており、開閉ボタンの行(見出し)は欄が隠れても残る。
  */
 describe('SplitTab: 絞り込み欄の置き場所(計画Issue #355)', () => {
-  it('絞り込み欄は候補の表のカードの中にあり、ページ送り(表の上)より前に並ぶ', () => {
+  it('絞り込み欄は候補の表のカードの外の直上にあり、カードの中に枠が入れ子にならない(計画Issue #375)', () => {
     setup(makeData(), { filterOpen: true })
 
     const card = screen.getByRole('region', { name: '割勘する行' })
-    const panel = within(card).getByRole('search', { name: '仕訳の絞り込み' })
-    const pagerTop = within(card).getByRole('navigation', { name: 'ページ送り(表の上)' })
+    const panel = screen.getByRole('search', { name: '仕訳の絞り込み' })
 
-    expect(panel.compareDocumentPosition(pagerTop) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(card).not.toContainElement(panel)
+    expect(panel.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // 見出しの行とカードの間(カードの直前の兄弟)に、欄の枠が1つだけ置かれる
+    expect(card.previousElementSibling).toContainElement(panel)
   })
 
   it('絞り込みの開閉ボタンは欄の外(見出しの行)にあり、欄を閉じていても出ている', () => {

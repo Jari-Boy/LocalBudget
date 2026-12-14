@@ -454,12 +454,13 @@ describe('SettleTab: 候補の表(仕訳の全行を並べ、対象の行を選�
     ).toBeInTheDocument()
   })
 
-  it('絞り込み欄は、開いているときだけ、候補の表のカードの中のページ送り(表の上)の直上に出る(計画Issue #321 D・計画Issue #355)', () => {
+  it('絞り込み欄は、開いているときだけ、候補の表のカードの外の直上に出て、カードの中に枠が入れ子にならない(計画Issue #321 D・計画Issue #375)', () => {
     setup(makeData(), { initialBatchId: 1, filterOpen: true })
 
     const panel = screen.getByRole('search', { name: '仕訳の絞り込み' })
     const card = screen.getByRole('region', { name: '精算する行' })
-    expect(card).toContainElement(panel)
+    expect(card).not.toContainElement(panel)
+    expect(card.previousElementSibling).toContainElement(panel)
     expect(panel.closest('.split-settle__head')).toBeNull()
   })
 

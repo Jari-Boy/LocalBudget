@@ -790,24 +790,25 @@ export function SettleWorkView({
             )}
           </section>
 
+          {/* 絞り込み欄(計画Issue #355・#375)。見出しと候補の表のカードの間に置き(カードの中に枠を入れ子にしない)、下スクロールで隠れ・上スクロールで出る。開閉ボタンは上の見出しに残る */}
+          {filterOpen && (
+            <ScrollHideBar
+              id="settle-candidate-filter"
+              className="split-settle__filter-bar"
+              top={`calc(var(--sticky-head-h, 0px) + ${barHeight + headHeight}px)`}
+              scopeSelector=".split-settle__stack"
+            >
+              <JournalFilterPanel
+                filter={filter}
+                onChange={changeFilter}
+                options={derived.filterOptions}
+                resultCount={candidateEntries.length}
+                hide={['batch']}
+              />
+            </ScrollHideBar>
+          )}
+
           <section ref={lineCardRef} aria-label="精算する行" className="split-settle__card split-settle__card--table journal-line-table">
-            {/* 絞り込み欄(計画Issue #355)。候補の表の先頭(ページ送りの直上)に置き、下スクロールで隠れ・上スクロールで出る。開閉ボタンは上の見出しに残る */}
-            {filterOpen && (
-              <ScrollHideBar
-                id="settle-candidate-filter"
-                className="split-settle__filter-bar"
-                top={`calc(var(--sticky-head-h, 0px) + ${barHeight + headHeight}px)`}
-                scopeSelector=".split-settle__stack"
-              >
-                <JournalFilterPanel
-                  filter={filter}
-                  onChange={changeFilter}
-                  options={derived.filterOptions}
-                  resultCount={candidateEntries.length}
-                  hide={['batch']}
-                />
-              </ScrollHideBar>
-            )}
             {candidateEntries.length === 0 ? (
               <p className="split-settle__empty">条件に合う未割当の仕訳はありません。条件を変えるか、仕訳を起票してください。</p>
             ) : (
