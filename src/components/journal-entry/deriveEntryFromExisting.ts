@@ -6,9 +6,10 @@ import { isCounterpartyEligibleCategory, type JournalEntryFormLine } from './jou
  * 確定済みの仕訳から新規仕訳を起こす方法(計画Issue #385)。
  * - copy: 同じ内容で起票(金額あり)。日付は今日
  * - copyWithoutAmount: 同じ内容で起票(金額なし)。金額欄を空にする。日付は今日
+ * - copyLinked: 関連仕訳として起票。展開する内容はcopyと同じで、保存すると元の仕訳と関連仕訳で結ぶ(結ぶのは画面)
  * - reverse: 打ち消す仕訳を起票(相殺)。借方・貸方を入れ替えた同額で、日付は元の仕訳と同じ
  */
-export type EntryStartMode = 'copy' | 'copyWithoutAmount' | 'reverse'
+export type EntryStartMode = 'copy' | 'copyWithoutAmount' | 'copyLinked' | 'reverse'
 
 /** 展開したときの警告。lineNoは1始まりの行番号で、起票者(bookkeeper)の警告はnull */
 export interface DeriveWarning {

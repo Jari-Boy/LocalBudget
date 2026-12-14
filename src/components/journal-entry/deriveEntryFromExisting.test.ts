@@ -69,7 +69,7 @@ const master = {
   ],
 }
 
-const derive = (e: JournalEntry, mode: 'copy' | 'copyWithoutAmount' | 'reverse') =>
+const derive = (e: JournalEntry, mode: 'copy' | 'copyWithoutAmount' | 'copyLinked' | 'reverse') =>
   deriveEntryFromExisting({ entry: e, mode, today: '2026-12-14', ...master })
 
 describe('deriveEntryFromExisting: コピー(金額あり)', () => {
@@ -102,6 +102,12 @@ describe('deriveEntryFromExisting: コピー(金額あり)', () => {
     expect(result).not.toHaveProperty('sourceType')
     expect(result).not.toHaveProperty('generatedFromRuleId')
     expect(result.lines).toHaveLength(2)
+  })
+})
+
+describe('deriveEntryFromExisting: 関連仕訳として起票(元の内容をコピー)', () => {
+  it('展開する内容はコピー(金額あり)と同じ(日付は今日・摘要・金額・貸借もそのまま)。関連付けは保存時に画面が行う', () => {
+    expect(derive(entry(), 'copyLinked')).toEqual(derive(entry(), 'copy'))
   })
 })
 

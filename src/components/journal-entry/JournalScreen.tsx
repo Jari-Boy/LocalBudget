@@ -221,7 +221,7 @@ type Selection =
   /**
    * templateIdがあるときは、そのテンプレートの内容を展開した新規仕訳(計画Issue #201)。
    * fromがあるときは、確定済みの仕訳(entryId)を、modeの方法で展開した新規仕訳(計画Issue #385)。
-   * mode = 'reverse'のときだけ、保存すると元の仕訳と関連仕訳のグループで結ぶ
+   * mode = 'reverse'・'copyLinked'のときだけ、保存すると元の仕訳と関連仕訳のグループで結ぶ
    */
   | { kind: 'new'; templateId?: number; from?: { entryId: number; mode: EntryStartMode } }
   | { kind: 'draft'; id: number }
@@ -245,6 +245,9 @@ interface ProposalRow {
 const slashDate = (date: string) => date.split('-').map(Number).join('/')
 
 const today = () => localToday()
+
+/** 保存すると、元の仕訳と関連仕訳で結ぶ「この仕訳から起票」の方法(計画Issue #385) */
+const LINKED_MODES: ReadonlySet<EntryStartMode> = new Set(['reverse', 'copyLinked'])
 
 /** 詳細パネルの編集内容の比較用の文字列。行の通し番号(key)は含めず、入力値だけを見る */
 function serializeEditor(value: JournalEditorValue): string {
@@ -716,9 +719,11 @@ export function JournalScreen(props: JournalScreenProps) {
       const message =
         sel.from.mode === 'reverse'
           ? `「${label}」の相殺として起票します。保存すると元の仕訳と関連仕訳に結ばれます。`
-          : sel.from.mode === 'copyWithoutAmount'
-            ? '金額欄を空にして開きました。金額を入力してください。'
-            : null
+          : sel.from.mode === 'copyLinked'
+            ? `「${label}」の関連仕訳として起票します。保存すると元の仕訳と関連仕訳に結ばれます。`
+            : sel.from.mode === 'copyWithoutAmount'
+              ? '金額欄を空にして開きました。金額を入力してください。'
+              : null
       setStartNotice({ message, warnings: describeDeriveWarnings(fromEntry.derived.warnings) })
     } else {
       setStartNotice(null)
@@ -890,12 +895,12 @@ export function JournalScreen(props: JournalScreenProps) {
           householdMemberId: editor.householdMemberId as number,
         })
         savedId = created.id
-        // 相殺は、元の仕訳と新しい仕訳だけの新しいグループで結ぶ(元の仕訳の既存のグループには触れない。計画Issue #385・決定2026-12-10-08)。
+        // 相殺・関連仕訳として起票は、元の仕訳と新しい仕訳だけの新しいグループで結ぶ(元の仕訳の既存のグループには触れない。計画Issue #385・決定2026-12-10-08)。
         // 元の仕訳が保存前に消えていたら結ぶ相手がいないので、結ばない
-        const reverseOf = selection.from?.mode === 'reverse' ? selection.from.entryId : null
-        if (reverseOf !== null && data.entries.some((e) => e.id === reverseOf)) {
+        const linkTo = selection.from !== undefined && LINKED_MODES.has(selection.from.mode) ? selection.from.entryId : null
+        if (linkTo !== null && data.entries.some((e) => e.id === linkTo)) {
           try {
-            await journalEntryLinkGroupRepository.linkAllAnchors([reverseOf], [savedId])
+            await journalEntryLinkGroupRepository.linkAllAnchors([linkTo], [savedId])
           } catch {
             // 仕訳はもう作られているので、保存し直させない。結べなかったことだけ伝える
             linkFailed = true
