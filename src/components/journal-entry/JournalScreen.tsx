@@ -1721,7 +1721,8 @@ export function JournalScreen(props: JournalScreenProps) {
 
               {autoDescription !== null && selectedEntry ? (
                 <AutoBalanceAdjustmentDetail
-                  entry={selectedEntry}
+                  value={editor}
+                  master={master}
                   description={autoDescription}
                   accountNameOf={accountNameOf}
                   onShowPeriod={() => {

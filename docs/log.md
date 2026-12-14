@@ -2,6 +2,10 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-12-14
+
+* **Add**: [decisions/2026-12-14-01.md](./decisions/2026-12-14-01.md)(自動調整仕訳の詳細を、通常の仕訳の詳細と同じ部品の表示専用モードで出す、計画Issue #383)を追加した。[domain/journal.md](./domain/journal.md) に反映した。
+
 ## 2026-12-13
 
 * **Add**: [decisions/2026-12-13-02.md](./decisions/2026-12-13-02.md)(仕訳の編集ダイアログを共通部品にして、分析・予算・割勘履歴・精算の詳細と関連仕訳から仕訳画面へ移らずに編集できるようにする、計画Issue #382)を追加した。`2026-12-07-02`・`2026-12-12-02` を一部置き換え済みにした。[domain/journal.md](./domain/journal.md)・[domain/expense-splitting.md](./domain/expense-splitting.md)・[domain/financial-statements.md](./domain/financial-statements.md)・[architecture.md](./architecture.md) に反映した。

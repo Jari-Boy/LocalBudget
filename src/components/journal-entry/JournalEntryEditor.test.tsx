@@ -6,6 +6,8 @@
  * 提案用の「金額・摘要・コメントだけ編集できる」モード(計画Issue #164で、行の2段目の取引先・プロジェクト・
  * 世帯メンバーを読み取り専用で表示し、行の追加・削除ボタンを無効で表示するようにした)を検証する。計画Issue #169で、起票者を選べるようにし、
  * 明細行の世帯メンバーは常に1人を選ぶ(既定値は起票者、科目に既定メンバーがあれば固定)ことも検証する。
+ * 計画Issue #383で、自動調整仕訳の詳細に使う表示専用モード(displayOnly)を足した: 取引日・摘要・起票者を文字で出し、入力欄・行の操作を出さず、
+ * コメントは入っているときだけ出す。
  * 外部依存なし(マスタは props で渡す。科目の選択ツリーは開閉せず、トリガーの表示だけを見る)。
  */
 import '@testing-library/jest-dom/vitest'
@@ -321,5 +323,54 @@ describe('JournalEntryEditor', () => {
       expectMembers('世帯メンバー', ['起票者と同じ', '起票者と同じ'])
       expect(listMemberOptionsOf(findMemberButtons('世帯メンバー')[0])).toContain('起票者と同じ')
     })
+  })
+})
+
+describe('JournalEntryEditor: 表示専用(displayOnly、計画Issue #383)', () => {
+  const renderDisplayOnly = (v: JournalEditorValue) =>
+    render(<JournalEntryEditor value={v} onChange={vi.fn()} master={master} displayOnly />)
+
+  it('取引日・摘要・起票者を文字で出し、入力欄・選択欄・行の操作ボタンを出さない', () => {
+    renderDisplayOnly(value([debit(1, 1, '1200'), credit(2, 2, '1200')]))
+
+    expect(screen.getByText('2026/10/05')).toBeInTheDocument()
+    expect(screen.getByText('ランチ')).toBeInTheDocument()
+    expect(screen.getByText('夫', { selector: '.journal-editor__static-value' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('取引日・摘要・起票者・コメントは、見出し(dt)と値(dd)の組で出し、支援技術から対応が読み取れる', () => {
+    renderDisplayOnly({ ...value([debit(1, 1, '1200'), credit(2, 2, '1200')]), comment: '補足です' })
+
+    for (const [label, text] of [
+      ['取引日', '2026/10/05'],
+      ['摘要', 'ランチ'],
+      ['起票者', '夫'],
+      ['コメント', '補足です'],
+    ] as const) {
+      const term = screen.getByText(label, { selector: 'dt' })
+      expect(term.nextElementSibling).toHaveTextContent(text)
+      expect(term.nextElementSibling?.tagName).toBe('DD')
+      expect(term.closest('dl')).not.toBeNull()
+    }
+  })
+
+  it('借方・貸方の表と「貸借一致」は通常の詳細と同じ部品で出す', () => {
+    renderDisplayOnly(value([debit(1, 1, '1200'), credit(2, 2, '1200')]))
+
+    expect(within(screen.getByRole('group', { name: '借方' })).getByText('食費')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: '貸方' })).getByText('楽天カード')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('貸借一致')
+  })
+
+  it('コメントが空なら出さず、入っているときだけ出す', () => {
+    const { unmount } = renderDisplayOnly(value([debit(1, 1, '1200'), credit(2, 2, '1200')]))
+    expect(screen.queryByText('コメント')).toBeNull()
+    unmount()
+
+    renderDisplayOnly({ ...value([debit(1, 1, '1200'), credit(2, 2, '1200')]), comment: '補足です' })
+    expect(screen.getByText('補足です')).toBeInTheDocument()
   })
 })
