@@ -17,10 +17,10 @@ export interface EntryStartMenuProps {
 const MENU_WIDTH = 260
 
 const ITEMS: ReadonlyArray<{ mode: EntryStartMode; label: string }> = [
-  { mode: 'copy', label: '同じ内容で起票(金額あり)' },
-  { mode: 'copyWithoutAmount', label: '同じ内容で起票(金額なし)' },
-  { mode: 'copyLinked', label: '関連仕訳として起票' },
-  { mode: 'reverse', label: '打ち消す仕訳を起票(相殺)' },
+  { mode: 'copy', label: 'コピーして起票(金額あり)' },
+  { mode: 'copyWithoutAmount', label: 'コピーして起票(金額なし)' },
+  { mode: 'copyLinked', label: '関連仕訳を起票' },
+  { mode: 'reverse', label: '相殺仕訳を起票' },
 ]
 
 /**

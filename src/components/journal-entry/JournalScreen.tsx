@@ -895,7 +895,7 @@ export function JournalScreen(props: JournalScreenProps) {
           householdMemberId: editor.householdMemberId as number,
         })
         savedId = created.id
-        // 相殺・関連仕訳として起票は、元の仕訳と新しい仕訳だけの新しいグループで結ぶ(元の仕訳の既存のグループには触れない。計画Issue #385・決定2026-12-10-08)。
+        // 相殺・関連仕訳の起票は、元の仕訳と新しい仕訳だけの新しいグループで結ぶ(元の仕訳の既存のグループには触れない。計画Issue #385・決定2026-12-10-08)。
         // 元の仕訳が保存前に消えていたら結ぶ相手がいないので、結ばない
         const linkTo = selection.from !== undefined && LINKED_MODES.has(selection.from.mode) ? selection.from.entryId : null
         if (linkTo !== null && data.entries.some((e) => e.id === linkTo)) {

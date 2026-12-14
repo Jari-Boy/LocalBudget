@@ -1,6 +1,6 @@
 /**
  * deriveEntryFromExisting / checkEntryReversible / describeDeriveWarnings の単体テスト(計画Issue #385)。
- * 確定済みの仕訳から「同じ内容で起票(金額あり・なし)」「打ち消す仕訳を起票(相殺)」の新規仕訳フォームの
+ * 確定済みの仕訳から「コピーして起票(金額あり・なし)」「相殺仕訳を起票」の新規仕訳フォームの
  * 初期値を作る純粋関数を検証する。コピーの日付は今日、相殺の日付は元の仕訳と同じ。相殺は借方・貸方を入れ替えた
  * 同額で、摘要は「(相殺)元の摘要」。行のid・取込の記録・割勘の記録などは引き継がない。
  * 無効な科目・取引先・プロジェクト・世帯メンバー・クローズ済みの精算バッチは、不正な値を入れず空にして警告する。
@@ -105,7 +105,7 @@ describe('deriveEntryFromExisting: コピー(金額あり)', () => {
   })
 })
 
-describe('deriveEntryFromExisting: 関連仕訳として起票(元の内容をコピー)', () => {
+describe('deriveEntryFromExisting: 関連仕訳を起票(元の内容をコピー)', () => {
   it('展開する内容はコピー(金額あり)と同じ(日付は今日・摘要・金額・貸借もそのまま)。関連付けは保存時に画面が行う', () => {
     expect(derive(entry(), 'copyLinked')).toEqual(derive(entry(), 'copy'))
   })

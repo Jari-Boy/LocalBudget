@@ -2451,10 +2451,10 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
 
     const items = screen.getAllByRole('menuitem').map((x) => x.textContent)
     expect(items).toEqual([
-      '同じ内容で起票(金額あり)',
-      '同じ内容で起票(金額なし)',
-      '関連仕訳として起票',
-      '打ち消す仕訳を起票(相殺)',
+      'コピーして起票(金額あり)',
+      'コピーして起票(金額なし)',
+      '関連仕訳を起票',
+      '相殺仕訳を起票',
       '定期仕訳にする',
     ])
   })
@@ -2467,13 +2467,13 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(within(detail()).queryByRole('button', { name: 'この仕訳から起票' })).not.toBeInTheDocument()
   })
 
-  it('「同じ内容で起票(金額あり)」で、日付は今日・摘要・コメント・科目・金額を引き継いだ新しい仕訳が開く。保存するまで何も作らない', async () => {
+  it('「コピーして起票(金額あり)」で、日付は今日・摘要・コメント・科目・金額を引き継いだ新しい仕訳が開く。保存するまで何も作らない', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2027, 0, 1, 3, 0))
     const props = setup({ entries: [entry(1, '2026-10-05', 'ランチ', 'manual', [line(11, 1, 'debit', 1, 1200), line(12, 1, 'credit', 2, 1200)], 'メモ')] })
     await ready()
 
-    pick('同じ内容で起票\\(金額あり\\)')
+    pick('コピーして起票\\(金額あり\\)')
 
     expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
     expect(within(detail()).getByLabelText('取引日')).toHaveValue('2027-01-01')
@@ -2488,7 +2488,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
   it('コピーを保存すると新しい手入力の仕訳が作られ、元の仕訳とは関連仕訳で結ばない', async () => {
     const props = setup()
     await ready()
-    pick('同じ内容で起票\\(金額あり\\)')
+    pick('コピーして起票\\(金額あり\\)')
 
     fireEvent.click(within(detail()).getByRole('button', { name: '保存' }))
 
@@ -2510,11 +2510,11 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(props.journalEntryLinkGroupRepository.linkAllAnchors).not.toHaveBeenCalled()
   })
 
-  it('「同じ内容で起票(金額なし)」で、金額欄が空で開き、金額を入力する案内が出る', async () => {
+  it('「コピーして起票(金額なし)」で、金額欄が空で開き、金額を入力する案内が出る', async () => {
     setup()
     await ready()
 
-    pick('同じ内容で起票\\(金額なし\\)')
+    pick('コピーして起票\\(金額なし\\)')
 
     expect(within(detail()).getByLabelText('食費の金額')).toHaveValue('')
     expect(within(detail()).getByLabelText('普通預金の金額')).toHaveValue('')
@@ -2522,13 +2522,13 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(within(detail()).getByText('金額欄を空にして開きました。金額を入力してください。')).toBeInTheDocument()
   })
 
-  it('「打ち消す仕訳を起票(相殺)」で、借方・貸方が入れ替わった同額の仕訳が、元の仕訳と同じ日付・「(相殺)元の摘要」で開き、案内が出る', async () => {
+  it('「相殺仕訳を起票」で、借方・貸方が入れ替わった同額の仕訳が、元の仕訳と同じ日付・「(相殺)元の摘要」で開き、案内が出る', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2027, 0, 1, 3, 0))
     const props = setup()
     await ready()
 
-    pick('打ち消す仕訳を起票')
+    pick('相殺仕訳を起票')
 
     expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
     expect(within(detail()).getByLabelText('取引日')).toHaveValue('2026-10-05')
@@ -2541,7 +2541,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
   it('相殺を保存すると、借方と貸方が逆の仕訳が作られ、元の仕訳と新しい仕訳だけを関連仕訳のグループで結ぶ', async () => {
     const props = setup()
     await ready()
-    pick('打ち消す仕訳を起票')
+    pick('相殺仕訳を起票')
 
     fireEvent.click(within(detail()).getByRole('button', { name: '保存' }))
 
@@ -2562,7 +2562,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
   it('相殺を保存せずに別の仕訳を選ぶと、何も作らず、関連付けも残さない', async () => {
     const props = setup()
     await ready()
-    pick('打ち消す仕訳を起票')
+    pick('相殺仕訳を起票')
 
     fireEvent.click(screen.getByRole('button', { name: /家賃/ }))
 
@@ -2573,7 +2573,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
   it('相殺で保存した次の「続けて入力」の新規仕訳は、通常の新規仕訳で、関連付けを持ち越さない', async () => {
     const props = setup()
     await ready()
-    pick('打ち消す仕訳を起票')
+    pick('相殺仕訳を起票')
     fireEvent.click(within(detail()).getByRole('button', { name: '保存して続けて入力' }))
     await waitFor(() => expect(props.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledTimes(1))
 
@@ -2589,7 +2589,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
       },
     })
     await ready()
-    pick('打ち消す仕訳を起票')
+    pick('相殺仕訳を起票')
 
     fireEvent.click(within(detail()).getByRole('button', { name: '保存' }))
 
@@ -2604,17 +2604,17 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
 
     fireEvent.click(startButton())
 
-    const reverse = screen.getByRole('menuitem', { name: /打ち消す仕訳を起票/ })
+    const reverse = screen.getByRole('menuitem', { name: /相殺仕訳を起票/ })
     expect(reverse).toBeDisabled()
     expect(within(reverse).getByText('割勘・精算・初期残高・残高調整の仕訳は相殺できません')).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /同じ内容で起票\(金額あり\)/ })).toBeEnabled()
+    expect(screen.getByRole('menuitem', { name: /コピーして起票\(金額あり\)/ })).toBeEnabled()
   })
 
   it('割勘で作られた仕訳もコピーできる。取込・割勘の記録は持ち込まず、保存すると手入力の仕訳になる', async () => {
     const props = setup()
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /割勘の夕食/ }))
-    pick('同じ内容で起票\\(金額あり\\)')
+    pick('コピーして起票\\(金額あり\\)')
 
     expect(memoInput()).toHaveValue('割勘の夕食')
     fireEvent.click(within(detail()).getByRole('button', { name: '保存' }))
@@ -2629,7 +2629,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
 
-    pick('同じ内容で起票\\(金額あり\\)')
+    pick('コピーして起票\\(金額あり\\)')
 
     expect(within(detail()).getByText('1行目の精算バッチ「旅行」はクローズ済みのため、空にしました')).toBeInTheDocument()
   })
@@ -2639,7 +2639,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     await ready()
     editMemo('入力途中')
 
-    pick('同じ内容で起票\\(金額あり\\)')
+    pick('コピーして起票\\(金額あり\\)')
 
     expect(leaveDialog()).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '破棄して移動' }))
@@ -2647,7 +2647,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
   })
 
   it('コピー・相殺を開いた直後(未編集)でも「キャンセル」を押せ、押すと何も作らず元の仕訳の詳細に戻る', async () => {
-    for (const name of ['同じ内容で起票\\(金額あり\\)', '打ち消す仕訳を起票']) {
+    for (const name of ['コピーして起票\\(金額あり\\)', '相殺仕訳を起票']) {
       const props = setup()
       await ready()
       pick(name)
@@ -2669,7 +2669,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
   it('コピーを編集したあとでも「キャンセル」で編集を捨てて、元の仕訳の詳細に戻る', async () => {
     setup()
     await ready()
-    pick('同じ内容で起票\\(金額あり\\)')
+    pick('コピーして起票\\(金額あり\\)')
     editMemo('書き換えた')
 
     fireEvent.click(within(detail()).getByRole('button', { name: 'キャンセル' }))
@@ -2679,13 +2679,13 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(leaveDialog()).not.toBeInTheDocument()
   })
 
-  it('「関連仕訳として起票」で、元の内容(日付は今日・金額あり)を展開した新しい仕訳が開き、関連仕訳に結ばれる案内が出る', async () => {
+  it('「関連仕訳を起票」で、元の内容(日付は今日・金額あり)を展開した新しい仕訳が開き、関連仕訳に結ばれる案内が出る', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2027, 0, 1, 3, 0))
     const props = setup()
     await ready()
 
-    pick('関連仕訳として起票')
+    pick('関連仕訳を起票')
 
     expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
     expect(within(detail()).getByLabelText('取引日')).toHaveValue('2027-01-01')
@@ -2695,10 +2695,10 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(props.journalEntryRepository.create).not.toHaveBeenCalled()
   })
 
-  it('関連仕訳として起票した仕訳を保存すると、貸借は元のままで作られ、元の仕訳と新しい仕訳だけのグループで結ぶ', async () => {
+  it('関連仕訳を起票した仕訳を保存すると、貸借は元のままで作られ、元の仕訳と新しい仕訳だけのグループで結ぶ', async () => {
     const props = setup()
     await ready()
-    pick('関連仕訳として起票')
+    pick('関連仕訳を起票')
     fireEvent.change(within(detail()).getByLabelText('食費の金額'), { target: { value: '200' } })
     fireEvent.change(within(detail()).getByLabelText('普通預金の金額'), { target: { value: '200' } })
 
@@ -2716,10 +2716,10 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     await waitFor(() => expect(props.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1], [99]))
   })
 
-  it('関連仕訳として起票を保存せずキャンセルすると、何も作らず関連付けも残さず、元の仕訳に戻る', async () => {
+  it('関連仕訳の起票を保存せずキャンセルすると、何も作らず関連付けも残さず、元の仕訳に戻る', async () => {
     const props = setup()
     await ready()
-    pick('関連仕訳として起票')
+    pick('関連仕訳を起票')
 
     fireEvent.click(within(detail()).getByRole('button', { name: 'キャンセル' }))
 
@@ -2728,14 +2728,14 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
     expect(props.journalEntryLinkGroupRepository.linkAllAnchors).not.toHaveBeenCalled()
   })
 
-  it('割勘で作られた仕訳でも、関連仕訳として起票できる(相殺と違い対象外にしない)', async () => {
+  it('割勘で作られた仕訳でも、関連仕訳を起票できる(相殺と違い対象外にしない)', async () => {
     setup()
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /割勘の夕食/ }))
 
     fireEvent.click(startButton())
 
-    expect(screen.getByRole('menuitem', { name: '関連仕訳として起票' })).toBeEnabled()
+    expect(screen.getByRole('menuitem', { name: '関連仕訳を起票' })).toBeEnabled()
   })
 
   it('Escでメニューを閉じる。項目は押していないので何も開かない', async () => {
