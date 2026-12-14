@@ -23,15 +23,16 @@
 }
 
 /*
- * 期間の次に、薄いグレーの枠の金額(AmountRangeInput。数字入力とスライダーで背が高い)を置く行。枠の中の数字入力の行が、
- * 期間のボタンの行と同じ高さになるよう、上端をそろえて枠を下げる(15px = 期間の見出しの行の高さ(約28px)と、枠の中で数字入力が下がる分(約13px)の差。実画面で測った値。計画Issue #403)
+ * 期間の次に、薄いグレーの枠の金額(AmountRangeInput。数字入力とスライダーで背が高い)を置く行。枠の上端と期間欄の上端をそろえる。
+ * 見出し(金額)は枠の中の上端、数字入力はその下にあり、期間欄の見出し・ボタンと同じ高さに並ぶ(計画Issue #403)
  */
 .journal-filter__row--boxed {
   align-items: flex-start;
 }
 
+/* 枠の線(1px)の分、枠を上げて、中の見出し・数字入力を期間欄とぴったりそろえる */
 .journal-filter__row--boxed > .amount-range {
-  margin-top: 15px;
+  margin-top: -1px;
 }
 
 .journal-filter__text {
