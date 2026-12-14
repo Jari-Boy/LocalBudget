@@ -1,10 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { JournalEntrySourceType } from '../../../domain/journal/JournalEntry'
 import { JournalLineTableResizeHandle } from '../../journal-entry/JournalLineTableResizeHandle'
 import { useJournalLineTableColumns } from '../../journal-entry/useJournalLineTableColumns'
 import type { ColumnKey } from '../../journal-entry/journalLineTableColumns'
 import { resolveSourceTag } from '../journal-result/journalResultModel'
+import { createRangeSelection, useRangeAnchor } from '../range-selection/useRangeSelection'
 import { SortableHeaderCell } from '../table-sort/SortableHeaderCell'
 import { compareByTableSort, cycleTableSort, textSortValue, type SortValue, type TableSort } from '../table-sort/tableSort'
 import './EntryRowsTable.css'
@@ -61,6 +62,19 @@ export interface EntryRowsTableProps {
   actions?: { label: string; render: (row: EntryRow) => ReactNode }
   /** 行が無いときの文言 */
   emptyText?: string
+  /**
+   * 渡すと、先頭にチェック列(行ごとのチェックボックスと、見出しの全選択・全解除)を足す(計画Issue #371)。
+   * Shift+クリックの範囲(画面に見えている並びの順)・Ctrl/Cmd+クリックの個別切り替えは共通フック(useRangeSelection)が決める。
+   * 選択の状態そのものは呼び出し側が持つ。渡さなければ、これまでと同じ表のまま
+   */
+  selection?: {
+    selectedIds: readonly (number | string)[]
+    onChange: (ids: (number | string)[]) => void
+    /** 見出しのチェックボックスの名前(どの表の全選択か分かる文言) */
+    allLabel: string
+    /** 行のチェックボックスの名前(どの行か分かる文言) */
+    rowLabel: (row: EntryRow) => string
+  }
 }
 
 /**
@@ -69,13 +83,24 @@ export interface EntryRowsTableProps {
  * 列幅は見出しの右端のつまみで調整してlocalStorageに保存・復元する(明細行単位の表と同じ共通部品。計画Issue #182・#351)。
  * 表示用に整形済みの行だけを受け取り、DB・Repositoryには依存しない。
  */
-export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, actions, emptyText }: EntryRowsTableProps) {
+export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, actions, emptyText, selection }: EntryRowsTableProps) {
   const { t } = useTranslation('common')
   const [sort, setSort] = useState<TableSort<SortKey> | null>(null)
   const columns = useJournalLineTableColumns(storageKey)
   const { widths } = columns
   const rootRef = useRef<HTMLDivElement>(null)
-  const tableWidth = COLUMNS.reduce((sum, key) => sum + widths[key], 0) + (actions ? ACTION_WIDTH : 0)
+  const rangeAnchor = useRangeAnchor<number | string>()
+  const allBoxRef = useRef<HTMLInputElement>(null)
+  const tableWidth =
+    COLUMNS.reduce((sum, key) => sum + widths[key], 0) + (actions ? ACTION_WIDTH : 0) + (selection ? CHECK_WIDTH : 0)
+  const selectedCount = selection ? rows.filter((row) => selection.selectedIds.includes(row.id)).length : 0
+  const allSelected = rows.length > 0 && selectedCount === rows.length
+  const someSelected = selectedCount > 0 && !allSelected
+
+  // 一部だけ選ばれているときは、見出しのチェックを中間表示にする(indeterminate は属性では指定できない)
+  useEffect(() => {
+    if (allBoxRef.current) allBoxRef.current.indeterminate = someSelected
+  })
 
   /** 画面に出ている表の幅 ÷ 列幅の合計(枠が広くて余った幅が各列に配られているとき、1より大きくなる) */
   const getScale = () => {
@@ -88,11 +113,19 @@ export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, ac
   const sorted = [...rows].sort((a, b) => compareByTableSort(sort, a.id, b.id) || defaultCompare(a, b))
   const direction = (key: SortKey) => (sort?.key === key ? sort.direction : null)
   const label = (key: SortKey) => t(`entryRows.columns.${key}`)
+  const range = selection
+    ? createRangeSelection(rangeAnchor, {
+        order: sorted.map((row) => row.id),
+        selected: selection.selectedIds,
+        onChange: selection.onChange,
+      })
+    : null
 
   return (
     <div className="entry-rows-table" ref={rootRef}>
       <table className="entry-rows-table__table" style={{ minWidth: tableWidth }}>
         <colgroup>
+          {selection && <col style={{ width: CHECK_WIDTH }} />}
           {COLUMNS.map((key) => (
             <col key={key} style={{ width: widths[key] }} />
           ))}
@@ -100,6 +133,18 @@ export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, ac
         </colgroup>
         <thead>
           <tr>
+            {selection && (
+              <th scope="col" className="entry-rows-table__check-head">
+                <input
+                  ref={allBoxRef}
+                  type="checkbox"
+                  className="entry-rows-table__check"
+                  aria-label={selection.allLabel}
+                  checked={allSelected}
+                  onChange={() => selection.onChange(allSelected ? [] : sorted.map((row) => row.id))}
+                />
+              </th>
+            )}
             {COLUMNS.map((key) => (
               <SortableHeaderCell
                 key={key}
@@ -129,12 +174,27 @@ export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, ac
         <tbody>
           {sorted.map((row) => {
             const tag = resolveSourceTag(row.sourceType, row.financialInstitutionName)
+            const selected = selection?.selectedIds.includes(row.id) ?? false
+            const className = [
+              'entry-rows-table__row',
+              onOpenRow ? 'entry-rows-table__row--open' : '',
+              selected ? 'entry-rows-table__row--selected' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')
             return (
-              <tr
-                key={row.id}
-                className={onOpenRow ? 'entry-rows-table__row entry-rows-table__row--open' : 'entry-rows-table__row'}
-                onClick={onOpenRow && (() => onOpenRow(row))}
-              >
+              <tr key={row.id} className={className} onClick={onOpenRow && (() => onOpenRow(row))}>
+                {selection && range && (
+                  <td className="entry-rows-table__check-cell" onClick={(event) => event.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      className="entry-rows-table__check"
+                      aria-label={selection.rowLabel(row)}
+                      checked={selected}
+                      {...range.checkboxProps(row.id)}
+                    />
+                  </td>
+                )}
                 <td className="entry-rows-table__date">{row.date.replaceAll('-', '/')}</td>
                 <td>
                   <span className="journal-line-table__tag" style={{ background: tag.bg, color: tag.fg }}>
@@ -169,3 +229,6 @@ export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, ac
 
 /** 操作列の幅(px)。並び替え・列幅の調整の対象にしない固定の幅 */
 const ACTION_WIDTH = 48
+
+/** チェック列の幅(px)。並び替え・列幅の調整の対象にしない固定の幅 */
+const CHECK_WIDTH = 44
