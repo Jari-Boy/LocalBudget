@@ -1,0 +1,120 @@
+/*
+ * 期間の選択(単位・◀▶・今月・期間を指定)の見た目(計画Issue #403)。分析画面・予算・仕訳の絞り込み・明細取込の絞り込みで共用する。
+ * 値は design/tokens.css のトークンを使う。分析画面のCSS(analysis__*)には依存しない。
+ */
+.period-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-end;
+}
+
+.period-selector__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.period-selector__label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.period-selector__presets,
+.period-selector__range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.period-selector__presets--nowrap {
+  flex-wrap: nowrap;
+}
+
+.period-selector__preset {
+  font: inherit;
+  font-size: var(--font-size-sm);
+  min-height: var(--control-height);
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.period-selector__preset[aria-pressed='true'] {
+  font-weight: 600;
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.period-selector__preset:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-hover);
+  cursor: default;
+}
+
+/* 「◀ 選択欄 ▶」と「開始〜終了」は同じ幅の枠で入れ替え、他のボタンの位置を動かさない */
+.period-selector__slot {
+  flex: 0 0 372px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.period-selector__slot > * {
+  width: 100%;
+}
+
+.period-selector__picker {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 期間の選択欄は、太字・中央寄せで「いま見ている期間」を目立たせる */
+.period-selector__picker .tree-select__trigger {
+  justify-content: center;
+  font-weight: 600;
+}
+
+.period-selector__range {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.period-selector__range .period-selector__control {
+  width: 116px;
+  padding: 0 4px;
+}
+
+.period-selector__range .period-selector__check {
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.period-selector__control {
+  font: inherit;
+  font-size: var(--font-size-base);
+  min-height: var(--control-height);
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.period-selector__range-separator {
+  padding-bottom: 8px;
+}
+
+.period-selector__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-height);
+  font-size: var(--font-size-sm);
+}
