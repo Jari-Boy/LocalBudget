@@ -177,7 +177,7 @@ describe('listSettlementLineEntries: 仕訳の選び方と並び', () => {
     expect(listSettlementLineEntries([none], ACCOUNTS, { accountId: PAYABLE_ID, side: 'debit', target: TARGET })).toEqual([])
   })
 
-  it('仕訳は取引日の昇順(同日は仕訳idの昇順)で返し、仕訳の中の行は元の並びのまま返す', () => {
+  it('仕訳は取引日の降順(新しい順。同日は仕訳idの降順)で返し、仕訳の中の行は元の並びのまま返す', () => {
     const late = entry(3, '2026-12-05', [line({ id: 5 })])
     const early = entry(2, '2026-12-01', [line({ id: 4 }), line({ id: 3, accountId: 30 })])
     const same = entry(1, '2026-12-05', [line({ id: 1 })])
@@ -188,8 +188,8 @@ describe('listSettlementLineEntries: 仕訳の選び方と並び', () => {
       target: TARGET,
     })
 
-    expect(result.map((r) => r.entry.id)).toEqual([2, 1, 3])
-    expect(result[0].lines.map((l) => l.line.id)).toEqual([4, 3])
+    expect(result.map((r) => r.entry.id)).toEqual([3, 1, 2])
+    expect(result[2].lines.map((l) => l.line.id)).toEqual([4, 3])
   })
 
   it('検索条件は仕訳全体で判定し、合わない仕訳は返さない', () => {

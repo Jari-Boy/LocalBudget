@@ -486,10 +486,21 @@ describe('SettleTab: 候補の表(仕訳の全行を並べ、対象の行を選�
     expect(screen.getByRole('navigation', { name: 'ページ送り(表の下)' })).toHaveTextContent('151–162 / 162件')
   })
 
+  it('候補は日付の新しい順で並ぶ(並び替えの列見出しは未選択のまま)', () => {
+    setup(makeData(), { initialBatchId: 1 })
+
+    const older = rowOf('妻から振込')
+    const newer = rowOf('妻から振込(端数あり)')
+
+    expect(newer.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(lineTable()).getByRole('columnheader', { name: /日付/ })).toHaveAttribute('aria-sort', 'none')
+  })
+
   it('選んだ行はページをまたいで保たれ、ほかのページの行の数がバーに出る', () => {
     const data = makeData()
     const many = Array.from({ length: 160 }, (_, i) =>
-      entry(1000 + i, '2026-11-20', `振込${i}`, [
+      // 新しい順で並ぶので、固定の仕訳(2026-11-02)が1ページ目に残るよう、それより古い日付にする
+      entry(1000 + i, '2026-10-20', `振込${i}`, [
         line(10000 + i * 2, 1000 + i, 'debit', BANK, 10),
         line(10001 + i * 2, 1000 + i, 'credit', ADVANCE, 10, { householdMemberId: 1 }),
       ]),

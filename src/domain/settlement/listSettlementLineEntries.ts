@@ -56,7 +56,7 @@ function isConvertibleAccount(account: Account | undefined): boolean {
  * 仕訳の全行を表に出せるようにする。
  *
  * 割勘仕訳(割った元の行との対応を持つ)と自動調整仕訳の行は、変更の対象にしない。ほかのバッチが付いた行も変えない。
- * 仕訳は取引日の昇順(同日は仕訳idの昇順)で返し、選べる行がない仕訳は返さない。検索条件(search)は仕訳全体で判定する
+ * 仕訳は取引日の降順=新しい順(同日は仕訳idの降順)で返し、選べる行がない仕訳は返さない。検索条件(search)は仕訳全体で判定する
  * (行単位の固定条件とは別に、先に仕訳を絞り込む)。DBアクセスなしの純粋関数。
  */
 export function listSettlementLineEntries(
@@ -83,5 +83,6 @@ export function listSettlementLineEntries(
     if (lines.some((l) => l.kind !== 'reference')) result.push({ entry, lines })
   }
 
-  return result.sort((a, b) => a.entry.entryDate.localeCompare(b.entry.entryDate) || a.entry.id - b.entry.id)
+  // 新しい順(同じ日は後から登録した仕訳が上)。割勘タブの初期の並びと揃える
+  return result.sort((a, b) => b.entry.entryDate.localeCompare(a.entry.entryDate) || b.entry.id - a.entry.id)
 }
