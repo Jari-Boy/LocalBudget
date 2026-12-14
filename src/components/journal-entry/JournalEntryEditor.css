@@ -67,7 +67,7 @@
 .journal-editor__columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
 }
 
@@ -75,7 +75,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  box-shadow: -1px 0 0 var(--color-border);
+  box-shadow: -1px 0 0 var(--color-border-strong);
 }
 
 .journal-editor__column-head {
@@ -84,7 +84,7 @@
   align-items: center;
   padding: 8px 12px;
   background: var(--color-field-subtle);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-strong);
   border-radius: 7px 7px 0 0;
   font-size: var(--font-size-sm);
   font-weight: 600;
