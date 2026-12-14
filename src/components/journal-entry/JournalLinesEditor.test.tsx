@@ -5,8 +5,8 @@
  * 列ごとの合計と貸借一致/差額の表示、行の追加・削除、読み取り専用(readOnlyLines)のときは科目と行の
  * 追加・削除が編集できず金額だけ編集できること、起票者が未決定(null)でも行を追加できること(定期仕訳のルール)、
  * 科目の区分に応じて取引先・精算バッチの欄が出ること、固定する行(lockedLineKeys、計画Issue #341)は科目・精算バッチ・世帯メンバー・削除だけを固定し
- * 金額・プロジェクトは編集でき、ほかの行は通常どおり編集できること。表示専用(displayOnly、計画Issue #383)では、科目・金額・世帯メンバー
- * (入っていれば取引先・プロジェクト・精算バッチ)を文字で出し、入力欄と行の追加・削除を出さず、列の合計と貸借一致は出すこと。外部依存なし(マスタは props で渡す)。
+ * 金額・プロジェクトは編集でき、ほかの行は通常どおり編集できること。表示専用(displayOnly、計画Issue #383)では、通常の行と同じ2段の格子(計画Issue #397)に、
+ * 科目・金額・取引先(または精算バッチ)・プロジェクト・世帯メンバーを文字で出し(空は通常の行と同じ文言)、入力欄と行の追加・削除を出さず、列の合計と貸借一致は出すこと。外部依存なし(マスタは props で渡す)。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -413,13 +413,17 @@ describe('JournalLinesEditor: 表示専用(displayOnly、計画Issue #383)', () 
   const renderDisplayOnly = (lines: JournalEditorLine[]) =>
     render(<JournalLinesEditor lines={lines} onChange={vi.fn()} master={displayMaster} bookkeeperId={1} displayOnly />)
 
-  it('科目名・金額・世帯メンバーを文字で出し、入力欄・選択欄は出さない', () => {
+  it('通常の行と同じ2段の格子(科目|金額、取引先|プロジェクト|世帯メンバー)を、文字で出し、入力欄・選択欄は出さない(計画Issue #397)', () => {
     renderDisplayOnly([line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')])
 
     const debit = within(screen.getByRole('group', { name: '借方' }))
     expect(debit.getByText('食費')).toBeInTheDocument()
     expect(debit.getByText('1,200')).toBeInTheDocument()
-    expect(debit.getByText('世帯メンバー: 夫')).toBeInTheDocument()
+    expect(debit.getByText('夫')).toBeInTheDocument()
+    // 通常の行と同じ部品・同じ区切りの構造(1段目と2段目)
+    const row = debit.getByText('食費').closest('.journal-editor__line') as HTMLElement
+    expect(row.querySelector('.journal-editor__line-main')).not.toBeNull()
+    expect(row.querySelectorAll('.journal-editor__line-sub > *')).toHaveLength(3)
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.queryByLabelText(/金額/)).toBeNull()
@@ -438,26 +442,39 @@ describe('JournalLinesEditor: 表示専用(displayOnly、計画Issue #383)', () 
     expect(screen.getByRole('status')).toHaveTextContent('貸借一致')
   })
 
-  it('取引先・プロジェクトが入っている行だけ、その名前を出す。空の行は出さない', () => {
+  it('取引先・プロジェクトは、入っていればその名前を、空なら通常の行と同じ文言(「取引先なし」「プロジェクトなし」)を出す。取引先を持てない科目は「対象外の科目」', () => {
     const withTags: JournalEditorLine = {
       key: 1,
       line: { accountId: 1, side: 'debit', amountInput: '1200', projectId: 21, householdMemberId: 1, counterpartyId: 11 },
     }
     renderDisplayOnly([withTags, line(2, 'credit', 2, '1200')])
 
-    expect(screen.getByText('取引先: スーパーA')).toBeInTheDocument()
-    expect(screen.getByText('プロジェクト: 旅行2026')).toBeInTheDocument()
-    expect(screen.getAllByText(/^取引先: /)).toHaveLength(1)
-    expect(screen.getAllByText(/^プロジェクト: /)).toHaveLength(1)
+    const debit = within(screen.getByRole('group', { name: '借方' }))
+    expect(debit.getByText('スーパーA')).toBeInTheDocument()
+    expect(debit.getByText('旅行2026')).toBeInTheDocument()
+    const credit = within(screen.getByRole('group', { name: '貸方' }))
+    expect(credit.getByText('対象外の科目')).toBeInTheDocument()
+    expect(credit.getByText('プロジェクトなし')).toBeInTheDocument()
   })
 
-  it('精算バッチが付いた行は、バッチの名前を出す', () => {
+  it('費用の行で取引先が空なら「取引先なし」を出す', () => {
+    renderDisplayOnly([line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')])
+
+    expect(within(screen.getByRole('group', { name: '借方' })).getByText('取引先なし')).toBeInTheDocument()
+  })
+
+  it('精算バッチが付いた行は、取引先の位置にバッチの名前を出す(付いていなければ「精算バッチなし」)', () => {
     const batched: JournalEditorLine = {
       key: 1,
       line: { accountId: 3, side: 'debit', amountInput: '500', projectId: null, householdMemberId: 1, counterpartyId: null, settlementBatchId: 1 },
     }
-    renderDisplayOnly([batched, line(2, 'credit', 2, '500')])
+    const unbatched: JournalEditorLine = {
+      key: 3,
+      line: { accountId: 3, side: 'credit', amountInput: '500', projectId: null, householdMemberId: 1, counterpartyId: null, settlementBatchId: null },
+    }
+    renderDisplayOnly([batched, unbatched])
 
-    expect(screen.getByText('精算バッチ: 6月の割勘')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: '借方' })).getByText('6月の割勘')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: '貸方' })).getByText('精算バッチなし')).toBeInTheDocument()
   })
 })

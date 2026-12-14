@@ -201,25 +201,48 @@ export function JournalLinesEditor({
                 const accountName = account?.name
                 const defaultMember = account?.householdMemberId == null ? undefined : memberById.get(account.householdMemberId)
                 if (displayOnly) {
+                  // 表示専用(計画Issue #383・#397): 通常の行と同じ部品・同じ2段の格子・同じ区切りで、入力欄の代わりに文字を出す。
+                  // 空の欄は、通常の行と同じ文言を薄い文字で出す
                   const amount = Number(line.amountInput)
-                  const details: [string, string | null][] = [
-                    ['取引先', findTreeSelectItemName(master.counterpartyCategories, line.counterpartyId === null ? null : String(line.counterpartyId))],
-                    ['プロジェクト', findTreeSelectItemName(master.projectCategories, line.projectId === null ? null : String(line.projectId))],
-                    ['精算バッチ', master.batches.find((b) => b.id === line.settlementBatchId)?.name ?? null],
-                    ['世帯メンバー', line.householdMemberId === null ? null : (memberById.get(line.householdMemberId)?.name ?? null)],
-                  ].filter((d): d is [string, string] => d[1] !== null)
+                  const amountText = Number.isFinite(amount) && line.amountInput.trim() !== '' ? amount.toLocaleString('ja-JP') : line.amountInput
+                  const counterpartyEligible = account !== undefined && isCounterpartyEligibleCategory(account.category)
+                  const batchTaggable = account !== undefined && isSettlementBatchTaggableAccount(account)
+                  const counterpartyName = findTreeSelectItemName(master.counterpartyCategories, line.counterpartyId === null ? null : String(line.counterpartyId))
+                  const projectName = findTreeSelectItemName(master.projectCategories, line.projectId === null ? null : String(line.projectId))
+                  const batchName = master.batches.find((b) => b.id === line.settlementBatchId)?.name ?? null
+                  const memberName = line.householdMemberId === null ? null : (memberById.get(line.householdMemberId)?.name ?? null)
+                  const cell = (label: string, text: string | null, emptyText: string, disabled = false) => (
+                    <div className="journal-editor__sub-field journal-editor__sub-field--static">
+                      <span
+                        title={label}
+                        className={`journal-editor__static-cell${text === null ? ' journal-editor__static-cell--empty' : ''}${disabled ? ' journal-editor__static-cell--disabled' : ''}`}
+                      >
+                        {text ?? emptyText}
+                      </span>
+                    </div>
+                  )
                   return (
-                    <div key={key} className="journal-editor__line journal-editor__line--display">
+                    <div key={key} className="journal-editor__line">
                       <div className="journal-editor__line-body">
-                        <div className="journal-editor__display-main">
-                          <span className="journal-editor__static">{accountName ?? '未選択'}</span>
-                          <span className="journal-editor__amount-text">
-                            {Number.isFinite(amount) && line.amountInput.trim() !== '' ? amount.toLocaleString('ja-JP') : line.amountInput}
+                        <div className="journal-editor__line-main">
+                          <div className="journal-editor__grow">
+                            <span title="科目" className={`journal-editor__static-cell${accountName === undefined ? ' journal-editor__static-cell--empty' : ''}`}>
+                              {accountName ?? '未選択'}
+                            </span>
+                          </div>
+                          <span title="金額" className="journal-editor__static-cell journal-editor__static-cell--amount">
+                            {amountText}
                           </span>
                         </div>
-                        {details.map(([label, name]) => (
-                          <div key={label} className="journal-editor__display-detail">{`${label}: ${name}`}</div>
-                        ))}
+                        <div className="journal-editor__line-sub">
+                          {batchTaggable
+                            ? cell('精算バッチ', batchName, '精算バッチなし')
+                            : counterpartyEligible
+                              ? cell('取引先', counterpartyName, '取引先なし')
+                              : cell('取引先', null, '対象外の科目', true)}
+                          {cell('プロジェクト', projectName, 'プロジェクトなし')}
+                          {cell('世帯メンバー', memberName, '未決定')}
+                        </div>
                       </div>
                     </div>
                   )

@@ -117,26 +117,44 @@
   white-space: pre-wrap;
 }
 
-.journal-editor__line--display .journal-editor__line-body {
-  gap: 4px;
-  padding: 8px 12px;
-}
-
-.journal-editor__display-main {
+/* 表示専用(計画Issue #383・#397): 入力欄の代わりの文字のセル。通常の行の入力欄と同じ高さ・余白で、同じ区切り線の中に収まる */
+.journal-editor__static-cell {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.journal-editor__display-main .journal-editor__amount-text {
-  font-size: var(--font-size-base);
+.journal-editor__grow > .journal-editor__static-cell {
   font-weight: 500;
 }
 
-.journal-editor__display-detail {
-  font-size: var(--font-size-xs);
+.journal-editor__static-cell--amount {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 空の欄は薄い文字で、使えない欄(取引先が対象外)は、通常の行の無効の欄と同じ薄い地で出す */
+.journal-editor__static-cell--empty {
   color: var(--color-text-muted);
+}
+
+.journal-editor__static-cell--disabled {
+  background: var(--color-field-subtle);
+  color: var(--color-text-muted);
+}
+
+.journal-editor__sub-field--static {
+  display: flex;
+  flex-direction: column;
+}
+
+.journal-editor__sub-field--static > .journal-editor__static-cell {
+  flex: 1 1 auto;
 }
 
 /* 行は、左端に選択のハンドル、その右に内容(1段目: 科目・金額、2段目: 取引先・プロジェクト・メンバー)を置く(計画Issue #397)。
