@@ -1,6 +1,6 @@
 /**
  * 仕訳の絞り込み欄の置き場所・スクロールでの出し入れ・起票者での絞り込み(計画Issue #355)のE2Eテスト。
- * 割勘タブで、絞り込み欄が候補の表のカードの中・ページ送り(表の上)の直上にあること、スクロールした分だけ少しずつ隠れ(下)・出てくる(上)こと
+ * 割勘タブで、絞り込み欄が候補の表のカードの外の直上(計画Issue #375。仕訳一覧と同じ枠線のパネル)にあること、スクロールした分だけ少しずつ隠れ(下)・出てくる(上)こと
  * (開閉ボタンの行は残る。アニメーションの遅れはない)、欄の見えている分に表の見出しの固定位置が追従し、重ならず隙間も空かないこと、
  * 欄の中にフォーカスがある間・選択欄の一覧が開いている間は隠れないこと、起票者で仕訳を絞り込めることを実ブラウザ(Chromium)で検証する。
  * CSS(position: sticky・transform)の効き方はjsdomで再現できないため、Playwrightで検証する。
@@ -65,18 +65,25 @@ const visibleHeight = (page: Page) =>
   page.locator('.split-settle__stack').evaluate((el) => Number.parseFloat((el as HTMLElement).style.getPropertyValue('--scroll-hide-visible-h')))
 
 test.describe('絞り込み欄の置き場所とスクロールでの出し入れ(割勘タブ)', () => {
-  test('絞り込み欄は、候補の表のカードの中で、ページ送り(表の上)の直上にある(タブ直下ではない)', async ({ page }) => {
+  test('絞り込み欄は、候補の表のカードの外の直上にあり、仕訳一覧と同じ枠線のパネルがそのまま見える(タブ直下ではない・計画Issue #375)', async ({ page }) => {
     await openSplitTabWithFilter(page)
 
     const card = page.getByRole('region', { name: '割勘する行' })
-    await expect(card.getByRole('search', { name: '仕訳の絞り込み' })).toBeVisible()
-    const filter = await boxOf(filterBar(page))
-    const pager = await boxOf(card.getByRole('navigation', { name: 'ページ送り(表の上)' }))
-    // 欄の下端がページ送りの上端に接している(間に何も挟まらない)
-    expect(Math.abs(filter.y + filter.height - pager.y)).toBeLessThan(3)
+    // カードの中に欄はない(枠が入れ子にならない)
+    await expect(card.getByRole('search', { name: '仕訳の絞り込み' })).toHaveCount(0)
+    const panelLocator = page.getByRole('search', { name: '仕訳の絞り込み' })
+    await expect(panelLocator).toBeVisible()
+    // 枠線は、パネル本体だけが持つ(固定の枠・外側の容器は持たない)
+    const border = (locator: ReturnType<Page['locator']>) => locator.evaluate((el) => getComputedStyle(el).borderTopWidth)
+    expect(await border(panelLocator)).toBe('1px')
+    expect(await border(filterBar(page))).toBe('0px')
+    const panel = await boxOf(panelLocator)
+    const cardBox = await boxOf(card)
+    // 欄(パネルの枠)の下端とカードの上端の間は、画面の縦の間隔(16px)
+    expect(Math.abs(cardBox.y - (panel.y + panel.height) - 16)).toBeLessThan(3)
     // タブの行と欄の間には、分担のバー・見出しの行がある(タブ直下ではない)
     const tabs = await boxOf(page.getByRole('tablist', { name: '割勘・精算・履歴' }))
-    expect(filter.y).toBeGreaterThan(tabs.y + tabs.height + 100)
+    expect(panel.y).toBeGreaterThan(tabs.y + tabs.height + 100)
   })
 
   test('下へ大きくスクロールすると全部隠れ、上へ大きくスクロールすると全部出る。開閉ボタンの行は隠れた間も見える', async ({ page }) => {

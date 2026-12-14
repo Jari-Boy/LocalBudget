@@ -974,6 +974,18 @@ export function SplitTab({
           </div>
         </div>
 
+        {/* 絞り込み欄(計画Issue #355・#375)。見出しの行と候補の表のカードの間に置き(カードの中に枠を入れ子にしない)、下スクロールで隠れ・上スクロールで出る。開閉ボタンは上の見出しの行に残る */}
+        {filterOpen && (
+          <ScrollHideBar
+            id="split-settle-filter"
+            className="split-settle__filter-bar"
+            top={`calc(var(--sticky-head-h, 0px) + ${barHeight + listHeadHeight}px)`}
+            scopeSelector=".split-settle__stack"
+          >
+            <JournalFilterPanel filter={filter} onChange={changeFilter} options={derived.filterOptions} resultCount={shown.length} />
+          </ScrollHideBar>
+        )}
+
         <section ref={lineCardRef} aria-label="割勘する行" className="split-settle__card split-settle__card--table journal-line-table">
           {!columns.isDefault && (
             <div className="split-settle__note split-settle__note--pad">
@@ -981,17 +993,6 @@ export function SplitTab({
                 列幅を初期値に戻す
               </button>
             </div>
-          )}
-          {/* 絞り込み欄(計画Issue #355)。ページ送りの直上に置き、下スクロールで隠れ・上スクロールで出る。開閉ボタンは上の見出しの行に残る */}
-          {filterOpen && (
-            <ScrollHideBar
-              id="split-settle-filter"
-              className="split-settle__filter-bar"
-              top={`calc(var(--sticky-head-h, 0px) + ${barHeight + listHeadHeight}px)`}
-              scopeSelector=".split-settle__stack"
-            >
-              <JournalFilterPanel filter={filter} onChange={changeFilter} options={derived.filterOptions} resultCount={shown.length} />
-            </ScrollHideBar>
           )}
           <ListPager position="top" total={shown.length} page={listPage.page} pageSize={SPLIT_LIST_PAGE_SIZE.candidate} onPage={goToPage} />
           <StickyHeaderTable
