@@ -212,7 +212,7 @@ tags: [domain, recurring-transactions]
 
 ### 1.10 既存の仕訳から定期仕訳を作る
 
-仕訳の詳細パネルの「定期仕訳にする」(`JournalScreen`)を押すと、ダイアログ(`CreateRuleFromEntryDialog`)が開く(計画Issue #180)。ダイアログは、定期仕訳タブと同じ編集画面(`RuleEditForm`)を、仕訳の内容を写した初期値で表示する(`ruleFormFromEntry`)。
+仕訳の詳細パネルの「この仕訳から起票 ▾」メニューの「定期仕訳にする」(`JournalScreen`、計画Issue #385でボタンからメニューの項目へ移した)を押すと、ダイアログ(`CreateRuleFromEntryDialog`)が開く(計画Issue #180)。ダイアログは、定期仕訳タブと同じ編集画面(`RuleEditForm`)を、仕訳の内容を写した初期値で表示する(`ruleFormFromEntry`)。
 
 - **対象にできない仕訳**: 割勘の仕訳(`expense_splitting`。精算バッチに紐づく一回きりの精算で、繰り返すものではないため)、初期残高・残高調整の仕訳(システムが作る仕訳)。ボタンは押せず、理由を表示する(`canCreateRuleFromEntry`)。手入力・外部明細取込・定期仕訳から生成した仕訳は対象にできる。
 - **写すもの**: 行・起票者・摘要(ルール名の初期値)。

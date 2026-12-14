@@ -9,8 +9,6 @@ import type { CounterpartyRepository } from '../../domain/counterparty/Counterpa
 import type { CounterpartyGroup } from '../../domain/counterparty-group/CounterpartyGroup'
 import type { CounterpartyGroupRepository } from '../../domain/counterparty-group/CounterpartyGroupRepository'
 import { traceExpenseSplittingHistory } from '../../domain/expense-splitting/traceExpenseSplittingHistory'
-import { checkExpenseSplittability } from '../../domain/expense-splitting/checkExpenseSplittability'
-import type { ExpenseSplitSourceLink } from '../../domain/expense-splitting/listSplittableLineEntries'
 import type { HouseholdMember } from '../../domain/household-member/HouseholdMember'
 import type { HouseholdMemberRepository } from '../../domain/household-member/HouseholdMemberRepository'
 import type { JournalEntry, JournalLineSide } from '../../domain/journal/JournalEntry'
@@ -80,7 +78,6 @@ import {
 import {
   buildDeleteImpactNotes,
   describeIncompleteReason,
-  describeSplitBlock,
   findIncompleteReason,
   isProposalBlocked,
   proposalKey,
@@ -112,6 +109,13 @@ import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
 import { EntryEditHost } from '../common/entry-edit/EntryEditHost'
 import { RelatedEntriesSection } from './RelatedEntriesSection'
 import { describeTemplateExpansionWarnings, expandJournalTemplate } from './expandJournalTemplate'
+import {
+  checkEntryReversible,
+  deriveEntryFromExisting,
+  describeDeriveWarnings,
+  type EntryStartMode,
+} from './deriveEntryFromExisting'
+import { EntryStartMenu } from './EntryStartMenu'
 import type { JournalTemplate } from '../../domain/journal-template/JournalTemplate'
 import type { JournalTemplateRepository } from '../../domain/journal-template/JournalTemplateRepository'
 import type { JournalTemplateGroup } from '../../domain/journal-template-group/JournalTemplateGroup'
@@ -128,8 +132,7 @@ export type JournalScreenTab = 'list' | 'drafts' | 'proposals' | 'rules' | 'temp
 export interface JournalScreenProps {
   /** 科目の登録フォームで最初の残高を記録する先(計画Issue #205)。省略時は最初の残高の欄を出さない */
   accountBalanceRecordRepository?: MaybeAsync<Pick<AccountBalanceRecordRepository, 'create'>>
-  journalEntryRepository: MaybeAsync<Pick<JournalEntryRepository, 'findAll' | 'create' | 'update' | 'delete'>> &
-    Partial<MaybeAsync<Pick<JournalEntryRepository, 'findExpenseSplitSourceLinks'>>>
+  journalEntryRepository: MaybeAsync<Pick<JournalEntryRepository, 'findAll' | 'create' | 'update' | 'delete'>>
   journalEntryDraftRepository: MaybeAsync<
     Pick<JournalEntryDraftRpcApi, 'findAll' | 'create' | 'update' | 'delete' | 'confirm'>
   >
@@ -141,6 +144,8 @@ export interface JournalScreenProps {
       | 'createGroup'
       | 'addMember'
       | 'joinOrCreateGroups'
+      /** 相殺仕訳の保存時に、元の仕訳と新しい仕訳だけを結ぶ(計画Issue #385) */
+      | 'linkAllAnchors'
       | 'renameGroup'
       | 'removeMember'
       | 'moveMember'
@@ -156,8 +161,6 @@ export interface JournalScreenProps {
   settlementBatchRepository: MaybeAsync<Pick<SettlementBatchRepository, 'findAll' | 'create'>>
   recurringTransactionProposalApi: MaybeAsync<Pick<RecurringTransactionProposalRpcApi, 'listPending' | 'confirm' | 'confirmMany' | 'skip'>>
   recurringTransactionRuleRepository: MaybeAsync<Pick<RecurringTransactionRuleRepository, 'findAll' | 'create'>>
-  /** 「この仕訳を割勘」を押したときの移動(割勘の入力フォームへ) */
-  onSplit: (entry: JournalEntry) => void
   /**
    * 「明細から起票」を押したとき、明細取込画面へ移る(計画Issue #214・#231)。未保存の警告を通してから呼ぶ。
    * CSVはここでは選ばず、明細取込画面の開始状態で選ぶ(そこには、一時保存の再開の一覧もある)。
@@ -211,14 +214,16 @@ interface LoadedData {
   /** 仕訳テンプレートとそのグループ(計画Issue #201)。リポジトリを渡さないときは空 */
   templates: JournalTemplate[]
   templateGroups: JournalTemplateGroup[]
-  /** 割勘対象行の記録(どの行が割勘済みか、計画Issue #271) */
-  splitSourceLinks: ExpenseSplitSourceLink[]
 }
 
 type Selection =
   | { kind: 'entry'; id: number }
-  /** templateIdがあるときは、そのテンプレートの内容を展開した新規仕訳(計画Issue #201) */
-  | { kind: 'new'; templateId?: number }
+  /**
+   * templateIdがあるときは、そのテンプレートの内容を展開した新規仕訳(計画Issue #201)。
+   * fromがあるときは、確定済みの仕訳(entryId)を、modeの方法で展開した新規仕訳(計画Issue #385)。
+   * mode = 'reverse'・'copyLinked'のときだけ、保存すると元の仕訳と関連仕訳のグループで結ぶ
+   */
+  | { kind: 'new'; templateId?: number; from?: { entryId: number; mode: EntryStartMode } }
   | { kind: 'draft'; id: number }
   | { kind: 'proposal'; ruleId: number; dueDate: string }
 
@@ -240,6 +245,9 @@ interface ProposalRow {
 const slashDate = (date: string) => date.split('-').map(Number).join('/')
 
 const today = () => localToday()
+
+/** 保存すると、元の仕訳と関連仕訳で結ぶ「この仕訳から起票」の方法(計画Issue #385) */
+const LINKED_MODES: ReadonlySet<EntryStartMode> = new Set(['reverse', 'copyLinked'])
 
 /** 詳細パネルの編集内容の比較用の文字列。行の通し番号(key)は含めず、入力値だけを見る */
 function serializeEditor(value: JournalEditorValue): string {
@@ -265,7 +273,7 @@ function scrollPanelToTop(panel: HTMLElement) {
 
 /**
  * 仕訳画面(計画Issue #152)。絞り込み・結果一覧・詳細を1画面にまとめ、「仕訳一覧」「下書き」
- * 「承認待ちの定期仕訳」の3つのタブが同じ詳細パネルを使う。確定済みの仕訳は編集・削除・割勘への移動、
+ * 「承認待ちの定期仕訳」の3つのタブが同じ詳細パネルを使う。確定済みの仕訳は編集・削除・「この仕訳から起票」(コピー・相殺)、
  * 下書きは貸借が合わなくても保存でき完成すれば確定、定期仕訳の提案は金額を直して確定か「今回は見送る」
  * で処理する。保存時は精算バッチのタグとコメントを行に保持したまま更新する(計画Issue #144)。
  * 確定済みの仕訳の削除は物理削除で元に戻せない(docs/domain/journal.md 1.5)ため、2回押して確定し、
@@ -280,7 +288,6 @@ export function JournalScreen(props: JournalScreenProps) {
     recurringTransactionProposalApi,
     settlementBatchRepository,
     counterpartyRepository,
-    onSplit,
     onProposalsChanged,
   } = props
   const { t } = useTranslation('journal')
@@ -343,8 +350,8 @@ export function JournalScreen(props: JournalScreenProps) {
   const [baseline, setBaseline] = useState('')
   /** 「テンプレートから起票」のダイアログを開いているか(計画Issue #201) */
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false)
-  /** テンプレートを展開した新規仕訳の案内(テンプレート名と、使えない項目の警告)。他の仕訳を開くと消える */
-  const [templateNotice, setTemplateNotice] = useState<{ name: string; warnings: string[] } | null>(null)
+  /** テンプレート・既存の仕訳を展開した新規仕訳の案内(メッセージと、使えない項目の警告)。他の仕訳を開くと消える */
+  const [startNotice, setStartNotice] = useState<{ message: string | null; warnings: string[] } | null>(null)
   /** 未保存の変更があるまま移動しようとしたときの、保存か破棄の後に実行する移動 */
   const [leaveRequest, setLeaveRequest] = useState<(() => void) | null>(null)
   /** 関連仕訳の行を押して詳細ダイアログに出している仕訳のid(画面は移動しない。計画Issue #364) */
@@ -361,7 +368,7 @@ export function JournalScreen(props: JournalScreenProps) {
   selectionRef.current = selection
 
   const fetchAll = async (): Promise<LoadedData> => {
-    const [entries, drafts, accounts, accountGroups, counterparties, counterpartyGroups, projects, projectGroups, members, batches, memberships, groups, proposals, rules, templates, templateGroups, splitSourceLinks] =
+    const [entries, drafts, accounts, accountGroups, counterparties, counterpartyGroups, projects, projectGroups, members, batches, memberships, groups, proposals, rules, templates, templateGroups] =
       await Promise.all([
         journalEntryRepository.findAll(),
         journalEntryDraftRepository.findAll(),
@@ -379,12 +386,10 @@ export function JournalScreen(props: JournalScreenProps) {
         props.recurringTransactionRuleRepository.findAll(),
         props.journalTemplateRepository === undefined ? [] : props.journalTemplateRepository.findAll(),
         props.journalTemplateGroupRepository === undefined ? [] : props.journalTemplateGroupRepository.findAll(),
-        journalEntryRepository.findExpenseSplitSourceLinks === undefined ? [] : journalEntryRepository.findExpenseSplitSourceLinks(),
       ])
     return {
       entries, drafts, accounts, accountGroups, counterparties, counterpartyGroups, projects, projectGroups,
       members, batches, memberships, groups, proposals: [...proposals], rules, templates, templateGroups,
-      splitSourceLinks,
     }
   }
 
@@ -585,9 +590,39 @@ export function JournalScreen(props: JournalScreenProps) {
     }
   }
 
+  /** 確定済みの仕訳を新規仕訳の初期値へ展開する(計画Issue #385)。元の仕訳が無ければnull */
+  function deriveFromEntry(from: { entryId: number; mode: EntryStartMode }, d: LoadedData) {
+    const source = d.entries.find((e) => e.id === from.entryId)
+    if (source === undefined) return null
+    return {
+      source,
+      derived: deriveEntryFromExisting({
+        entry: source,
+        mode: from.mode,
+        today: today(),
+        accounts: d.accounts,
+        members: d.members,
+        projects: d.projects,
+        counterparties: d.counterparties,
+        batches: d.batches,
+      }),
+    }
+  }
+
   function buildValue(sel: Selection, d: LoadedData): JournalEditorValue | null {
     const firstMember = d.members.find((m) => m.isActive)?.id ?? null
     if (sel.kind === 'new') {
+      const fromEntry = sel.from === undefined ? null : deriveFromEntry(sel.from, d)
+      if (fromEntry !== null) {
+        const { derived } = fromEntry
+        return {
+          entryDate: derived.entryDate,
+          memo: derived.memo,
+          comment: derived.comment,
+          householdMemberId: derived.householdMemberId,
+          lines: withKeys(derived.lines),
+        }
+      }
       const expanded = sel.templateId === undefined ? null : expandTemplateById(sel.templateId, d)
       if (expanded !== null) {
         const { expansion } = expanded
@@ -673,11 +708,26 @@ export function JournalScreen(props: JournalScreenProps) {
     setLineEditing(false)
     const value = sel === null ? null : buildValue(sel, d)
     const expanded = sel?.kind === 'new' && sel.templateId !== undefined ? expandTemplateById(sel.templateId, d) : null
-    setTemplateNotice(
-      expanded === null
-        ? null
-        : { name: expanded.template.name, warnings: describeTemplateExpansionWarnings(expanded.expansion.warnings) },
-    )
+    const fromEntry = sel?.kind === 'new' && sel.from !== undefined ? deriveFromEntry(sel.from, d) : null
+    if (expanded !== null) {
+      setStartNotice({
+        message: `テンプレート「${expanded.template.name}」の内容を入れました。金額を入力してください。`,
+        warnings: describeTemplateExpansionWarnings(expanded.expansion.warnings),
+      })
+    } else if (fromEntry !== null && sel?.kind === 'new' && sel.from !== undefined) {
+      const label = [slashDate(fromEntry.source.entryDate), fromEntry.source.memo ?? ''].filter((x) => x !== '').join(' ')
+      const message =
+        sel.from.mode === 'reverse'
+          ? `「${label}」の相殺として起票します。保存すると元の仕訳と関連仕訳に結ばれます。`
+          : sel.from.mode === 'copyLinked'
+            ? `「${label}」の関連仕訳として起票します。保存すると元の仕訳と関連仕訳に結ばれます。`
+            : sel.from.mode === 'copyWithoutAmount'
+              ? '金額欄を空にして開きました。金額を入力してください。'
+              : null
+      setStartNotice({ message, warnings: describeDeriveWarnings(fromEntry.derived.warnings) })
+    } else {
+      setStartNotice(null)
+    }
     setSelection(sel)
     setEditor(value)
     setBaseline(value === null ? '' : serializeEditor(value))
@@ -838,12 +888,24 @@ export function JournalScreen(props: JournalScreenProps) {
         lines,
       }
       let savedId: number
+      let linkFailed = false
       if (selection.kind === 'new') {
         const created = await journalEntryRepository.create({
           ...common,
           householdMemberId: editor.householdMemberId as number,
         })
         savedId = created.id
+        // 相殺・関連仕訳の起票は、元の仕訳と新しい仕訳だけの新しいグループで結ぶ(元の仕訳の既存のグループには触れない。計画Issue #385・決定2026-12-10-08)。
+        // 元の仕訳が保存前に消えていたら結ぶ相手がいないので、結ばない
+        const linkTo = selection.from !== undefined && LINKED_MODES.has(selection.from.mode) ? selection.from.entryId : null
+        if (linkTo !== null && data.entries.some((e) => e.id === linkTo)) {
+          try {
+            await journalEntryLinkGroupRepository.linkAllAnchors([linkTo], [savedId])
+          } catch {
+            // 仕訳はもう作られているので、保存し直させない。結べなかったことだけ伝える
+            linkFailed = true
+          }
+        }
       } else {
         await journalEntryRepository.update((selection as { id: number }).id, {
           ...common,
@@ -853,7 +915,11 @@ export function JournalScreen(props: JournalScreenProps) {
       }
       await reloadAndOpen(
         () => (andNew ? { kind: 'new' } : { kind: 'entry', id: savedId }),
-        andNew ? '保存しました。続けて入力できます' : '保存しました',
+        linkFailed
+          ? '保存しました。関連仕訳に結べませんでした。関連仕訳から手で追加してください'
+          : andNew
+            ? '保存しました。続けて入力できます'
+            : '保存しました',
       )
       return true
     }, t('updateError'))
@@ -1049,16 +1115,18 @@ export function JournalScreen(props: JournalScreenProps) {
       derived.filterContext,
     ).sort((a, b) => b.entryDate.localeCompare(a.entryDate) || b.id - a.id)
 
-  // ---- 割勘 ----
-  const split = selectedEntry
-    ? checkExpenseSplittability(
-        selectedEntry,
-        data.accounts,
-        [...relatedIds].map((id) => entriesById.get(id)).filter((e): e is JournalEntry => e !== undefined),
-        data.splitSourceLinks,
-      )
-    : null
+  // ---- この仕訳から起票(計画Issue #385) ----
+  const reversible = selectedEntry ? checkEntryReversible(selectedEntry) : ({ ok: true } as const)
+  const startFromEntry = (mode: EntryStartMode) => {
+    if (selectedEntry === undefined) return
+    const entryId = selectedEntry.id
+    guarded(() => {
+      setTab('list')
+      open({ kind: 'new', from: { entryId, mode } }, data)
+    })
+  }
 
+  // ---- 割勘の足跡 ----
   const trails = selectedEntry
     ? traceExpenseSplittingHistory(selectedEntry, data.entries, data.accounts, relatedIdsByEntryId)
     : []
@@ -1278,14 +1346,23 @@ export function JournalScreen(props: JournalScreenProps) {
   /** 選択した行に合わせて、選べなくなった項目の選択を外した、変える項目の選択 */
   const effectiveBulkPick = sanitizeBulkPick(bulkPick, bulkEditRules(bulkSelected, bulkPick, derived.accountById))
 
-  cancelEdit.current = () => open(selection, data)
+  // 「この仕訳から起票」で開いた新規仕訳(コピー・相殺)は、開いた直後(未編集)でも起票をやめられる。
+  // やめると、編集を捨てて元の仕訳の詳細へ戻る(計画Issue #385)。それ以外は、開いた時点の値で開き直す
+  const startedFromEntryId = selection?.kind === 'new' ? (selection.from?.entryId ?? null) : null
+  cancelEdit.current = () =>
+    open(
+      startedFromEntryId !== null && data.entries.some((e) => e.id === startedFromEntryId)
+        ? { kind: 'entry', id: startedFromEntryId }
+        : selection,
+      data,
+    )
   /** 保存系のボタンの並びの末尾に置く(押し間違いを避ける) */
   const cancelButton = (
     <button
       type="button"
       className="journal-screen__button"
-      disabled={busy || !canCancel}
-      title="未保存の変更を元に戻します"
+      disabled={busy || !(canCancel || startedFromEntryId !== null)}
+      title={startedFromEntryId !== null ? '起票をやめて、元の仕訳に戻ります' : '未保存の変更を元に戻します'}
       onClick={() => cancelEdit.current?.()}
     >
       キャンセル
@@ -1706,12 +1783,10 @@ export function JournalScreen(props: JournalScreenProps) {
                 )}
               </div>
 
-              {selection.kind === 'new' && templateNotice !== null && (
+              {selection.kind === 'new' && startNotice !== null && (
                 <>
-                  <p className="journal-screen__note">
-                    {`テンプレート「${templateNotice.name}」の内容を入れました。金額を入力してください。`}
-                  </p>
-                  {templateNotice.warnings.map((warning) => (
+                  {startNotice.message !== null && <p className="journal-screen__note">{startNotice.message}</p>}
+                  {startNotice.warnings.map((warning) => (
                     <p key={warning} className="journal-screen__error">
                       {warning}
                     </p>
@@ -1787,36 +1862,13 @@ export function JournalScreen(props: JournalScreenProps) {
                 )}
                 {selection.kind === 'new' && cancelButton}
                 {selection.kind === 'entry' && selectedEntry && (
-                  <>
-                    <button
-                      type="button"
-                      className="journal-screen__button"
-                      disabled={busy || !ruleCheck.allowed}
-                      aria-describedby="journal-rule-reason"
-                      onClick={() => guarded(() => setRuleDialogEntry(selectedEntry))}
-                    >
-                      定期仕訳にする
-                    </button>
-                    <span id="journal-rule-reason" className="journal-screen__note">
-                      {ruleCheck.allowed ? '' : ruleCheck.reason}
-                    </span>
-                  </>
-                )}
-                {selection.kind === 'entry' && split !== null && (
-                  <>
-                    <button
-                      type="button"
-                      className="journal-screen__button"
-                      disabled={!split.splittable}
-                      aria-describedby="journal-split-reason"
-                      onClick={() => selectedEntry && guarded(() => onSplit(selectedEntry))}
-                    >
-                      この仕訳を割勘
-                    </button>
-                    <span id="journal-split-reason" className="journal-screen__note">
-                      {split.splittable ? '' : describeSplitBlock(split.reason)}
-                    </span>
-                  </>
+                  <EntryStartMenu
+                    reversible={reversible}
+                    ruleCheck={ruleCheck}
+                    disabled={busy}
+                    onPick={startFromEntry}
+                    onCreateRule={() => guarded(() => setRuleDialogEntry(selectedEntry))}
+                  />
                 )}
                 {selection.kind === 'draft' && (
                   <>

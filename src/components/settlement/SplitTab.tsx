@@ -66,7 +66,7 @@ export interface SplitTabProps {
   onChanged: () => Promise<SplitSettleData | void>
   /** 「+ 案件を追加」で案件を作ったとき、作った案件を知らせる(履歴・精算タブの案件の表示に使う) */
   onCaseCreated?: (group: SettlementBatchGroup) => void
-  /** 最初から選んだ状態にする仕訳(仕訳画面の「この仕訳を割勘」から来たとき)。その仕訳の選べる行をすべて選ぶ */
+  /** 最初から選んだ状態にする仕訳。その仕訳の選べる行をすべて選ぶ。`/journal/splitting`への`navigate`の`state.entryIds`で渡す入口で、送る画面は今はない(仕訳画面の「この仕訳を割勘」は計画Issue #385で廃止した) */
   initialCheckedEntryIds?: readonly number[]
   /** 絞り込み条件。開閉ボタンがタブの行にあるため、親が持つ(計画Issue #266) */
   filter: JournalEntryFilter

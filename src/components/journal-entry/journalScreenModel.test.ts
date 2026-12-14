@@ -1,6 +1,6 @@
 /**
  * 仕訳画面(計画Issue #152)の表示ロジックを担う純粋関数 journalScreenModel のユニットテスト。
- * 対象: 貸借の合計と差額・保存できない理由、割勘できない理由の文言、削除の影響の組み立て、
+ * 対象: 貸借の合計と差額・保存できない理由、削除の影響の組み立て、
  * 削除後に選ぶ行、定期仕訳の提案の並びと処理順の制限、科目で絞り込んだときの代表科目と金額、
  * 定期仕訳の提案のまとめて確定のチェック(新しい提案にチェックを付けると同じルールの古い提案にも付き、
  * 古い提案のチェックを外すと新しい提案も外れる、計画Issue #164)。
@@ -12,7 +12,6 @@ import type { JournalEntry, JournalLine } from '../../domain/journal/JournalEntr
 import {
   buildDeleteImpactNotes,
   describeIncompleteReason,
-  describeSplitBlock,
   findIncompleteReason,
   isProposalBlocked,
   matchedAccountIdsOf,
@@ -114,15 +113,6 @@ describe('findIncompleteReason', () => {
   it('理由ごとに利用者向けの文言を返す', () => {
     expect(describeIncompleteReason('unselectedAccount')).toBe('未選択の科目があります')
     expect(describeIncompleteReason('unbalanced')).toBe('貸借が一致していません')
-  })
-})
-
-describe('describeSplitBlock', () => {
-  it('割勘できない理由ごとに文言を返す', () => {
-    expect(describeSplitBlock('is_expense_split_entry')).toBe('割勘で作られた仕訳は割勘できません')
-    expect(describeSplitBlock('already_split')).toBe('この仕訳は割勘済みです')
-    expect(describeSplitBlock('is_auto_balance_adjustment')).toBe('自動調整仕訳は割勘できません')
-    expect(describeSplitBlock('no_profit_loss_line')).toBe('費用・収益の行がないため割勘できません')
   })
 })
 

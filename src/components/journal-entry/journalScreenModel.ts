@@ -1,6 +1,5 @@
 import type { Account } from '../../domain/account/Account'
 import { isDescendantGroup, type GroupNode } from '../../domain/account-group/isDescendantGroup'
-import type { ExpenseSplitBlockReason } from '../../domain/expense-splitting/checkExpenseSplittability'
 import type { JournalEntry, JournalEntrySourceType } from '../../domain/journal/JournalEntry'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
 import { summarizeSide, type JournalResultItem } from '../common/journal-result/journalResultModel'
@@ -63,17 +62,6 @@ const INCOMPLETE_MESSAGES: Record<IncompleteReason, string> = {
 
 export function describeIncompleteReason(reason: IncompleteReason): string {
   return INCOMPLETE_MESSAGES[reason]
-}
-
-const SPLIT_BLOCK_MESSAGES: Record<ExpenseSplitBlockReason, string> = {
-  is_expense_split_entry: '割勘で作られた仕訳は割勘できません',
-  is_auto_balance_adjustment: '自動調整仕訳は割勘できません',
-  already_split: 'この仕訳は割勘済みです',
-  no_profit_loss_line: '費用・収益の行がないため割勘できません',
-}
-
-export function describeSplitBlock(reason: ExpenseSplitBlockReason): string {
-  return SPLIT_BLOCK_MESSAGES[reason]
 }
 
 /**

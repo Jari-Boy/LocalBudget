@@ -567,13 +567,12 @@ function AccountMasterRoute(props: AccountMasterRouteProps) {
   return <AccountMasterTab key={initialAccountId ?? ''} {...props} initialAccountId={initialAccountId} />
 }
 
-type JournalScreenRouteProps = Omit<JournalScreenProps, 'onSplit' | 'initialTab' | 'initialEntryId' | 'onStatementFilesPicked'>
+type JournalScreenRouteProps = Omit<JournalScreenProps, 'initialTab' | 'initialEntryId' | 'onStatementFilesPicked'>
 
 /**
  * 仕訳画面のルート(/journal/entries、/journal/entries/:id)。URLの`tab`(drafts・proposals)と
  * :idは最初に開くタブと仕訳の指定にだけ使い、画面内でのタブ・選択の切り替えではURLを変えない
  * (割勘の履歴など他の画面から特定の仕訳を開くため、計画Issue #152)。URLが変わったら作り直す。
- * 「この仕訳を割勘」は、対象の仕訳を`state`で渡して割勘の入力フォームへ移る。
  */
 function JournalScreenRoute(props: JournalScreenRouteProps) {
   const { id } = useParams()
@@ -597,7 +596,6 @@ function JournalScreenRoute(props: JournalScreenRouteProps) {
       initialTab={initialTab}
       initialEntryId={entryId}
       initialFilter={initialFilter}
-      onSplit={(entry) => navigate('/journal/splitting', { state: { entryIds: [entry.id] } })}
       onOpenAccountReconciliation={(accountId) => navigate(`/master/accounts?account=${accountId}`)}
       // CSVは、明細取込画面の開始状態で選ぶ(一時保存の再開の一覧もそこにある。計画Issue #231)
       onStartStatementImport={() => navigate('/journal/create/import')}
@@ -609,8 +607,8 @@ type SplitSettleScreenRouteProps = SplitSettleRepositories
 
 /**
  * 割勘・精算画面のルート(/journal/splitting)。URLの`tab`(settle・history)は最初に開くタブにだけ使い、
- * 画面内でのタブ切り替えではURLを変えない。仕訳画面の「この仕訳を割勘」からは、対象の仕訳のidを
- * `navigate()`の`state`で受け取り、割勘タブで最初から選んだ状態にする(計画Issue #153)。
+ * 画面内でのタブ切り替えではURLを変えない。`navigate()`の`state`で対象の仕訳のid(entryIds)を渡されたら、
+ * 割勘タブで最初から選んだ状態にする(計画Issue #153。仕訳画面の「この仕訳を割勘」は計画Issue #385で廃止した)。
  * 画面は渡されたRepositoryが変わるとデータを読み直すため、オブジェクトは作り直さない。
  */
 function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
