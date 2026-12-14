@@ -68,6 +68,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   border: 1px solid var(--color-border-strong);
+  /* 外枠の角丸の外に、セルの背景の角がはみ出さないようにする(選択欄のポップアップは position: fixed なので切られない) */
+  overflow: hidden;
   border-radius: var(--radius-lg);
 }
 
@@ -173,6 +175,11 @@
   display: flex;
   flex-direction: row;
   align-items: stretch;
+}
+
+/* 列の最後の行(表示専用など、下に「行の追加」がないとき)は、外枠の下線と重ならないよう、自分の下線を引かない */
+.journal-editor__line:last-child {
+  border-bottom: 0;
 }
 
 .journal-editor__line--selected {
