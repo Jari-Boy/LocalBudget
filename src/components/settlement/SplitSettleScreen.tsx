@@ -20,7 +20,7 @@ export interface SplitSettleScreenProps {
   initialTab?: SplitSettleTab
   /** 割勘仕訳・精算の取引日の既定値(YYYY-MM-DD)。省略時は本日 */
   today?: string
-  /** 割勘タブで最初から選んだ状態にする仕訳(仕訳画面の「この仕訳を割勘」から来たとき) */
+  /** 割勘タブで最初から選んだ状態にする仕訳(`state.entryIds`で渡す入口。送る画面は今はない。計画Issue #385) */
   initialCheckedEntryIds?: readonly number[]
   /** 精算タブで最初から作業画面で開くバッチのid(URLの`batch`から来たとき)。省略時はバッチ一覧(計画Issue #342) */
   initialSettleBatchId?: number | null

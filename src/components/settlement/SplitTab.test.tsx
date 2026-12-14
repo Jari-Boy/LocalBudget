@@ -738,7 +738,7 @@ describe('SplitTab', () => {
     expect(within(preview).getByText(/摘要「二次会」/)).toBeInTheDocument()
   })
 
-  it('仕訳画面の「この仕訳を割勘」から来たときは、その仕訳の選べる行を最初から選んだ状態にする', () => {
+  it('initialCheckedEntryIds を渡したときは、その仕訳の選べる行を最初から選んだ状態にする', () => {
     setup(makeData(), { initialCheckedEntryIds: [1] })
 
     expect(debitBox('ランチ')).toBeChecked()
