@@ -350,9 +350,9 @@ describe('JournalLineTable(インライン編集)', () => {
     const { container } = render(<Harness initial={valueOf(compound)} />)
     const rows = rowsOf(container, 1)
     expect(rows).toHaveLength(2)
-    expect(within(rows[0]).getByLabelText('貸方の金額')).toHaveValue('300000')
+    expect(within(rows[0]).getByLabelText('貸方の金額')).toHaveValue('300,000')
     expect(within(rows[1]).queryByLabelText('貸方の金額')).not.toBeInTheDocument()
-    expect(within(rows[1]).getByLabelText('借方の金額')).toHaveValue('54700')
+    expect(within(rows[1]).getByLabelText('借方の金額')).toHaveValue('54,700')
   })
 })
 

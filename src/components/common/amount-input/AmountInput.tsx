@@ -4,7 +4,7 @@ import { formatAmountText } from './formatAmountText'
 export interface AmountInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> {
   /** 入力中の文字列(カンマなし)。表示は桁区切りのカンマを付ける */
   value: string
-  /** カンマと空白を除いた文字列を渡す */
+  /** 全角を半角にし、カンマと空白を除いた文字列を渡す */
   onChange: (value: string) => void
 }
 
@@ -40,7 +40,8 @@ export function AmountInput({ value, onChange, ...rest }: AmountInputProps) {
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const typed = event.target.value
     caretAfter.current = significantCount(typed.slice(0, event.target.selectionStart ?? typed.length))
-    onChange(typed.replace(/[,\s]/g, ''))
+    // 全角数字・全角カンマ・全角空白は、半角にしてから取り除く(計画Issue #397)
+    onChange(typed.normalize('NFKC').replace(/[,\s]/g, ''))
   }
 
   return <input {...rest} ref={ref} type="text" value={display} onChange={handleChange} />

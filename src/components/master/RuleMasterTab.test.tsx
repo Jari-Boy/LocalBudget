@@ -206,7 +206,7 @@ describe('RuleMasterTab', () => {
     await open('家賃')
 
     const editor = panel('定期仕訳の編集')
-    expect(column(editor, '借方').getByLabelText('家賃の金額')).toHaveValue('98000')
+    expect(column(editor, '借方').getByLabelText('家賃の金額')).toHaveValue('98,000')
     fireEvent.change(column(editor, '借方').getByLabelText('家賃の金額'), { target: { value: '100000' } })
     fireEvent.change(column(editor, '貸方').getByLabelText('楽天銀行の金額'), { target: { value: '100000' } })
     fireEvent.click(editor.getByRole('button', { name: '保存' }))

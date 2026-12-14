@@ -113,6 +113,18 @@ describe('JournalLinesEditor', () => {
     expect(within(screen.getByRole('group', { name: '借方' })).getAllByLabelText(/金額/)).toHaveLength(2)
   })
 
+  it('金額欄は桁区切りで表示し、全角数字は半角にして保持する(計画Issue #397)', () => {
+    const onLinesChange = vi.fn()
+    render(<Harness initial={[line(1, 'debit', 1, '1234567'), line(2, 'credit', 2, '1234567')]} onLinesChange={onLinesChange} />)
+
+    const amount = screen.getByLabelText('食費の金額')
+    expect(amount).toHaveValue('1,234,567')
+
+    fireEvent.change(amount, { target: { value: '９８７６' } })
+    expect(onLinesChange.mock.lastCall?.[0][0].line.amountInput).toBe('9876')
+    expect(screen.getByLabelText('食費の金額')).toHaveValue('9,876')
+  })
+
   it('起票者が未決定(null)でも、行を追加できる(定期仕訳のルール)', () => {
     render(<Harness initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')]} bookkeeperId={null} />)
 

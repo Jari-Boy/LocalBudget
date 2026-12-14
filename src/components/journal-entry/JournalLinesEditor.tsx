@@ -3,6 +3,7 @@ import type { JournalLineSide } from '../../domain/journal/JournalEntry'
 import { isSettlementBatchTaggableAccount } from '../../domain/settlement-batch/isSettlementBatchTaggableAccount'
 import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
+import { AmountInput } from '../common/amount-input/AmountInput'
 import { PlusIcon, TrashIcon } from '../icons/ActionIcons'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import { findTreeSelectItemName } from '../common/tree-select/findTreeSelectItemName'
@@ -169,12 +170,12 @@ export function JournalLinesEditor({
                             />
                           )}
                         </div>
-                        <input
+                        <AmountInput
                           className="journal-editor__control journal-editor__amount"
                           inputMode="numeric"
                           aria-label={accountName ? `${accountName}の金額` : '金額'}
                           value={line.amountInput}
-                          onChange={(e) => updateLine(key, (l) => ({ ...l, amountInput: e.target.value }))}
+                          onChange={(amountInput) => updateLine(key, (l) => ({ ...l, amountInput }))}
                         />
                       </div>
                       {/* 2段目は、取引先(または精算バッチ)・プロジェクト・世帯メンバーの3欄を常に同じ位置に出す。使えない欄は消さず、無効表示にする(計画Issue #321 B) */}

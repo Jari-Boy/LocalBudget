@@ -1,5 +1,6 @@
 import type { Account } from '../../domain/account/Account'
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { AmountInput } from '../common/amount-input/AmountInput'
 import { FloatingTableHeader } from '../common/sticky/FloatingTableHeader'
 import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
 import type { JournalSort, JournalSortKey } from './journalEntrySort'
@@ -470,12 +471,12 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         />
       ),
       <span key="amount" className="journal-line-table__amount-edit">
-        <input
+        <AmountInput
           className="journal-line-table__control journal-line-table__amount-input"
           inputMode="numeric"
           aria-label={`${sideName}の金額`}
           value={line.amountInput}
-          onChange={(e) => updateLine(key, (l) => ({ ...l, amountInput: e.target.value }))}
+          onChange={(amountInput) => updateLine(key, (l) => ({ ...l, amountInput }))}
         />
         <button
           type="button"
