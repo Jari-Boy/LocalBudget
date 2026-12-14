@@ -2092,7 +2092,11 @@ export function JournalScreen(props: JournalScreenProps) {
           onNavigate={(entryId) => {
             // すでに仕訳画面にいるので、ルートは変えず右パネルをその仕訳に切り替える。未保存の変更があれば先に聞く(計画Issue #391)
             setRelatedDetailId(null)
-            guarded(() => open({ kind: 'entry', id: entryId }, data))
+            guarded(() => {
+              // 移動したら、右パネルは一番上から見せる(前の仕訳のスクロール位置を引き継がない)
+              scrollPanelOnOpen.current = true
+              open({ kind: 'entry', id: entryId }, data)
+            })
           }}
           onEdit={(entryId) => {
             // 右パネルの仕訳(未保存の変更を含む)は変えずに、その仕訳を編集ダイアログで直す(計画Issue #382)

@@ -782,6 +782,31 @@ describe('JournalScreen', () => {
       expect(memoInput()).toHaveValue('割勘の夕食')
     })
 
+    it('移動したら、右パネルのスクロール位置を一番上に戻す', async () => {
+      setup()
+      await ready()
+      openRelatedDetail()
+      detail().scrollTop = 480
+      fireEvent.click(moveButton())
+
+      expect(memoInput()).toHaveValue('割勘の夕食')
+      expect(detail().scrollTop).toBe(0)
+    })
+
+    it('未保存の変更を「破棄して移動」したときも、移動後に右パネルを一番上に戻す', async () => {
+      setup()
+      await ready()
+      fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+      editMemo('旅行の立替(編集中)')
+      fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
+      detail().scrollTop = 480
+      fireEvent.click(moveButton())
+      fireEvent.click(screen.getByRole('button', { name: '破棄して移動' }))
+
+      expect(memoInput()).toHaveValue('割勘の夕食')
+      expect(detail().scrollTop).toBe(0)
+    })
+
     it('右パネルに未保存の変更があるときは、保存か破棄かを聞き、キャンセルすれば移動せず編集中の内容が残る', async () => {
       const props = setup()
       await ready()
