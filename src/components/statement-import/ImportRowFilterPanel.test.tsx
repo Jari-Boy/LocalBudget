@@ -66,8 +66,9 @@ describe('ImportRowFilterPanel', () => {
     renderPanel()
 
     expect(panel().getByRole('searchbox', { name: '摘要で検索' })).toBeInTheDocument()
-    expect(panel().getByRole('button', { name: /^期間の開始:/ })).toBeInTheDocument()
-    expect(panel().getByRole('button', { name: /^期間の終了:/ })).toBeInTheDocument()
+    // 期間は分析画面と同じ操作で、はじめは指定なし(計画Issue #403)
+    expect(panel().getByRole('button', { name: /^期間:/ })).toHaveTextContent('指定なし')
+    expect(panel().getByRole('button', { name: /期間を指定/ })).toBeInTheDocument()
     expect(panel().getByLabelText('金額の下限')).toBeInTheDocument()
     expect(panel().getByLabelText('金額の上限')).toBeInTheDocument()
     for (const label of ['相手科目', '取引先', 'プロジェクト', '世帯メンバー', '精算バッチ']) {
@@ -82,12 +83,13 @@ describe('ImportRowFilterPanel', () => {
     fireEvent.change(panel().getByRole('searchbox', { name: '摘要で検索' }), { target: { value: 'セブン' } })
     expect(onChange).toHaveBeenLastCalledWith({ ...base, description: 'セブン' })
 
-    // 期間ははじめ月で選ぶ(計画Issue #314)。日付で入れるには「日付で指定」にする
+    // 日付で入れるには、「期間を指定」を開いて「日付で指定」にする(計画Issue #403)
+    fireEvent.click(panel().getByRole('button', { name: /期間を指定/ }))
     fireEvent.click(panel().getByRole('checkbox', { name: '日付で指定' }))
-    fireEvent.change(panel().getByLabelText('期間の開始'), { target: { value: '2026-10-01' } })
+    fireEvent.change(panel().getByLabelText('開始'), { target: { value: '2026-10-01' } })
     expect(onChange).toHaveBeenLastCalledWith({ ...base, dateFrom: '2026-10-01' })
 
-    fireEvent.change(panel().getByLabelText('期間の終了'), { target: { value: '2026-10-31' } })
+    fireEvent.change(panel().getByLabelText('終了'), { target: { value: '2026-10-31' } })
     expect(onChange).toHaveBeenLastCalledWith({ ...base, dateTo: '2026-10-31' })
 
     fireEvent.change(panel().getByLabelText('金額の下限'), { target: { value: '500' } })
@@ -145,25 +147,38 @@ describe('ImportRowFilterPanel', () => {
   })
 })
 
-describe('ImportRowFilterPanel: 期間の日付/月の切替(計画Issue #314)', () => {
-  it('はじめは月で選ぶ(「日付で指定」のチェックなし)で、月の選択欄を出す', () => {
+describe('ImportRowFilterPanel: 期間(分析画面と同じ操作、計画Issue #403)', () => {
+  it('はじめは指定なし(全期間)で、「期間を指定」は閉じている', () => {
     renderPanel()
 
-    expect(panel().getByRole('checkbox', { name: '日付で指定' })).not.toBeChecked()
-    expect(panel().getByRole('button', { name: /^期間の開始:/ })).toBeInTheDocument()
+    expect(panel().getByRole('button', { name: /^期間:/ })).toHaveTextContent('指定なし')
+    expect(panel().getByRole('button', { name: /期間を指定/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('チェックを入れると日付入力になる', () => {
+  it('「期間を指定」を開いて「日付で指定」にすると日付入力になる', () => {
     renderPanel()
+    fireEvent.click(panel().getByRole('button', { name: /期間を指定/ }))
     fireEvent.click(panel().getByRole('checkbox', { name: '日付で指定' }))
 
-    expect(panel().getByLabelText('期間の開始')).toHaveAttribute('type', 'date')
+    expect(panel().getByLabelText('開始')).toHaveAttribute('type', 'date')
   })
 
-  it('月を選ぶと、開始月1日の日付を入力に入れて通知する', () => {
+  it('単位の「月」を押すと、今月の月初〜月末の日付を入力に入れて通知する', () => {
     const { onChange } = renderPanel()
-    fireEvent.click(panel().getByRole('button', { name: /^期間の開始:/ }))
-    const dialog = screen.getByRole('dialog', { name: '期間の開始' })
+    fireEvent.click(panel().getByRole('button', { name: '月' }))
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...EMPTY_FILTER_INPUT,
+      dateFrom: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+      dateTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    })
+  })
+
+  it('「期間を指定」で月を選ぶと、開始月1日の日付を入力に入れて通知する', () => {
+    const { onChange } = renderPanel()
+    fireEvent.click(panel().getByRole('button', { name: /期間を指定/ }))
+    fireEvent.click(panel().getByRole('button', { name: /^開始:/ }))
+    const dialog = screen.getByRole('dialog', { name: '開始' })
     fireEvent.click(within(dialog).getByRole('button', { name: '2026年' }))
     fireEvent.click(within(dialog).getByRole('button', { name: '2026年9月' }))
 

@@ -18,6 +18,10 @@
   align-items: center;
 }
 
+.journal-filter__row--bottom {
+  align-items: flex-end;
+}
+
 .journal-filter__text {
   flex: 2 1 200px;
   min-width: 0;
@@ -153,4 +157,13 @@
 .journal-filter__count {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
+}
+
+/* 「借方・貸方を分けて検索」のチェック */
+.journal-filter__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-height);
+  font-size: var(--font-size-sm);
 }

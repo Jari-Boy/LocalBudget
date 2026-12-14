@@ -14,6 +14,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { JournalEntryFilter } from '../../../domain/journal/JournalEntryFilter'
+// 期間の欄(PeriodSelector)の文言は i18n から出るので、グローバルの i18n を初期化する(計画Issue #403)
+import '../../../infrastructure/i18n/i18n'
 import { JournalFilterPanel, type JournalFilterOptions } from './JournalFilterPanel'
 
 afterEach(cleanup)
@@ -96,8 +98,10 @@ describe('JournalFilterPanel', () => {
     render(<Harness />)
     const panel = screen.getByRole('search', { name: '仕訳の絞り込み' })
     expect(within(panel).getByRole('searchbox', { name: '摘要で検索' })).toBeInTheDocument()
-    expect(within(panel).getByRole('button', { name: /^期間の開始:/ })).toBeInTheDocument()
-    expect(within(panel).getByRole('button', { name: /^期間の終了:/ })).toBeInTheDocument()
+    // 期間は分析画面と同じ操作(単位 月|年・◀ 選択欄 ▶・今月・期間を指定)で、はじめは指定なし(計画Issue #403)
+    expect(within(panel).getByRole('button', { name: /^期間:/ })).toHaveTextContent('指定なし')
+    expect(within(panel).getByRole('button', { name: '月' })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: /期間を指定/ })).toBeInTheDocument()
     expect(within(panel).getByLabelText('金額の下限')).toBeInTheDocument()
     expect(within(panel).getByLabelText('金額の上限')).toBeInTheDocument()
     for (const label of ['科目', '取引先', 'プロジェクト', '世帯メンバー', '精算バッチ', '出どころ']) {
@@ -110,10 +114,11 @@ describe('JournalFilterPanel', () => {
     render(<Harness onFilter={onFilter} />)
     fireEvent.change(screen.getByRole('searchbox', { name: '摘要で検索' }), { target: { value: '昼食' } })
     expect(onFilter).toHaveBeenLastCalledWith({ memo: '昼食' })
-    // 期間ははじめ月で選ぶ(計画Issue #314)。日付で入れるには「日付で指定」にする
+    // 日付で入れるには、「期間を指定」を開いて「日付で指定」にする(計画Issue #403)
+    fireEvent.click(screen.getByRole('button', { name: /期間を指定/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: '日付で指定' }))
-    fireEvent.change(screen.getByLabelText('期間の開始'), { target: { value: '2026-10-01' } })
-    fireEvent.change(screen.getByLabelText('期間の終了'), { target: { value: '2026-10-31' } })
+    fireEvent.change(screen.getByLabelText('開始'), { target: { value: '2026-10-01' } })
+    fireEvent.change(screen.getByLabelText('終了'), { target: { value: '2026-10-31' } })
     fireEvent.change(screen.getByLabelText('金額の下限'), { target: { value: '1000' } })
     fireEvent.change(screen.getByLabelText('金額の上限'), { target: { value: '5000' } })
     expect(onFilter).toHaveBeenLastCalledWith({

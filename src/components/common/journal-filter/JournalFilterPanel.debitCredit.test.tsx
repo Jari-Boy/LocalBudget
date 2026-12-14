@@ -12,6 +12,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { JournalEntryFilter } from '../../../domain/journal/JournalEntryFilter'
+// 期間の欄(PeriodSelector)の文言は i18n から出るので、グローバルの i18n を初期化する(計画Issue #403)
+import '../../../infrastructure/i18n/i18n'
 import { JournalFilterPanel, type JournalFilterOptions } from './JournalFilterPanel'
 
 afterEach(cleanup)
@@ -176,28 +178,52 @@ function pickMonth(label: string, monthName: string) {
   fireEvent.click(within(dialog).getByRole('button', { name: monthName }))
 }
 
-describe('JournalFilterPanel: 期間の日付/月の切替', () => {
-  it('はじめは月で選ぶ(「日付で指定」のチェックなし)で、月の選択欄を出す', () => {
+describe('JournalFilterPanel: 期間(分析画面と同じ操作、計画Issue #403)', () => {
+  it('はじめは指定なし(全期間)で、「期間を指定」は閉じている', () => {
     render(<Harness />)
 
-    expect(screen.getByRole('checkbox', { name: '日付で指定' })).not.toBeChecked()
-    expect(screen.getByRole('button', { name: /^期間の開始:/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^期間:/ })).toHaveTextContent('指定なし')
+    expect(screen.getByRole('button', { name: /期間を指定/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('チェックを入れると日付入力になる', () => {
+  it('「期間を指定」を開いて「日付で指定」にすると日付入力になる', () => {
     render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: /期間を指定/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: '日付で指定' }))
 
-    expect(screen.getByLabelText('期間の開始')).toHaveAttribute('type', 'date')
+    expect(screen.getByLabelText('開始')).toHaveAttribute('type', 'date')
   })
 
-  it('月を選ぶと、開始月1日〜終了月末日で通知する', () => {
+  it('単位の「月」を押すと今月の月初〜月末で通知し、条件をクリアすると指定なしに戻る', () => {
     const onFilter = vi.fn()
     render(<Harness onFilter={onFilter} />)
-    pickMonth('期間の開始', '2026年9月')
-    pickMonth('期間の終了', '2026年10月')
+    fireEvent.click(screen.getByRole('button', { name: '月' }))
+    expect(onFilter).toHaveBeenLastCalledWith({
+      dateFrom: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+      dateTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    })
+    fireEvent.click(screen.getByRole('button', { name: '条件をクリア' }))
+    expect(onFilter).toHaveBeenLastCalledWith({})
+    expect(screen.getByRole('button', { name: /^期間:/ })).toHaveTextContent('指定なし')
+  })
+
+  it('「期間を指定」で月を選ぶと、開始月1日〜終了月末日で通知する', () => {
+    const onFilter = vi.fn()
+    render(<Harness onFilter={onFilter} />)
+    fireEvent.click(screen.getByRole('button', { name: /期間を指定/ }))
+    pickMonth('開始', '2026年9月')
+    pickMonth('終了', '2026年10月')
 
     expect(onFilter).toHaveBeenLastCalledWith({ dateFrom: '2026-09-01', dateTo: '2026-10-31' })
+  })
+
+  it('1か月の範囲の条件で開くと月単位で表示し、月の途中の日付が入った条件で開くと日付で指定にする', () => {
+    render(<Harness initial={{ dateFrom: '2026-10-01', dateTo: '2026-10-31' }} />)
+    expect(screen.getByRole('button', { name: '月' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^期間:/ })).toHaveTextContent('2026年10月')
+    cleanup()
+    render(<Harness initial={{ dateFrom: '2026-10-15', dateTo: '2026-11-03' }} />)
+    expect(screen.getByRole('checkbox', { name: '日付で指定' })).toBeChecked()
   })
 
   it('日付を入れたまま月へ切り替えると、含まれる月に広がって通知する', () => {
