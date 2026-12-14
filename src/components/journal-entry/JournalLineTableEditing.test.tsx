@@ -3,7 +3,7 @@
  * 明細行単位の表(JournalLineTable)のインライン編集(計画Issue #182)のコンポーネントテスト。
  * 編集中の仕訳だけが入力欄になり他の仕訳は閲覧のままであること、摘要・コメント・取引日・金額・世帯メンバーの編集、
  * 取引先と精算バッチが科目に応じてどちらか一方だけ「取引先・精算バッチ」の列に出ること、
- * 「+ 借方の行」「+ 貸方の行」と行の削除、借方合計・貸方合計と貸借の一致状況の表示、貸借が合わない間と
+ * 「+ 借方の行」「+ 貸方の行」と行の削除(行を選んで削除。行の操作は JournalLineTableRowOps.test.tsx)、借方合計・貸方合計と貸借の一致状況の表示、貸借が合わない間と
  * 保存中は保存できないこと、キャンセル、仕訳の削除(2回押して確定する確認の表示)を検証する。
  * 外部依存なし(編集内容は親が持つ値として Harness の state で模す。保存・削除の実処理は親の責務)。
  */
@@ -253,14 +253,21 @@ describe('JournalLineTable(インライン編集)', () => {
     expect(onValue.mock.calls.at(-1)![0].lines.at(-1).line).toMatchObject({ side: 'credit', accountId: null })
   })
 
-  it('片側が2行以上のとき、行の「×」でその行を削除できる。1行だけの側は削除できない', () => {
+  it('片側が2行以上のとき、行を選んでその行を削除できる(「×」は出さない)。1行だけの側は削除できない(計画Issue #397)', () => {
     const onValue = vi.fn()
     render(<Harness onValue={onValue} />)
-    expect(screen.getByRole('button', { name: '借方の行を削除' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /の行を削除/ })).not.toBeInTheDocument()
+
+    // 1行だけの側(借方)は、選んで削除しようとしても消えない
+    fireEvent.click(screen.getByRole('button', { name: '借方の行を選択' }))
+    fireEvent.click(screen.getByRole('button', { name: /^削除/ }))
+    expect(onValue).not.toHaveBeenCalled()
+
     fireEvent.click(screen.getByRole('button', { name: '+ 借方の行' }))
-    const deleteButtons = screen.getAllByRole('button', { name: '借方の行を削除' })
-    expect(deleteButtons).toHaveLength(2)
-    fireEvent.click(deleteButtons[1])
+    const handles = screen.getAllByRole('button', { name: '借方の行を選択' })
+    expect(handles).toHaveLength(2)
+    fireEvent.click(handles[1])
+    fireEvent.click(screen.getByRole('button', { name: /^削除/ }))
     expect(onValue.mock.calls.at(-1)![0].lines).toHaveLength(2)
   })
 
