@@ -28,8 +28,7 @@ import type { JournalFilterOptions } from '../common/journal-filter/JournalFilte
 import { buildEntryRangeOptions, buildSourceFilterChoices } from '../common/journal-filter/journalFilterModel'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import { buildBatchCategories } from '../master/buildBatchCategories'
-import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
-import { buildAccountTree, buildCounterpartyTree, buildProjectTree } from '../master/masterTreeNodes'
+import { buildEditorCategories } from '../common/entry-edit/buildEditorCategories'
 import type { MaybeAsync } from '../master/maybeAsync'
 
 /** 割勘・精算画面が使うRepository。割勘タブ・精算タブの両方の書き込みを含む */
@@ -129,9 +128,6 @@ export async function loadSplitSettleData(repos: SplitSettleRepositories): Promi
   }
 }
 
-const inactiveIds = (items: ReadonlyArray<{ id: number; isActive: boolean }>) =>
-  new Set(items.filter((i) => !i.isActive).map((i) => i.id))
-
 export interface SplitSettleDerived {
   filterContext: JournalEntryFilterContext
   filterOptions: JournalFilterOptions
@@ -143,22 +139,7 @@ export interface SplitSettleDerived {
 
 /** 絞り込みパネルと分担相手の選択ツリーに渡す、マスタから導いた値(JournalScreenと同じ組み立て) */
 export function deriveSplitSettle(data: SplitSettleData, batchGroups: readonly SettlementBatchGroup[] = []): SplitSettleDerived {
-  const accountCategories = buildTreeSelectCategories(
-    buildAccountTree({ groups: data.accountGroups, accounts: data.accounts, memberNameById: new Map() }),
-    inactiveIds(data.accounts),
-  ).filter((c) => c.nodes.length > 0)
-  const counterpartyCategories = buildTreeSelectCategories(
-    buildCounterpartyTree({
-      groups: data.counterpartyGroups,
-      counterparties: data.counterparties,
-      patternCountById: new Map(),
-    }),
-    inactiveIds(data.counterparties),
-  )
-  const projectCategories = buildTreeSelectCategories(
-    buildProjectTree({ groups: data.projectGroups, projects: data.projects }),
-    inactiveIds(data.projects),
-  )
+  const { accountCategories, counterpartyCategories, projectCategories } = buildEditorCategories(data)
   return {
     filterContext: {
       accountGroups: data.accountGroups,

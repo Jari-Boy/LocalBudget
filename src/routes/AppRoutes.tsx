@@ -26,6 +26,7 @@ import type { AccountBalanceRecordRepository } from '../domain/reconciliation/Ac
 import { useDbClient } from '../infrastructure/rpc/DbClientProvider'
 import { AnalysisScreen } from '../components/analysis/AnalysisScreen'
 import type { AnalysisRepositories } from '../components/analysis/analysisData'
+import type { EntryEditRepositories } from '../components/common/entry-edit/EntryEditHost'
 import { BudgetScreen } from '../components/budget/BudgetScreen'
 import type { JournalEntryFilter } from '../domain/journal/JournalEntryFilter'
 import { JournalScreen, type JournalScreenProps, type JournalScreenTab } from '../components/journal-entry/JournalScreen'
@@ -481,6 +482,7 @@ export function AppRoutes() {
         path="/budget"
         element={
           <BudgetScreenRoute
+            accountBalanceRecordRepository={accountBalanceRecordRepository}
             accountRepository={accountRepository}
             accountGroupRepository={accountGroupRepository}
             journalEntryRepository={journalEntryRepository}
@@ -503,6 +505,7 @@ export function AppRoutes() {
         path="/reports/analysis"
         element={
           <AnalysisScreenRoute
+            accountBalanceRecordRepository={accountBalanceRecordRepository}
             accountRepository={accountRepository}
             accountGroupRepository={accountGroupRepository}
             journalEntryRepository={journalEntryRepository}
@@ -652,35 +655,28 @@ function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
 }
 
 /**
- * 分析画面のルート(/reports/analysis)。仕訳の詳細の「仕訳を編集」は、その仕訳を選んだ仕訳画面
- * (/journal/entries/:id)へ移る(計画Issue #339)。
+ * 分析画面のルート(/reports/analysis)。仕訳の詳細の「この仕訳を編集」は、仕訳画面へ移らず、その場で編集ダイアログを開く
+ * (期間・タブ・開いた内訳などの作業を失わないため、計画Issue #382)。そのため、読み取りに加えて仕訳の編集・「+ 新規追加」に使うRepositoryも渡す。
  * 画面は渡されたRepositoryが変わるとデータを読み直すため、オブジェクトは作り直さない。
  */
-function AnalysisScreenRoute(props: AnalysisRepositories) {
-  const navigate = useNavigate()
+function AnalysisScreenRoute(props: AnalysisRepositories & EntryEditRepositories) {
   const repositories = useMemo(
     () => props,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     Object.values(props),
   )
-  return (
-    <AnalysisScreen
-      repositories={repositories}
-      onOpenEntry={(entryId) => navigate(`/journal/entries/${entryId}`)}
-    />
-  )
+  return <AnalysisScreen repositories={repositories} entryEdit={repositories} />
 }
 
 /**
- * 予算画面のルート(/budget)。仕訳の詳細の「仕訳を編集」は、その仕訳を選んだ仕訳画面(/journal/entries/:id)へ移る。
+ * 予算画面のルート(/budget)。仕訳の詳細の「この仕訳を編集」は、仕訳画面へ移らず、その場で編集ダイアログを開く(計画Issue #382)。
  * 画面は渡されたRepositoryが変わるとデータを読み直すため、オブジェクトは作り直さない(計画Issue #339 フェーズC)。
  */
-function BudgetScreenRoute(props: AnalysisRepositories) {
-  const navigate = useNavigate()
+function BudgetScreenRoute(props: AnalysisRepositories & EntryEditRepositories) {
   const repositories = useMemo(
     () => props,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     Object.values(props),
   )
-  return <BudgetScreen repositories={repositories} onOpenEntry={(entryId) => navigate(`/journal/entries/${entryId}`)} />
+  return <BudgetScreen repositories={repositories} entryEdit={repositories} />
 }

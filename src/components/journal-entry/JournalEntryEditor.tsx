@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { Account } from '../../domain/account/Account'
 import type { HouseholdMember } from '../../domain/household-member/HouseholdMember'
 import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
@@ -94,6 +95,8 @@ export function JournalEntryEditor({
   onRequestCreateProject,
   onRequestCreateAccount,
 }: JournalEntryEditorProps) {
+  /** 入力欄のid。仕訳画面の右パネルと編集ダイアログなど、入力欄が同じ画面に2つ出ても、ラベルが別の欄を指さないようにする(計画Issue #382) */
+  const fieldId = useId()
   const accountById = new Map(master.accounts.map((a) => [a.id, a]))
 
   const update = (patch: Partial<JournalEditorValue>) => onChange({ ...value, ...patch })
@@ -113,11 +116,11 @@ export function JournalEntryEditor({
       <div className="journal-editor__head">
         {!hideEntryDate && (
           <div className="journal-editor__field journal-editor__field--date">
-            <label className="journal-editor__label" htmlFor="journal-editor-date">
+            <label className="journal-editor__label" htmlFor={`${fieldId}-date`}>
               取引日
             </label>
             <input
-              id="journal-editor-date"
+              id={`${fieldId}-date`}
               type="date"
               className="journal-editor__control"
               value={value.entryDate}
@@ -127,11 +130,11 @@ export function JournalEntryEditor({
           </div>
         )}
         <div className="journal-editor__field journal-editor__field--memo">
-          <label className="journal-editor__label" htmlFor="journal-editor-memo">
+          <label className="journal-editor__label" htmlFor={`${fieldId}-memo`}>
             摘要(任意)
           </label>
           <input
-            id="journal-editor-memo"
+            id={`${fieldId}-memo`}
             className="journal-editor__control"
             value={value.memo}
             onChange={(e) => update({ memo: e.target.value })}
@@ -150,11 +153,11 @@ export function JournalEntryEditor({
         </div>
         {!hideComment && (
           <div className="journal-editor__field journal-editor__field--comment">
-            <label className="journal-editor__label" htmlFor="journal-editor-comment">
+            <label className="journal-editor__label" htmlFor={`${fieldId}-comment`}>
               コメント(任意)
             </label>
             <textarea
-              id="journal-editor-comment"
+              id={`${fieldId}-comment`}
               className="journal-editor__control journal-editor__textarea"
               rows={2}
               value={value.comment}

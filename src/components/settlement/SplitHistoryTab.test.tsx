@@ -112,8 +112,8 @@ function makeData(extraEntries: JournalEntry[] = []): SplitSettleData {
 
 function setup(data: SplitSettleData, groups: readonly SettlementBatchGroup[] = []) {
   const repositories = {
-    journalEntryRepository: { delete: vi.fn(async () => {}) },
-    settlementBatchRepository: { delete: vi.fn(async () => {}) },
+    journalEntryRepository: { delete: vi.fn(async () => {}), update: vi.fn(async () => ({}) as JournalEntry) },
+    settlementBatchRepository: { delete: vi.fn(async () => {}), create: vi.fn() },
   }
   const onChanged = vi.fn(async () => {})
   render(
@@ -236,6 +236,36 @@ describe('SplitHistoryTab: 表示', () => {
     expect(dialog).toHaveTextContent('ランチの割勘')
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+  })
+})
+
+describe('SplitHistoryTab: 詳細からの仕訳の編集(計画Issue #382)', () => {
+  const openDetail = () => fireEvent.click(screen.getByRole('button', { name: 'ランチの割勘' }))
+
+  it('詳細ダイアログに「この仕訳を編集」を出し、押すと、詳細を閉じて、画面は変えずに仕訳の編集ダイアログを開く', () => {
+    setup(historyData(false))
+    openDetail()
+
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '仕訳を編集' })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('ランチの割勘')).toBeInTheDocument()
+    // 履歴の表(開いていたタブの中身)はそのまま
+    expect(screen.getByRole('region', { name: '割勘履歴' })).toBeInTheDocument()
+  })
+
+  it('編集ダイアログで保存すると、仕訳のidで update を呼び、データを読み直して閉じる', async () => {
+    const { repositories, onChanged } = setup(historyData(false))
+    openDetail()
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+    fireEvent.change(screen.getByDisplayValue('ランチの割勘'), { target: { value: 'ランチ代の割勘' } })
+
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '仕訳を編集' })).not.toBeInTheDocument())
+    expect(repositories.journalEntryRepository.update).toHaveBeenCalledWith(3, expect.objectContaining({ memo: 'ランチ代の割勘' }))
+    expect(onChanged).toHaveBeenCalled()
   })
 })
 

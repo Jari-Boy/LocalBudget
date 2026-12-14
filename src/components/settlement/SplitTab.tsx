@@ -22,13 +22,9 @@ import { useElementHeight } from '../common/sticky/useElementHeight'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
 import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
-import type { JournalEditorMaster } from '../journal-entry/JournalEntryEditor'
-import { SplitEntryEditDialog, type SplitEntryEditCreation } from './SplitEntryEditDialog'
-import { AccountCreateForm } from '../master/AccountCreateForm'
-import type { Account } from '../../domain/account/Account'
-import type { NewSettlementBatchInput } from '../../domain/settlement-batch/SettlementBatch'
+import { EntryEditHost } from '../common/entry-edit/EntryEditHost'
 import { describeDroppedSelections, findDroppedSelections } from './splitEntryEditModel'
-import type { UpdateJournalEntryInput } from '../../domain/journal/JournalEntry'
+import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import {
   type ExpenseSplittingAllocationMode,
   type ExpenseSplittingParticipantRow,
@@ -222,10 +218,6 @@ export function SplitTab({
   const [editEntryId, setEditEntryId] = useState<number | null>(null)
   /** 編集の結果、選んだ行が割勘の対象でなくなって選択から外したことを知らせる文面。空なら出さない(計画Issue #378) */
   const [dropNotice, setDropNotice] = useState('')
-  /** 編集ダイアログの選択欄の「+ 新規追加」で開く、取引先・プロジェクト・科目の追加ダイアログ。作ったあと、その行に選ばせる apply を持つ(計画Issue #378) */
-  const [counterpartyDialog, setCounterpartyDialog] = useState<{ apply: (id: number) => void } | null>(null)
-  const [projectDialog, setProjectDialog] = useState<{ apply: (id: number) => void } | null>(null)
-  const [accountDialog, setAccountDialog] = useState<{ apply: (id: number, created?: Account) => void } | null>(null)
   /**
    * 候補の表の、列見出しでの並び替え(計画Issue #302)。見出しを押した時点に描画している候補(1ページ分)の値で並びを決め、
    * 以後は動かさない(チェックは行のid基準なので並べても保たれる)。絞り込み条件を変えると解除する
@@ -512,43 +504,12 @@ export function SplitTab({
 
   const detailEntry = data.entries.find((e) => e.id === detailEntryId)
   const editEntry = data.entries.find((e) => e.id === editEntryId)
-  /** 編集ダイアログに渡す、仕訳画面の詳細パネルと同じ入力欄のマスタ(精算タブの起票ダイアログと同じ組み立て、計画Issue #378) */
-  const editMaster = useMemo<JournalEditorMaster>(
-    () => ({
-      accounts: data.accounts,
-      accountCategories: derived.accountCategories,
-      counterpartyCategories: derived.counterpartyCategories,
-      projectCategories: derived.projectCategories,
-      members: data.members,
-      batches: data.batches,
-    }),
-    [data.accounts, data.members, data.batches, derived.accountCategories, derived.counterpartyCategories, derived.projectCategories],
-  )
-
-  /** 精算バッチをその場で作る(行の精算バッチの選択肢の「+ 新しいバッチ」)。作ったあとデータを読み直し、選択肢に出す */
-  const createBatchForEdit = async (input: NewSettlementBatchInput) => {
-    const created = await repositories.settlementBatchRepository.create({ ...input, type: 'expense_splitting' })
-    await onChanged()
-    return created
-  }
-  const editCreation: SplitEntryEditCreation = {
-    onCreateBatch: createBatchForEdit,
-    onRequestCreateCounterparty: (apply) => setCounterpartyDialog({ apply }),
-    onRequestCreateProject: (apply) => setProjectDialog({ apply }),
-    onRequestCreateAccount: (apply) => setAccountDialog({ apply }),
-  }
-
   /**
-   * 編集ダイアログの保存(計画Issue #378)。仕訳画面の保存と同じ update(行のidによる差分更新)で書き、データを読み直して表に反映する。
-   * 割勘の入力(チェック・分担・案件・ページ・並び替え・絞り込み)は触らない。編集で割勘の対象でなくなった(科目を資産・負債に変えた等)
-   * 選択行は、黙って落とさず通知して選択から外す。金額・貸借を変えたときの合計・按分・プレビューは、読み直したデータから再計算される
+   * 編集ダイアログの保存のあと(計画Issue #378、共通の受け口 EntryEditHost へ載せ替え: 計画Issue #382)。割勘の入力(チェック・分担・案件・
+   * ページ・並び替え・絞り込み)は触らない。編集で割勘の対象でなくなった(科目を資産・負債に変えた等)選択行は、黙って落とさず通知して
+   * 選択から外す。金額・貸借を変えたときの合計・按分・プレビューは、読み直したデータから再計算される
    */
-  const saveEdit = async (input: UpdateJournalEntryInput) => {
-    if (editEntry === undefined) return
-    const before = editEntry
-    await repositories.journalEntryRepository.update(before.id, input)
-    const fresh = await onChanged()
-    setEditEntryId(null)
+  const afterEditSaved = (before: JournalEntry, fresh: SplitSettleData | void) => {
     setError('')
     setFlash('仕訳を保存しました')
     if (fresh === undefined) return
@@ -1229,86 +1190,14 @@ export function SplitTab({
       )}
 
       {editEntry !== undefined && (
-        <SplitEntryEditDialog
-          key={editEntry.id}
+        <EntryEditHost
           entry={editEntry}
-          master={editMaster}
-          creation={editCreation}
-          onSave={saveEdit}
+          data={data}
+          repositories={repositories}
+          onChanged={onChanged}
+          onSaved={afterEditSaved}
           onClose={() => setEditEntryId(null)}
-        />
-      )}
-
-      {accountDialog !== null && (
-        <div className="import-dialog__backdrop import-dialog__backdrop--nested">
-          <div role="dialog" aria-modal="true" aria-label="科目を登録" className="import-dialog import-dialog--wide">
-            <AccountCreateForm
-              accountRepository={repositories.accountRepository}
-              balanceRecordRepository={repositories.accountBalanceRecordRepository}
-              groups={data.accountGroups}
-              householdMembers={data.members}
-              initialCategory="expense"
-              onCreateGroup={async (input) => {
-                const created = await repositories.accountGroupRepository.create(input)
-                await onChanged()
-                return created
-              }}
-              onCreated={async (created) => {
-                await onChanged()
-                accountDialog.apply(created.id, created)
-                setAccountDialog(null)
-              }}
-              onCancel={() => setAccountDialog(null)}
-            />
-          </div>
-        </div>
-      )}
-
-      {projectDialog !== null && (
-        <QuickCreateDialog
-          nested
-          title="プロジェクトを追加"
-          nameLabel="プロジェクト名"
-          groupField={{
-            label: 'プロジェクトグループ',
-            groups: data.projectGroups,
-            onCreate: async (name, parentGroupId) => {
-              const created = await repositories.projectGroupRepository.create({ name, parentGroupId })
-              await onChanged()
-              return created.id
-            },
-          }}
-          onSubmit={async (name, groupId) => {
-            const created = await repositories.projectRepository.create({ name, projectGroupId: groupId })
-            await onChanged()
-            projectDialog.apply(created.id)
-            setProjectDialog(null)
-          }}
-          onCancel={() => setProjectDialog(null)}
-        />
-      )}
-
-      {counterpartyDialog !== null && (
-        <QuickCreateDialog
-          nested
-          title="取引先を追加"
-          nameLabel="取引先名"
-          groupField={{
-            label: '取引先グループ',
-            groups: data.counterpartyGroups,
-            onCreate: async (name, parentGroupId) => {
-              const created = await repositories.counterpartyGroupRepository.create({ name, parentGroupId })
-              await onChanged()
-              return created.id
-            },
-          }}
-          onSubmit={async (name, groupId) => {
-            const created = await repositories.counterpartyRepository.create({ name, counterpartyGroupId: groupId })
-            await onChanged()
-            counterpartyDialog.apply(created.id)
-            setCounterpartyDialog(null)
-          }}
-          onCancel={() => setCounterpartyDialog(null)}
+          note="割勘の選択・分担は保たれます。"
         />
       )}
 

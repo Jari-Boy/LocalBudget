@@ -11,8 +11,8 @@
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
 import { createTestDatabase } from '../../infrastructure/db/createTestDatabase'
@@ -29,6 +29,7 @@ import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepo
 import { SqlJsSettlementBatchGroupRepository } from '../../infrastructure/db/SqlJsSettlementBatchGroupRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
 import type { AnalysisRepositories } from '../analysis/analysisData'
+import type { EntryEditRepositories } from '../common/entry-edit/EntryEditHost'
 import { BudgetScreen } from './BudgetScreen'
 
 let repositories: AnalysisRepositories
@@ -96,14 +97,15 @@ function entry(entryDate: string, memo: string, accountId: number, amount: numbe
 afterEach(cleanup)
 
 interface OpenOptions {
-  onOpenEntry?: (entryId: number) => void
+  /** 仕訳の編集用のRepositoryを渡す(テストでは同じ実体が、読み取りも編集も兼ねる)。渡さないと「この仕訳を編集」は出ない */
+  withEdit?: boolean
   today?: string
 }
 
 async function openComparison(options: OpenOptions = {}) {
   render(
     <I18nextProvider i18n={i18n}>
-      <BudgetScreen repositories={repositories} today={options.today ?? '2026-07-20'} onOpenEntry={options.onOpenEntry} />
+      <BudgetScreen repositories={repositories} today={options.today ?? '2026-07-20'} entryEdit={options.withEdit ? (repositories as unknown as EntryEditRepositories) : undefined} />
     </I18nextProvider>,
   )
   fireEvent.click(await screen.findByRole('tab', { name: '予実比較' }))
@@ -241,16 +243,31 @@ describe('BudgetComparisonTab(月単位の主要な数字と一覧)', () => {
   })
 
   it('科目名を押すと、仕訳一覧へは移動せず、その月のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く', async () => {
-    const onOpenEntry = vi.fn()
-    await openComparison({ onOpenEntry })
+    await openComparison()
     fireEvent.click(within(table()).getByRole('button', { name: '食費' }))
     const lines = screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })
     expect(within(lines).queryByText('食費(6月)')).toBeNull()
     fireEvent.click(within(lines).getByRole('button', { name: /スーパー/ }))
     const detail = screen.getByRole('dialog', { name: '仕訳の詳細' })
     expect(within(detail).getByText('2026/07/05')).toBeInTheDocument()
-    fireEvent.click(within(detail).getByRole('button', { name: 'この仕訳を編集' }))
-    expect(onOpenEntry).toHaveBeenCalled()
+    // 編集用のRepositoryを渡していないので、編集ボタンは出ない
+    expect(within(detail).queryByRole('button', { name: 'この仕訳を編集' })).toBeNull()
+  })
+
+  it('仕訳の詳細の「この仕訳を編集」で、画面は変えずに編集ダイアログを開き、保存すると予実の表と内訳に反映する(計画Issue #382)', async () => {
+    await openComparison({ withEdit: true })
+    fireEvent.click(within(table()).getByRole('button', { name: '食費' }))
+    const lines = screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })
+    fireEvent.click(within(lines).getByRole('button', { name: /スーパー/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: '仕訳を編集' })).toBeInTheDocument()
+    fireEvent.change(screen.getByDisplayValue('スーパー'), { target: { value: '八百屋' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '仕訳を編集' })).toBeNull())
+    // 予実比較のタブと開いていた内訳は保たれ、内訳に新しい摘要が出る
+    expect(screen.getByRole('tab', { name: '予実比較' })).toHaveAttribute('aria-selected', 'true')
+    expect(await within(screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })).findByText('八百屋')).toBeInTheDocument()
   })
 })
 

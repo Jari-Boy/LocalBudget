@@ -16,6 +16,8 @@ import { getFirstDayOfMonth } from '../../domain/financial-statement/getFirstDay
 import { getLastDayOfMonth } from '../../domain/financial-statement/getLastDayOfMonth'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
+import type { EntryEditRepositories } from '../common/entry-edit/EntryEditHost'
+import { AnalysisEntryEdit } from './AnalysisEntryEdit'
 import { buildBatchCategories } from '../master/buildBatchCategories'
 import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
 import { buildCounterpartyTree, buildProjectTree } from '../master/masterTreeNodes'
@@ -34,8 +36,8 @@ export interface AnalysisScreenProps {
   repositories: AnalysisRepositories
   /** テスト用に「今日」を注入できるようにする(「今月」の移動先、仕訳が無いときに開く月)。省略時は端末の今日の日付 */
   today?: string
-  /** 仕訳の詳細の「この仕訳を編集」で、その仕訳を選んだ状態の仕訳画面へ移る。省略時はボタンを出さない */
-  onOpenEntry?: (entryId: number) => void
+  /** 仕訳の詳細の「この仕訳を編集」で、仕訳画面へ移らずに編集ダイアログを開くためのRepository(計画Issue #382)。省略時はボタンを出さない */
+  entryEdit?: EntryEditRepositories
 }
 
 /** 条件バーの絞り込みの初期値(何も選んでいない) */
@@ -132,7 +134,7 @@ const memberCategories = (members: readonly { id: number; name: string; isActive
  * 全タブで共通にする。BSの基準は期間の終了日。財務諸表の科目・グラフ・内訳は、仕訳行をダイアログに出して
  * 仕訳の詳細を確認する。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
  */
-export function AnalysisScreen({ repositories, today, onOpenEntry }: AnalysisScreenProps) {
+export function AnalysisScreen({ repositories, today, entryEdit }: AnalysisScreenProps) {
   const { t } = useTranslation('analysis')
   const todayDate = today ?? localToday()
   /** 開いた時点の今日。期間の初期化に使い、日付が変わっても読み直さない */
@@ -143,6 +145,8 @@ export function AnalysisScreen({ repositories, today, onOpenEntry }: AnalysisScr
   const [data, setData] = useState<AnalysisData | null>(null)
   /** グラフ・内訳の行から開く、仕訳の詳細(仕訳id) */
   const [detailEntryId, setDetailEntryId] = useState<number | null>(null)
+  /** 編集ダイアログで開いている仕訳のid(計画Issue #382)。仕訳画面へは移らず、期間・タブ・開いた内訳を保ったまま直す */
+  const [editEntryId, setEditEntryId] = useState<number | null>(null)
   const [tab, setTab] = useState<AnalysisTab>('statements')
   const [periodInput, setPeriodInput] = useState<AnalysisPeriodInput>(() => initialPeriodInput(todayDate))
   const [comparison, setComparison] = useState<AnalysisComparisonMode>('none')
@@ -163,6 +167,13 @@ export function AnalysisScreen({ repositories, today, onOpenEntry }: AnalysisScr
       cancelled = true
     }
   }, [repositories, openedOn])
+
+  /** 仕訳の編集のあとなど、データを読み直す(期間・タブ・条件・開いた内訳は変えない) */
+  const reload = async () => {
+    const loaded = await loadAnalysisData(repositories)
+    setData(loaded)
+    return loaded
+  }
 
   const period = useMemo(() => resolvePeriod(periodInput), [periodInput])
   const comparisonBasis: AnalysisComparisonBasis = periodInput.custom ? 'custom' : periodInput.unit
@@ -355,8 +366,18 @@ export function AnalysisScreen({ repositories, today, onOpenEntry }: AnalysisScr
           batches={data.settlementBatches}
           projects={data.projects}
           onClose={() => setDetailEntryId(null)}
-          onEdit={onOpenEntry}
+          onEdit={
+            entryEdit &&
+            ((entryId) => {
+              setDetailEntryId(null)
+              setEditEntryId(entryId)
+            })
+          }
         />
+      )}
+
+      {entryEdit && editEntryId !== null && (
+        <AnalysisEntryEdit entryId={editEntryId} data={data} repositories={entryEdit} onChanged={reload} onClose={() => setEditEntryId(null)} />
       )}
     </div>
   )

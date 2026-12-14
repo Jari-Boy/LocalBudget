@@ -177,6 +177,8 @@ function setup(
     /** 取引先・プロジェクトの追加ダイアログのグループ欄に出す、すでにあるグループ(計画Issue #207) */
     counterpartyGroups: ReturnType<typeof groupOf>[]
     projectGroups: ReturnType<typeof groupOf>[]
+    /** URL(/journal/entries/:id)で直接開く仕訳のid(計画Issue #382) */
+    initialEntryId: number
   }> = {},
 ) {
   let entries = overrides.entries ?? makeEntries()
@@ -332,6 +334,7 @@ function setup(
     onOpenAccountReconciliation: overrides.onOpenAccountReconciliation,
     onStartStatementImport: overrides.onStartStatementImport,
     initialFilter: overrides.initialFilter,
+    initialEntryId: overrides.initialEntryId,
     rulesPanel: overrides.rulesPanel,
     banner: overrides.banner,
     templatesPanel: overrides.templatesPanel,
@@ -704,15 +707,85 @@ describe('JournalScreen', () => {
     expect(within(detail()).getByRole('region', { name: '関連仕訳' })).toBeInTheDocument()
   })
 
-  it('関連仕訳の詳細ダイアログの「この仕訳を編集」を押すと、その仕訳を仕訳画面で開く', async () => {
-    setup()
-    await ready()
-    fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
-    fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+  describe('関連仕訳の詳細ダイアログの「この仕訳を編集」(計画Issue #382)', () => {
+    const openRelatedEdit = () => {
+      fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+      fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+    }
 
-    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
-    expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('割勘の夕食')
+    it('押すと、右パネルの仕訳は変えずに、その仕訳の編集ダイアログを開く(詳細ダイアログは閉じる)', async () => {
+      setup()
+      await ready()
+      openRelatedEdit()
+
+      expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: '仕訳を編集' })).toBeInTheDocument()
+      expect(within(screen.getByRole('dialog', { name: '仕訳を編集' })).getByLabelText('摘要(任意)')).toHaveValue('割勘の夕食')
+      expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('旅行の立替')
+    })
+
+    it('右パネルに未保存の変更があっても、確認を出さずに開き、右パネルの変更は保たれる', async () => {
+      setup()
+      await ready()
+      fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+      fireEvent.change(within(detail()).getByLabelText('摘要(任意)'), { target: { value: '旅行の立替(編集中)' } })
+      fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+
+      expect(screen.getByRole('dialog', { name: '仕訳を編集' })).toBeInTheDocument()
+      expect(screen.queryByText(/未保存/)).not.toBeInTheDocument()
+      expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('旅行の立替(編集中)')
+    })
+
+    it('編集ダイアログで保存すると、その仕訳のidで update を呼んで閉じ、右パネルの仕訳は変わらない', async () => {
+      const props = setup()
+      await ready()
+      openRelatedEdit()
+      const dialog = screen.getByRole('dialog', { name: '仕訳を編集' })
+      fireEvent.change(within(dialog).getByLabelText('摘要(任意)'), { target: { value: '割勘の夕食(訂正)' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '仕訳を編集' })).not.toBeInTheDocument())
+      expect(props.journalEntryRepository.update).toHaveBeenCalledWith(expect.any(Number), expect.objectContaining({ memo: '割勘の夕食(訂正)' }))
+      expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('旅行の立替')
+    })
+  })
+
+  describe('右パネルの先頭へのスクロール(URLでの直接指定・計画Issue #382)', () => {
+    /** 画面外(上)にあるときの右パネルの位置を返し、scrollIntoViewの呼び出しを記録する(jsdomには描画がないため) */
+    function spyScroll(panelTop: number) {
+      const intoView = vi.fn()
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: intoView })
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const top = this.classList.contains('journal-screen__detail') ? panelTop : 0
+        return { top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100, x: 0, y: top, toJSON: () => ({}) }
+      })
+      return { intoView, restore: () => rect.mockRestore() }
+    }
+    afterEach(() => {
+      vi.restoreAllMocks()
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    })
+
+    it('一覧の行を押して選んだときは、右パネルを先頭へスクロールしない', async () => {
+      const spy = spyScroll(-900)
+      setup()
+      await ready()
+      detail().scrollTop = 480
+      fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+      expect(detail().scrollTop).toBe(480)
+      expect(spy.intoView).not.toHaveBeenCalled()
+      spy.restore()
+    })
+
+    it('URL(/journal/entries/:id)で直接仕訳を開いたときは、右パネルの先頭が見える位置までスクロールする', async () => {
+      const spy = spyScroll(-900)
+      setup({ initialEntryId: 3 })
+      await ready()
+      await waitFor(() => expect(spy.intoView).toHaveBeenCalledWith({ block: 'start' }))
+      spy.restore()
+    })
   })
 
   it('元の支出の詳細に、そこから生まれた割勘の履歴を出す(従来の仕訳詳細の表示を引き継ぐ)', async () => {

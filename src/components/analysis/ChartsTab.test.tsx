@@ -14,8 +14,8 @@
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
 import { createTestDatabase } from '../../infrastructure/db/createTestDatabase'
@@ -33,6 +33,7 @@ import { SqlJsSettlementBatchGroupRepository } from '../../infrastructure/db/Sql
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
 import { AnalysisScreen } from './AnalysisScreen'
 import type { AnalysisRepositories } from './analysisData'
+import type { EntryEditRepositories } from '../common/entry-edit/EntryEditHost'
 
 let repositories: AnalysisRepositories
 let foodId: number
@@ -87,10 +88,13 @@ beforeEach(async () => {
 
 afterEach(cleanup)
 
-async function openCharts(onOpenEntry?: (entryId: number) => void) {
+/** 仕訳の編集に使うRepository(テストでは同じ実体が、読み取りも編集も兼ねる) */
+const entryEditOf = () => repositories as unknown as EntryEditRepositories
+
+async function openCharts(options: { withEdit?: boolean } = {}) {
   render(
     <I18nextProvider i18n={i18n}>
-      <AnalysisScreen repositories={repositories} today="2026-07-20" onOpenEntry={onOpenEntry} />
+      <AnalysisScreen repositories={repositories} today="2026-07-20" entryEdit={options.withEdit ? entryEditOf() : undefined} />
     </I18nextProvider>,
   )
   fireEvent.click(await screen.findByRole('tab', { name: 'グラフ分析' }))
@@ -175,14 +179,38 @@ describe('ChartsTab(グラフ)', () => {
     expect(cells[5]).toHaveTextContent('現金')
   })
 
-  it('仕訳の詳細の「この仕訳を編集」を押すと、その仕訳の編集先を開く', async () => {
-    const onOpenEntry = vi.fn()
-    await openCharts(onOpenEntry)
+  it('仕訳の詳細の「この仕訳を編集」を押すと、画面は変えずに、詳細を閉じて仕訳の編集ダイアログを開く(計画Issue #382)', async () => {
+    await openCharts({ withEdit: true })
     const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
     fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
     fireEvent.click(screen.getByRole('button', { name: 'この仕訳を編集' }))
-    const supermarket = (await repositories.journalEntryRepository.findAll()).find((e) => e.memo === 'スーパー')!
-    expect(onOpenEntry).toHaveBeenCalledWith(supermarket.id)
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: '仕訳を編集' })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('スーパー')).toBeInTheDocument()
+    // 内訳のダイアログと、開いていたタブはそのまま
+    expect(screen.getByRole('dialog', { name: '2026年7月の内訳' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'グラフ分析' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('編集ダイアログで保存すると、仕訳が更新され、期間・タブ・開いた内訳はそのままで、内訳に新しい摘要が出る(計画Issue #382)', async () => {
+    await openCharts({ withEdit: true })
+    const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
+    fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'この仕訳を編集' }))
+    fireEvent.change(screen.getByDisplayValue('スーパー'), { target: { value: '八百屋' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '仕訳を編集' })).toBeNull())
+    expect((await repositories.journalEntryRepository.findAll()).some((e) => e.memo === '八百屋')).toBe(true)
+    const reopened = screen.getByRole('dialog', { name: '2026年7月の内訳' })
+    expect(await within(reopened).findByText('八百屋')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'グラフ分析' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('編集用のRepositoryを渡さないときは、「この仕訳を編集」ボタンを出さない', async () => {
+    await openCharts()
+    const list = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
+    fireEvent.click(within(list).getByRole('button', { name: /スーパー/ }))
+    expect(screen.queryByRole('button', { name: 'この仕訳を編集' })).toBeNull()
   })
 
   it('仕訳の詳細を閉じると、内訳のダイアログに戻る(Escapeは一番上だけを閉じる)', async () => {

@@ -5,6 +5,7 @@ import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
 import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
+import { EntryEditHost } from '../common/entry-edit/EntryEditHost'
 import type { SplitSettleData, SplitSettleRepositories } from './splitSettleData'
 import { SPLIT_LIST_PAGE_SIZE } from './splitListPaging'
 import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
@@ -50,6 +51,8 @@ function SplitHistoryContent({ data, repositories, onChanged }: SplitHistoryTabP
   const [page, setPage] = useState(1)
   const [confirmingCancelId, setConfirmingCancelId] = useState<number | null>(null)
   const [detailEntryId, setDetailEntryId] = useState<number | null>(null)
+  /** 詳細ダイアログの「この仕訳を編集」で開く編集ダイアログの仕訳のid(計画Issue #382)。画面は変えず、この画面の作業を保ったまま直す */
+  const [editEntryId, setEditEntryId] = useState<number | null>(null)
 
   const relatedIds = useMemo(() => buildRelatedEntryIdsByEntryId(data.memberships), [data.memberships])
   // 履歴の「案件」の列に出す、案件(精算バッチのグループ)の名前を引く(計画Issue #340)
@@ -65,6 +68,7 @@ function SplitHistoryContent({ data, repositories, onChanged }: SplitHistoryTabP
   const listPage = pageRange({ total: matchedHistory.length, page, pageSize: SPLIT_LIST_PAGE_SIZE.history })
   const shownHistory = matchedHistory.slice(listPage.start, listPage.end)
   const detailEntry = data.entries.find((e) => e.id === detailEntryId)
+  const editEntry = data.entries.find((e) => e.id === editEntryId)
 
   const cancelSplit = async (splitEntryId: number) => {
     setConfirmingCancelId(null)
@@ -195,7 +199,15 @@ function SplitHistoryContent({ data, repositories, onChanged }: SplitHistoryTabP
           batches={data.batches}
           projects={data.projects}
           onClose={() => setDetailEntryId(null)}
+          onEdit={(entryId) => {
+            setDetailEntryId(null)
+            setEditEntryId(entryId)
+          }}
         />
+      )}
+
+      {editEntry !== undefined && (
+        <EntryEditHost entry={editEntry} data={data} repositories={repositories} onChanged={onChanged} onClose={() => setEditEntryId(null)} />
       )}
     </>
   )

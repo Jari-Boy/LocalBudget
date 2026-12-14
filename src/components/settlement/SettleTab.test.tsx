@@ -426,6 +426,24 @@ describe('SettleTab: 候補の表(仕訳の全行を並べ、対象の行を選�
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
   })
 
+  it('詳細の「この仕訳を編集」で、作業画面のまま編集ダイアログを開き、保存してもチェックは保たれる(計画Issue #382)', async () => {
+    const { updated, onChanged } = setup(makeData(), { initialBatchId: 1 })
+    const box = checkOf('妻から振込', /貸方/)
+    fireEvent.click(box)
+    expect(box).toBeChecked()
+    fireEvent.click(within(lineTable()).getByRole('button', { name: '妻から振込' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳を編集' }))
+
+    expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByDisplayValue('妻から振込'), { target: { value: '妻から振込(訂正)' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '仕訳を編集' })).not.toBeInTheDocument())
+    expect(updated.map((u) => u.input.memo)).toEqual(['妻から振込(訂正)'])
+    expect(onChanged).toHaveBeenCalled()
+    expect(checkOf('妻から振込', /貸方/)).toBeChecked()
+  })
+
   it('条件に合う候補が無いときは、その旨を出す', () => {
     setup(makeData(), { initialBatchId: 1, filterOpen: true })
 

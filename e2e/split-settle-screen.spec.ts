@@ -254,11 +254,20 @@ test.describe('割勘タブ', () => {
     await row.getByRole('button', { name: '履歴テストの食事代' }).click()
     const dialog = page.getByRole('dialog', { name: '仕訳の詳細' })
     await expect(dialog).toContainText('履歴テストの食事代の割勘')
-    // 割勘・精算の詳細には「仕訳を編集」を出さない(分析画面だけ、計画Issue #339)
-    await expect(dialog.getByRole('button', { name: 'この仕訳を編集' })).toHaveCount(0)
     await expect(page).toHaveURL(/\/journal\/splitting/)
     await dialog.getByRole('button', { name: '閉じる' }).click()
     await expect(dialog).toHaveCount(0)
+
+    // 詳細の「この仕訳を編集」は、仕訳画面へ移らず、履歴の画面のまま編集ダイアログを開く(計画Issue #382)
+    await row.getByRole('button', { name: '履歴テストの食事代' }).click()
+    await page.getByRole('dialog', { name: '仕訳の詳細' }).getByRole('button', { name: 'この仕訳を編集' }).click()
+    const editDialog = page.getByRole('dialog', { name: '仕訳を編集' })
+    await expect(editDialog).toBeVisible()
+    await expect(page).toHaveURL(/\/journal\/splitting/)
+    await expect(page.getByRole('dialog', { name: '仕訳の詳細' })).toHaveCount(0)
+    await editDialog.getByRole('button', { name: 'キャンセル' }).click()
+    await expect(editDialog).toHaveCount(0)
+    await expect(history.getByRole('heading', { name: '過去の割勘' })).toBeVisible()
   })
 
   test('世帯外の相手(取引先)を分担相手に選んで割勘できる', async ({ page }) => {
