@@ -104,14 +104,29 @@ export class SqlJsJournalEntryLinkGroupRepository implements JournalEntryLinkGro
     }
   }
 
-  linkAllAnchors(anchorEntryIds: readonly number[], newEntryIds: readonly number[]): void {
+  linkAllAnchors(
+    anchorEntryIds: readonly number[],
+    newEntryIds: readonly number[],
+    options?: { originEntryId?: number },
+  ): void {
     // 元仕訳の既存グループには触れず(参加も統合もしない)、元仕訳と新しい仕訳だけの新規グループを1つ作る(計画Issue #369)
-    this.createGroup([...anchorEntryIds, ...newEntryIds])
+    const uniqueIds = [...new Set([...anchorEntryIds, ...newEntryIds])]
+    if (uniqueIds.length < 2) {
+      throw new Error('journal entry link group requires at least 2 distinct journal entries')
+    }
+    this.db.run('BEGIN')
+    try {
+      this.insertGroup(uniqueIds, options?.originEntryId ?? null)
+      this.db.run('COMMIT')
+    } catch (error) {
+      this.db.run('ROLLBACK')
+      throw error
+    }
   }
 
-  /** グループ作成のトランザクション非依存な部分(createGroup・moveMemberの新規グループ作成分岐から共用) */
-  private insertGroup(journalEntryIds: readonly number[]): number {
-    this.db.run('INSERT INTO journal_entry_link_groups DEFAULT VALUES')
+  /** グループ作成のトランザクション非依存な部分(createGroup・moveMember・linkAllAnchorsの新規グループ作成分岐から共用) */
+  private insertGroup(journalEntryIds: readonly number[], originEntryId: number | null = null): number {
+    this.db.run('INSERT INTO journal_entry_link_groups (origin_entry_id) VALUES (?)', [originEntryId])
     const groupId = lastInsertRowId(this.db)
     for (const journalEntryId of journalEntryIds) {
       this.insertMembership(groupId, journalEntryId)

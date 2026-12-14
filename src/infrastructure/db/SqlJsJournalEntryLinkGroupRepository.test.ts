@@ -4,7 +4,8 @@
  * docs/schema/journal.sql に定義された関連仕訳グループ(journal_entry_link_groups/
  * journal_entry_link_group_memberships)の作成・参照、joinOrCreateGroupsによる
  * 参加/新規作成の判定、仕訳削除時のON DELETE CASCADE、メンバー0件時のグループ自動削除
- * (計画Issue #138)を検証する。外部依存: sql.js(ネットワークアクセスなし)。
+ * (計画Issue #138)、割勘仕訳を削除したときに割勘専用グループも消えること(origin_entry_id)を検証する。
+ * 外部依存: sql.js(ネットワークアクセスなし)。
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Database } from 'sql.js'
@@ -205,6 +206,78 @@ describe('linkAllAnchors(割勘、計画Issue #369)', () => {
     expect(repository.findAllMemberships().filter((m) => m.linkGroupId === groupIds[0])).toHaveLength(3)
   })
 })
+describe('linkAllAnchors の originEntryId(割勘の取り消しでグループも消す)', () => {
+  it('originEntryId に割勘仕訳を渡したグループは、割勘仕訳を削除するとグループごと消え、元仕訳どうしの関連も消える', () => {
+    const entryA = createEntry()
+    const entryB = createEntry()
+    const entryC = createEntry()
+    const split = createEntry()
+    repository.linkAllAnchors([entryA, entryB, entryC], [split], { originEntryId: split })
+
+    journalEntryRepository.delete(split)
+
+    expect(repository.findGroupIdsForEntry(entryA)).toEqual([])
+    expect(repository.findGroupIdsForEntry(entryB)).toEqual([])
+    expect(repository.findGroupIdsForEntry(entryC)).toEqual([])
+    expect(repository.findAllGroups()).toEqual([])
+  })
+
+  it('割勘前から元仕訳が持っていたグループは、割勘仕訳を削除しても変わらない', () => {
+    const entryA = createEntry()
+    const entryB = createEntry()
+    const split = createEntry()
+    const before = repository.createGroup([entryA, entryB])
+    repository.linkAllAnchors([entryA, entryB], [split], { originEntryId: split })
+
+    journalEntryRepository.delete(split)
+
+    expect(repository.findGroupIdsForEntry(entryA)).toEqual([before.id])
+    expect(repository.findGroupIdsForEntry(entryB)).toEqual([before.id])
+    expect(repository.findAllGroups().map((g) => g.id)).toEqual([before.id])
+  })
+
+  it('割勘のあとに同じグループへ足された仕訳も、割勘仕訳を削除するとグループごと消える', () => {
+    const entryA = createEntry()
+    const entryB = createEntry()
+    const split = createEntry()
+    const later = createEntry()
+    repository.linkAllAnchors([entryA, entryB], [split], { originEntryId: split })
+    const [groupId] = repository.findGroupIdsForEntry(split)
+    repository.addMember(groupId, later)
+
+    journalEntryRepository.delete(split)
+
+    expect(repository.findGroupIdsForEntry(later)).toEqual([])
+    expect(repository.findAllGroups()).toEqual([])
+  })
+
+  it('元仕訳を削除しても、割勘専用グループは消えず、割勘仕訳との関連は残る', () => {
+    const entryA = createEntry()
+    const entryB = createEntry()
+    const split = createEntry()
+    repository.linkAllAnchors([entryA, entryB], [split], { originEntryId: split })
+    const [groupId] = repository.findGroupIdsForEntry(split)
+
+    journalEntryRepository.delete(entryA)
+
+    expect(repository.findGroupIdsForEntry(split)).toEqual([groupId])
+    expect(repository.findGroupIdsForEntry(entryB)).toEqual([groupId])
+  })
+
+  it('originEntryId を渡さない linkAllAnchors(相殺・関連仕訳の起票)は、新しい仕訳を削除してもグループが残る', () => {
+    const entryA = createEntry()
+    const entryB = createEntry()
+    const created = createEntry()
+    repository.linkAllAnchors([entryA, entryB], [created])
+    const [groupId] = repository.findGroupIdsForEntry(created)
+
+    journalEntryRepository.delete(created)
+
+    expect(repository.findGroupIdsForEntry(entryA)).toEqual([groupId])
+    expect(repository.findGroupIdsForEntry(entryB)).toEqual([groupId])
+  })
+})
+
 describe('findAllMemberships', () => {
   it('作成した全グループの所属関係を返す', () => {
     const entryA = createEntry()
