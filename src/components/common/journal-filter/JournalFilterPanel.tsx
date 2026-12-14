@@ -233,7 +233,7 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
           </div>
         )}
       </div>
-      <div className="journal-filter__row journal-filter__row--bottom">
+      <div className="journal-filter__row journal-filter__row--bottom journal-filter__row--boxed">
         <PeriodSelector
           from={filter.dateFrom ?? ''}
           to={filter.dateTo ?? ''}
