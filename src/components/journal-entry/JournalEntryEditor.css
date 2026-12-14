@@ -78,6 +78,11 @@
   box-shadow: -1px 0 0 var(--color-border-strong);
 }
 
+/* 最初の列の左は外枠。そこにも境界線を引くと、外枠の角丸の外へ、まっすぐな線がはみ出す */
+.journal-editor__column:first-child {
+  box-shadow: none;
+}
+
 .journal-editor__column-head {
   display: flex;
   justify-content: space-between;
