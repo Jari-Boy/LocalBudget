@@ -49,6 +49,44 @@ export class SqlJsJournalEntryLinkGroupRepository implements JournalEntryLinkGro
     }
   }
 
+  removeMembers(linkGroupId: number, journalEntryIds: readonly number[]): void {
+    this.db.run('BEGIN')
+    try {
+      for (const journalEntryId of journalEntryIds) {
+        this.removeMember(linkGroupId, journalEntryId)
+      }
+      this.db.run('COMMIT')
+    } catch (error) {
+      this.db.run('ROLLBACK')
+      throw error
+    }
+  }
+
+  moveMembers(
+    sourceGroupId: number,
+    targetGroupId: number | null,
+    anchorEntryId: number,
+    journalEntryIds: readonly number[],
+  ): void {
+    this.db.run('BEGIN')
+    try {
+      for (const journalEntryId of journalEntryIds) {
+        this.removeMember(sourceGroupId, journalEntryId)
+      }
+      if (targetGroupId === null) {
+        this.insertGroup([anchorEntryId, ...journalEntryIds])
+      } else {
+        for (const journalEntryId of journalEntryIds) {
+          this.insertMembership(targetGroupId, journalEntryId)
+        }
+      }
+      this.db.run('COMMIT')
+    } catch (error) {
+      this.db.run('ROLLBACK')
+      throw error
+    }
+  }
+
   addMember(linkGroupId: number, journalEntryId: number): void {
     this.insertMembership(linkGroupId, journalEntryId)
   }
