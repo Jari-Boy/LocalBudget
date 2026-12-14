@@ -200,7 +200,7 @@ describe('submitExpenseSplit', () => {
       (l) => l.accountId === ADVANCE_ASSET || l.accountId === ADVANCE_LIABILITY,
     )
     expect(settlementLines.every((l) => l.settlementBatchId === 77 && l.amount === 500)).toBe(true)
-    expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1], [500])
+    expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1], [500], { originEntryId: 500 })
   })
 
   it('選ばなかった行(同じ仕訳の別の費用の行)は割勘の対象にしない', async () => {
@@ -668,7 +668,7 @@ describe('submitExpenseSplit', () => {
 
     expect(created).toHaveLength(1)
     expect(created[0].expenseSplitSourceLineIds).toEqual([10, 20])
-    expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1, 2], [500])
+    expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1, 2], [500], { originEntryId: 500 })
     expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledTimes(1)
   })
 })

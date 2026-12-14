@@ -20,7 +20,11 @@ export interface SubmitExpenseSplitRepositories {
     create(input: CreateJournalEntryInput): JournalEntry | Promise<JournalEntry>
   }
   journalEntryLinkGroupRepository: {
-    linkAllAnchors(anchorEntryIds: readonly number[], newEntryIds: readonly number[]): void | Promise<void>
+    linkAllAnchors(
+      anchorEntryIds: readonly number[],
+      newEntryIds: readonly number[],
+      options?: { originEntryId?: number },
+    ): void | Promise<void>
   }
 }
 
@@ -186,7 +190,9 @@ export async function submitExpenseSplit(params: SubmitExpenseSplitParams): Prom
     expenseSplitSourceLineIds: netted.sourceLineIds,
   }
   const createdEntry = await repositories.journalEntryRepository.create(merged)
-  await repositories.journalEntryLinkGroupRepository.linkAllAnchors(originalEntryIds, [createdEntry.id])
+  await repositories.journalEntryLinkGroupRepository.linkAllAnchors(originalEntryIds, [createdEntry.id], {
+    originEntryId: createdEntry.id,
+  })
   const createdEntries: JournalEntry[] = [createdEntry]
   return { ok: true, createdEntries }
 }

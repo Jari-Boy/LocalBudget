@@ -527,7 +527,7 @@ describe('SplitTab', () => {
     const created = (repositories.journalEntryRepository.create.mock.calls as unknown as [{ expenseSplitSourceLineIds: number[]; memo: string }][])[0][0]
     expect(created.expenseSplitSourceLineIds).toEqual([11])
     expect(created.memo).toBe('ランチの割勘')
-    expect(repositories.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1], [500])
+    expect(repositories.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledWith([1], [500], { originEntryId: 500 })
     expect(screen.getByText('割勘を記録しました')).toBeInTheDocument()
   })
 

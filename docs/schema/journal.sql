@@ -198,10 +198,13 @@ CREATE INDEX idx_settlement_batch_close_entries_entry ON settlement_batch_close_
 -- 同時に所属できる(所属数の上限なし)。ドメイン定義はdocs/domain/journal.md 1.8を参照。
 -- nameはユーザーが任意で付けられる表示名(未設定時はUI側で「グループ1」等の既定名を表示する、
 -- ドメイン層では永続化しない)。
+-- origin_entry_idは、このグループを作った仕訳(割勘仕訳)。その仕訳を削除すると、グループも
+-- 所属行ごと消える(割勘の取り消しで、元仕訳どうしの関連も消すため)。割勘以外のグループはNULL。
 CREATE TABLE journal_entry_link_groups (
-  id         INTEGER PRIMARY KEY,
-  name       TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  id              INTEGER PRIMARY KEY,
+  name            TEXT,
+  created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+  origin_entry_id INTEGER REFERENCES journal_entries(id) ON DELETE CASCADE
 );
 
 CREATE TABLE journal_entry_link_group_memberships (
