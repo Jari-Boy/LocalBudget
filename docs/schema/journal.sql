@@ -260,6 +260,10 @@ CREATE TABLE journal_entry_draft_lines (
     REFERENCES household_members(id),
   counterparty_id         INTEGER
     REFERENCES counterparties(id),
+  -- 精算バッチのタグ(計画Issue #387)。下書き段階ではバッチの検証(立替金・未払金への限定、組の世帯メンバー)をせず、
+  -- 確定時にJournalEntryRepositoryが検証する。精算バッチを削除したときは参照だけを外す
+  settlement_batch_id     INTEGER
+    REFERENCES settlement_batches(id) ON DELETE SET NULL,
   side                    TEXT CHECK (side IS NULL OR side IN ('debit', 'credit')),
   amount                  INTEGER,
   created_at              TEXT NOT NULL DEFAULT (datetime('now'))

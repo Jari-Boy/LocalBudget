@@ -132,6 +132,24 @@ function toSchemaV15Base(sql: string): string {
  * v17 の差分と重ならないようにするために使う。該当の記述が無いDDLには何もしない。
  */
 export function toSchemaV16(sql: string): string {
+  return toSchemaV16Base(toSchemaV18(sql))
+}
+
+/**
+ * テスト専用: 最新のDDLから、スキーマ v19(計画Issue #387)で足した仕訳の下書き明細の精算バッチの列
+ * (journal_entry_draft_lines.settlement_batch_id)を取り除いて、v18 のDDLにする。v18 以前のDBを最新のDDLから作って
+ * 差分を流すテストが、v19 の差分(列の追加)と重ならないようにするために使う。該当の記述が無いDDLには何もしない。
+ */
+export function toSchemaV18(sql: string): string {
+  if (!sql.includes('journal_entry_draft_lines')) return sql
+  const v18 = sql.replace(/ {2}-- 精算バッチのタグ\(計画Issue #387\)[\s\S]*?ON DELETE SET NULL,\n/, '')
+  if (v18.includes('journal_entry_draft_lines') && /journal_entry_draft_lines \([\s\S]*?settlement_batch_id[\s\S]*?\);/.test(v18)) {
+    throw new Error('v18のDDLに下書き明細の精算バッチの記述が残っている')
+  }
+  return v18
+}
+
+function toSchemaV16Base(sql: string): string {
   if (!sql.includes("'settlement_close'")) return sql
   const v16 = sql.replace(/,\n {6}-- 精算で自動で作る仕訳[\s\S]*?\n {6}'settlement_close'/, '')
   if (v16.includes('settlement_close')) throw new Error('v16のDDLに精算の出どころの記述が残っている')

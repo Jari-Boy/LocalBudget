@@ -21,6 +21,10 @@ import { SqlJsJournalEntryRepository } from './SqlJsJournalEntryRepository'
 import { SqlJsJournalEntryDraftRepository } from './SqlJsJournalEntryDraftRepository'
 import { UnbalancedJournalEntryError } from '../../domain/journal/UnbalancedJournalEntryError'
 import { JournalLineHouseholdMemberRequiredError } from '../../domain/journal/JournalLineHouseholdMemberRequiredError'
+import { SettlementBatchOnNonAdvanceAccountError } from '../../domain/journal/SettlementBatchOnNonAdvanceAccountError'
+import { SettlementBatchClosedError } from '../../domain/journal/SettlementBatchClosedError'
+import { SettlementBatchMemberMismatchError } from '../../domain/journal/SettlementBatchMemberMismatchError'
+import { SqlJsSettlementBatchRepository } from './SqlJsSettlementBatchRepository'
 
 let db: Database
 let repository: SqlJsJournalEntryDraftRepository
@@ -28,6 +32,8 @@ let journalEntryRepository: SqlJsJournalEntryRepository
 let foodExpenseAccountId: number
 let cashAccountId: number
 let householdMemberId: number
+let payableAccountId: number
+let batchId: number
 
 beforeEach(async () => {
   db = await createTestDatabase()
@@ -43,6 +49,19 @@ beforeEach(async () => {
   }).id
   cashAccountId = accounts.create({ category: 'asset', name: '現金', isReconcilable: false }).id
   householdMemberId = new SqlJsHouseholdMemberRepository(db).create({ name: '自分' }).id
+  payableAccountId = accounts.create({
+    category: 'liability',
+    name: '未払金',
+    isReconcilable: false,
+    isSystemManaged: true,
+  }).id
+  db.run(`INSERT INTO counterparties (name) VALUES ('テスト相手')`)
+  db.run(
+    `INSERT INTO settlement_batches (name, type, household_member_id, counterparty_id)
+     VALUES ('旅行', 'expense_splitting', ?, (SELECT id FROM counterparties WHERE name = 'テスト相手'))`,
+    [householdMemberId],
+  )
+  batchId = db.exec('SELECT last_insert_rowid()')[0].values[0][0] as number
 })
 
 describe('create / findById', () => {
@@ -271,5 +290,107 @@ describe('下書きのコメント(comment、計画Issue #144)', () => {
     })
     const confirmed = repository.confirm(created.id, journalEntryRepository)
     expect(confirmed.comment).toBe('引き継ぐコメント')
+  })
+})
+
+describe('下書き明細の精算バッチ(settlementBatchId、計画Issue #387)', () => {
+  const batchLines = () => [
+    { accountId: foodExpenseAccountId, householdMemberId, side: 'debit' as const, amount: 3000 },
+    { accountId: payableAccountId, householdMemberId, side: 'credit' as const, amount: 3000, settlementBatchId: batchId },
+  ]
+
+  it('精算バッチを付けた明細を保存すると、読み戻しても精算バッチが残り、付けていない明細はnullになる', () => {
+    const created = repository.create({ householdMemberId, lines: batchLines() })
+
+    expect(created.lines.map((l) => l.settlementBatchId)).toEqual([null, batchId])
+    expect(repository.findById(created.id)!.lines[1].settlementBatchId).toBe(batchId)
+  })
+
+  it('updateで明細を差し替えても、精算バッチが保存される', () => {
+    const created = repository.create({ householdMemberId, lines: [] })
+
+    const updated = repository.update(created.id, { lines: batchLines() })
+
+    expect(updated.lines[1].settlementBatchId).toBe(batchId)
+  })
+
+  it('確定すると、仕訳の明細に精算バッチのタグが付く', () => {
+    const created = repository.create({ entryDate: '2026-12-01', householdMemberId, lines: batchLines() })
+
+    const confirmed = repository.confirm(created.id, journalEntryRepository)
+
+    expect(confirmed.lines.find((l) => l.accountId === payableAccountId)!.settlementBatchId).toBe(batchId)
+    const saved = journalEntryRepository.findById(confirmed.id)!
+    expect(saved.lines.find((l) => l.accountId === payableAccountId)!.settlementBatchId).toBe(batchId)
+    expect(saved.lines.find((l) => l.accountId === foodExpenseAccountId)!.settlementBatchId).toBeNull()
+  })
+
+  it('精算バッチを付けていない下書きは、従来どおり確定できる', () => {
+    const created = repository.create({
+      entryDate: '2026-12-01',
+      householdMemberId,
+      lines: [
+        { accountId: foodExpenseAccountId, householdMemberId, side: 'debit', amount: 100 },
+        { accountId: cashAccountId, householdMemberId, side: 'credit', amount: 100 },
+      ],
+    })
+
+    const confirmed = repository.confirm(created.id, journalEntryRepository)
+
+    expect(confirmed.lines.every((l) => l.settlementBatchId === null)).toBe(true)
+  })
+
+  it('立替金・未払金以外の科目に精算バッチを付けた下書きは保存できて、確定は拒否され、下書きが残る', () => {
+    const created = repository.create({
+      entryDate: '2026-12-01',
+      householdMemberId,
+      lines: [
+        { accountId: foodExpenseAccountId, householdMemberId, side: 'debit', amount: 100, settlementBatchId: batchId },
+        { accountId: cashAccountId, householdMemberId, side: 'credit', amount: 100 },
+      ],
+    })
+    expect(created.lines[0].settlementBatchId).toBe(batchId)
+
+    expect(() => repository.confirm(created.id, journalEntryRepository)).toThrow(SettlementBatchOnNonAdvanceAccountError)
+    expect(repository.findById(created.id)).not.toBeNull()
+  })
+
+  it('バッチの組に属さない世帯メンバーの明細の下書きは保存できて、確定はSettlementBatchMemberMismatchErrorで拒否され、下書きが残り仕訳は作られない', () => {
+    const otherMemberId = new SqlJsHouseholdMemberRepository(db).create({ name: '別の人' }).id
+    const created = repository.create({
+      entryDate: '2026-12-01',
+      householdMemberId,
+      lines: [
+        { accountId: foodExpenseAccountId, householdMemberId, side: 'debit', amount: 3000 },
+        { accountId: payableAccountId, householdMemberId: otherMemberId, side: 'credit', amount: 3000, settlementBatchId: batchId },
+      ],
+    })
+    expect(created.lines[1].settlementBatchId).toBe(batchId)
+
+    expect(() => repository.confirm(created.id, journalEntryRepository)).toThrow(SettlementBatchMemberMismatchError)
+
+    expect(repository.findById(created.id)!.lines[1].settlementBatchId).toBe(batchId)
+    expect(journalEntryRepository.findAll()).toHaveLength(0)
+  })
+
+  it('クローズ済みの精算バッチを参照する下書きの確定は、SettlementBatchClosedErrorで止まり、バッチも下書きも残る', () => {
+    const created = repository.create({ entryDate: '2026-12-01', householdMemberId, lines: batchLines() })
+    new SqlJsSettlementBatchRepository(db).deactivate(batchId)
+
+    expect(() => repository.confirm(created.id, journalEntryRepository)).toThrow(SettlementBatchClosedError)
+
+    const left = repository.findById(created.id)!
+    expect(left.lines[1].settlementBatchId).toBe(batchId)
+    expect(journalEntryRepository.findAll()).toHaveLength(0)
+  })
+
+  it('精算バッチを削除すると、下書き明細の参照だけが外れ(NULL)、削除は外部キーで失敗しない', () => {
+    const created = repository.create({ householdMemberId, lines: batchLines() })
+
+    new SqlJsSettlementBatchRepository(db).delete(batchId)
+
+    const left = repository.findById(created.id)!
+    expect(left.lines).toHaveLength(2)
+    expect(left.lines[1].settlementBatchId).toBeNull()
   })
 })

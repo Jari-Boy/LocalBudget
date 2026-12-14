@@ -11,6 +11,8 @@ import type {
 import type { JournalEntryDraftRepository } from '../../domain/journal/JournalEntryDraftRepository'
 import type { JournalEntryRepository } from '../../domain/journal/JournalEntryRepository'
 import { JournalLineHouseholdMemberRequiredError } from '../../domain/journal/JournalLineHouseholdMemberRequiredError'
+import { SettlementBatchClosedError } from '../../domain/journal/SettlementBatchClosedError'
+import { SettlementBatchMemberMismatchError } from '../../domain/journal/SettlementBatchMemberMismatchError'
 
 /**
  * 明細が仕訳化できる最小限の完成状態(科目・貸借・正の金額がすべて入力済み)かどうかを
@@ -136,6 +138,20 @@ export class SqlJsJournalEntryDraftRepository implements JournalEntryDraftReposi
       throw new JournalLineHouseholdMemberRequiredError()
     }
 
+    // 下書きを保存したあとにクローズされたバッチは、黙って外さずに確定を止める(外すと精算バッチの残高に入らない、計画Issue #387)
+    for (const line of completeLines) {
+      if (line.settlementBatchId !== null && this.isSettlementBatchClosed(line.settlementBatchId)) {
+        throw new SettlementBatchClosedError(line.settlementBatchId)
+      }
+      // 組に属さない世帯メンバーは、DBのトリガーでも拒否される。生のDBエラーにせず、原因が分かる専用のエラーで止める
+      if (
+        line.settlementBatchId !== null &&
+        !this.isBatchPairMember(line.settlementBatchId, line.householdMemberId as number)
+      ) {
+        throw new SettlementBatchMemberMismatchError(line.settlementBatchId, line.householdMemberId as number)
+      }
+    }
+
     const created = journalEntryRepository.create({
       entryDate: draft.entryDate as string,
       memo: draft.memo,
@@ -147,6 +163,7 @@ export class SqlJsJournalEntryDraftRepository implements JournalEntryDraftReposi
         projectId: line.projectId,
         householdMemberId: line.householdMemberId as number,
         counterpartyId: line.counterpartyId,
+        settlementBatchId: line.settlementBatchId,
         side: line.side,
         amount: line.amount,
       })),
@@ -154,6 +171,22 @@ export class SqlJsJournalEntryDraftRepository implements JournalEntryDraftReposi
 
     this.delete(id)
     return created
+  }
+
+  /** 世帯メンバーがバッチの組(household_member_id・other_household_member_id)に属するか。バッチが無ければ検証しない(true) */
+  private isBatchPairMember(settlementBatchId: number, householdMemberId: number): boolean {
+    const [result] = this.db.exec(
+      'SELECT household_member_id, other_household_member_id FROM settlement_batches WHERE id = ?',
+      [settlementBatchId],
+    )
+    if (result === undefined) return true
+    const [memberId, otherMemberId] = result.values[0] as [number, number | null]
+    return householdMemberId === memberId || householdMemberId === otherMemberId
+  }
+
+  private isSettlementBatchClosed(settlementBatchId: number): boolean {
+    const [result] = this.db.exec('SELECT is_active FROM settlement_batches WHERE id = ?', [settlementBatchId])
+    return result !== undefined && result.values[0][0] === 0
   }
 
   private findLinesByDraftId(draftId: number): JournalEntryDraftLine[] {
@@ -174,14 +207,15 @@ function insertDraftLines(
   for (const line of lines) {
     db.run(
       `INSERT INTO journal_entry_draft_lines
-        (journal_entry_draft_id, account_id, project_id, household_member_id, counterparty_id, side, amount)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        (journal_entry_draft_id, account_id, project_id, household_member_id, counterparty_id, settlement_batch_id, side, amount)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         draftId,
         line.accountId ?? null,
         line.projectId ?? null,
         line.householdMemberId ?? null,
         line.counterpartyId ?? null,
+        line.settlementBatchId ?? null,
         line.side ?? null,
         line.amount ?? null,
       ],
@@ -221,6 +255,7 @@ function mapRowToJournalEntryDraftLine(
     projectId: get<number | null>('project_id'),
     householdMemberId: get<number | null>('household_member_id'),
     counterpartyId: get<number | null>('counterparty_id'),
+    settlementBatchId: get<number | null>('settlement_batch_id'),
     side: get<JournalLineSide | null>('side'),
     amount: get<number | null>('amount'),
     createdAt: get<string>('created_at'),

@@ -29,6 +29,8 @@ import type { JournalEntry, JournalLine } from '../../domain/journal/JournalEntr
 import type { JournalEntryDraft } from '../../domain/journal/JournalEntryDraft'
 import type { JournalEntryFilter } from '../../domain/journal/JournalEntryFilter'
 import { SettlementBatchOnNonAdvanceAccountError } from '../../domain/journal/SettlementBatchOnNonAdvanceAccountError'
+import { SettlementBatchClosedError } from '../../domain/journal/SettlementBatchClosedError'
+import { SettlementBatchMemberMismatchError } from '../../domain/journal/SettlementBatchMemberMismatchError'
 import { UnsavedChangesGuardProvider, useUnsavedChangesGuard } from '../common/unsaved-changes/unsavedChangesGuard'
 import { saveUnsavedWarningEnabled } from '../common/unsaved-changes/unsavedWarningSetting'
 import { chooseMember, expectMember, expectMembers, findMemberButton } from '../master/memberSelectTestHelpers'
@@ -136,8 +138,8 @@ function makeDrafts(): JournalEntryDraft[] {
       createdAt: '2026-10-10T00:00:00',
       updatedAt: '2026-10-10T00:00:00',
       lines: [
-        { id: 1, journalEntryDraftId: 100, accountId: 1, projectId: null, householdMemberId: null, counterpartyId: null, side: 'debit', amount: 900, createdAt: '' },
-        { id: 2, journalEntryDraftId: 100, accountId: null, projectId: null, householdMemberId: null, counterpartyId: null, side: 'credit', amount: null, createdAt: '' },
+        { id: 1, journalEntryDraftId: 100, accountId: 1, projectId: null, householdMemberId: null, counterpartyId: null, settlementBatchId: null, side: 'debit', amount: 900, createdAt: '' },
+        { id: 2, journalEntryDraftId: 100, accountId: null, projectId: null, householdMemberId: null, counterpartyId: null, settlementBatchId: null, side: 'credit', amount: null, createdAt: '' },
       ],
     },
   ]
@@ -208,7 +210,7 @@ function setup(
   const journalEntryDraftRepository = {
     findAll: vi.fn(async () => drafts),
     create: vi.fn(async () => drafts[0]),
-    update: vi.fn(async () => drafts[0]),
+    update: vi.fn(async (_id: number, _input: unknown) => drafts[0]),
     delete: vi.fn(async (id: number) => {
       drafts = drafts.filter((d) => d.id !== id)
     }),
@@ -1155,6 +1157,69 @@ describe('JournalScreen', () => {
 
     await waitFor(() => expect(props.journalEntryDraftRepository.confirm).toHaveBeenCalledWith(101))
     await waitFor(() => expect(screen.getByRole('tab', { name: '仕訳一覧' })).toHaveAttribute('aria-selected', 'true'))
+  })
+
+  describe('下書きの精算バッチ(計画Issue #387)', () => {
+    /** 借方: 立替金(精算バッチ「旅行」)、貸方: 普通預金。貸借一致 */
+    function batchDraft(id: number, memo: string): JournalEntryDraft {
+      const draft = balancedDraft(id, memo)
+      return { ...draft, lines: [{ ...draft.lines[0], accountId: 3, settlementBatchId: 7 }, draft.lines[1]] }
+    }
+
+    async function openBatchDraft(props: ReturnType<typeof setup>) {
+      await ready()
+      fireEvent.click(screen.getByRole('tab', { name: /下書き/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /バッチ付きの下書き/ }))
+      return props
+    }
+
+    it('精算バッチを付けた下書きを再開すると、選択欄にバッチが復元され、下書きの保存でもバッチを送る', async () => {
+      const props = await openBatchDraft(setup({ drafts: [batchDraft(101, 'バッチ付きの下書き')] }))
+      expect(within(detail()).getAllByRole('button', { name: /旅行/ }).length).toBeGreaterThan(0)
+
+      fireEvent.click(within(detail()).getByRole('button', { name: '下書きを保存' }))
+
+      await waitFor(() => expect(props.journalEntryDraftRepository.update).toHaveBeenCalled())
+      const sent = props.journalEntryDraftRepository.update.mock.calls[0][1] as { lines: { accountId: number; settlementBatchId?: number | null }[] }
+      expect(sent.lines.find((l) => l.accountId === 3)?.settlementBatchId).toBe(7)
+    })
+
+    it('精算バッチを付けた下書きを確定すると、確定の前に保存する明細にもバッチが入っている', async () => {
+      const props = await openBatchDraft(setup({ drafts: [batchDraft(101, 'バッチ付きの下書き')] }))
+
+      fireEvent.click(within(detail()).getByRole('button', { name: '確定して仕訳にする' }))
+
+      await waitFor(() => expect(props.journalEntryDraftRepository.confirm).toHaveBeenCalledWith(101))
+      const sent = props.journalEntryDraftRepository.update.mock.calls[0][1] as { lines: { accountId: number; settlementBatchId?: number | null }[] }
+      expect(sent.lines.find((l) => l.accountId === 3)?.settlementBatchId).toBe(7)
+    })
+
+    it('クローズ済みの精算バッチの下書きの確定が拒否されたら、そのバッチはクローズ済みだと表示する', async () => {
+      const props = await openBatchDraft(setup({ drafts: [batchDraft(101, 'バッチ付きの下書き')] }))
+      props.journalEntryDraftRepository.confirm.mockRejectedValueOnce(new SettlementBatchClosedError(7))
+
+      fireEvent.click(within(detail()).getByRole('button', { name: '確定して仕訳にする' }))
+
+      expect(await within(detail()).findByText('クローズ済みの精算バッチが付いた明細があるため確定できません。精算バッチを選び直してください。')).toBeInTheDocument()
+    })
+
+    it('精算バッチの組に属さない世帯メンバーの明細の下書きの確定が拒否されたら、世帯メンバーを組の人に合わせるよう表示する', async () => {
+      const props = await openBatchDraft(setup({ drafts: [batchDraft(101, 'バッチ付きの下書き')] }))
+      props.journalEntryDraftRepository.confirm.mockRejectedValueOnce(new SettlementBatchMemberMismatchError(7, 2))
+
+      fireEvent.click(within(detail()).getByRole('button', { name: '確定して仕訳にする' }))
+
+      expect(await within(detail()).findByText('精算バッチの組に属さない世帯メンバーの明細があるため確定できません。世帯メンバーを精算バッチの組の人にしてください。')).toBeInTheDocument()
+    })
+
+    it('精算バッチを付けられない科目の下書きの確定が拒否されたら、未収金・未払金(精算バッチ)のままにするよう表示する', async () => {
+      const props = await openBatchDraft(setup({ drafts: [batchDraft(101, 'バッチ付きの下書き')] }))
+      props.journalEntryDraftRepository.confirm.mockRejectedValueOnce(new SettlementBatchOnNonAdvanceAccountError(3))
+
+      fireEvent.click(within(detail()).getByRole('button', { name: '確定して仕訳にする' }))
+
+      expect(await within(detail()).findByText('精算バッチのタグが付いた明細の科目は、未収金・未払金(精算バッチ)のままにしてください。')).toBeInTheDocument()
+    })
   })
 
   it('下書きを確定すると、下書きタブに別の下書きが残っていればその下書きが選ばれる', async () => {
