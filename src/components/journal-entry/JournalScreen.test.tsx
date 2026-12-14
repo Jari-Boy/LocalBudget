@@ -238,9 +238,9 @@ function setup(
       linkAllAnchors: vi.fn(overrides.linkAllAnchors ?? (async () => undefined)),
       createGroup: vi.fn(async () => ({ id: 6, name: null, createdAt: '' })),
       renameGroup: vi.fn(async () => undefined),
-      removeMember: vi.fn(async () => undefined),
+      removeMembers: vi.fn(async () => undefined),
       addMember: vi.fn(async () => undefined),
-      moveMember: vi.fn(async () => undefined),
+      moveMembers: vi.fn(async () => undefined),
     },
     accountRepository: { findAll: vi.fn(async () => accounts) },
     accountGroupRepository: { findAll: vi.fn(async () => []) },
@@ -898,7 +898,7 @@ describe('JournalScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
     fireEvent.click(within(detail()).getByRole('button', { name: /割勘の夕食.*のグループ操作/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: '関連から外す' }))
-    await waitFor(() => expect(props.journalEntryLinkGroupRepository.removeMember).toHaveBeenCalledWith(5, 4))
+    await waitFor(() => expect(props.journalEntryLinkGroupRepository.removeMembers).toHaveBeenCalledWith(5, [4]))
   })
 
   it('関連仕訳の「+ 新しいグループ」で仕訳を選ぶと、既存グループに合流せず新しいグループを作る', async () => {

@@ -33,6 +33,22 @@ export interface JournalEntryLinkGroupRepository {
    * 0件になった場合、removeMemberと同じDBトリガーにより自動的に削除される
    */
   moveMember(sourceGroupId: number, targetGroupId: number | null, anchorEntryId: number, journalEntryId: number): void
+  /**
+   * 関連仕訳欄の一括操作(計画Issue #371)。linkGroupIdからjournalEntryIdsをまとめて除外する。
+   * 1つのトランザクションで行い、途中で失敗したら何も反映しない。残りが0件になったグループはDBトリガーで自動削除される
+   */
+  removeMembers(linkGroupId: number, journalEntryIds: readonly number[]): void
+  /**
+   * 関連仕訳欄の一括操作(計画Issue #371)。journalEntryIdsをsourceGroupIdからまとめて除外し、targetGroupId
+   * (nullの場合はanchorEntryIdとjournalEntryIds全件をメンバーとする新規グループ1つ)へ参加させる。
+   * 1つのトランザクションで行い、途中で失敗したら何も反映しない(新規グループも作らない)
+   */
+  moveMembers(
+    sourceGroupId: number,
+    targetGroupId: number | null,
+    anchorEntryId: number,
+    journalEntryIds: readonly number[],
+  ): void
   /** 指定した仕訳が所属する全グループのidを返す(所属していなければ空配列) */
   findGroupIdsForEntry(journalEntryId: number): number[]
   /** 全グループの所属関係を返す(buildRelatedEntryIdsByEntryIdに渡すためのスナップショット) */

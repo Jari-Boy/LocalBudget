@@ -14,6 +14,11 @@ export interface GroupActionMenuProps {
   onMove: (targetGroupId: number | null) => void
   /** どのグループからも外す(仕訳そのものは消えない) */
   onRemove: () => void
+  /**
+   * チェックした行の「⋯」のとき、操作の対象になる件数(計画Issue #371)。渡すと、メニュー上部に「選択したN件が対象」と出し、
+   * ボタンも一括操作できると分かる見た目にする。チェックしていない行(その1行だけが対象)では渡さない
+   */
+  selectedCount?: number
 }
 
 const MENU_WIDTH = 220
@@ -23,7 +28,7 @@ const MENU_WIDTH = 220
  * 「関連から外す」を、行ごとのボタンを並べずに1つのボタンにまとめる。表の枠(横スクロール)に切られないよう、
  * メニューはボタンの位置から position: fixed で出す。外を押す・Esc・スクロール・リサイズで閉じる。
  */
-export function GroupActionMenu({ label, destinations, onMove, onRemove }: GroupActionMenuProps) {
+export function GroupActionMenu({ label, destinations, onMove, onRemove, selectedCount }: GroupActionMenuProps) {
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const [step, setStep] = useState<'root' | 'move'>('root')
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -68,7 +73,7 @@ export function GroupActionMenu({ label, destinations, onMove, onRemove }: Group
       <button
         ref={buttonRef}
         type="button"
-        className="group-action-menu__button"
+        className={selectedCount === undefined ? 'group-action-menu__button' : 'group-action-menu__button group-action-menu__button--selected'}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -91,6 +96,7 @@ export function GroupActionMenu({ label, destinations, onMove, onRemove }: Group
             }
           }}
         >
+          {selectedCount !== undefined && <div className="group-action-menu__target">選択した{selectedCount}件が対象</div>}
           {step === 'root' ? (
             <>
               <button type="button" role="menuitem" className="group-action-menu__item" onClick={() => setStep('move')}>

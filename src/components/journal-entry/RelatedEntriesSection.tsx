@@ -16,9 +16,10 @@ export interface RelatedEntriesSectionProps {
   filterOptions: JournalFilterOptions
   onOpenEntry: (entry: JournalEntry) => void
   onRename: (groupId: number, name: string | null) => void
-  onRemove: (groupId: number, entryId: number) => void
-  /** 別のグループへ移す。targetGroupId が null のときは新しいグループを作る */
-  onMove: (sourceGroupId: number, targetGroupId: number | null, entryId: number) => void
+  /** グループからまとめて外す(チェックした行の「⋯」からは、チェックした全件。計画Issue #371) */
+  onRemove: (groupId: number, entryIds: number[]) => void
+  /** 別のグループへまとめて移す。targetGroupId が null のときは、新しいグループを1つだけ作って全件を入れる */
+  onMove: (sourceGroupId: number, targetGroupId: number | null, entryIds: number[]) => void
   /** 既存のグループへ(なければ新規に)合流させて、選んだ仕訳をまとめて追加する。追加できたら true */
   onAdd: (entryIds: number[]) => Promise<boolean>
   /**
@@ -72,6 +73,13 @@ export function RelatedEntriesSection({
   accountNameOf,
 }: RelatedEntriesSectionProps) {
   const [pickerMode, setPickerMode] = useState<'join' | 'new' | null>(null)
+  /** チェックした仕訳のid。グループごとに独立して持つ(計画Issue #371) */
+  const [selectedByGroup, setSelectedByGroup] = useState<Record<number, (number | string)[]>>({})
+
+  /** 今そのグループにある仕訳だけの選択(外れた・消えたグループの分は含めない) */
+  const selectedIdsOf = (group: RelatedEntryGroup): number[] =>
+    (selectedByGroup[group.groupId] ?? []).filter((id): id is number => group.entries.some((entry) => entry.id === id))
+  const clearSelection = (groupId: number) => setSelectedByGroup((current) => ({ ...current, [groupId]: [] }))
 
   return (
     <section id="related-entries" aria-label="関連仕訳" className="related-entries">
@@ -93,6 +101,12 @@ export function RelatedEntriesSection({
           </div>
           <EntryRowsTable
             rows={group.entries.map((entry) => toRow(entry, memberNameOf))}
+            selection={{
+              selectedIds: selectedIdsOf(group),
+              onChange: (ids) => setSelectedByGroup((current) => ({ ...current, [group.groupId]: ids })),
+              allLabel: `${group.name ?? `グループ${index + 1}`}の仕訳をすべて選択`,
+              rowLabel: (row) => `${row.date} ${row.memo ?? '(摘要なし)'}を選択`,
+            }}
             storageKey={COLUMN_WIDTHS_STORAGE_KEY}
             defaultCompare={byDateAsc}
             onOpenRow={(row) => {
@@ -104,14 +118,25 @@ export function RelatedEntriesSection({
               render: (row) => {
                 const entry = group.entries.find((candidate) => candidate.id === row.id)
                 if (!entry) return null
+                // チェックした行の「⋯」は、チェックした全件が対象。チェックしていない行は、その1行だけ
+                const selectedIds = selectedIdsOf(group)
+                const bulk = selectedIds.includes(entry.id)
+                const targetIds = bulk ? selectedIds : [entry.id]
                 return (
                   <GroupActionMenu
                     label={`${entry.entryDate} ${entry.memo ?? '(摘要なし)'}のグループ操作`}
                     destinations={groups
                       .map((g, i) => ({ groupId: g.groupId, name: g.name ?? `グループ${i + 1}` }))
                       .filter((destination) => destination.groupId !== group.groupId)}
-                    onMove={(targetGroupId) => onMove(group.groupId, targetGroupId, entry.id)}
-                    onRemove={() => onRemove(group.groupId, entry.id)}
+                    selectedCount={bulk ? targetIds.length : undefined}
+                    onMove={(targetGroupId) => {
+                      onMove(group.groupId, targetGroupId, targetIds)
+                      if (bulk) clearSelection(group.groupId)
+                    }}
+                    onRemove={() => {
+                      onRemove(group.groupId, targetIds)
+                      if (bulk) clearSelection(group.groupId)
+                    }}
                   />
                 )
               },

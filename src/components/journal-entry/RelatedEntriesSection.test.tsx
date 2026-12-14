@@ -284,7 +284,7 @@ describe('RelatedEntriesSection', () => {
       ],
     })
     const table = screen.getByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['日付', 'でどころ', '起票者', '摘要', 'コメント', '金額', 'グループの操作'])
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['', '日付', 'でどころ', '起票者', '摘要', 'コメント', '金額', 'グループの操作'])
     const row = within(table).getAllByRole('row')[1]
     expect(within(row).getByText('2026/10/05')).toBeInTheDocument()
     expect(within(row).getByText('割勘')).toBeInTheDocument()
@@ -321,13 +321,13 @@ describe('RelatedEntriesSection', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('「別のグループへ移動」から別のグループを選ぶと、移動元・移動先のグループidと仕訳idで onMove が呼ばれ、メニューが閉じる', () => {
+  it('「別のグループへ移動」から別のグループを選ぶと、移動元・移動先のグループidと仕訳idの配列で onMove が呼ばれ、メニューが閉じる', () => {
     const props = renderSection()
     fireEvent.click(screen.getByRole('button', { name: '2026-10-05 宿泊のグループ操作' }))
     fireEvent.click(screen.getByRole('menuitem', { name: '別のグループへ移動' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'グループ2' }))
 
-    expect(props.onMove).toHaveBeenCalledWith(7, 8, 2)
+    expect(props.onMove).toHaveBeenCalledWith(7, 8, [2])
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
@@ -337,7 +337,7 @@ describe('RelatedEntriesSection', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '別のグループへ移動' }))
     fireEvent.click(screen.getByRole('menuitem', { name: '＋ 新しいグループを作って移動' }))
 
-    expect(props.onMove).toHaveBeenCalledWith(8, null, 3)
+    expect(props.onMove).toHaveBeenCalledWith(8, null, [3])
   })
 
   it('移動先の候補には自分のグループが含まれない', () => {
@@ -348,12 +348,12 @@ describe('RelatedEntriesSection', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['グループ2', '＋ 新しいグループを作って移動'])
   })
 
-  it('「関連から外す」を押すと onRemove がグループidと仕訳idで呼ばれ、メニューが閉じる', () => {
+  it('「関連から外す」を押すと onRemove がグループidと仕訳idの配列で呼ばれ、メニューが閉じる', () => {
     const props = renderSection()
     fireEvent.click(screen.getByRole('button', { name: '2026-10-05 宿泊のグループ操作' }))
     fireEvent.click(screen.getByRole('menuitem', { name: '関連から外す' }))
 
-    expect(props.onRemove).toHaveBeenCalledWith(7, 2)
+    expect(props.onRemove).toHaveBeenCalledWith(7, [2])
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 

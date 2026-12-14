@@ -160,6 +160,18 @@ tr:hover .group-action-menu__button,
   font-size: var(--font-size-sm);
 }
 
+/* チェックした行の「⋯」(計画Issue #371): 一括操作できると気づけるよう、常に濃くアクセント色にする */
+.group-action-menu__button--selected {
+  color: var(--color-accent);
+}
+
+.group-action-menu__target {
+  padding: 4px 8px;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--color-accent);
+}
+
 .group-action-menu__heading {
   padding: 4px 8px;
   font-size: var(--font-size-xs);

@@ -410,6 +410,108 @@ describe('moveMember', () => {
   })
 })
 
+describe('removeMembers', () => {
+  it('複数の仕訳をまとめて除外し、選ばなかった仕訳は残る', () => {
+    const entryA = createEntry()
+    const entryB = createEntry()
+    const entryC = createEntry()
+    const entryD = createEntry()
+    const group = repository.createGroup([entryA, entryB, entryC, entryD])
+
+    repository.removeMembers(group.id, [entryB, entryC])
+
+    expect(repository.findGroupIdsForEntry(entryB)).toEqual([])
+    expect(repository.findGroupIdsForEntry(entryC)).toEqual([])
+    expect(repository.findGroupIdsForEntry(entryA)).toEqual([group.id])
+    expect(repository.findGroupIdsForEntry(entryD)).toEqual([group.id])
+  })
+
+  it('全メンバーを除外するとグループ自体も自動的に削除される', () => {
+    const entryA = createEntry()
+    const entryB = createEntry()
+    const group = repository.createGroup([entryA, entryB])
+
+    repository.removeMembers(group.id, [entryA, entryB])
+
+    const [result] = db.exec('SELECT id FROM journal_entry_link_groups WHERE id = ?', [group.id])
+    expect(result).toBeUndefined()
+  })
+
+  it('途中で失敗したら、それまでの除外も取り消されて何も反映されない', () => {
+    const entryA = createEntry()
+    const entryB = createEntry()
+    const entryC = createEntry()
+    const group = repository.createGroup([entryA, entryB, entryC])
+
+    // 3件目に数値でないidを渡して、途中で失敗させる
+    expect(() => repository.removeMembers(group.id, [entryA, entryB, {} as unknown as number])).toThrow()
+
+    expect(repository.findGroupIdsForEntry(entryA)).toEqual([group.id])
+    expect(repository.findGroupIdsForEntry(entryB)).toEqual([group.id])
+  })
+})
+
+describe('moveMembers', () => {
+  it('既存のグループへまとめて移動すると、移動元から除外され移動先に参加する', () => {
+    const anchor = createEntry()
+    const entryA = createEntry()
+    const moving1 = createEntry()
+    const moving2 = createEntry()
+    const sourceGroup = repository.createGroup([anchor, moving1, moving2])
+    const targetGroup = repository.createGroup([anchor, entryA])
+
+    repository.moveMembers(sourceGroup.id, targetGroup.id, anchor, [moving1, moving2])
+
+    expect(repository.findGroupIdsForEntry(moving1)).toEqual([targetGroup.id])
+    expect(repository.findGroupIdsForEntry(moving2)).toEqual([targetGroup.id])
+    expect(repository.findGroupIdsForEntry(entryA)).toEqual([targetGroup.id])
+  })
+
+  it('新しいグループへ移動するとき、作られるグループは1つだけで、全件がそこに入る', () => {
+    const anchor = createEntry()
+    const other = createEntry()
+    const moving1 = createEntry()
+    const moving2 = createEntry()
+    const sourceGroup = repository.createGroup([anchor, other, moving1, moving2])
+    const before = repository.findAllGroups().length
+
+    repository.moveMembers(sourceGroup.id, null, anchor, [moving1, moving2])
+
+    expect(repository.findAllGroups().length).toBe(before + 1)
+    const newGroupIds = repository.findGroupIdsForEntry(moving1)
+    expect(newGroupIds).toHaveLength(1)
+    expect(newGroupIds[0]).not.toBe(sourceGroup.id)
+    expect(repository.findGroupIdsForEntry(moving2)).toEqual(newGroupIds)
+    expect(repository.findGroupIdsForEntry(other)).toEqual([sourceGroup.id])
+  })
+
+  it('移動元の残りが0件になったグループは自動的に削除される', () => {
+    const anchor = createEntry()
+    const moving1 = createEntry()
+    const moving2 = createEntry()
+    const otherMember = createEntry()
+    const sourceGroup = repository.createGroup([moving1, moving2])
+    const targetGroup = repository.createGroup([anchor, otherMember])
+
+    repository.moveMembers(sourceGroup.id, targetGroup.id, anchor, [moving1, moving2])
+
+    const [result] = db.exec('SELECT id FROM journal_entry_link_groups WHERE id = ?', [sourceGroup.id])
+    expect(result).toBeUndefined()
+  })
+
+  it('途中で失敗したら、除外も取り消されて何も反映されない(新しいグループも作られない)', () => {
+    const anchor = createEntry()
+    const moving1 = createEntry()
+    const sourceGroup = repository.createGroup([anchor, moving1])
+    const before = repository.findAllGroups().length
+
+    expect(() => repository.moveMembers(sourceGroup.id, null, anchor, [moving1, {} as unknown as number])).toThrow()
+
+    expect(repository.findGroupIdsForEntry(moving1)).toEqual([sourceGroup.id])
+    expect(repository.findAllGroups().length).toBe(before)
+  })
+})
+
 describe('findAllGroups / renameGroup', () => {
   it('作成直後のグループはnameがnullで、findAllGroupsで参照できる', () => {
     const entryA = createEntry()
