@@ -333,3 +333,5 @@ interface StorageAdapter {
 **実装状況(計画Issue #302、列見出しでの並び替えの共通化)**: 明細取込の列見出しでの並び替え(Issue #231 フェーズ2)を、画面に依存しない共通モデル`common/table-sort/tableSort.ts`と見出しセル`SortableHeaderCell`に一般化し、明細取込・仕訳一覧の明細行単位の表・割勘の候補表の3画面が同じ操作と見た目で使う。並び替えの値の取り方は、明細取込が`importRowSort.ts`、仕訳一覧と割勘が`journal-entry/journalEntrySort.ts`に持つ(状態は各画面が持ち、表の部品は渡された順に出すだけ)。判断は`docs/decisions/2026-11-28-03.md` 2026-11-28(計画Issue #302)を参照。
 
 **実装状況(計画Issue #387、仕訳の下書きでの精算バッチの保持)**: 下書き明細(`journal_entry_draft_lines`)に`settlement_batch_id`を足し(スキーマv19、`ON DELETE SET NULL`、冪等な差分)、下書きの保存・再開・確定でバッチを保つ。保存時は検証せず、確定時に検証する。クローズ済みのバッチは`SettlementBatchClosedError`、組に属さない世帯メンバーの明細は`SettlementBatchMemberMismatchError`で止め(どちらも`domainErrorRegistry`に登録)、下書きは残して`JournalScreen`に専用の文言を出す。判断は`docs/decisions/2026-12-14-03.md`を参照。
+
+**実装状況(計画Issue #391、仕訳の詳細ダイアログからの移動)**: 仕訳の詳細`EntryDetailDialog`に任意の`onNavigate`を足し、渡した画面だけ「この仕訳に移動」を出す(ダイアログはルーターに依存しない)。分析・予算・割勘・精算・履歴は`onOpenJournalEntry`を受け、`AppRoutes`が`/journal/entries/:id`への`navigate`を渡す。仕訳画面の関連仕訳ダイアログだけは、同じ画面内で右パネルをその仕訳に切り替える(未保存の変更は`guarded`で先に聞く)。仕訳を指定して開いた(`initialEntryId`あり)訪問は、保存済みの表示方式にかかわらず仕訳単位で開き、`localStorage`の保存値は書き換えない。判断は`docs/decisions/2026-12-14-06.md`を参照。
