@@ -300,7 +300,11 @@ export function JournalScreen(props: JournalScreenProps) {
   const batchGroups = useSettlementBatchGroups()
   const [tab, setTab] = useState<JournalScreenTab>(props.initialTab ?? 'list')
   /** 仕訳一覧タブの表示方式(計画Issue #182)。localStorageに保存し、再訪時に復元する。初期値は仕訳単位 */
-  const [viewMode, setViewMode] = useState<JournalViewMode>(loadJournalViewMode)
+  const [viewMode, setViewMode] = useState<JournalViewMode>(() =>
+    // 仕訳を指定して開いたとき(/journal/entries/:id)は、その訪問だけ仕訳単位で開く。明細行単位の表は詳細パネルを持たず、
+    // 指定した仕訳の詳細が見えないため。保存値は書き換えない(画面内のトグルで切り替えたときだけ保存する。計画Issue #391)
+    props.initialEntryId !== undefined ? 'entry' : loadJournalViewMode(),
+  )
   /** 明細行単位の表で、選択中の仕訳をインライン編集しているか。仕訳を開き直す(open)たびに解除する */
   const [lineEditing, setLineEditing] = useState(false)
   /** 明細行単位の一括編集(計画Issue #182): 選択中の明細行のid(仕訳をまたぐ)、変える項目の選択、適用の確認中か */
@@ -2085,6 +2089,11 @@ export function JournalScreen(props: JournalScreenProps) {
           batches={data.batches}
           projects={data.projects}
           onClose={() => setRelatedDetailId(null)}
+          onNavigate={(entryId) => {
+            // すでに仕訳画面にいるので、ルートは変えず右パネルをその仕訳に切り替える。未保存の変更があれば先に聞く(計画Issue #391)
+            setRelatedDetailId(null)
+            guarded(() => open({ kind: 'entry', id: entryId }, data))
+          }}
           onEdit={(entryId) => {
             // 右パネルの仕訳(未保存の変更を含む)は変えずに、その仕訳を編集ダイアログで直す(計画Issue #382)
             setRelatedDetailId(null)

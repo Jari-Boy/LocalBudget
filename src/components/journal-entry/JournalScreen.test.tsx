@@ -765,6 +765,52 @@ describe('JournalScreen', () => {
     })
   })
 
+  describe('関連仕訳の詳細ダイアログの「この仕訳に移動」(計画Issue #391)', () => {
+    const openRelatedDetail = () => {
+      fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+      fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
+    }
+    const moveButton = () => within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳に移動' })
+
+    it('押すと、ルートは変えずに詳細ダイアログを閉じ、右パネルがその仕訳に切り替わる', async () => {
+      setup()
+      await ready()
+      openRelatedDetail()
+      fireEvent.click(moveButton())
+
+      expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+      expect(memoInput()).toHaveValue('割勘の夕食')
+    })
+
+    it('右パネルに未保存の変更があるときは、保存か破棄かを聞き、キャンセルすれば移動せず編集中の内容が残る', async () => {
+      const props = setup()
+      await ready()
+      fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+      editMemo('旅行の立替(編集中)')
+      fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
+      fireEvent.click(moveButton())
+
+      expect(leaveDialog()).toBeInTheDocument()
+      fireEvent.click(within(leaveDialog() as HTMLElement).getByRole('button', { name: 'キャンセル' }))
+      expect(leaveDialog()).not.toBeInTheDocument()
+      expect(memoInput()).toHaveValue('旅行の立替(編集中)')
+      expect(props.journalEntryRepository.update).not.toHaveBeenCalled()
+    })
+
+    it('「破棄して移動」を選ぶと、保存せずにその仕訳へ移る', async () => {
+      const props = setup()
+      await ready()
+      fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
+      editMemo('旅行の立替(編集中)')
+      fireEvent.click(within(within(detail()).getByRole('region', { name: '関連仕訳' })).getByRole('button', { name: '割勘の夕食' }))
+      fireEvent.click(moveButton())
+      fireEvent.click(screen.getByRole('button', { name: '破棄して移動' }))
+
+      expect(memoInput()).toHaveValue('割勘の夕食')
+      expect(props.journalEntryRepository.update).not.toHaveBeenCalled()
+    })
+  })
+
   describe('右パネルの先頭へのスクロール(URLでの直接指定・計画Issue #382)', () => {
     /** 画面外(上)にあるときの右パネルの位置を返し、scrollIntoViewの呼び出しを記録する(jsdomには描画がないため) */
     function spyScroll(panelTop: number) {
@@ -1717,6 +1763,35 @@ describe('JournalScreen(明細行単位)', () => {
       expect(within(floating as HTMLElement).getByRole('button', { name: '列幅を初期値に戻す', hidden: true })).toBeEnabled()
       fireEvent.click(reset)
       expect(reset).toBeDisabled()
+    })
+
+    describe('仕訳を指定して開いたとき(/journal/entries/:id、計画Issue #391)', () => {
+      it('保存済みの表示方式が明細行単位でも、その訪問は仕訳単位で開き、指定した仕訳の詳細が見える', async () => {
+        localStorage.setItem(VIEW_KEY, 'line')
+        setup({ initialEntryId: 3 })
+        await ready()
+        expect(within(viewToggle()).getByRole('button', { name: '仕訳単位' })).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.queryByRole('table', { name: '仕訳の明細行' })).not.toBeInTheDocument()
+        expect(memoInput()).toHaveValue('旅行の立替')
+      })
+
+      it('保存済みの表示方式は書き換えない。画面内のトグルで切り替えたときだけ保存する', async () => {
+        localStorage.setItem(VIEW_KEY, 'line')
+        setup({ initialEntryId: 3 })
+        await ready()
+        expect(localStorage.getItem(VIEW_KEY)).toBe('line')
+
+        switchTo('明細行単位')
+        expect(lineTable()).toBeInTheDocument()
+        expect(localStorage.getItem(VIEW_KEY)).toBe('line')
+        switchTo('仕訳単位')
+        expect(localStorage.getItem(VIEW_KEY)).toBe('entry')
+      })
+
+      it('仕訳を指定しないで開いたときは、保存済みの表示方式(明細行単位)のまま開く', async () => {
+        await setupLineView()
+        expect(lineTable()).toBeInTheDocument()
+      })
     })
 
     it('選んだ表示方式をlocalStorageに保存し、再訪時に明細行単位で開く', async () => {
