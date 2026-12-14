@@ -119,6 +119,7 @@
 
 .journal-editor__line--display .journal-editor__line-body {
   gap: 4px;
+  padding: 8px 12px;
 }
 
 .journal-editor__display-main {
@@ -141,7 +142,7 @@
 /* 行は、左端に選択のハンドル、その右に内容(1段目: 科目・金額、2段目: 取引先・プロジェクト・メンバー)を置く(計画Issue #397)。
  * 入力欄は個別の枠を持たず、縦線・横線の区切りだけで分ける。区切り線は、行の余白の内側で止めず、行の端まで通す */
 .journal-editor__line {
-  border-bottom: 1px solid var(--color-border-soft);
+  border-bottom: 1px solid var(--color-border-strong);
   display: flex;
   flex-direction: row;
   align-items: stretch;
@@ -264,6 +265,11 @@
   background: var(--color-surface);
   color: var(--color-text);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1;
 }
 
 /* 行の追加。列の下に置く、破線の枠付きボタン(「追加の入口」だと分かるように)。列の左右に余白を取る */
@@ -360,5 +366,4 @@
   font: inherit;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
-  margin-left: 4px;
 }
