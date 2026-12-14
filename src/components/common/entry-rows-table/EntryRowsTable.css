@@ -119,4 +119,6 @@
 .entry-rows-table__row--selected td,
 .entry-rows-table__row--selected:hover td {
   background: var(--color-accent-soft);
+  /* 下線を背景と同じ色にする。薄いグレーの線のままだと、選択した行が続くところに白い線が見えてしまう(表示倍率が端数のとき) */
+  border-bottom-color: var(--color-accent-soft);
 }
