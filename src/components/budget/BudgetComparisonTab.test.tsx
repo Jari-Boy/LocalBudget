@@ -12,7 +12,7 @@
  */
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../../infrastructure/i18n/i18n'
 import { createTestDatabase } from '../../infrastructure/db/createTestDatabase'
@@ -100,12 +100,14 @@ interface OpenOptions {
   /** 仕訳の編集用のRepositoryを渡す(テストでは同じ実体が、読み取りも編集も兼ねる)。渡さないと「この仕訳を編集」は出ない */
   withEdit?: boolean
   today?: string
+  /** 渡すと「この仕訳に移動」が出る(計画Issue #391) */
+  onOpenJournalEntry?: (entryId: number) => void
 }
 
 async function openComparison(options: OpenOptions = {}) {
   render(
     <I18nextProvider i18n={i18n}>
-      <BudgetScreen repositories={repositories} today={options.today ?? '2026-07-20'} entryEdit={options.withEdit ? (repositories as unknown as EntryEditRepositories) : undefined} />
+      <BudgetScreen repositories={repositories} today={options.today ?? '2026-07-20'} entryEdit={options.withEdit ? (repositories as unknown as EntryEditRepositories) : undefined} onOpenJournalEntry={options.onOpenJournalEntry} />
     </I18nextProvider>,
   )
   fireEvent.click(await screen.findByRole('tab', { name: '予実比較' }))
@@ -252,6 +254,21 @@ describe('BudgetComparisonTab(月単位の主要な数字と一覧)', () => {
     expect(within(detail).getByText('2026/07/05')).toBeInTheDocument()
     // 編集用のRepositoryを渡していないので、編集ボタンは出ない
     expect(within(detail).queryByRole('button', { name: 'この仕訳を編集' })).toBeNull()
+  })
+
+  it('仕訳の詳細の「この仕訳に移動」を押すと、その仕訳のidで移動先を呼ぶ。渡さないときはボタンを出さない(計画Issue #391)', async () => {
+    const onOpenJournalEntry = vi.fn()
+    await openComparison({ onOpenJournalEntry })
+    fireEvent.click(within(table()).getByRole('button', { name: '食費' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })).getByRole('button', { name: /スーパー/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳に移動' }))
+    expect(onOpenJournalEntry).toHaveBeenCalledWith(expect.any(Number))
+    cleanup()
+
+    await openComparison()
+    fireEvent.click(within(table()).getByRole('button', { name: '食費' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })).getByRole('button', { name: /スーパー/ }))
+    expect(screen.queryByRole('button', { name: 'この仕訳に移動' })).toBeNull()
   })
 
   it('仕訳の詳細の「この仕訳を編集」で、画面は変えずに編集ダイアログを開き、保存すると予実の表と内訳に反映する(計画Issue #382)', async () => {

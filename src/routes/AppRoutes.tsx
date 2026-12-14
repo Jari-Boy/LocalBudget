@@ -620,6 +620,7 @@ type SplitSettleScreenRouteProps = SplitSettleRepositories
  */
 function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
   const location = useLocation()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
   const initialTab: SplitSettleTab = tabParam === 'settle' || tabParam === 'history' ? tabParam : 'split'
@@ -650,6 +651,7 @@ function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
       initialTab={initialTab}
       initialCheckedEntryIds={entryIds}
       initialSettleBatchId={initialSettleBatchId}
+      onOpenJournalEntry={(id) => navigate(journalEntryPath(id))}
       onSettleBatchChange={(id) => {
         const next: Record<string, string> = id === null ? { tab: 'settle' } : { tab: 'settle', batch: String(id) }
         selfWritten.current = new URLSearchParams(next).toString()
@@ -670,7 +672,8 @@ function AnalysisScreenRoute(props: AnalysisRepositories & EntryEditRepositories
     // eslint-disable-next-line react-hooks/exhaustive-deps
     Object.values(props),
   )
-  return <AnalysisScreen repositories={repositories} entryEdit={repositories} />
+  const navigate = useNavigate()
+  return <AnalysisScreen repositories={repositories} entryEdit={repositories} onOpenJournalEntry={(id) => navigate(journalEntryPath(id))} />
 }
 
 /**
@@ -683,5 +686,9 @@ function BudgetScreenRoute(props: AnalysisRepositories & EntryEditRepositories) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     Object.values(props),
   )
-  return <BudgetScreen repositories={repositories} entryEdit={repositories} />
+  const navigate = useNavigate()
+  return <BudgetScreen repositories={repositories} entryEdit={repositories} onOpenJournalEntry={(id) => navigate(journalEntryPath(id))} />
 }
+
+/** 仕訳一覧で、指定した仕訳を仕訳単位の表示で開く先(仕訳の詳細ダイアログの「この仕訳に移動」、計画Issue #391) */
+const journalEntryPath = (entryId: number) => `/journal/entries/${entryId}`

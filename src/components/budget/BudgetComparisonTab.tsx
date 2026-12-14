@@ -30,6 +30,8 @@ export interface BudgetComparisonTabProps {
   anchor: AnalysisAnchor
   /** 仕訳の詳細の「この仕訳を編集」。押すと詳細を閉じて、その仕訳の編集を頼む(編集ダイアログは画面が持つ、計画Issue #382)。省略時はボタンを出さない */
   onEditEntry?: (entryId: number) => void
+  /** 仕訳の詳細の「この仕訳に移動」で、仕訳一覧のその仕訳へ移る(計画Issue #391)。省略時はボタンを出さない */
+  onOpenJournalEntry?: (entryId: number) => void
 }
 
 /** 表の1科目ぶんの値。グループの行は配下の合計 */
@@ -58,7 +60,7 @@ const axisLabel = (month: string, index: number) =>
  * 予算の無い月の実績は「予算のない費用」に入れる。超過は色だけでなく文字(「✕ 超過」)でも示す。
  * 科目名・グラフの内訳の行は、仕訳行のダイアログ→仕訳の詳細を開く(仕訳一覧へは移動しない)。
  */
-export function BudgetComparisonTab({ data, unit, anchor, onEditEntry }: BudgetComparisonTabProps) {
+export function BudgetComparisonTab({ data, unit, anchor, onEditEntry, onOpenJournalEntry }: BudgetComparisonTabProps) {
   const { t } = useTranslation('budget')
   const { t: tAnalysis } = useTranslation('analysis')
 
@@ -323,6 +325,7 @@ export function BudgetComparisonTab({ data, unit, anchor, onEditEntry }: BudgetC
           batches={data.settlementBatches}
           projects={data.projects}
           onClose={() => setDetailEntryId(null)}
+          onNavigate={onOpenJournalEntry}
           onEdit={
             onEditEntry &&
             ((entryId) => {

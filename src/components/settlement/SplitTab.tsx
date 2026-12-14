@@ -75,6 +75,8 @@ export interface SplitTabProps {
   /** 絞り込み欄を開いているか。初期は閉 */
   filterOpen: boolean
   onFilterOpenChange: (open: boolean) => void
+  /** 詳細ダイアログの「この仕訳に移動」で、仕訳一覧のその仕訳へ移る(計画Issue #391)。省略時はボタンを出さない */
+  onOpenJournalEntry?: (entryId: number) => void
 }
 
 const ERROR_TEXT: Record<SubmitExpenseSplitError, string> = {
@@ -150,6 +152,7 @@ export function SplitTab({
   onFilterChange,
   filterOpen,
   onFilterOpenChange,
+  onOpenJournalEntry,
 }: SplitTabProps) {
   /**
    * 「割勘する仕訳を探す」の見出しの行(絞り込みの開閉ボタンがある行)の要素と高さ(計画Issue #355)。この行は分担のバーの下に固定し、
@@ -1182,6 +1185,7 @@ export function SplitTab({
           batches={data.batches}
           projects={data.projects}
           onClose={() => setDetailEntryId(null)}
+          onNavigate={onOpenJournalEntry}
         />
       )}
 

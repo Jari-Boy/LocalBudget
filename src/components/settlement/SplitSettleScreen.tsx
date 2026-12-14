@@ -26,6 +26,8 @@ export interface SplitSettleScreenProps {
   initialSettleBatchId?: number | null
   /** 精算タブの作業画面で開くバッチが変わったとき(一覧へ戻ったときはnull)。URLに持つために使う */
   onSettleBatchChange?: (id: number | null) => void
+  /** 各タブの仕訳の詳細ダイアログの「この仕訳に移動」で、仕訳一覧のその仕訳へ移る(計画Issue #391)。省略時はボタンを出さない */
+  onOpenJournalEntry?: (entryId: number) => void
 }
 
 const TABS: { key: SplitSettleTab; label: string }[] = [
@@ -47,6 +49,7 @@ export function SplitSettleScreen({
   initialCheckedEntryIds,
   initialSettleBatchId = null,
   onSettleBatchChange,
+  onOpenJournalEntry,
 }: SplitSettleScreenProps) {
   const [tab, setTab] = useState<SplitSettleTab>(initialTab)
   /** 精算タブの作業画面で開いているバッチ(nullなら一覧)と、その「精算する仕訳を探す」の絞り込み条件・開閉(計画Issue #342) */
@@ -147,9 +150,10 @@ export function SplitSettleScreen({
             onFilterChange={setFilter}
             filterOpen={filterOpen}
             onFilterOpenChange={setFilterOpen}
+            onOpenJournalEntry={onOpenJournalEntry}
           />
         ) : tab === 'history' ? (
-          <SplitHistoryTab data={data} repositories={repositories} onChanged={reload} />
+          <SplitHistoryTab data={data} repositories={repositories} onChanged={reload} onOpenJournalEntry={onOpenJournalEntry} />
         ) : (
           <SettleTab
             data={data}
@@ -163,6 +167,7 @@ export function SplitSettleScreen({
             onFilterChange={setSettleFilter}
             filterOpen={settleFilterOpen}
             onFilterOpenChange={setSettleFilterOpen}
+            onOpenJournalEntry={onOpenJournalEntry}
           />
         )}
       </div>

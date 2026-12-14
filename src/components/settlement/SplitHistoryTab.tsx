@@ -17,6 +17,8 @@ export interface SplitHistoryTabProps {
   repositories: SplitSettleRepositories
   /** 書き込みのあとにデータを読み直す */
   onChanged: () => Promise<void>
+  /** 詳細ダイアログの「この仕訳に移動」で、仕訳一覧のその仕訳へ移る(計画Issue #391)。省略時はボタンを出さない */
+  onOpenJournalEntry?: (entryId: number) => void
 }
 
 /**
@@ -45,7 +47,7 @@ export function SplitHistoryTab(props: SplitHistoryTabProps) {
   return <SplitHistoryContent {...props} />
 }
 
-function SplitHistoryContent({ data, repositories, onChanged }: SplitHistoryTabProps) {
+function SplitHistoryContent({ data, repositories, onChanged, onOpenJournalEntry }: SplitHistoryTabProps) {
   const [historyStatus, setHistoryStatus] = useState<'open' | 'settled'>('open')
   /** いまのページ(1始まり、計画Issue #318)。範囲外は pageRange が収める。未精算/精算済みを切り替えると先頭に戻す */
   const [page, setPage] = useState(1)
@@ -199,6 +201,7 @@ function SplitHistoryContent({ data, repositories, onChanged }: SplitHistoryTabP
           batches={data.batches}
           projects={data.projects}
           onClose={() => setDetailEntryId(null)}
+          onNavigate={onOpenJournalEntry}
           onEdit={(entryId) => {
             setDetailEntryId(null)
             setEditEntryId(entryId)

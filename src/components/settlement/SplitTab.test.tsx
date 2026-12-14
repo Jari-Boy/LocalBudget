@@ -122,7 +122,13 @@ const CASE_GROUP: SettlementBatchGroup = { id: 300, name: '10月の飲み会', p
 
 function setup(
   data: SplitSettleData = makeData(),
-  extraProps: { initialCheckedEntryIds?: readonly number[]; onCaseCreated?: (group: SettlementBatchGroup) => void; filterOpen?: boolean } = {},
+  extraProps: {
+    initialCheckedEntryIds?: readonly number[]
+    onCaseCreated?: (group: SettlementBatchGroup) => void
+    filterOpen?: boolean
+    /** 渡すと詳細ダイアログに「この仕訳に移動」が出る(計画Issue #391) */
+    onOpenJournalEntry?: (entryId: number) => void
+  } = {},
   groups: readonly SettlementBatchGroup[] = [CASE_GROUP],
 ) {
   const repositories = {
@@ -289,6 +295,19 @@ describe('SplitTab', () => {
     expect(debitBox('ランチ')).not.toBeChecked()
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(screen.queryByRole('dialog', { name: '仕訳の詳細' })).not.toBeInTheDocument()
+  })
+
+  it('詳細の「この仕訳に移動」を押すと、その仕訳のidで移動先を呼ぶ。渡さないときはボタンを出さない(計画Issue #391)', () => {
+    const onOpenJournalEntry = vi.fn()
+    setup(makeData(), { onOpenJournalEntry })
+    fireEvent.click(within(screen.getByRole('region', { name: '割勘する行' })).getByRole('button', { name: 'ランチ' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: 'この仕訳に移動' }))
+    expect(onOpenJournalEntry).toHaveBeenCalledWith(expect.any(Number))
+    cleanup()
+
+    setup()
+    fireEvent.click(within(screen.getByRole('region', { name: '割勘する行' })).getByRole('button', { name: 'ランチ' }))
+    expect(screen.queryByRole('button', { name: 'この仕訳に移動' })).not.toBeInTheDocument()
   })
 
   it('行を選ぶと、選んだ合計を表示する(分担の右下に、負担の合計は二重に出さない)', () => {

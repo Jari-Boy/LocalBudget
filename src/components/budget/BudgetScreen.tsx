@@ -21,6 +21,8 @@ export interface BudgetScreenProps {
   today?: string
   /** 仕訳の詳細の「この仕訳を編集」で、仕訳画面へ移らずに編集ダイアログを開くためのRepository(計画Issue #382)。省略時はボタンを出さない */
   entryEdit?: EntryEditRepositories
+  /** 仕訳の詳細の「この仕訳に移動」で、仕訳一覧のその仕訳へ移る(計画Issue #391)。省略時はボタンを出さない */
+  onOpenJournalEntry?: (entryId: number) => void
 }
 
 const TABS: BudgetTab[] = ['settings', 'comparison']
@@ -37,7 +39,7 @@ const MONTH_OPTIONS_AHEAD = 12
  * 上限は無い(先の月の予算を前もって入れられる)。予算を変更したあとはデータを読み直すが、期間とタブは変えない。
  * タブの行は画面の上部に固定し(analysis__tabs)、表の見出しは、スクロールしてもその下に固定する(StickyHeaderTable)。
  */
-export function BudgetScreen({ repositories, today, entryEdit }: BudgetScreenProps) {
+export function BudgetScreen({ repositories, today, entryEdit, onOpenJournalEntry }: BudgetScreenProps) {
   const { t } = useTranslation('budget')
   const { t: tAnalysis } = useTranslation('analysis')
   const todayDate = today ?? localToday()
@@ -122,7 +124,7 @@ export function BudgetScreen({ repositories, today, entryEdit }: BudgetScreenPro
         <BudgetSettingsTab data={data} month={monthOfAnchor(anchor)} budgetRepository={repositories.budgetRepository} onChanged={reload} />
       )}
       {tab === 'comparison' && (
-        <BudgetComparisonTab data={data} unit={unit} anchor={anchor} onEditEntry={entryEdit && setEditEntryId} />
+        <BudgetComparisonTab data={data} unit={unit} anchor={anchor} onEditEntry={entryEdit && setEditEntryId} onOpenJournalEntry={onOpenJournalEntry} />
       )}
 
       {entryEdit && editEntryId !== null && (
