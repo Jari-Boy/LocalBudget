@@ -127,6 +127,10 @@
   padding: 0 12px;
   min-width: 0;
   overflow-wrap: anywhere;
+  /* 入力欄・選択欄(.journal-editor__control・.tree-select__trigger)と同じ文字(サイズ・色)にする */
+  font: inherit;
+  font-size: var(--font-size-base);
+  color: var(--color-text);
 }
 
 .journal-editor__grow > .journal-editor__static-cell {
