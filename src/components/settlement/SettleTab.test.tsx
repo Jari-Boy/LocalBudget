@@ -464,6 +464,23 @@ describe('SettleTab: 候補の表(仕訳の全行を並べ、対象の行を選�
     expect(panel.closest('.split-settle__head')).toBeNull()
   })
 
+  it('「列幅を初期値に戻す」は、見出しの行の右端(絞り込みボタンの左)に常に出て、初期の幅のときは無効。表のカードの中に行を作らない(計画Issue #392)', () => {
+    setup(makeData(), { initialBatchId: 1 })
+
+    const button = screen.getByRole('button', { name: '列幅を初期値に戻す' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveClass('reset-columns-button')
+    const actions = button.closest('.split-settle__head-actions') as HTMLElement
+    expect(actions).not.toBeNull()
+    expect(button.compareDocumentPosition(within(actions).getByRole('button', { name: '絞り込みを開く' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('region', { name: '精算する行' })).not.toContainElement(button)
+
+    fireEvent.keyDown(screen.getByRole('separator', { name: '摘要の列幅' }), { key: 'ArrowLeft' })
+    expect(screen.getByRole('button', { name: '列幅を初期値に戻す' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: '列幅を初期値に戻す' }))
+    expect(screen.getByRole('button', { name: '列幅を初期値に戻す' })).toBeDisabled()
+  })
+
   it('絞り込みを閉じているときは、欄は出ず、開閉ボタンだけが見出しの行に出る(計画Issue #355)', () => {
     setup(makeData(), { initialBatchId: 1, filterOpen: false })
 

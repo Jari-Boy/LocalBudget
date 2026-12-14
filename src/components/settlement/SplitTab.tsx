@@ -13,6 +13,7 @@ import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { formatDate } from '../../infrastructure/i18n/formatDate'
 import { EntrySourceTag } from './EntrySourceTag'
 import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
+import { ResetColumnsButton } from '../common/reset-columns-button/ResetColumnsButton'
 import { countActiveConditions } from '../common/journal-filter/journalFilterModel'
 import { JournalFilterPanel } from '../common/journal-filter/JournalFilterPanel'
 import { ListPager } from '../common/list-paging/ListPager'
@@ -965,6 +966,7 @@ export function SplitTab({
             割勘する仕訳を探す <span className="split-settle__note">{`候補 ${shown.length}件`}</span>
           </h2>
           <div className="split-settle__head-actions">
+            <ResetColumnsButton isDefault={columns.isDefault} onReset={columns.resetAll} />
             <FilterToggleButton
               open={filterOpen}
               activeCount={countActiveConditions(filter)}
@@ -987,13 +989,6 @@ export function SplitTab({
         )}
 
         <section ref={lineCardRef} aria-label="割勘する行" className="split-settle__card split-settle__card--table journal-line-table">
-          {!columns.isDefault && (
-            <div className="split-settle__note split-settle__note--pad">
-              <button type="button" className="split-settle__add" onClick={columns.resetAll}>
-                列幅を初期値に戻す
-              </button>
-            </div>
-          )}
           <ListPager position="top" total={shown.length} page={listPage.page} pageSize={SPLIT_LIST_PAGE_SIZE.candidate} onPage={goToPage} />
           <StickyHeaderTable
             frameClassName="split-settle__scroll"

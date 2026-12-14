@@ -43,6 +43,7 @@ import type { RecurringTransactionRuleRepository } from '../../domain/recurring-
 import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
 import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
+import { ResetColumnsButton } from '../common/reset-columns-button/ResetColumnsButton'
 import { ScrollHideBar } from '../common/sticky/ScrollHideBar'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { KeepRowsInPlace } from '../common/sticky/useKeepRowsInPlace'
@@ -1705,9 +1706,7 @@ export function JournalScreen(props: JournalScreenProps) {
                 scrollRegionRef={setLineRegion}
                 // 表の見出しの内側の左上(日付の列の上)に置く(計画Issue #318)
                 headLeading={
-                  <button type="button" className="journal-screen__reset-columns" disabled={lineColumns.isDefault} onClick={lineColumns.resetAll}>
-                    列幅を初期値に戻す
-                  </button>
+                  <ResetColumnsButton isDefault={lineColumns.isDefault} onReset={lineColumns.resetAll} />
                 }
                 columns={lineColumns}
                 sort={{

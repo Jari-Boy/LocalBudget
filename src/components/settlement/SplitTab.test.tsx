@@ -1076,15 +1076,30 @@ describe('SplitTab: 列幅の調整(計画Issue #271)', () => {
     expect(handle('摘要の列幅').getAttribute('aria-valuenow')).toBe('300')
   })
 
-  it('列幅を変えたときだけ「列幅を初期値に戻す」が出て、押すとすべて初期の幅に戻る', () => {
+  it('「列幅を初期値に戻す」は常に出て、初期の幅のときは無効。列幅を変えると有効になり、押すとすべて初期の幅に戻る(計画Issue #392)', () => {
     setup()
-    expect(screen.queryByRole('button', { name: '列幅を初期値に戻す' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '列幅を初期値に戻す' })).toBeDisabled()
 
     fireEvent.keyDown(handle('摘要の列幅'), { key: 'ArrowLeft' })
+    expect(screen.getByRole('button', { name: '列幅を初期値に戻す' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: '列幅を初期値に戻す' }))
 
-    expect(screen.queryByRole('button', { name: '列幅を初期値に戻す' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '列幅を初期値に戻す' })).toBeDisabled()
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('「列幅を初期値に戻す」は見出しの行の右端(絞り込みボタンの左)にあり、表のカードの中に行を作らない(計画Issue #392)', () => {
+    setup()
+
+    const button = screen.getByRole('button', { name: '列幅を初期値に戻す' })
+    const actions = button.closest('.split-settle__head-actions') as HTMLElement
+    expect(actions).not.toBeNull()
+    expect(button).toHaveClass('reset-columns-button')
+    expect(button.compareDocumentPosition(within(actions).getByRole('button', { name: '絞り込みを開く' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('region', { name: '割勘する行' })).not.toContainElement(button)
+    // 列幅を変えても、カードの先頭に行が増えない(表の位置が動かない)
+    fireEvent.keyDown(handle('摘要の列幅'), { key: 'ArrowLeft' })
+    expect(screen.getByRole('region', { name: '割勘する行' })).not.toContainElement(screen.getByRole('button', { name: '列幅を初期値に戻す' }))
   })
 })
 

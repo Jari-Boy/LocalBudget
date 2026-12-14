@@ -19,6 +19,7 @@ import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { formatDate } from '../../infrastructure/i18n/formatDate'
 import { runInHistoryGroup } from '../../infrastructure/history/historyGroupRunner'
 import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
+import { ResetColumnsButton } from '../common/reset-columns-button/ResetColumnsButton'
 import { countActiveConditions } from '../common/journal-filter/journalFilterModel'
 import { closeSettlementBatch } from './closeSettlementBatch'
 import { EntrySourceTag } from './EntrySourceTag'
@@ -773,6 +774,7 @@ export function SettleWorkView({
                 >
                   + 精算の仕訳を起票
                 </button>
+                <ResetColumnsButton isDefault={columns.isDefault} onReset={columns.resetAll} />
                 <FilterToggleButton
                   open={filterOpen}
                   activeCount={countActiveConditions(filter)}
@@ -813,13 +815,6 @@ export function SettleWorkView({
               <p className="split-settle__empty">条件に合う未割当の仕訳はありません。条件を変えるか、仕訳を起票してください。</p>
             ) : (
               <>
-                {!columns.isDefault && (
-                  <div className="split-settle__note split-settle__note--pad">
-                    <button type="button" className="split-settle__add" onClick={columns.resetAll}>
-                      列幅を初期値に戻す
-                    </button>
-                  </div>
-                )}
                 <ListPager position="top" total={candidateEntries.length} page={listPage.page} pageSize={SPLIT_LIST_PAGE_SIZE.candidate} onPage={goToPage} />
                 <StickyHeaderTable
                   frameClassName="split-settle__scroll"
