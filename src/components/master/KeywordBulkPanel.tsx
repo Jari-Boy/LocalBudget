@@ -21,6 +21,9 @@ export interface KeywordBulkPanelProps {
   accountGroups: readonly AccountGroup[]
   busy: boolean
   error: string
+  /** 渡すと、取引先・科目の選択欄に「+ 新規追加」を出す。作ったもののidを受け取る関数を渡して呼ぶ */
+  onRequestCreateCounterparty?: (apply: (id: number) => void) => void
+  onRequestCreateAccount?: (apply: (id: number) => void) => void
   onApply: (change: { counterparty: BulkChoice; account: BulkChoice }) => void
   onDelete: () => void
   onClear: () => void
@@ -43,7 +46,7 @@ const toChoice = (value: string): BulkChoice => (value === KEEP ? 'keep' : value
  * 取引先と科目の一括変更(「変更しない」「外す」「このものにする」)と、2回押しの一括削除を持つ。
  * 変更の検証と適用は呼び出し側(planBulkChange)が行う。
  */
-export function KeywordBulkPanel({ rules, counterparties, counterpartyGroups, accounts, accountGroups, busy, error, onApply, onDelete, onClear }: KeywordBulkPanelProps) {
+export function KeywordBulkPanel({ rules, counterparties, counterpartyGroups, accounts, accountGroups, busy, error, onRequestCreateCounterparty, onRequestCreateAccount, onApply, onDelete, onClear }: KeywordBulkPanelProps) {
   const { t } = useTranslation('master')
   const [counterparty, setCounterparty] = useState(KEEP)
   const [account, setAccount] = useState(KEEP)
@@ -75,6 +78,7 @@ export function KeywordBulkPanel({ rules, counterparties, counterpartyGroups, ac
             disabled={busy}
             leadingOptions={leadingOptions}
             onChange={setCounterparty}
+            onCreate={onRequestCreateCounterparty === undefined ? undefined : () => onRequestCreateCounterparty((id) => setCounterparty(String(id)))}
           />
         </div>
         <div className="master-field">
@@ -88,6 +92,7 @@ export function KeywordBulkPanel({ rules, counterparties, counterpartyGroups, ac
             disabled={busy}
             leadingOptions={leadingOptions}
             onChange={setAccount}
+            onCreate={onRequestCreateAccount === undefined ? undefined : () => onRequestCreateAccount((id) => setAccount(String(id)))}
           />
         </div>
         <div className="master-actions">

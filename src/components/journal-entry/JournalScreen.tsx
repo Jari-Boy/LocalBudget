@@ -64,9 +64,8 @@ import { useUnsavedChangesGuard } from '../common/unsaved-changes/unsavedChanges
 import { useEscapeDiscard } from '../common/unsaved-changes/useEscapeDiscard'
 import { loadUnsavedWarningEnabled } from '../common/unsaved-changes/unsavedWarningSetting'
 import { canCreateRuleFromEntry } from '../../domain/recurring-transaction/canCreateRuleFromEntry'
-import { AccountCreateForm } from '../master/AccountCreateForm'
+import { useEntityCreation } from '../common/entity-create/useEntityCreation'
 import { CreateRuleFromEntryDialog } from './CreateRuleFromEntryDialog'
-import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
 import { JournalEntryEditor, type JournalEditorLine, type JournalEditorMaster, type JournalEditorValue } from './JournalEntryEditor'
 import {
   createEmptyJournalEntryFormLine,
@@ -344,11 +343,25 @@ export function JournalScreen(props: JournalScreenProps) {
   const [bulkMemberId, setBulkMemberId] = useState<number | ''>('')
   /** 「定期仕訳にする」のダイアログ(計画Issue #180)。元にする仕訳 */
   const [ruleDialogEntry, setRuleDialogEntry] = useState<JournalEntry | null>(null)
-  /** プロジェクトの追加ダイアログ(行のプロジェクトの選択ツリーの「+ 新規追加」、計画Issue #180) */
-  const [projectDialog, setProjectDialog] = useState<{ apply: (id: number) => void } | null>(null)
-  /** 科目の登録ダイアログ(行の科目の選択ツリーの「+ 新規追加」、計画Issue #180) */
-  const [accountDialog, setAccountDialog] = useState<{ apply: (id: number, created?: Account) => void } | null>(null)
-  const [counterpartyDialog, setCounterpartyDialog] = useState<{ apply: (id: number) => void } | null>(null)
+  /** 行の科目・取引先・プロジェクトをその場で追加する導線(選択ツリーの「+ 新規追加」、計画Issue #180) */
+  const { requests: creationRequests, dialogs: creationDialogs } = useEntityCreation({
+    repositories: props,
+    data: {
+      accountGroups: data?.accountGroups ?? [],
+      members: data?.members ?? [],
+      counterpartyGroups: data?.counterpartyGroups ?? [],
+      projectGroups: data?.projectGroups ?? [],
+    },
+    onCreated: {
+      account: (created) => setData((prev) => (prev === null ? prev : { ...prev, accounts: [...prev.accounts, created] })),
+      accountGroup: (created) => setData((prev) => (prev === null ? prev : { ...prev, accountGroups: [...prev.accountGroups, created] })),
+      counterparty: (created) => setData((prev) => (prev === null ? prev : { ...prev, counterparties: [...prev.counterparties, created] })),
+      counterpartyGroup: (created) =>
+        setData((prev) => (prev === null ? prev : { ...prev, counterpartyGroups: [...prev.counterpartyGroups, created] })),
+      project: (created) => setData((prev) => (prev === null ? prev : { ...prev, projects: [...prev.projects, created] })),
+      projectGroup: (created) => setData((prev) => (prev === null ? prev : { ...prev, projectGroups: [...prev.projectGroups, created] })),
+    },
+  })
   /** 詳細を開いた時点の編集内容。現在の内容と違えば、未保存の変更がある */
   const [baseline, setBaseline] = useState('')
   /** 「テンプレートから起票」のダイアログを開いているか(計画Issue #201) */
@@ -1453,9 +1466,9 @@ export function JournalScreen(props: JournalScreenProps) {
           deleteArmed,
           deleteNotes,
           error,
-          onRequestCreateCounterparty: (apply) => setCounterpartyDialog({ apply }),
-          onRequestCreateProject: (apply) => setProjectDialog({ apply }),
-          onRequestCreateAccount: (apply) => setAccountDialog({ apply }),
+          onRequestCreateCounterparty: creationRequests.onRequestCreateCounterparty,
+          onRequestCreateProject: creationRequests.onRequestCreateProject,
+          onRequestCreateAccount: creationRequests.onRequestCreateAccount,
           onCreateBatch: createBatch,
         }
       : undefined
@@ -1696,9 +1709,9 @@ export function JournalScreen(props: JournalScreenProps) {
                     onClearSelection={resetBulk}
                     busy={busy}
                     onCreateBatch={createBatch}
-                    onRequestCreateAccount={(apply) => setAccountDialog({ apply })}
-                    onRequestCreateProject={(apply) => setProjectDialog({ apply })}
-                    onRequestCreateCounterparty={(apply) => setCounterpartyDialog({ apply })}
+                    onRequestCreateAccount={creationRequests.onRequestCreateAccount}
+                    onRequestCreateProject={creationRequests.onRequestCreateProject}
+                    onRequestCreateCounterparty={creationRequests.onRequestCreateCounterparty}
                   />
                 </div>
               )}
@@ -1821,9 +1834,9 @@ export function JournalScreen(props: JournalScreenProps) {
                 master={master}
                 lockEntryDate={selection.kind === 'proposal'}
                 onCreateBatch={createBatch}
-                onRequestCreateCounterparty={(apply) => setCounterpartyDialog({ apply })}
-                onRequestCreateProject={(apply) => setProjectDialog({ apply })}
-                onRequestCreateAccount={(apply) => setAccountDialog({ apply })}
+                onRequestCreateCounterparty={creationRequests.onRequestCreateCounterparty}
+                onRequestCreateProject={creationRequests.onRequestCreateProject}
+                onRequestCreateAccount={creationRequests.onRequestCreateAccount}
               />
 
               {selection.kind === 'proposal' && selectedProposal !== undefined && selectedProposal.entryDate !== selectedProposal.dueDate && (
@@ -2041,35 +2054,12 @@ export function JournalScreen(props: JournalScreenProps) {
           }}
           onCancel={() => setRuleDialogEntry(null)}
           onCreateBatch={createBatch}
-          onRequestCreateCounterparty={(apply) => setCounterpartyDialog({ apply })}
-          onRequestCreateProject={(apply) => setProjectDialog({ apply })}
-          onRequestCreateAccount={(apply) => setAccountDialog({ apply })}
+          onRequestCreateCounterparty={creationRequests.onRequestCreateCounterparty}
+          onRequestCreateProject={creationRequests.onRequestCreateProject}
+          onRequestCreateAccount={creationRequests.onRequestCreateAccount}
         />
       )}
-      {accountDialog && data !== null && (
-        <div className="import-dialog__backdrop">
-          <div role="dialog" aria-modal="true" aria-label="科目を登録" className="import-dialog import-dialog--wide">
-            <AccountCreateForm
-              accountRepository={props.accountRepository}
-              balanceRecordRepository={props.accountBalanceRecordRepository}
-              groups={data.accountGroups}
-              householdMembers={data.members}
-              initialCategory="expense"
-              onCreateGroup={async (input) => {
-                const created = await props.accountGroupRepository.create(input)
-                setData((prev) => (prev === null ? prev : { ...prev, accountGroups: [...prev.accountGroups, created] }))
-                return created
-              }}
-              onCreated={(created) => {
-                setData((prev) => (prev === null ? prev : { ...prev, accounts: [...prev.accounts, created] }))
-                accountDialog.apply(created.id, created)
-                setAccountDialog(null)
-              }}
-              onCancel={() => setAccountDialog(null)}
-            />
-          </div>
-        </div>
-      )}
+      {creationDialogs}
       {templatePickerOpen && (
         <TemplatePickerDialog
           groups={data.templateGroups}
@@ -2083,50 +2073,6 @@ export function JournalScreen(props: JournalScreenProps) {
             setTab('list')
             open({ kind: 'new', templateId: selected.id }, data)
           }}
-        />
-      )}
-      {projectDialog && (
-        <QuickCreateDialog
-          title="プロジェクトを追加"
-          nameLabel="プロジェクト名"
-          groupField={{
-            label: 'プロジェクトグループ',
-            groups: data?.projectGroups ?? [],
-            onCreate: async (name, parentGroupId) => {
-              const created = await props.projectGroupRepository.create({ name, parentGroupId })
-              setData((prev) => (prev === null ? prev : { ...prev, projectGroups: [...prev.projectGroups, created] }))
-              return created.id
-            },
-          }}
-          onSubmit={async (name, groupId) => {
-            const created = await props.projectRepository.create({ name, projectGroupId: groupId })
-            setData((prev) => (prev === null ? prev : { ...prev, projects: [...prev.projects, created] }))
-            projectDialog.apply(created.id)
-            setProjectDialog(null)
-          }}
-          onCancel={() => setProjectDialog(null)}
-        />
-      )}
-      {counterpartyDialog && (
-        <QuickCreateDialog
-          title="取引先を追加"
-          nameLabel="取引先名"
-          groupField={{
-            label: '取引先グループ',
-            groups: data?.counterpartyGroups ?? [],
-            onCreate: async (name, parentGroupId) => {
-              const created = await props.counterpartyGroupRepository.create({ name, parentGroupId })
-              setData((prev) => (prev === null ? prev : { ...prev, counterpartyGroups: [...prev.counterpartyGroups, created] }))
-              return created.id
-            },
-          }}
-          onSubmit={async (name, groupId) => {
-            const created = await counterpartyRepository.create({ name, counterpartyGroupId: groupId })
-            setData((prev) => (prev === null ? prev : { ...prev, counterparties: [...prev.counterparties, created] }))
-            counterpartyDialog.apply(created.id)
-            setCounterpartyDialog(null)
-          }}
-          onCancel={() => setCounterpartyDialog(null)}
         />
       )}
 

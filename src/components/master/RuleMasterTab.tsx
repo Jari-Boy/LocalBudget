@@ -37,8 +37,7 @@ import {
   emptyRuleForm,
   ruleFormFromRule,
 } from './recurringRuleForm'
-import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
-import { AccountCreateForm } from './AccountCreateForm'
+import { useEntityCreation } from '../common/entity-create/useEntityCreation'
 import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
 import { RuleEditForm, type RuleStatus } from './RuleEditForm'
 import { StickyHeaderTable } from '../common/sticky/StickyHeaderTable'
@@ -144,10 +143,6 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
   /** 操作の失敗。右パネルの操作ボタンの直上に出す。reasonは失敗の原因(例外のメッセージ) */
   const [error, setError] = useState<{ message: string; reason: string } | null>(null)
   const [busy, setBusy] = useState(false)
-  /** 行の取引先・プロジェクトをその場で追加するダイアログ(選択ツリーの「+ 新規追加」、計画Issue #180) */
-  const [counterpartyDialog, setCounterpartyDialog] = useState<{ apply: (id: number) => void } | null>(null)
-  const [projectDialog, setProjectDialog] = useState<{ apply: (id: number) => void } | null>(null)
-  const [accountDialog, setAccountDialog] = useState<{ apply: (id: number, created?: Account) => void } | null>(null)
 
   const {
     recurringTransactionRuleRepository: ruleRepo,
@@ -161,6 +156,21 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
     settlementBatchRepository,
   } = props
   const today = props.today ?? localToday()
+  /** 行の科目・取引先・プロジェクトをその場で追加する導線(選択ツリーの「+ 新規追加」、計画Issue #180) */
+  const { requests: creationRequests, dialogs: creationDialogs } = useEntityCreation({
+    repositories: props,
+    data: { accountGroups: data?.accountGroups ?? [], members: data?.members ?? [], counterpartyGroups: data?.counterpartyGroups ?? [], projectGroups: data?.projectGroups ?? [] },
+    onCreated: {
+      account: (created) => setData((prev) => (prev === null ? prev : { ...prev, accounts: [...prev.accounts, created] })),
+      accountGroup: (created) => setData((prev) => (prev === null ? prev : { ...prev, accountGroups: [...prev.accountGroups, created] })),
+      counterparty: (created) => setData((prev) => (prev === null ? prev : { ...prev, counterparties: [...prev.counterparties, created] })),
+      counterpartyGroup: (created) =>
+        setData((prev) => (prev === null ? prev : { ...prev, counterpartyGroups: [...prev.counterpartyGroups, created] })),
+      project: (created) => setData((prev) => (prev === null ? prev : { ...prev, projects: [...prev.projects, created] })),
+      projectGroup: (created) => setData((prev) => (prev === null ? prev : { ...prev, projectGroups: [...prev.projectGroups, created] })),
+    },
+    today,
+  })
 
   const load = useCallback(async () => {
     const [rules, accounts, accountGroups, counterparties, counterpartyGroups, projects, projectGroups, members, batches] =
@@ -359,9 +369,9 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
                   return created
                 }
           }
-          onRequestCreateCounterparty={(apply) => setCounterpartyDialog({ apply })}
-          onRequestCreateProject={(apply) => setProjectDialog({ apply })}
-          onRequestCreateAccount={props.journalEntryRepository === undefined ? undefined : (apply) => setAccountDialog({ apply })}
+          onRequestCreateCounterparty={creationRequests.onRequestCreateCounterparty}
+          onRequestCreateProject={creationRequests.onRequestCreateProject}
+          onRequestCreateAccount={props.journalEntryRepository === undefined ? undefined : creationRequests.onRequestCreateAccount}
           error={error}
           busy={busy}
           armed={armed}
@@ -395,75 +405,7 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
           }}
         />
       )}
-      {counterpartyDialog && (
-        <QuickCreateDialog
-          title="取引先を追加"
-          nameLabel="取引先名"
-          groupField={{
-            label: '取引先グループ',
-            groups: data.counterpartyGroups,
-            onCreate: async (name, parentGroupId) => {
-              const created = await Promise.resolve(counterpartyGroupRepository.create({ name, parentGroupId }))
-              setData((prev) => (prev === null ? prev : { ...prev, counterpartyGroups: [...prev.counterpartyGroups, created] }))
-              return created.id
-            },
-          }}
-          onSubmit={async (name, groupId) => {
-            const created = await counterpartyRepository.create({ name, counterpartyGroupId: groupId })
-            setData((prev) => (prev === null ? prev : { ...prev, counterparties: [...prev.counterparties, created] }))
-            counterpartyDialog.apply(created.id)
-            setCounterpartyDialog(null)
-          }}
-          onCancel={() => setCounterpartyDialog(null)}
-        />
-      )}
-      {accountDialog && props.journalEntryRepository !== undefined && (
-        <div className="import-dialog__backdrop">
-          <div role="dialog" aria-modal="true" aria-label="科目を登録" className="import-dialog import-dialog--wide">
-            <AccountCreateForm
-              accountRepository={accountRepository}
-              balanceRecordRepository={props.accountBalanceRecordRepository}
-              groups={data.accountGroups}
-              householdMembers={data.members}
-              initialCategory="expense"
-              today={today}
-              onCreateGroup={async (input) => {
-                const created = await Promise.resolve(accountGroupRepository.create(input))
-                setData((prev) => (prev === null ? prev : { ...prev, accountGroups: [...prev.accountGroups, created] }))
-                return created
-              }}
-              onCreated={(created) => {
-                setData((prev) => (prev === null ? prev : { ...prev, accounts: [...prev.accounts, created] }))
-                accountDialog.apply(created.id, created)
-                setAccountDialog(null)
-              }}
-              onCancel={() => setAccountDialog(null)}
-            />
-          </div>
-        </div>
-      )}
-      {projectDialog && (
-        <QuickCreateDialog
-          title="プロジェクトを追加"
-          nameLabel="プロジェクト名"
-          groupField={{
-            label: 'プロジェクトグループ',
-            groups: data.projectGroups,
-            onCreate: async (name, parentGroupId) => {
-              const created = await Promise.resolve(projectGroupRepository.create({ name, parentGroupId }))
-              setData((prev) => (prev === null ? prev : { ...prev, projectGroups: [...prev.projectGroups, created] }))
-              return created.id
-            },
-          }}
-          onSubmit={async (name, groupId) => {
-            const created = await projectRepository.create({ name, projectGroupId: groupId })
-            setData((prev) => (prev === null ? prev : { ...prev, projects: [...prev.projects, created] }))
-            projectDialog.apply(created.id)
-            setProjectDialog(null)
-          }}
-          onCancel={() => setProjectDialog(null)}
-        />
-      )}
+      {creationDialogs}
     </div>
   )
 }

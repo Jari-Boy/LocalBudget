@@ -18,6 +18,8 @@ import { createLineHouseholdMemberResolver } from '../../domain/journal/resolveL
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { formatDate } from '../../infrastructure/i18n/formatDate'
 import { runInHistoryGroup } from '../../infrastructure/history/historyGroupRunner'
+import type { NewSettlementBatchInput } from '../../domain/settlement-batch/SettlementBatch'
+import { useEntityCreation } from '../common/entity-create/useEntityCreation'
 import { FilterToggleButton } from '../common/filter-toggle/FilterToggleButton'
 import { ResetColumnsButton } from '../common/reset-columns-button/ResetColumnsButton'
 import { countActiveConditions } from '../common/journal-filter/journalFilterModel'
@@ -120,6 +122,29 @@ export function SettleWorkView({
   onReopen,
 }: SettleWorkViewProps) {
   const batch = summary.batch
+  // 起票ダイアログの選択欄の「+ 新規追加」。作成ダイアログは起票ダイアログの上に重なる(入れ子)。作ったものは、画面のデータの読み直しで選択肢に出す
+  const reloadMaster = async () => {
+    await onChanged()
+  }
+  /** 精算バッチをその場で作る(行の精算バッチの選択肢の「+ 新しいバッチ」)。作ったあと、データを読み直して選択肢に出す */
+  const createBatchInline = async (input: NewSettlementBatchInput) => {
+    const created = await repositories.settlementBatchRepository.create({ ...input, type: 'expense_splitting' })
+    await onChanged()
+    return created
+  }
+  const { requests: creationRequests, dialogs: creationDialogs } = useEntityCreation({
+    repositories,
+    data,
+    nested: true,
+    onCreated: {
+      account: reloadMaster,
+      accountGroup: reloadMaster,
+      counterparty: reloadMaster,
+      counterpartyGroup: reloadMaster,
+      project: reloadMaster,
+      projectGroup: reloadMaster,
+    },
+  })
   /** 利用者が選んだ「科目(方向)×世帯メンバー」の組(計画Issue #362)。nullなら既定の組。選んだ組の残高が0になったら既定に戻る */
   const [selection, setSelection] = useState<{ direction: SettlementDirection; householdMemberId: number } | null>(null)
   const [checkedLineIds, setCheckedLineIds] = useState<ReadonlySet<number>>(new Set())
@@ -911,6 +936,7 @@ export function SettleWorkView({
             resolveLineHouseholdMemberId: createLineHouseholdMemberResolver(data.accounts, entryHouseholdMemberId),
           })}
           master={entryMaster}
+          creation={{ ...creationRequests, onCreateBatch: createBatchInline }}
           buildParams={{
             settlementAccountId: directionSummary.accountId,
             batchId: batch.id,
@@ -923,6 +949,8 @@ export function SettleWorkView({
           onClose={() => setEntryDialogOpen(false)}
         />
       )}
+
+      {creationDialogs}
 
       {confirming && (
         <div className="split-settle__backdrop">

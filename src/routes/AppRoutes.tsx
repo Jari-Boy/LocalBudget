@@ -238,6 +238,7 @@ export function AppRoutes() {
       projectGroupRepository={projectGroupRepository}
       householdMemberRepository={householdMemberRepository}
       settlementBatchRepository={settlementBatchRepository}
+      accountBalanceRecordRepository={accountBalanceRecordRepository}
     />
   )
 
@@ -315,6 +316,8 @@ export function AppRoutes() {
             counterpartyGroupRepository={counterpartyGroupRepository}
             accountRepository={accountRepository}
             accountGroupRepository={accountGroupRepository}
+            householdMemberRepository={householdMemberRepository}
+            accountBalanceRecordRepository={accountBalanceRecordRepository}
             journalEntryRepository={journalEntryRepository}
             recurringTransactionRuleRepository={recurringTransactionRuleRepository}
             settlementBatchRepository={settlementBatchRepository}
@@ -365,6 +368,8 @@ export function AppRoutes() {
             counterpartyGroupRepository={counterpartyGroupRepository}
             accountRepository={accountRepository}
             accountGroupRepository={accountGroupRepository}
+            householdMemberRepository={householdMemberRepository}
+            accountBalanceRecordRepository={accountBalanceRecordRepository}
           />
         }
       />
@@ -375,6 +380,8 @@ export function AppRoutes() {
             importMappingDefinitionRepository={importMappingDefinitionRepository}
             accountRepository={accountRepository}
             accountGroupRepository={accountGroupRepository}
+            householdMemberRepository={householdMemberRepository}
+            accountBalanceRecordRepository={accountBalanceRecordRepository}
           />
         }
       />

@@ -122,4 +122,24 @@ describe('CounterpartySelect', () => {
     render(<CounterpartySelect label="取引先" counterparties={counterparties} counterpartyGroups={groups} value="11" onChange={vi.fn()} disabled />)
     expect(screen.getByRole('button', { name: '取引先: ダイソー' })).toBeDisabled()
   })
+
+  it('onCreate を渡すと、検索欄の直下に「+ 新規追加」(createLabel)が出て、押すと onCreate を呼ぶ', () => {
+    const onCreate = vi.fn()
+    render(
+      <CounterpartySelect label="取引先" counterparties={counterparties} counterpartyGroups={groups} value="" onChange={() => {}} onCreate={onCreate} createLabel="取引先を追加" />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^取引先/ }))
+    fireEvent.click(screen.getByRole('button', { name: '+ 取引先を追加' }))
+
+    expect(onCreate).toHaveBeenCalledTimes(1)
+  })
+
+  it('onCreate を渡さなければ、「+ 新規追加」は出ない', () => {
+    render(<CounterpartySelect label="取引先" counterparties={counterparties} counterpartyGroups={groups} value="" onChange={() => {}} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /^取引先/ }))
+
+    expect(screen.queryByRole('button', { name: /新規追加/ })).not.toBeInTheDocument()
+  })
 })

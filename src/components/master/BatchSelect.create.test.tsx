@@ -16,6 +16,8 @@ import type { HouseholdMember } from '../../domain/household-member/HouseholdMem
 import type { Counterparty } from '../../domain/counterparty/Counterparty'
 import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import { BatchSelect } from './BatchSelect'
+import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
+import { SettlementBatchGroupsContext } from './SettlementBatchGroupsContext'
 import { SettlementBatchPartnersContext } from './SettlementBatchPartnersContext'
 
 afterEach(cleanup)
@@ -45,12 +47,28 @@ const partners = {
   counterpartyGroups: [],
 }
 
-function renderSelect(onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>, onChange = vi.fn()) {
+const batchGroup = (id: number, name: string, parentGroupId: number | null = null): SettlementBatchGroup => ({
+  id,
+  name,
+  parentGroupId,
+  sortOrder: id,
+  isActive: true,
+  createdAt: '',
+  updatedAt: '',
+})
+
+function renderSelect(
+  onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>,
+  onChange = vi.fn(),
+  groups: readonly SettlementBatchGroup[] = [],
+) {
   render(
     <I18nextProvider i18n={i18n}>
-      <SettlementBatchPartnersContext.Provider value={partners}>
-        <BatchSelect label="精算バッチ" batches={batches} value="1" emptyLabel="精算バッチなし" onChange={onChange} onCreateBatch={onCreateBatch} />
-      </SettlementBatchPartnersContext.Provider>
+      <SettlementBatchGroupsContext.Provider value={groups}>
+        <SettlementBatchPartnersContext.Provider value={partners}>
+          <BatchSelect label="精算バッチ" batches={batches} value="1" emptyLabel="精算バッチなし" onChange={onChange} onCreateBatch={onCreateBatch} />
+        </SettlementBatchPartnersContext.Provider>
+      </SettlementBatchGroupsContext.Provider>
     </I18nextProvider>,
   )
   return { onChange }
@@ -176,5 +194,36 @@ describe('BatchSelect のその場追加', () => {
     openDialog()
     fireEvent.change(screen.getByLabelText('バッチ名'), { target: { value: '新しい名前' } })
     expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  describe('親のグループ(案件)の指定', () => {
+    const groups = [batchGroup(5, '沖縄旅行'), batchGroup(6, '2日目', 5)]
+
+    it('精算バッチグループがあるとき、ダイアログに「親のグループ」の選択欄が出る(グループがなければ出さない)', () => {
+      renderSelect(vi.fn(), vi.fn(), groups)
+      openDialog()
+      expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^親のグループ/ })).toBeInTheDocument()
+    })
+
+    it('精算バッチグループが無いときは、「親のグループ」の欄を出さない', () => {
+      renderSelect(vi.fn())
+      openDialog()
+      expect(within(screen.getByRole('dialog')).queryByRole('button', { name: /^親のグループ/ })).not.toBeInTheDocument()
+    })
+
+    it('親のグループを選んで追加すると、そのグループのidを settlementBatchGroupId に入れて作る(子のグループも選べる)', async () => {
+      const onCreateBatch = vi.fn(async (input: NewSettlementBatchInput) => batch(9, input.name))
+      renderSelect(onCreateBatch, vi.fn(), groups)
+      openDialog()
+      fireEvent.change(screen.getByLabelText('バッチ名'), { target: { value: '朝食' } })
+      choose('世帯メンバー', '自分')
+      choose('相手', '友達A')
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^親のグループ/ }))
+      fireEvent.change(screen.getByRole('searchbox', { name: '親のグループを検索' }), { target: { value: '2日目' } })
+      fireEvent.click(screen.getByRole('button', { name: '2日目' }))
+      fireEvent.click(screen.getByRole('button', { name: '追加' }))
+      await waitFor(() => expect(onCreateBatch).toHaveBeenCalled())
+      expect(onCreateBatch).toHaveBeenCalledWith({ name: '朝食', householdMemberId: 1, partner: { kind: 'counterparty', id: 9 }, settlementBatchGroupId: 6 })
+    })
   })
 })

@@ -4,6 +4,7 @@ import type { Account } from '../../domain/account/Account'
 import type { AccountRepository } from '../../domain/account/AccountRepository'
 import type { AccountGroup } from '../../domain/account-group/AccountGroup'
 import type { AccountGroupRepository } from '../../domain/account-group/AccountGroupRepository'
+import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
 import type { Counterparty } from '../../domain/counterparty/Counterparty'
 import type { CounterpartyRepository } from '../../domain/counterparty/CounterpartyRepository'
 import type { CounterpartyGroup } from '../../domain/counterparty-group/CounterpartyGroup'
@@ -18,7 +19,7 @@ import type { Project } from '../../domain/project/Project'
 import type { ProjectRepository } from '../../domain/project/ProjectRepository'
 import type { ProjectGroup } from '../../domain/project-group/ProjectGroup'
 import type { ProjectGroupRepository } from '../../domain/project-group/ProjectGroupRepository'
-import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
+import type { NewSettlementBatchInput, SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchRepository } from '../../domain/settlement-batch/SettlementBatchRepository'
 import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
 import { GroupedMasterTab, type GroupedMasterActions } from '../master/GroupedMasterTab'
@@ -32,6 +33,8 @@ import {
 import type { MaybeAsync } from '../master/maybeAsync'
 import { uniqueName } from '../master/uniqueName'
 import type { JournalEditorMaster } from '../journal-entry/JournalEntryEditor'
+import { useEntityCreation } from '../common/entity-create/useEntityCreation'
+import { NO_EQUITY_CATEGORIES } from '../master/accountCreateCategories'
 import { JournalTemplateExtra } from './JournalTemplateExtra'
 
 export interface JournalTemplateTabProps {
@@ -41,15 +44,17 @@ export interface JournalTemplateTabProps {
   journalTemplateGroupRepository: MaybeAsync<
     Pick<JournalTemplateGroupRepository, 'findAll' | 'create' | 'update' | 'delete'>
   >
-  accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll'>>
-  accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll'>>
-  counterpartyRepository: MaybeAsync<Pick<CounterpartyRepository, 'findAll'>>
-  counterpartyGroupRepository: MaybeAsync<Pick<CounterpartyGroupRepository, 'findAll'>>
-  projectRepository: MaybeAsync<Pick<ProjectRepository, 'findAll'>>
-  projectGroupRepository: MaybeAsync<Pick<ProjectGroupRepository, 'findAll'>>
+  accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll' | 'create'>>
+  accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll' | 'create'>>
+  counterpartyRepository: MaybeAsync<Pick<CounterpartyRepository, 'findAll' | 'create'>>
+  counterpartyGroupRepository: MaybeAsync<Pick<CounterpartyGroupRepository, 'findAll' | 'create'>>
+  projectRepository: MaybeAsync<Pick<ProjectRepository, 'findAll' | 'create'>>
+  projectGroupRepository: MaybeAsync<Pick<ProjectGroupRepository, 'findAll' | 'create'>>
   householdMemberRepository: MaybeAsync<Pick<HouseholdMemberRepository, 'findAll'>>
+  /** 科目を作るときの最初の残高の記録の保存先。渡さなければ、その欄を出さない */
+  accountBalanceRecordRepository?: MaybeAsync<Pick<AccountBalanceRecordRepository, 'create'>>
   /** 行の精算バッチの選択肢。省略時は選択肢なし */
-  settlementBatchRepository?: MaybeAsync<Pick<SettlementBatchRepository, 'findAll'>>
+  settlementBatchRepository?: MaybeAsync<Pick<SettlementBatchRepository, 'findAll' | 'create'>>
 }
 
 interface LoadedData {
@@ -137,6 +142,44 @@ export function JournalTemplateTab(props: JournalTemplateTabProps) {
     void load()
   }, [load])
 
+  /** 行の科目・取引先・プロジェクトをその場で追加する導線(選択欄の「+ 新規追加」)。作ったものは、読み込み済みのデータに足す */
+  const { requests: creationRequests, dialogs: creationDialogs } = useEntityCreation({
+    repositories: props,
+    data: {
+      accountGroups: data?.accountGroups ?? [],
+      members: data?.members ?? [],
+      counterpartyGroups: data?.counterpartyGroups ?? [],
+      projectGroups: data?.projectGroups ?? [],
+    },
+    onCreated: {
+      account: (created) => setData((prev) => (prev === null ? prev : { ...prev, accounts: [...prev.accounts, created] })),
+      accountGroup: (created) => setData((prev) => (prev === null ? prev : { ...prev, accountGroups: [...prev.accountGroups, created] })),
+      counterparty: (created) => setData((prev) => (prev === null ? prev : { ...prev, counterparties: [...prev.counterparties, created] })),
+      counterpartyGroup: (created) =>
+        setData((prev) => (prev === null ? prev : { ...prev, counterpartyGroups: [...prev.counterpartyGroups, created] })),
+      project: (created) => setData((prev) => (prev === null ? prev : { ...prev, projects: [...prev.projects, created] })),
+      projectGroup: (created) => setData((prev) => (prev === null ? prev : { ...prev, projectGroups: [...prev.projectGroups, created] })),
+    },
+  })
+  /** テンプレートの科目の選択欄に資本は出さないので(下のmaster)、作る科目の区分にも資本を出さない */
+  const creation = {
+    ...creationRequests,
+    /** 精算バッチをその場で作る(行の精算バッチの選択肢の「+ 新しいバッチ」)。作ったあと、読み込み済みのバッチに足す */
+    onCreateBatch:
+      settlementBatchRepository === undefined
+        ? undefined
+        : async (input: NewSettlementBatchInput) => {
+            const created = await settlementBatchRepository.create({ ...input, type: 'expense_splitting' })
+            setData((prev) => (prev === null ? prev : { ...prev, batches: [...prev.batches, created] }))
+            return created
+          },
+    onRequestCreateAccount:
+      creationRequests.onRequestCreateAccount === undefined
+        ? undefined
+        : (apply: (id: number, created?: Account) => void) =>
+            creationRequests.onRequestCreateAccount?.(apply, { categories: NO_EQUITY_CATEGORIES, initialCategory: 'expense' }),
+  }
+
   const tree = useMemo(
     () =>
       data
@@ -221,6 +264,7 @@ export function JournalTemplateTab(props: JournalTemplateTabProps) {
   }
 
   return (
+    <>
     <GroupedMasterTab
       tree={tree}
       columns={['内容', '金額', '状態']}
@@ -244,11 +288,14 @@ export function JournalTemplateTab(props: JournalTemplateTabProps) {
           <JournalTemplateExtra
             template={template}
             master={master}
+            creation={creation}
             setFormState={setFormState}
             save={(input) => Promise.resolve(templateRepo.update(id, input)).then(() => undefined)}
           />
         )
       }}
     />
+    {creationDialogs}
+    </>
   )
 }

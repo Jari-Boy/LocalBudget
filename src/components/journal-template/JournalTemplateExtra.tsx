@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { JournalTemplate, UpdateJournalTemplateInput } from '../../domain/journal-template/JournalTemplate'
-import { JournalEntryEditor, type JournalEditorMaster, type JournalEditorValue } from '../journal-entry/JournalEntryEditor'
+import { JournalEntryEditor, type JournalEditorMaster, type JournalEditorValue, type JournalEntryEditorProps } from '../journal-entry/JournalEntryEditor'
 import type { LeafFormState } from '../master/GroupedMasterTab'
 import {
   buildTemplateUpdateInput,
@@ -14,6 +14,8 @@ import '../master/master.css'
 export interface JournalTemplateExtraProps {
   template: JournalTemplate
   master: JournalEditorMaster
+  /** 選択欄の「+ 新規追加」(科目・取引先・プロジェクト・精算バッチ)。作るダイアログは呼び出し側が持つ */
+  creation?: Pick<JournalEntryEditorProps, 'onRequestCreateAccount' | 'onRequestCreateCounterparty' | 'onRequestCreateProject' | 'onCreateBatch'>
   /** 右パネルの「保存」「未保存の警告」と連動するため、フォームの状態を親へ渡す */
   setFormState: (state: LeafFormState | null) => void
   /** 摘要・起票者・明細行を保存する(名称・グループ・並び順は一覧側が扱う) */
@@ -28,7 +30,7 @@ export interface JournalTemplateExtraProps {
  * フォームの内容・保存できるか・保存の処理を、変わるたびに親(GroupedMasterTab)へ渡し、親の「保存」と
  * 未保存の警告が名称と一緒に扱う。
  */
-export function JournalTemplateExtra({ template, master, setFormState, save }: JournalTemplateExtraProps) {
+export function JournalTemplateExtra({ template, master, creation, setFormState, save }: JournalTemplateExtraProps) {
   const [form, setForm] = useState<JournalTemplateForm>(() => templateFormFromTemplate(template))
   const saveRef = useRef(save)
   saveRef.current = save
@@ -69,6 +71,7 @@ export function JournalTemplateExtra({ template, master, setFormState, save }: J
         allowBlankAmounts
         bookkeeperNoneLabel="起票時に選ぶ"
         memberNoneLabel="起票者と同じ"
+        {...creation}
       />
       <p className="master-note">
         摘要・起票者・金額は、起票時の初期値になります。金額は空欄のまま保存でき、空欄の行は起票時に入力します。

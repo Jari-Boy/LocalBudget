@@ -6,6 +6,10 @@ import type { Account, AccountCategory } from '../../domain/account/Account'
 import type { AccountRepository } from '../../domain/account/AccountRepository'
 import type { AccountGroup } from '../../domain/account-group/AccountGroup'
 import type { AccountGroupRepository } from '../../domain/account-group/AccountGroupRepository'
+import type { HouseholdMember } from '../../domain/household-member/HouseholdMember'
+import type { HouseholdMemberRepository } from '../../domain/household-member/HouseholdMemberRepository'
+import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
+import { useEntityCreation } from '../common/entity-create/useEntityCreation'
 import type { ImportMappingDefinition } from '../../domain/statement-import/ImportMappingDefinition'
 import type { ImportMappingDefinitionRepository } from '../../domain/statement-import/ImportMappingDefinitionRepository'
 import { inferEncoding } from '../../domain/statement-import/inferEncoding'
@@ -39,14 +43,19 @@ export interface MappingMasterTabProps {
   importMappingDefinitionRepository: MaybeAsync<
     Pick<ImportMappingDefinitionRepository, 'findAll' | 'create' | 'update' | 'delete'>
   >
-  accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll'>>
-  accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll'>>
+  accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll' | 'create'>>
+  accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll' | 'create'>>
+  /** 科目の登録フォームの名義の選択肢(世帯メンバー)。選択欄の「+ 新規追加」で科目を作るときに使う */
+  householdMemberRepository: MaybeAsync<Pick<HouseholdMemberRepository, 'findAll'>>
+  /** 科目を作るときの最初の残高の記録の保存先。渡さなければ、その欄を出さない */
+  accountBalanceRecordRepository?: MaybeAsync<Pick<AccountBalanceRecordRepository, 'create'>>
 }
 
 interface LoadedData {
   definitions: ImportMappingDefinition[]
   accounts: Account[]
   groups: AccountGroup[]
+  members: HouseholdMember[]
 }
 
 /** プレビュー用に選んだCSVの元のバイト列。文字コードを変えたときに読み直せるよう保持する(保存はしない) */
@@ -83,11 +92,8 @@ function tryReadCsv(sample: SampleCsv | null, form: MappingForm): string[][] | n
  * 一覧と編集を行う。選んだCSVの元データと取り込み結果を並べ、割り当てを変えるとその場で更新する。
  * プレビューは実際の取込と同じ変換(previewMappingRows)を使い、CSVは保存しない。
  */
-export function MappingMasterTab({
-  importMappingDefinitionRepository: repo,
-  accountRepository,
-  accountGroupRepository,
-}: MappingMasterTabProps) {
+export function MappingMasterTab(props: MappingMasterTabProps) {
+  const { importMappingDefinitionRepository: repo, accountRepository, accountGroupRepository, householdMemberRepository } = props
   const { t } = useTranslation('master')
   const { t: tCommon } = useTranslation('common')
   const [data, setData] = useState<LoadedData | null>(null)
@@ -104,17 +110,37 @@ export function MappingMasterTab({
   const guarded = useGuardedAction()
 
   const load = useCallback(async () => {
-    const [definitions, accounts, groups] = await Promise.all([
+    const [definitions, accounts, groups, members] = await Promise.all([
       repo.findAll(),
       accountRepository.findAll(),
       accountGroupRepository.findAll(),
+      householdMemberRepository.findAll(),
     ])
-    setData({ definitions, accounts, groups })
-  }, [repo, accountRepository, accountGroupRepository])
+    setData({ definitions, accounts, groups, members })
+  }, [repo, accountRepository, accountGroupRepository, householdMemberRepository])
 
   useEffect(() => {
     void load()
   }, [load])
+
+  /** 対応する科目の選択欄の「+ 新規追加」。作った科目は、読み込み済みのデータに足す */
+  const { requests: creation, dialogs: creationDialogs } = useEntityCreation({
+    repositories: { accountRepository, accountGroupRepository, accountBalanceRecordRepository: props.accountBalanceRecordRepository },
+    data: { accountGroups: data?.groups ?? [], members: data?.members ?? [], counterpartyGroups: [], projectGroups: [] },
+    onCreated: {
+      account: (created) => setData((prev) => (prev === null ? prev : { ...prev, accounts: [...prev.accounts, created] })),
+      accountGroup: (created) => setData((prev) => (prev === null ? prev : { ...prev, groups: [...prev.groups, created] })),
+      counterparty: () => {},
+      counterpartyGroup: () => {},
+      project: () => {},
+      projectGroup: () => {},
+    },
+  })
+  /** この画面の科目の選択欄は資産・負債だけ(取込先になれる科目)なので、作る科目の区分も資産・負債だけにする */
+  const requestCreateAccount =
+    creation.onRequestCreateAccount === undefined
+      ? undefined
+      : (apply: (id: number) => void) => creation.onRequestCreateAccount?.(apply, { categories: ['asset', 'liability'], initialCategory: 'asset' })
 
   const accountCategories = useMemo(() => {
     if (!data) return null
@@ -259,6 +285,7 @@ export function MappingMasterTab({
           accountCategories={accountCategories}
           accountNameById={accountNameById}
           accountCategoryById={accountCategoryById}
+          onRequestCreateAccount={requestCreateAccount}
           institutionNames={institutionNames}
           busy={busy}
           armed={armed}
@@ -298,6 +325,7 @@ export function MappingMasterTab({
           }}
         />
       )}
+      {creationDialogs}
     </div>
   )
 }
@@ -309,6 +337,8 @@ interface MappingPanelProps {
   accountNameById: ReadonlyMap<number, string>
   /** 科目IDから科目の種別を引く(プレビューする科目の種類の既定を、紐づけ済みの先頭の科目から決める) */
   accountCategoryById: ReadonlyMap<number, AccountCategory>
+  /** 渡すと、科目の選択欄に「+ 新規追加」を出す。作った科目のidを受け取る関数を渡して呼ぶ */
+  onRequestCreateAccount?: (apply: (id: number) => void) => void
   /** 金融機関名の選択候補(既存の定義にある金融機関名) */
   institutionNames: readonly string[]
   busy: boolean
@@ -476,6 +506,7 @@ function MappingPanel(props: MappingPanelProps) {
           value=""
           onChange={addAccount}
           placeholder={t('mappingTab.addAccount')}
+          onCreate={props.onRequestCreateAccount === undefined ? undefined : () => props.onRequestCreateAccount?.((id) => addAccount(String(id)))}
         />
         <div className="master-actions">
           {form.accountIds.map((id) => {

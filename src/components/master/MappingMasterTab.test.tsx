@@ -20,6 +20,7 @@ import { createTestDatabase } from '../../infrastructure/db/createTestDatabase'
 import { runMigrations } from '../../infrastructure/db/migrations'
 import { SqlJsAccountGroupRepository } from '../../infrastructure/db/SqlJsAccountGroupRepository'
 import { SqlJsAccountRepository } from '../../infrastructure/db/SqlJsAccountRepository'
+import { SqlJsHouseholdMemberRepository } from '../../infrastructure/db/SqlJsHouseholdMemberRepository'
 import { SqlJsImportMappingDefinitionRepository } from '../../infrastructure/db/SqlJsImportMappingDefinitionRepository'
 import { MappingMasterTab } from './MappingMasterTab'
 
@@ -57,6 +58,7 @@ function renderTab() {
           importMappingDefinitionRepository={mappings}
           accountRepository={new SqlJsAccountRepository(db)}
           accountGroupRepository={new SqlJsAccountGroupRepository(db)}
+          householdMemberRepository={new SqlJsHouseholdMemberRepository(db)}
         />
       </UnsavedGuardHarness>
     </I18nextProvider>,
@@ -650,5 +652,23 @@ describe('MappingMasterTab 詳細パネルのキャンセル(計画Issue #237)',
     fireEvent.keyDown(panel().getByLabelText('表示名'), { key: 'Escape' })
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  describe('対応する科目の選択欄からその場で追加', () => {
+    async function pressCreate() {
+      makeMapping()
+      renderTab()
+      await openMapping('楽天カード')
+      fireEvent.click(panel().getByRole('button', { name: /^対応する科目/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '対応する科目' })).getByRole('button', { name: /新規追加/ }))
+    }
+
+    it('「+ 新規追加」で「科目を登録」が開き、区分は資産・負債だけ(選択欄に出るのは資産・負債だけのため)で、資産で始まる', async () => {
+      await pressCreate()
+
+      const select = within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分') as HTMLSelectElement
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(['asset', 'liability'])
+      expect(select.value).toBe('asset')
+    })
   })
 })
