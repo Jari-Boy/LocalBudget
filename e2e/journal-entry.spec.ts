@@ -194,7 +194,7 @@ test.describe('仕訳画面での仕訳入力', () => {
     await page.reload()
 
     await page.getByRole('tab', { name: '下書き 1' }).click()
-    await expect(detailPanel(page).getByLabel('ランチ代の金額')).toHaveValue('5000')
+    await expect(detailPanel(page).getByLabel('ランチ代の金額')).toHaveValue('5,000')
     // 貸方が未入力のため、確定はできない
     await expect(detailPanel(page).getByRole('button', { name: '確定して仕訳にする' })).toBeDisabled()
 
