@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { HouseholdMember } from '../../domain/household-member/HouseholdMember'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import '../common/journal-filter/JournalFilterPanel.css'
-import { PeriodRangeInput } from '../common/period-range/PeriodRangeInput'
+import { PeriodSelector } from '../common/period-selector/PeriodSelector'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import { useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
@@ -103,12 +103,9 @@ export function ImportRowFilterPanel({
           value={input.description}
           onChange={(event) => onChange({ ...input, description: event.target.value })}
         />
-        <PeriodRangeInput
-          label={t('filterPeriodLabel')}
-          fromLabel={t('filterDateFromLabel')}
-          toLabel={t('filterDateToLabel')}
-          byDateLabel={t('filterByDate')}
-          unsetLabel={t('filterEmptyLabel')}
+      </div>
+      <div className="journal-filter__row journal-filter__row--bottom">
+        <PeriodSelector
           from={input.dateFrom}
           to={input.dateTo}
           dates={dates}

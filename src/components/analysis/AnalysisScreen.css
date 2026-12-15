@@ -33,47 +33,6 @@
   align-items: flex-end;
 }
 
-/* 「◀ 月 ▶」と「開始〜終了」は同じ幅の枠で入れ替え、他のボタンの位置を動かさない */
-.analysis__period-slot {
-  flex: 0 0 372px;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.analysis__period-slot > * {
-  width: 100%;
-}
-
-.analysis__presets--nowrap {
-  flex-wrap: nowrap;
-}
-
-.analysis__range {
-  flex-wrap: nowrap;
-  gap: 6px;
-}
-
-.analysis__range .analysis__control {
-  width: 116px;
-  padding: 0 4px;
-}
-
-.analysis__range .analysis__check {
-  margin-left: 4px;
-  white-space: nowrap;
-}
-
-.analysis__picker {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* 期間の選択欄は、太字・中央寄せで「いま見ている期間」を目立たせる */
-.analysis__picker .tree-select__trigger {
-  justify-content: center;
-  font-weight: 600;
-}
 
 .analysis__preset:disabled {
   color: var(--color-text-muted);
@@ -81,8 +40,7 @@
   cursor: default;
 }
 
-.analysis__presets,
-.analysis__range {
+.analysis__presets {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -133,18 +91,6 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
-}
-
-.analysis__range-separator {
-  padding-bottom: 8px;
-}
-
-.analysis__check {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--control-height);
-  font-size: var(--font-size-sm);
 }
 
 /* ---- タブ ---- */

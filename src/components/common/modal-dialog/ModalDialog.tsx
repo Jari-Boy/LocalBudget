@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import './ModalDialog.css'
 
 export interface ModalDialogProps {
@@ -24,6 +25,10 @@ const stack: string[] = []
  * 「Escで選択を全解除」に届かせない。Tabはダイアログの中を巡る。長い中身をキーボードでスクロールできるよう、
  * 本体もフォーカスできる。開くと「閉じる」にフォーカスを置き、閉じると
  * 開く前の要素へ戻す。仕訳の詳細(割勘・精算・分析)と、分析の「対象の仕訳行」で共用する。
+ *
+ * 画面の直下(body)に出す(計画Issue #403)。右の詳細パネルのような position: sticky の親は独立した重なりの層を作り、
+ * その中のダイアログは、中の z-index を大きくしても、層の外にある固定のタブ行・絞り込み欄より手前に出せない(関連仕訳の追加の
+ * ダイアログの上部が、仕訳一覧の絞り込み欄に隠れていた)。React のイベントは親へ届くままなので、呼び出し側の作りは変わらない。
  */
 export function ModalDialog({ title, children, onClose, width = 'medium', actions }: ModalDialogProps) {
   const id = useId()
@@ -68,7 +73,7 @@ export function ModalDialog({ title, children, onClose, width = 'medium', action
     }
   }, [id])
 
-  return (
+  return createPortal(
     <div
       className="modal-dialog__backdrop"
       data-testid="modal-backdrop"
@@ -88,6 +93,7 @@ export function ModalDialog({ title, children, onClose, width = 'medium', action
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

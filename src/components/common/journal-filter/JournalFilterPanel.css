@@ -18,6 +18,23 @@
   align-items: center;
 }
 
+.journal-filter__row--bottom {
+  align-items: flex-end;
+}
+
+/*
+ * 期間の次に、薄いグレーの枠の金額(AmountRangeInput。数字入力とスライダーで背が高い)を置く行。枠の上端と期間欄の上端をそろえる。
+ * 見出し(金額)は枠の中の上端、数字入力はその下にあり、期間欄の見出し・ボタンと同じ高さに並ぶ(計画Issue #403)
+ */
+.journal-filter__row--boxed {
+  align-items: flex-start;
+}
+
+/* 枠の線(1px)の分、枠を上げて、中の見出し・数字入力を期間欄とぴったりそろえる */
+.journal-filter__row--boxed > .amount-range {
+  margin-top: -1px;
+}
+
 .journal-filter__text {
   flex: 2 1 200px;
   min-width: 0;
@@ -153,4 +170,13 @@
 .journal-filter__count {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
+}
+
+/* 「借方・貸方を分けて検索」のチェック */
+.journal-filter__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-height);
+  font-size: var(--font-size-sm);
 }

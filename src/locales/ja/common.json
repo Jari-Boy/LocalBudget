@@ -36,6 +36,23 @@
       "amount": "金額"
     }
   },
+  "periodSelector": {
+    "unitLabel": "単位",
+    "month": "月",
+    "year": "年",
+    "yearOption": "{{year}}年",
+    "periodLabel": "期間",
+    "prev": "前へ",
+    "next": "次へ",
+    "thisMonth": "今月",
+    "thisYear": "今年",
+    "unset": "指定なし",
+    "custom": "期間を指定",
+    "start": "開始",
+    "end": "終了",
+    "separator": "〜",
+    "byDate": "日付で指定"
+  },
   "nav": {
     "mainMenu": "メインメニュー",
     "areaTabs": "領域内のタブ",

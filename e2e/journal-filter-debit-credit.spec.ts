@@ -1,7 +1,7 @@
 /**
  * 仕訳の絞り込み(計画Issue #314)のE2Eテスト。実ブラウザ(Chromium)で仕訳画面の絞り込みを開き、
  * (1)「借方・貸方を分けて検索」で、借方の科目だけを指定すると借方に持つ仕訳だけに絞られる(まとめて指定すると両側の仕訳が残る)、
- * (2)期間ははじめ月の選択で、月の選択欄に「指定なし」があり、「日付で指定」のチェックで日付入力にも切り替えられる、
+ * (2)期間は分析画面と同じ操作(単位・◀▶・期間を指定)で、はじめは指定なし。「期間を指定」を開くと開始〜終了を月・日付で入力でき、閉じると1か月に戻る(計画Issue #403)、
  * (3)金額のスライダーをキーボードで動かすと、数字入力に金額が入る、ことを検証する。
  * 事前データは別Workerで作ってからreloadして反映する(journal-entry.spec.tsと同じ方針)。
  */
@@ -78,32 +78,46 @@ test.describe('仕訳の絞り込み: 借方・貸方・期間・金額', () => 
     await expect(panel.getByRole('status')).toHaveText('0件')
   })
 
-  test('期間ははじめ月の選択で「指定なし」があり、「日付で指定」のチェックで日付入力に切り替えられる', async ({ page }) => {
+  test('期間は分析画面と同じ操作で、はじめは指定なし。「期間を指定」を開くと開始〜終了を月・日付で入力できる', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
     await setupEntries(page)
     const panel = await openFilter(page)
 
-    // はじめは月で選ぶ(チェックなし)。月の選択欄は新しい順に並び、先頭が「指定なし」
-    await expect(panel.getByRole('checkbox', { name: '日付で指定' })).not.toBeChecked()
-    // 月の選択欄は年ごとのグループ。年を押すとその年の月が開く(「指定なし」は先頭)
-    await panel.getByRole('button', { name: /^期間の開始:/ }).click()
-    const fromPopup = page.getByRole('dialog', { name: '期間の開始' })
+    // はじめは指定なし(全期間)。単位の月・年はどちらも押されておらず、◀▶は押せない
+    await expect(panel.getByRole('button', { name: /^期間:/ })).toContainText('指定なし')
+    await expect(panel.getByRole('button', { name: '月', exact: true })).toHaveAttribute('aria-pressed', 'false')
+    await expect(panel.getByRole('button', { name: '前へ' })).toBeDisabled()
+    await expect(panel.getByRole('status')).toHaveText('2件')
+
+    // 「期間を指定」を開くと、◀▶の代わりに開始〜終了の月の選択欄になる(年のグループを開いて月を選ぶ)
+    await panel.getByRole('button', { name: /期間を指定/ }).click()
+    await panel.getByRole('button', { name: /^開始:/ }).click()
+    const fromPopup = page.getByRole('dialog', { name: '開始' })
     await expect(fromPopup.getByRole('button', { name: '指定なし' })).toHaveCount(1)
     await fromPopup.getByRole('button', { name: '2026年', exact: true }).click()
     await fromPopup.getByRole('button', { name: '2026年10月' }).click()
     await page.keyboard.press('Escape')
-    await panel.getByRole('button', { name: /^期間の終了:/ }).click()
-    const toPopup = page.getByRole('dialog', { name: '期間の終了' })
+    await panel.getByRole('button', { name: /^終了:/ }).click()
+    const toPopup = page.getByRole('dialog', { name: '終了' })
     await toPopup.getByRole('button', { name: '2026年', exact: true }).click()
     await toPopup.getByRole('button', { name: '2026年10月' }).click()
     await page.keyboard.press('Escape')
     await expect(panel.getByRole('status')).toHaveText('2件')
 
-    // 日付に戻すと、月初〜月末の日付が入っている
+    // 日付に切り替えると、月初〜月末の日付が入っている
     await panel.getByRole('checkbox', { name: '日付で指定' }).check()
-    await expect(panel.getByLabel('期間の開始')).toHaveValue('2026-10-01')
-    await expect(panel.getByLabel('期間の終了')).toHaveValue('2026-10-31')
+    await expect(panel.getByLabel('開始')).toHaveValue('2026-10-01')
+    await expect(panel.getByLabel('終了')).toHaveValue('2026-10-31')
+
+    // 閉じると、開始の月(2026年10月)の1か月に戻り、◀▶の表示になる
+    await panel.getByRole('button', { name: /期間を指定/ }).click()
+    await expect(panel.getByRole('button', { name: /^期間:/ })).toContainText('2026年10月')
+    await expect(panel.getByRole('button', { name: '月', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+    // 条件をクリアすると指定なしに戻る
+    await panel.getByRole('button', { name: '条件をクリア' }).click()
+    await expect(panel.getByRole('button', { name: /^期間:/ })).toContainText('指定なし')
   })
 
   test('金額のスライダーをキーボードで動かすと、数字入力に金額が入って絞り込まれる', async ({ page }) => {

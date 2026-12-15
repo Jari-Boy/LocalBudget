@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { JournalEntryFilter } from '../../../domain/journal/JournalEntryFilter'
 import { AmountRangeInput } from '../amount-range/AmountRangeInput'
-import { PeriodRangeInput } from '../period-range/PeriodRangeInput'
+import { PeriodSelector } from '../period-selector/PeriodSelector'
 import { TreeSelect } from '../tree-select/TreeSelect'
 import type { TreeSelectCategory } from '../tree-select/treeSelectModel'
 import {
@@ -92,7 +92,9 @@ const SIDE_TITLES = { debit: '借方', credit: '貸方' } as const
  * 条件の状態は呼び出し側が持つ制御コンポーネントで、インラインの欄の中で使う。絞り込みの実行はドメイン層(filterJournalEntries)の責務で、
  * ここはJournalEntryFilterの生成だけを行う。各軸は複数選択で、軸の中はOR(計画Issue #203)。
  *
- * 計画Issue #314: 期間は「日付で指定」のチェックで日付・月を切り替えられる。金額は数字入力に加えて2つ摘みのスライダーで
+ * 計画Issue #403: 期間は分析画面と同じ操作(単位 月|年・◀▶・今月・期間を指定)で指定する。はじめは指定なし(全期間)で、
+ * 始点・終点は「期間を指定」を開いたときだけ入力する(日付/月は「日付で指定」で切り替える)。2行目に金額と並べる。
+ * 計画Issue #314: 金額は数字入力に加えて2つ摘みのスライダーで
  * 指定できる。科目・取引先・プロジェクト・世帯メンバー・精算バッチは、緑の枠の中の「借方・貸方を分けて検索」のチェックで、
  * まとめて指定する形と、借方・貸方に分けて指定する形を切り替えられる(切り替えると競合する条件は消える)。
  * 出どころは仕訳単位の条件なので分けず、摘要の隣に置く。
@@ -230,19 +232,14 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
             </div>
           </div>
         )}
-        <PeriodRangeInput
-          label="期間"
-          fromLabel="期間の開始"
-          toLabel="期間の終了"
-          byDateLabel="日付で指定"
-          unsetLabel="指定なし"
+      </div>
+      <div className="journal-filter__row journal-filter__row--bottom journal-filter__row--boxed">
+        <PeriodSelector
           from={filter.dateFrom ?? ''}
           to={filter.dateTo ?? ''}
           dates={options.entryDates ?? []}
           onChange={(from, to) => onChange(setDate(setDate(filter, 'dateFrom', from), 'dateTo', to))}
         />
-      </div>
-      <div className="journal-filter__row">
         <AmountRangeInput
           label="金額"
           minLabel="金額の下限"
@@ -257,7 +254,7 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
       </div>
 
       <div className="journal-filter__axes" role="group" aria-label="科目などの条件">
-        <label className="period-range__check">
+        <label className="journal-filter__check">
           <input type="checkbox" checked={split} onChange={(event) => switchSplit(event.target.checked)} />
           借方・貸方を分けて検索
         </label>

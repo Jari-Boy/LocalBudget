@@ -906,7 +906,8 @@ describe('JournalScreen', () => {
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
     fireEvent.click(within(detail()).getByRole('button', { name: '+ 新しいグループ' }))
-    const popup = within(detail()).getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })
+    // ダイアログは画面の直下(body)に出る(固定表示の親の層に隠れないため。計画Issue #403)ので、詳細パネルの中ではなく画面全体から探す
+    const popup = screen.getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })
     fireEvent.click(within(popup).getAllByRole('checkbox', { name: /ランチ/ })[0])
     fireEvent.click(within(popup).getByRole('button', { name: '追加(1件)' }))
     await waitFor(() =>
@@ -915,7 +916,7 @@ describe('JournalScreen', () => {
     expect(props.journalEntryLinkGroupRepository.joinOrCreateGroups).not.toHaveBeenCalled()
     // 追加しても閉じない(計画Issue #367)
     expect(await within(popup).findByText('1件を関連付けました')).toBeInTheDocument()
-    expect(within(detail()).getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })).toBeInTheDocument()
   })
 
   it('関連仕訳の「+ 新しいグループ」で続けて追加すると、最初に作ったグループへ合流させる(新しいグループは増えない)', async () => {
@@ -923,7 +924,7 @@ describe('JournalScreen', () => {
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
     fireEvent.click(within(detail()).getByRole('button', { name: '+ 新しいグループ' }))
-    const popup = within(detail()).getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })
+    const popup = screen.getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })
     fireEvent.click(within(popup).getAllByRole('checkbox', { name: /ランチ/ })[0])
     fireEvent.click(within(popup).getByRole('button', { name: '追加(1件)' }))
     await within(popup).findByText('1件を関連付けました')
@@ -940,7 +941,7 @@ describe('JournalScreen', () => {
     await ready()
     fireEvent.click(screen.getByRole('button', { name: /旅行の立替/ }))
     fireEvent.click(within(detail()).getByRole('button', { name: '+ 新しいグループ' }))
-    const popup = within(detail()).getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })
+    const popup = screen.getByRole('dialog', { name: '新しいグループに関連付ける仕訳を選ぶ' })
     fireEvent.click(within(popup).getAllByRole('checkbox', { name: /ランチ/ })[0])
     fireEvent.click(within(popup).getByRole('button', { name: '追加(1件)' }))
     await within(popup).findByText('1件を関連付けました')

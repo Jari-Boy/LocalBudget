@@ -10,6 +10,7 @@ import {
 import { NO_BATCH_VALUE } from '../common/journal-filter/journalFilterModel'
 import { buildMonthCategories } from '../common/period-range/periodRangeModel'
 import { PeriodNavigator, PeriodUnitSwitch } from '../common/period-navigator/PeriodNavigator'
+import { PeriodCustomRange, PeriodCustomToggle } from '../common/period-selector/PeriodCustomRange'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import type { AnalysisConditionValues } from './analysisConditionsModel'
@@ -83,63 +84,23 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
       <div className="analysis__conditions-row">
         <PeriodUnitSwitch unit={unit} disabled={custom} onChange={props.onUnitChange} />
 
-        <div className="analysis__period-slot">
+        <div className="period-selector__slot">
           {custom ? (
-            <div className="analysis__range">
-              <div className="analysis__field">
-                <label className="analysis__label" htmlFor={period.mode === 'date' ? 'analysis-from' : undefined}>
-                  {t('periodStart')}
-                </label>
-                {period.mode === 'month' ? (
-                  <TreeSelect
-                    label={t('periodStart')}
-                    categories={monthCategories}
-                    value={period.fromMonth}
-                    onChange={(fromMonth) => props.onPeriodChange({ fromMonth })}
-                  />
-                ) : (
-                  <input
-                    id="analysis-from"
-                    type="date"
-                    className="analysis__control"
-                    value={period.fromDate}
-                    onChange={(e) => props.onPeriodChange({ fromDate: e.target.value })}
-                  />
-                )}
-              </div>
-              <span aria-hidden="true" className="analysis__range-separator">
-                {t('periodRangeSeparator')}
-              </span>
-              <div className="analysis__field">
-                <label className="analysis__label" htmlFor={period.mode === 'date' ? 'analysis-to' : undefined}>
-                  {period.mode === 'month' ? t('periodEndMonth') : t('periodEndDate')}
-                </label>
-                {period.mode === 'month' ? (
-                  <TreeSelect
-                    label={t('periodEndMonth')}
-                    categories={monthCategories}
-                    value={period.toMonth}
-                    onChange={(toMonth) => props.onPeriodChange({ toMonth })}
-                  />
-                ) : (
-                  <input
-                    id="analysis-to"
-                    type="date"
-                    className="analysis__control"
-                    value={period.toDate}
-                    onChange={(e) => props.onPeriodChange({ toDate: e.target.value })}
-                  />
-                )}
-              </div>
-              <label className="analysis__check">
-                <input
-                  type="checkbox"
-                  checked={period.mode === 'date'}
-                  onChange={(e) => props.onModeChange(e.target.checked ? 'date' : 'month')}
-                />
-                {t('byDate')}
-              </label>
-            </div>
+            <PeriodCustomRange
+              mode={period.mode}
+              fromMonth={period.fromMonth}
+              toMonth={period.toMonth}
+              fromDate={period.fromDate}
+              toDate={period.toDate}
+              monthCategories={monthCategories}
+              startLabel={t('periodStart')}
+              endMonthLabel={t('periodEndMonth')}
+              endDateLabel={t('periodEndDate')}
+              byDateLabel={t('byDate')}
+              idPrefix="analysis"
+              onChange={props.onPeriodChange}
+              onModeChange={props.onModeChange}
+            />
           ) : (
             <PeriodNavigator
               unit={unit}
@@ -154,20 +115,7 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
           )}
         </div>
 
-        <div className="analysis__field">
-          <span className="analysis__label" aria-hidden="true">
-            &nbsp;
-          </span>
-          <button
-            type="button"
-            className="analysis__preset"
-            aria-expanded={custom}
-            aria-pressed={custom}
-            onClick={props.onCustomToggle}
-          >
-            {t('period.custom')} {custom ? '▾' : '▸'}
-          </button>
-        </div>
+        <PeriodCustomToggle open={custom} label={t('period.custom')} onToggle={props.onCustomToggle} />
 
         <div className="analysis__field">
           <label className="analysis__label" htmlFor="analysis-comparison">

@@ -92,7 +92,54 @@ describe('PeriodNavigator', () => {
   })
 })
 
+describe('PeriodNavigator: 指定なし(計画Issue #403。仕訳の絞り込みの期間は、初期は全期間)', () => {
+  it('単位が無い(null)ときは選択欄に「指定なし」を出し、◀▶は押せず、「今月」は押せる', () => {
+    const handlers = renderNavigator({ unit: null, maxAnchor: null })
+    expect(screen.getByRole('button', { name: /期間/ })).toHaveTextContent('指定なし')
+    expect(screen.getByRole('button', { name: '前へ' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '次へ' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '今月' }))
+    expect(handlers.onToday).toHaveBeenCalled()
+  })
+
+  it('単位が無いときの選択欄は月の一覧で、月を選ぶとその年月を通知する', () => {
+    const handlers = renderNavigator({ unit: null, maxAnchor: null })
+    fireEvent.click(screen.getByRole('button', { name: /期間/ }))
+    // 選んでいる月が無いので、年のグループは閉じている。年を開いてから月を選ぶ
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^2026年$/ }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '2026年9月' }))
+    expect(handlers.onAnchorPick).toHaveBeenCalledWith({ year: 2026, month: 9 })
+  })
+
+  it('onClearを渡すと、選択欄の先頭に「指定なし」を出し、選ぶとonClearを呼ぶ', () => {
+    const onClear = vi.fn()
+    renderNavigator({ maxAnchor: null, onClear })
+    fireEvent.click(screen.getByRole('button', { name: /期間/ }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '指定なし' }))
+    expect(onClear).toHaveBeenCalled()
+  })
+
+  it('onClearを渡さないとき(分析・予算)は、「指定なし」の項目を出さない', () => {
+    renderNavigator({ maxAnchor: null })
+    fireEvent.click(screen.getByRole('button', { name: /期間/ }))
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: '指定なし' })).not.toBeInTheDocument()
+  })
+})
+
 describe('PeriodUnitSwitch', () => {
+  it('単位が無い(null)ときは、どちらの単位も押された状態にならず、押すとその単位を通知する', () => {
+    const onChange = vi.fn()
+    render(
+      <I18nextProvider i18n={i18n}>
+        <PeriodUnitSwitch unit={null} onChange={onChange} />
+      </I18nextProvider>,
+    )
+    expect(screen.getByRole('button', { name: '月' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: '年' })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: '月' }))
+    expect(onChange).toHaveBeenCalledWith('month')
+  })
+
   it('現在の単位を押された状態で示し、別の単位を押すとその単位を通知する', () => {
     const onChange = vi.fn()
     render(
