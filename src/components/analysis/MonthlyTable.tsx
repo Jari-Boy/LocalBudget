@@ -262,6 +262,7 @@ export function MonthlyTable({ data, filter, summaries, onOpenLine }: MonthlyTab
             title: `${columnName(openCell.column)} ${rowName(openCell.row)}`,
             count: openLines.length,
           })}
+          width="wide"
           onClose={() => setOpenCell(null)}
         >
           <AnalysisLineSections

@@ -309,6 +309,7 @@ export function BudgetComparisonTab({ data, unit, anchor, onEditEntry, onOpenJou
       {openAccount && (
         <ModalDialog
           title={tAnalysis('charts.lines.titleWithCount', { title: `${periodLabel} ${openAccount.name}`, count: openLines.length })}
+          width="wide"
           onClose={() => setOpenAccountId(null)}
         >
           <AnalysisLineSections sections={[{ key: String(openAccount.id), name: openAccount.name, lines: openLines }]} onOpenLine={openLine} memberNameOf={memberNameResolver(data.members)} />

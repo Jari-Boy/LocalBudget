@@ -274,7 +274,7 @@ export function Chart({
       </div>
 
       {renderDetail && pinned !== null && (
-        <ModalDialog title={`${headings[pinned]}の内訳`} onClose={() => setPinned(null)}>
+        <ModalDialog title={`${headings[pinned]}の内訳`} width="wide" onClose={() => setPinned(null)}>
           {renderDetail(pinned)}
         </ModalDialog>
       )}
