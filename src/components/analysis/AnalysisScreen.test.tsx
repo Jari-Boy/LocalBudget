@@ -460,6 +460,30 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     expect(within(rowOf(pl, '当期純利益')).getByText('+241,700')).toBeInTheDocument()
   })
 
+  /** 表の行(tbody の tr)の上からの位置 */
+  const rowIndexOf = (section: HTMLElement, name: string) =>
+    Array.from(section.querySelectorAll('tbody tr')).indexOf(rowOf(section, name))
+
+  it('PLの区分の合計は、その区分の科目より上に出し、当期純利益は末尾に置く(計画Issue #404)', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    const order = ['収益合計', '給与', '費用合計', '生活', '当期純利益'].map((name) => rowIndexOf(pl, name))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(order[0]).toBe(0)
+    expect(order[4]).toBe(pl.querySelectorAll('tbody tr').length - 1)
+  })
+
+  it('BSの区分の合計は、その区分の科目より上に出し、負債・純資産合計は末尾に置く。損益の累計は純資産合計の下(計画Issue #404)', async () => {
+    renderScreen()
+    const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
+    const order = ['資産合計', '現金', '負債合計', '純資産合計', '初期残高', '損益の累計', '負債・純資産合計'].map((name) =>
+      rowIndexOf(bs, name),
+    )
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(order[0]).toBe(0)
+    expect(order[6]).toBe(bs.querySelectorAll('tbody tr').length - 1)
+  })
+
   it('グループの開閉ボタンで配下の科目を隠せて、グループの合計は変わらない', async () => {
     renderScreen()
     const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
