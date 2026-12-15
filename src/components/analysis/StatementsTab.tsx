@@ -57,7 +57,9 @@ const summary = (key: string, name: string, current: number, compare: number | n
  * グループの行は薄い緑の背景で科目の行と区別し、科目の行は三角印の幅を空けて階層どおりに字下げする(計画Issue #339)。
  * グループの行と合計の行の右クリックで、マスタと同じ「すべて展開・折りたたむ」のメニューを出す(計画Issue #339)。
  * 比較があれば比較列と差額列を出す。BSの基準は期間の終了日(比較は比較期間の終了日)。
- * 純資産は、初期残高(純資産の科目)と損益の累計に分けて出す。
+ * 区分の合計(収益・費用・資産・負債・純資産)は、その区分の科目の行より上(先頭)に出す。当期純利益と
+ * 負債・純資産合計は末尾に置く(計画Issue #404)。
+ * 純資産は、初期残高(純資産の科目)と損益の累計に分けて出す(純資産合計の下に並べる)。
  * 貸借が合わないとき(絞り込みで明細行の片側だけが残ると起きる)は、警告を出す(合っているときは何も出さない)。
  * 科目名を押すと、期間のその科目の仕訳行をダイアログに出す(グラフ分析と同じ動き、計画Issue #339)。
  * BSの科目の金額は期末の残高だが、ダイアログに出すのは増減の仕訳行(見出しに範囲と「増減」と書く)。
@@ -177,19 +179,20 @@ export function StatementsTab({
 
   const { pl, plCompare, bs, bsCompare } = statements
   const plRows: DisplayRow[] = [
-    ...rowsFor('revenue', pl.revenues, plCompare?.revenues ?? null),
     summary('revenue-total', t('statements.revenueTotal'), pl.totalRevenue, plCompare?.totalRevenue ?? null),
-    ...rowsFor('expense', pl.expenses, plCompare?.expenses ?? null),
+    ...rowsFor('revenue', pl.revenues, plCompare?.revenues ?? null),
     summary('expense-total', t('statements.expenseTotal'), pl.totalExpense, plCompare?.totalExpense ?? null),
+    ...rowsFor('expense', pl.expenses, plCompare?.expenses ?? null),
     summary('net-income', t('statements.netIncome'), pl.netIncome, plCompare?.netIncome ?? null, true),
   ]
   const hasComparison = comparisonPeriod !== null
   const liabilitiesAndEquity = bs.totalLiabilities + bs.totalEquity
   const bsRows: DisplayRow[] = [
-    ...rowsFor('asset', bs.assets, bsCompare?.assets ?? null),
     summary('asset-total', t('statements.assetTotal'), bs.totalAssets, bsCompare?.totalAssets ?? null),
-    ...rowsFor('liability', bs.liabilities, bsCompare?.liabilities ?? null),
+    ...rowsFor('asset', bs.assets, bsCompare?.assets ?? null),
     summary('liability-total', t('statements.liabilityTotal'), bs.totalLiabilities, bsCompare?.totalLiabilities ?? null),
+    ...rowsFor('liability', bs.liabilities, bsCompare?.liabilities ?? null),
+    summary('equity-total', t('statements.equityTotal'), bs.totalEquity, bsCompare?.totalEquity ?? null),
     ...rowsFor('equity', bs.equity, bsCompare?.equity ?? null),
     {
       key: 'cumulative',
@@ -199,7 +202,6 @@ export function StatementsTab({
       compare: bsCompare?.cumulativeNetIncome ?? null,
       difference: bsCompare ? bs.cumulativeNetIncome - bsCompare.cumulativeNetIncome : null,
     },
-    summary('equity-total', t('statements.equityTotal'), bs.totalEquity, bsCompare?.totalEquity ?? null),
     summary(
       'liability-equity-total',
       t('statements.liabilityEquityTotal'),
