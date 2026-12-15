@@ -4,16 +4,53 @@
  * 仕訳の詳細(割勘・精算・分析)と、分析の「対象の仕訳行」で共用する。
  * 名前つきの dialog であること、閉じる操作(閉じるボタン・Escape・背景のクリック)、
  * 重ねて開いたときは一番上だけが閉じること、閉じると開く前の要素にフォーカスが戻ること、
- * Escapeが画面の「Escで選択を全解除」に届かないこと、Tabがダイアログの中を巡ることを検証する。外部依存なし。
+ * Escapeが画面の「Escで選択を全解除」に届かないこと、Tabがダイアログの中を巡ること、固定表示の親の重なりの層に閉じ込められないよう
+ * body直下に出すこと(計画Issue #403)を検証する。外部依存: CSSファイルの読み取りのみ。
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { useEscapeToClear } from '../range-selection/useEscapeToClear'
 import { ModalDialog } from './ModalDialog'
 
 afterEach(cleanup)
+
+describe('ModalDialog: 親の重なりの層に閉じ込められない(計画Issue #403)', () => {
+  it('ダイアログは、呼び出し元の親の要素の中ではなく、画面の直下(body)に出す(固定表示の親の層に隠れない)', () => {
+    // 右の詳細パネルのような position: sticky の親は、独立した重なりの層を作る。その中のダイアログは、中で z-index を大きくしても、
+    // 層の外にある固定のタブ行・絞り込み欄より手前に出せない。そのため、親の要素の外に出す
+    const { container } = render(
+      <div data-testid="sticky-parent">
+        <ModalDialog title="関連付ける仕訳を選ぶ" onClose={() => {}}>
+          <p>中身</p>
+        </ModalDialog>
+      </div>,
+    )
+    const backdrop = screen.getByTestId('modal-backdrop')
+    expect(backdrop.parentElement).toBe(document.body)
+    expect(container.contains(backdrop)).toBe(false)
+    expect(screen.getByTestId('sticky-parent')).not.toContainElement(backdrop)
+  })
+
+  it('画面の外(body直下)に出しても、画面と同じフォントで表示する(フォントは .app-shell が持つため、背景の要素に持たせる)', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/components/common/modal-dialog/ModalDialog.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = css.match(/(?:^|\})\s*\.modal-dialog__backdrop\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toMatch(/font-family:\s*var\(--font-sans\)/)
+  })
+
+  it('ダイアログを閉じる(アンマウントする)と、body直下の要素も残らない', () => {
+    const { unmount } = render(
+      <ModalDialog title="一覧" onClose={() => {}}>
+        <p>中身</p>
+      </ModalDialog>,
+    )
+    unmount()
+    expect(screen.queryByTestId('modal-backdrop')).not.toBeInTheDocument()
+  })
+})
 
 describe('ModalDialog', () => {
   it('渡した名前のdialogとして、見出しと中身と「閉じる」ボタンを出し、ボタンにフォーカスを置く', () => {

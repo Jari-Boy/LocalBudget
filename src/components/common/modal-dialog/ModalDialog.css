@@ -4,7 +4,9 @@ body[data-entry-edit-open] .modal-dialog__backdrop {
   z-index: 24;
 }
 
+/* body直下に出すので(計画Issue #403)、フォントは画面の枠(.app-shell)から受け継げない。ここで同じものを指定する */
 .modal-dialog__backdrop {
+  font-family: var(--font-sans);
   position: fixed;
   inset: 0;
   z-index: 60;

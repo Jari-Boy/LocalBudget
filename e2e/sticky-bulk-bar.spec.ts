@@ -14,7 +14,7 @@ const VIEW_KEY = 'localbudget:journal-view-mode'
 
 /** 仕訳を40件作り、明細行単位の表示で仕訳一覧を開く。width を狭くすると、表が横にはみ出して横スクロールになる */
 async function openLineView(page: Page, width = 1400) {
-  await page.setViewportSize({ width, height: 720 })
+  await page.setViewportSize({ width, height: 900 })
   await page.goto('/')
   await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
   await page.evaluate(async () => {
@@ -204,7 +204,7 @@ test.describe('上部固定の一括編集バーとタブ、表の見出し(明�
     expect(hiddenBar.y).toBeLessThan(tabs.y + tabs.height + 20)
 
     // 上へ欄の高さ以上スクロールすると欄が全部出て、バーと表の見出しはその下に並ぶ(少しだけなら、その分だけ出る)
-    await page.evaluate(() => window.scrollTo(0, 500))
+    await page.evaluate(() => window.scrollTo(0, 650))
     await page.waitForTimeout(150)
     await expect(filterFrame).toHaveAttribute('data-hidden', 'false')
     const filter = await boxOf(page.getByRole('search', { name: '仕訳の絞り込み' }))

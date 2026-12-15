@@ -10,7 +10,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 /** 割勘の候補を、起票者の違う2人で20件ずつ(合計40件)作り、割勘タブを開いて絞り込み欄を開く */
 async function openSplitTabWithFilter(page: Page) {
-  await page.setViewportSize({ width: 1400, height: 720 })
+  await page.setViewportSize({ width: 1400, height: 900 })
   await page.goto('/')
   await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
   await page.evaluate(async () => {
