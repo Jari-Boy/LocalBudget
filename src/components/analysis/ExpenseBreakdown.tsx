@@ -189,6 +189,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
             title: `${periodLabel} ${pinnedNode.name}`,
             count: sectionOf(pinnedNode)[0].lines.length,
           })}
+          width="wide"
           onClose={() => setPinned(null)}
         >
           <AnalysisLineSections sections={sectionOf(pinnedNode)} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} />

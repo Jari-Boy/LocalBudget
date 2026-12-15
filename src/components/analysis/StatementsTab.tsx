@@ -328,6 +328,7 @@ export function StatementsTab({
             title: `${lineLabel} ${openAccount.name}`,
             count: openLines.length,
           })}
+          width="wide"
           onClose={() => setOpenAccountId(null)}
         >
           <AnalysisLineSections
