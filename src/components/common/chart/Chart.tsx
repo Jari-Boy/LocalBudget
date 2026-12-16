@@ -241,7 +241,7 @@ export function Chart({
               role="button"
               tabIndex={0}
               aria-label={hitLabel(hit.categoryIndex)}
-              aria-pressed={renderDetail ? pinned === hit.categoryIndex : undefined}
+              aria-pressed={renderDetail || renderDetailDialog ? pinned === hit.categoryIndex : undefined}
               data-hit={hit.categoryIndex}
               onMouseEnter={(event) => {
                 tooltip.followMouse(event)

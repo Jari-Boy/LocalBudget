@@ -177,6 +177,26 @@ describe('Chart(ホバー・フォーカス・内訳のダイアログ)', () => 
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('内訳を出せるとき(renderDetail でも renderDetailDialog でも)、点は押下の状態(aria-pressed)を持ち、開いている点だけが真になる。出せないときは持たない(計画Issue #409)', () => {
+    const dialog = (i: number, onClose: () => void) => (
+      <div role="dialog" aria-label={`独自${i}`}>
+        <button type="button" onClick={onClose}>
+          閉じる
+        </button>
+      </div>
+    )
+    for (const extra of [{ renderDetail: () => <p>内訳</p> }, { renderDetailDialog: dialog }]) {
+      render(<Chart {...baseProps} {...extra} />)
+      expect(hitOf(/11月/)).toHaveAttribute('aria-pressed', 'false')
+      fireEvent.click(hitOf(/11月/))
+      expect(hitOf(/11月/)).toHaveAttribute('aria-pressed', 'true')
+      expect(hitOf(/12月/)).toHaveAttribute('aria-pressed', 'false')
+      cleanup()
+    }
+    render(<Chart {...baseProps} />)
+    expect(hitOf(/11月/)).not.toHaveAttribute('aria-pressed')
+  })
+
   it('内訳のダイアログを閉じてフォーカスが戻っても、ツールチップは出さない', () => {
     render(<Chart {...baseProps} renderDetail={() => <p>内訳</p>} />)
     const hit = hitOf(/11月/)
