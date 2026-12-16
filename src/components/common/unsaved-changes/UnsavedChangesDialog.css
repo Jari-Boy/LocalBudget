@@ -1,7 +1,7 @@
 .unsaved-dialog__backdrop {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  z-index: 70; /* 読み物のダイアログ(ModalDialog、60)の上にも出す(計画Issue #417) */
   display: flex;
   align-items: center;
   justify-content: center;
