@@ -97,6 +97,12 @@ test.describe('分析画面', () => {
     expect(Math.abs(switchBox.y - bodyBox.y)).toBeLessThanOrEqual(1)
     expect(headBox.y).toBeGreaterThanOrEqual(switchBox.y + switchBox.height - 1)
     expect(headBox.y).toBeLessThan(switchBox.y + switchBox.height + 16)
+
+    // 最初の区画の上に区切り線は引かず、列見出しは本文(白)と区別できる背景色にする
+    const sectionBorder = await dialog.locator('.analysis-lines__section').first().evaluate((el) => getComputedStyle(el).borderTopWidth)
+    expect(sectionBorder).toBe('0px')
+    const headBackground = await head.evaluate((el) => getComputedStyle(el).backgroundColor)
+    expect(headBackground).not.toBe('rgb(255, 255, 255)')
   })
 
   test('財務諸表タブにPLとBSが並び、貸借の不一致の警告は出ない', async ({ page }) => {
