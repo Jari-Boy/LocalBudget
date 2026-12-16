@@ -341,6 +341,56 @@ test.describe('割勘タブ', () => {
   })
 })
 
+test.describe('割勘の下書き(計画Issue #410)', () => {
+  test('履歴タブで「下書きに戻す」を選ぶと割勘が下書きになり、再開して記録し直すと下書きは消える', async ({ page }) => {
+    await page.goto('/')
+    const data = await setupBaseData(page, '下書きテスト')
+    await createOriginalExpenseEntry(page, data, '下書きテストの食事代', 1000)
+    await openSplitSettle(page)
+    await splitWithMember(page, '下書きテストの食事代')
+    await waitForJournalEntryCount(page, 2)
+
+    await page.getByRole('tab', { name: '履歴' }).click()
+    await page.getByRole('button', { name: 'この割勘を取り消す' }).click()
+    await page.getByRole('dialog', { name: '割勘を取り消しますか?' }).getByRole('button', { name: '下書きに戻す' }).click()
+    await expect(page.getByText(/下書きに戻しました/)).toBeVisible()
+    await waitForJournalEntryCount(page, 1)
+
+    await page.getByRole('tab', { name: /^下書き/ }).click()
+    const row = page.getByRole('region', { name: '割勘の下書き' }).getByRole('row').filter({ hasText: '下書きテストの食事代の割勘' })
+    await expect(row.getByText('取り消し')).toBeVisible()
+    await row.getByRole('button', { name: '再開' }).click()
+
+    await expect(page.getByText(/^下書きを再開中/)).toBeVisible()
+    await expect(page.getByLabel('摘要', { exact: true })).toHaveValue('下書きテストの食事代の割勘')
+    await page.getByRole('button', { name: '割勘を記録' }).click()
+    await expect(page.getByText('割勘を記録しました')).toBeVisible()
+    await waitForJournalEntryCount(page, 2)
+
+    await page.getByRole('tab', { name: /^下書き/ }).click()
+    await expect(page.getByText('下書きはありません')).toBeVisible()
+  })
+
+  test('割勘タブの「一時保存」で下書きができ、下書きタブから破棄できる', async ({ page }) => {
+    await page.goto('/')
+    const data = await setupBaseData(page, '一時保存テスト')
+    await createOriginalExpenseEntry(page, data, '一時保存テストの食事代', 1000)
+    await openSplitSettle(page)
+
+    await debitCheckbox(page, '一時保存テストの食事代').check()
+    await page.getByLabel('摘要', { exact: true }).fill('途中のメモ')
+    await page.getByRole('button', { name: '一時保存', exact: true }).click()
+    await expect(page.getByText('一時保存しました')).toBeVisible()
+
+    await page.getByRole('tab', { name: /^下書き/ }).click()
+    const row = page.getByRole('region', { name: '割勘の下書き' }).getByRole('row').filter({ hasText: '途中のメモ' })
+    await expect(row.getByText('一時保存')).toBeVisible()
+    await row.getByRole('button', { name: '破棄' }).click()
+    await row.getByRole('button', { name: '本当に破棄する' }).click()
+    await expect(page.getByText('下書きはありません')).toBeVisible()
+  })
+})
+
 test.describe('精算タブ', () => {
   /** 割勘して、精算タブを開く。一覧の画面が出ている(計画Issue #342) */
   async function openSettleTab(page: Page) {
