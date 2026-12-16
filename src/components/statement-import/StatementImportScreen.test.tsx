@@ -218,7 +218,7 @@ describe('StatementImportScreen', () => {
     expect(await screen.findByText(/statement\.csv を読み込み済み。新規 2 件、重複で除外 0 件、確認が必要 2 件/)).toBeInTheDocument()
     expect(row.getByText('2026/10/05')).toBeInTheDocument()
     expect(row.getByText('-¥3,000')).toBeInTheDocument()
-    expect(row.getByText('要確認')).toBeInTheDocument()
+    expect(row.getByText('未入力')).toBeInTheDocument()
   })
 
   it('一致する定義が無いときは、その旨を表示する', async () => {
@@ -241,7 +241,7 @@ describe('StatementImportScreen', () => {
     const row = rowOf(/セブンイレブン/)
     expect(await row.findByRole('button', { name: /^相手科目: 食費/ })).toBeInTheDocument()
     expect(row.getByRole('button', { name: /^取引先: セブン/ })).toBeInTheDocument()
-    expect(row.getByText('新規')).toBeInTheDocument()
+    expect(row.getByText('入力済み')).toBeInTheDocument()
   })
 
   it('摘要に複数のキーワードが別々の取引先で一致したら、自動では入れず、取引先欄の先頭に一致した候補を並べる(計画Issue #236)', async () => {
@@ -358,7 +358,7 @@ describe('StatementImportScreen', () => {
     const row = rowOf(/セブンイレブン/)
     expect(await row.findByRole('button', { name: /^取引先: セブン/ })).toBeInTheDocument()
     expect(row.queryByRole('button', { name: /^相手科目: 食費/ })).not.toBeInTheDocument()
-    expect(row.getByText('要確認')).toBeInTheDocument()
+    expect(row.getByText('未入力')).toBeInTheDocument()
   })
 
   it('取引先を手で選んでも、相手科目は自動で入らない(科目はキーワードに紐づくものだけ。計画Issue #219)', async () => {
@@ -396,7 +396,7 @@ describe('StatementImportScreen', () => {
     // 取り込むと、行は「新規」タブへ移り、そのタブが開いて行を見失わない
     expect(screen.getByRole('tab', { name: /^新規/ })).toHaveAttribute('aria-selected', 'true')
     expect(rowOf(/スーパー/).getByLabelText('スーパーのコメント')).toBeInTheDocument()
-    expect(rowOf(/スーパー/).getByText('要確認')).toBeInTheDocument()
+    expect(rowOf(/スーパー/).getByText('未入力')).toBeInTheDocument()
     // 新規タブに移っても、重複から取り込んだ行だと分かる区分が状態に出る(計画Issue #417)
     expect(rowOf(/スーパー/).getByRole('combobox', { name: '扱い' })).toHaveDisplayValue('重複から取り込み')
     expect(screen.queryByRole('tab', { name: /^重複/ })).not.toBeInTheDocument()
@@ -3284,12 +3284,12 @@ describe('StatementImportScreen', () => {
         renderScreen()
         await chooseCsv(CSV3)
         expect(rowEl(/スーパー/)).not.toHaveClass('import-row--done')
-        expect(within(rowEl(/スーパー/)).getByText('要確認')).toBeInTheDocument()
+        expect(within(rowEl(/スーパー/)).getByText('未入力')).toBeInTheDocument()
 
         pick(rowOf(/スーパー/), '相手科目', '食費')
 
         expect(rowEl(/スーパー/)).toHaveClass('import-row--done')
-        expect(within(rowEl(/スーパー/)).getByText('新規')).toBeInTheDocument()
+        expect(within(rowEl(/スーパー/)).getByText('入力済み')).toBeInTheDocument()
         expect(rowEl(/家賃/)).not.toHaveClass('import-row--done')
       })
 
