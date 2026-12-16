@@ -1342,6 +1342,8 @@ describe('SettleTab: 精算して残高が0になったとき(計画Issue #249)'
 
     expect(screen.queryByRole('dialog', { name: 'クローズの確認' })).not.toBeInTheDocument()
     expect(screen.getByText('残高が0になりました。クローズしますか?')).toBeInTheDocument()
+    // 見出しは本文を継承して大きく出ないよう、専用のクラスで大きさを決める(計画Issue #421)
+    expect(screen.getByText('残高が0になりました。クローズしますか?')).toHaveClass('split-settle__suggest-title')
     fireEvent.click(within(bar()).getByRole('button', { name: '← バッチ一覧' }))
     expect(within(batchList()).getByText('残高0 · クローズ待ち')).toBeInTheDocument()
   })

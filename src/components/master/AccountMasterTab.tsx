@@ -50,6 +50,7 @@ import type { MaybeAsync } from './maybeAsync'
 import { StickyToolbar } from '../common/sticky/StickyToolbar'
 import '../common/segmented/segmented.css'
 import './master.css'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface AccountMasterTabProps {
   accountRepository: MaybeAsync<
@@ -195,7 +196,7 @@ export function AccountMasterTab({
   )
 
   if (data === null || tree === null || usage === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   /** 操作を実行する。成功したらtrue、失敗してエラー文言を出したらfalse */
@@ -780,7 +781,7 @@ function EditPanel(props: EditPanelProps) {
 
       <div className="master-field">
         <span className="master-field__label">{t('accountTab.categoryFixed')}</span>
-        <span>{props.categoryName}</span>
+        <span className="master-field__value">{props.categoryName}</span>
       </div>
 
       <div className="master-field">
