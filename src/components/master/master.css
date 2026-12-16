@@ -33,8 +33,8 @@
 }
 
 .master-field__value {
-  /* 読み取り専用の値(精算バッチの組など)。入力欄と同じ文字の大きさにする */
-  font-size: var(--font-size-base);
+  /* 読み取り専用の値(区分・種類・精算バッチの組など)。ラベル(12px)や入力欄(14px)より一段大きくして、値だと分かるようにする */
+  font-size: var(--font-size-brand);
   line-height: 1.3;
   color: var(--color-text);
 }
