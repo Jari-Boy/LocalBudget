@@ -209,6 +209,17 @@ test.describe('明細取込画面', () => {
 
     await expect(page.getByText('確定しました。続けて明細を選択してください。')).toBeVisible()
     await expect(page.getByRole('row', { name: /スーパー/ })).toHaveCount(0)
+
+    // 取込の証憑(計画Issue #417): サイドナビの「証憑」に取り込んだCSVが記録され、原本をZIPでダウンロードできる
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '証憑', exact: true }).click()
+    await expect(page.getByRole('row', { name: /statement\.csv/ })).toBeVisible()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: /絞り込み中の1件をZIPでダウンロード/ }).click()
+    expect((await download).suggestedFilename()).toMatch(/^証憑_\d{8}\.zip$/)
+    await page.getByRole('button', { name: '開く' }).click()
+    await expect(page.getByRole('heading', { name: 'statement.csv' })).toBeVisible()
+    await expect(page.getByText('ハッシュ一致')).toBeVisible()
+    await expect(page.getByRole('row', { name: /スーパー/ })).toContainText('取込時のまま')
   })
 
   test('摘要の虫眼鏡は、初めて押すと「摘要を Google に送ります」の確認を出し、同意するとその摘要の検索を新しいタブで開く。2回目からは確認なしで開く(計画Issue #334 項目4)', async ({ page }) => {
@@ -365,8 +376,9 @@ test.describe('明細取込画面', () => {
 
     await startImport(page, '普通預金', '日付,摘要,金額,残高\n2026/07/20,スーパー,-3000,-3000\n')
 
-    await expect(page.getByText('似た取引が登録済みです。二重ではありませんか?')).toBeVisible()
-    await page.getByLabel('同じ取引なので、登録済みを削除して置き換える').check()
+    // 似た取引の行は、新規とは別の「似た取引」タブに出る(計画Issue #417)
+    await expect(page.getByRole('tab', { name: /^似た取引/ })).toBeVisible()
+    await page.getByRole('combobox', { name: '扱い' }).selectOption('replace')
     await expect(page.getByRole('status').filter({ hasText: '一致しています' })).toBeVisible()
   })
 
