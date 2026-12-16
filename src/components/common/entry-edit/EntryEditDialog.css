@@ -2,7 +2,7 @@
 .entry-edit__backdrop {
   position: fixed;
   inset: 0;
-  /* 固定したバー(z-index 20)より上、選択欄のポップアップ・確認ダイアログ(z-index 30)より下に置く */
+  /* 固定したバー(z-index 20)より上、確認ダイアログ(z-index 30)・選択欄のポップアップ(65)より下に置く */
   z-index: 25;
   display: flex;
   align-items: flex-start;

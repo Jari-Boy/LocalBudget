@@ -71,7 +71,7 @@ export interface EntryEditHostProps<R> {
  */
 export function EntryEditHost<R>({ entry, data, repositories, onChanged, onSaved, onClose, note }: EntryEditHostProps<R>) {
 
-  // 分析・予算では、内訳のダイアログ(ModalDialog、z-index 60)の上に編集ダイアログを重ねる。選択欄のポップアップ・確認ダイアログ(30)は
+  // 分析・予算では、内訳のダイアログ(ModalDialog、z-index 60)の上に編集ダイアログを重ねる。選択欄のポップアップ(65)・確認ダイアログ(30)は
   // 編集ダイアログの上に出す必要があるので、編集ダイアログを60より上げるのではなく、開いている間だけ読み物のダイアログを下げる(ModalDialog.css)
   useEffect(() => {
     document.body.setAttribute('data-entry-edit-open', '')
