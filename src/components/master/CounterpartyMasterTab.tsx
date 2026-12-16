@@ -32,6 +32,7 @@ import type { MaybeAsync } from './maybeAsync'
 import { toStoredKeyword, validateKeywordRuleInput } from './keywordRuleForm'
 import { uniqueName } from './uniqueName'
 import './master.css'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface CounterpartyMasterTabProps {
   counterpartyRepository: MaybeAsync<
@@ -185,7 +186,7 @@ export function CounterpartyMasterTab(props: CounterpartyMasterTabProps) {
   )
 
   if (data === null || tree === null || usage === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   const actions: GroupedMasterActions = {

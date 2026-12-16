@@ -36,6 +36,7 @@ import type { JournalEditorMaster } from '../journal-entry/JournalEntryEditor'
 import { useEntityCreation } from '../common/entity-create/useEntityCreation'
 import { NO_EQUITY_CATEGORIES } from '../master/accountCreateCategories'
 import { JournalTemplateExtra } from './JournalTemplateExtra'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface JournalTemplateTabProps {
   journalTemplateRepository: MaybeAsync<
@@ -215,7 +216,7 @@ export function JournalTemplateTab(props: JournalTemplateTabProps) {
   }, [data])
 
   if (data === null || tree === null || master === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   const actions: GroupedMasterActions = {

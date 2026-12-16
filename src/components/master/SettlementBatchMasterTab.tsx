@@ -18,6 +18,7 @@ import type { MaybeAsync } from './maybeAsync'
 import { NewSettlementBatchDialog } from './NewSettlementBatchDialog'
 import { useSettlementBatchPartners } from './SettlementBatchPartnersContext'
 import { uniqueName } from './uniqueName'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface SettlementBatchMasterTabProps {
   settlementBatchRepository: MaybeAsync<Pick<SettlementBatchRepository, 'findAll' | 'create' | 'update' | 'delete'>>
@@ -109,7 +110,7 @@ export function SettlementBatchMasterTab({
   }, [data])
 
   if (data === null || tree === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   const actions: GroupedMasterActions = {

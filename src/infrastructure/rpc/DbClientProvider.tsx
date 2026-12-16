@@ -8,6 +8,7 @@ import { downloadDatabaseBackup } from '../backup/downloadDatabaseBackup'
 import { updateApp } from '../pwa/updateApp'
 import { createDbClient } from './createDbClient'
 import { WorkerInitError } from './WorkerInitError'
+import { LoadingText } from '../../components/common/loading-text/LoadingText'
 
 export type DbClient = Comlink.Remote<RepositoryRegistry>
 
@@ -64,7 +65,7 @@ export function DbClientProvider({ children }: { children: ReactNode }) {
   }
 
   if (!client) {
-    return <p role="status">{t('loading')}</p>
+    return <LoadingText>{t('loading')}</LoadingText>
   }
 
   return <DbClientContext.Provider value={client}>{children}</DbClientContext.Provider>

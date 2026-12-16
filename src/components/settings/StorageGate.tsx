@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { StartupStorage } from '../../infrastructure/storage/resolveStartupStorage'
 import '../common/unsaved-changes/UnsavedChangesDialog.css'
 import './SettingsScreen.css'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface StorageGateProps {
   /** 起動時に保存先がそのまま開けるかを判定する(本番はresolveStartupStorage) */
@@ -37,7 +38,7 @@ export function StorageGate({ resolve, reconnect, revertToIndexedDb, reload, chi
     }
   }, [resolve])
 
-  if (state.kind === 'checking') return <p role="status">{t('loading')}</p>
+  if (state.kind === 'checking') return <LoadingText>{t('loading')}</LoadingText>
   if (state.kind === 'ready') return <>{children}</>
 
   return (
