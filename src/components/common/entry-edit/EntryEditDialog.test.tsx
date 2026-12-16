@@ -76,6 +76,11 @@ describe('EntryEditDialog', () => {
     expect(screen.getByDisplayValue('2026-10-05')).toBeInTheDocument()
   })
 
+  it('開いた直後に、フォーカスがダイアログの中に移る(下のダイアログの Esc ではなく、このダイアログの Esc が効くように)', () => {
+    renderDialog()
+    expect(screen.getByRole('dialog', { name: '仕訳を編集' })).toContainElement(document.activeElement as HTMLElement)
+  })
+
   it('注記は既定で、仕訳の削除は仕訳画面で行う旨だけを出す', () => {
     renderDialog()
     expect(screen.getByText('仕訳の削除は仕訳画面で行います。')).toBeInTheDocument()

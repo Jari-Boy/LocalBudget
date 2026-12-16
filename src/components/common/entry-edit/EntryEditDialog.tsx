@@ -3,6 +3,7 @@ import { useEditCommandKeys } from '../command-keys/useEditCommandKeys'
 import '../command-keys/commandTip.css'
 import { useMemo, useState } from 'react'
 import type { JournalEntry, UpdateJournalEntryInput } from '../../../domain/journal/JournalEntry'
+import { useDialogFocus } from '../modal-dialog/useDialogFocus'
 import { ConfirmDialog } from '../confirm-dialog/ConfirmDialog'
 import { JournalEntryEditor, type JournalEditorMaster, type JournalEditorValue, type JournalEntryEditorProps } from '../../journal-entry/JournalEntryEditor'
 import { buildEditorValueFromEntry, buildEntryUpdateInput, isEditorValueDirty } from './entryEditModel'
@@ -45,6 +46,7 @@ export function EntryEditDialog({ entry, master, creation, note, onSave, onClose
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const dirty = isEditorValueDirty(value, initial)
+  const dialogRef = useDialogFocus<HTMLDivElement>()
 
   const requestClose = () => {
     if (saving) return
@@ -74,6 +76,8 @@ export function EntryEditDialog({ entry, master, creation, note, onSave, onClose
   return (
     <div className="entry-edit__backdrop">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="仕訳を編集"

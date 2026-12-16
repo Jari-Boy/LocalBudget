@@ -1,4 +1,5 @@
 import { commandTipProps } from '../common/command-keys/commandTip'
+import { useDialogFocus } from '../common/modal-dialog/useDialogFocus'
 import { useEditCommandKeys } from '../common/command-keys/useEditCommandKeys'
 import '../common/command-keys/commandTip.css'
 import { useState } from 'react'
@@ -66,11 +67,14 @@ export function SettleEntryDialog({
   }
   const shownError = validationError || error
   // 起票は Ctrl+Enter(入力欄の中でも効く)。Esc は下のダイアログの onKeyDown が扱う(計画Issue #411)
+  const dialogRef = useDialogFocus<HTMLDivElement>()
   const commandKeys = useEditCommandKeys({ onSave: submitting ? undefined : submit })
 
   return (
     <div className="settle-entry__backdrop">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="精算の仕訳を起票"

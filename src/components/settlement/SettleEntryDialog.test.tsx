@@ -111,6 +111,11 @@ describe('SettleEntryDialog', () => {
     expect(context).toHaveTextContent('￥12,000')
   })
 
+  it('開いた直後に、フォーカスがダイアログの中に移る(下のダイアログの Esc ではなく、このダイアログの Esc が効くように)', () => {
+    renderDialog()
+    expect(screen.getByRole('dialog', { name: '精算の仕訳を起票' })).toContainElement(document.activeElement as HTMLElement)
+  })
+
   it('仕訳画面の新規仕訳と同じ入力欄(取引日・摘要・起票者・コメント・借方・貸方)を出し、摘要の初期値は「バッチ名 精算」になる', () => {
     renderDialog()
 
