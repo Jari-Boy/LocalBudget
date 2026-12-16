@@ -97,6 +97,8 @@
 
 .app-shell__nav-label {
   flex: 1;
+  /* 日本語フォントのグリフは行の中心より約1.7px上に描かれ、アイコンと縦位置がずれるため、上の余白で見た目の中心をそろえる(実測) */
+  padding-top: 4px;
 }
 
 .app-shell__nav-item:hover {
