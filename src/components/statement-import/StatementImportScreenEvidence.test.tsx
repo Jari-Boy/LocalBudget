@@ -213,4 +213,20 @@ describe('同じCSV・別の科目への取込の検知', () => {
       expect.arrayContaining([['貯蓄口座', 1]]),
     )
   })
+
+  it('別の科目に取込済みの明細と日付・金額が近い行は、「似た取引」の候補になる(別の科目でも二重取込を見逃さない)', async () => {
+    renderScreen()
+    await chooseCsv()
+    await fillAndConfirm('普通預金')
+
+    // 日付が1日ずれていて外部取引IDは一致しない(重複ではない)が、金額が同じ
+    await chooseCsv('貯蓄口座', '日付,摘要,金額\n2025/10/04,コンビニ,-420\n', 'savings.csv')
+
+    fireEvent.click(await screen.findByRole('tab', { name: /^似た取引/ }))
+    const row = within(screen.getAllByRole('row', { name: /コンビニ/ })[0])
+    fireEvent.click(row.getByRole('button', { name: /^仕訳を見る/ }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('2025/10/03')).toBeInTheDocument()
+    expect(dialog.getByText('外部明細')).toBeInTheDocument()
+  })
 })

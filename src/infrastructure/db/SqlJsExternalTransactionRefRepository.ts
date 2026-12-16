@@ -68,6 +68,12 @@ export class SqlJsExternalTransactionRefRepository implements ExternalTransactio
     return result.values.map((row) => mapRowToExternalTransactionRef(result.columns, row))
   }
 
+  findByOtherAccounts(accountId: number): ExternalTransactionRef[] {
+    const [result] = this.db.exec('SELECT * FROM external_transaction_refs WHERE account_id <> ?', [accountId])
+    if (!result) return []
+    return result.values.map((row) => mapRowToExternalTransactionRef(result.columns, row))
+  }
+
   findByExternalIds(externalIds: readonly string[]): ExternalTransactionRef[] {
     // SQLiteの変数の上限(999)を超えないよう、分けて探す
     const found: ExternalTransactionRef[] = []

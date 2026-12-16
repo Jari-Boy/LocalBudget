@@ -243,3 +243,18 @@ describe('findByExternalIds(科目をまたぐ重複の検知、計画Issue #417
     expect(repository.findByExternalIds([...ids, 'HASH-LAST']).map((ref) => ref.externalId)).toEqual(['HASH-LAST'])
   })
 })
+
+describe('findByOtherAccounts(科目をまたぐ似た取引の検知、計画Issue #417)', () => {
+  it('指定した科目以外の突合レコードだけを返す', () => {
+    const otherAccountId = new SqlJsAccountRepository(db).create({ category: 'liability', name: '三井住友カード', isReconcilable: true }).id
+    repository.create({ accountId: bankAccountId, journalEntryId, externalId: 'HASH-A', entryDate: '2026-08-01', description: 'A', amount: -100 })
+    repository.create({ accountId: otherAccountId, journalEntryId, externalId: 'HASH-B', entryDate: '2026-08-02', description: 'B', amount: -200 })
+
+    expect(repository.findByOtherAccounts(bankAccountId).map((ref) => ref.externalId)).toEqual(['HASH-B'])
+  })
+
+  it('他の科目の突合が無ければ空配列を返す', () => {
+    repository.create({ accountId: bankAccountId, journalEntryId, externalId: 'HASH-A', entryDate: '2026-08-01', description: 'A', amount: -100 })
+    expect(repository.findByOtherAccounts(bankAccountId)).toEqual([])
+  })
+})

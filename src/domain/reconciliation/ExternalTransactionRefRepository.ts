@@ -23,4 +23,6 @@ export interface ExternalTransactionRefRepository {
    * 外部取引IDは科目を含まないため、別のカードの同日・同額・同摘要の明細も一致しうる(警告にとどめ、取り込めるようにする)
    */
   findByExternalIds(externalIds: readonly string[]): ExternalTransactionRef[]
+  /** 指定した科目以外の突合レコード全件。別の科目に取り込んだ明細を、似た取引の候補にするために使う(計画Issue #417) */
+  findByOtherAccounts(accountId: number): ExternalTransactionRef[]
 }

@@ -178,6 +178,8 @@ export interface StatementImportScreenProps {
     findByAccount(accountId: number): ExternalTransactionRef[] | Promise<ExternalTransactionRef[]>
     /** 別の科目に取込済みの明細の検知に使う(計画Issue #417) */
     findByExternalIds(externalIds: readonly string[]): ExternalTransactionRef[] | Promise<ExternalTransactionRef[]>
+    /** 別の科目に取り込んだ明細を、似た取引の候補にするために使う(計画Issue #417) */
+    findByOtherAccounts(accountId: number): ExternalTransactionRef[] | Promise<ExternalTransactionRef[]>
   }
   /** 取込の証憑(取込バッチ・原本・取込した明細。計画Issue #417)。確定で記録し、同じCSVの取込済みの検知に使う */
   statementImportBatchRepository: MaybeAsync<Pick<StatementImportBatchRepository, 'create' | 'findBySha256' | 'findById'>>
@@ -230,6 +232,8 @@ interface ImportSession {
   /** 取込済み(突合マスタ)の外部取引ID → 仕訳。「取り込み済みの仕訳を見る」に使う */
   existingRefs: Map<string, { journalEntryId: number; importedAt: string; entryDate: string; amount: number }>
   /** 別の取込先の科目に取込済みの外部取引ID → その取込の記録(計画Issue #417)。取込先の科目の名前も持つ */
+  /** 別の科目に取り込んだ仕訳のid。似た取引の「でどころ」を外部明細にするために持つ(計画Issue #417) */
+  otherAccountEntryIds: ReadonlySet<number>
   crossAccountRefs: Map<string, { journalEntryId: number; accountId: number; importedAt: string; entryDate: string; amount: number }>
   /** 同じCSV(SHA-256が一致)を、別の取込先に取り込んだバッチ(計画Issue #417)。新しい取込から順 */
   sameCsvBatches: StatementImportBatch[]
@@ -1109,6 +1113,11 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     const existingRefs = await Promise.resolve(externalTransactionRefRepository.findByAccount(account.id))
     // 手入力・定期仕訳生成など突合マスタを持たない仕訳も確定版候補に含める(計画Issue #145)
     const all = await Promise.resolve(journalEntryRepository.findAll())
+    // 別の科目に取り込んだ明細も、似た取引の候補にする。同じ明細を別の科目で取り込み直す二重取込を防ぐため(計画Issue #417)
+    const ownEntryIds = new Set(existingRefs.map((ref) => ref.journalEntryId))
+    const otherAccountRefs = (await Promise.resolve(externalTransactionRefRepository.findByOtherAccounts(account.id))).filter(
+      (ref) => !ownEntryIds.has(ref.journalEntryId),
+    )
     const existingTransactions = [
       ...existingRefs.map((ref) => ({
         journalEntryId: ref.journalEntryId,
@@ -1117,6 +1126,12 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         isSettled: ref.isSettled,
       })),
       ...collectUnreferencedTransactions(all, account, new Set(existingRefs.map((ref) => ref.journalEntryId))),
+      ...otherAccountRefs.map((ref) => ({
+        journalEntryId: ref.journalEntryId,
+        entryDate: ref.entryDate,
+        amount: ref.amount,
+        isSettled: ref.isSettled,
+      })),
     ]
     // 期間が重なる複数ファイルの重複は、ファイル単位のハッシュで判定する(計画Issue #214、docs/domain/statement-import.md 1.6)
     const reviewParams = {
@@ -1181,6 +1196,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
           { journalEntryId: ref.journalEntryId, importedAt: ref.importedAt, entryDate: ref.entryDate, amount: ref.amount },
         ]),
       ),
+      otherAccountEntryIds: new Set(otherAccountRefs.map((ref) => ref.journalEntryId)),
       crossAccountRefs,
       sameCsvBatches,
       fileHashes,
@@ -1696,7 +1712,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     rangeAnchor.anchorRef.current = null
   }
   /** 取込済み(突合マスタ)の仕訳のid。似た取引の出どころ(外部明細)の判定に使う */
-  const externalEntryIds = new Set([...(session?.existingRefs.values() ?? [])].map((ref) => ref.journalEntryId))
+  const externalEntryIds = new Set([...(session?.existingRefs.values() ?? [])].map((ref) => ref.journalEntryId).concat([...(session?.otherAccountEntryIds ?? [])]))
   const sourceLabelOf = (journalEntryId: number) =>
     externalEntryIds.has(journalEntryId)
       ? t('sourceExternal')
