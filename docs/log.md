@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-16
 
+* **Add**: [decisions/2026-12-16-09.md](./decisions/2026-12-16-09.md)(画面全体のデザイン統一の基盤として、余白・角丸・文字サイズのスケール、用語集、CSSの生値の検出と許容リストを決める、計画Issue #414)を追加した。[architecture.md](./architecture.md)に実装状況を追記した。
 * **Add**: [decisions/2026-12-16-08.md](./decisions/2026-12-16-08.md)(画面の中のメッセージを共通部品 InlineMessage、「読み込み中」を LoadingText にまとめ、未定義クラスを検出する、計画Issue #421)を追加した。[architecture.md](./architecture.md) に反映した。
 * **Add**: [decisions/2026-12-16-07.md](./decisions/2026-12-16-07.md)(明細取込の証憑の記録と、科目をまたぐ重複の検知、計画Issue #417)を追加した。[domain/statement-import.md](./domain/statement-import.md) 1.10、[architecture.md](./architecture.md)、[guides/schema-migration.md](./guides/schema-migration.md)、[schema/statement_import.sql](./schema/statement_import.sql)、[index.md](./index.md) に反映した。
 * **Add**: [decisions/2026-12-16-06.md](./decisions/2026-12-16-06.md)(割勘の下書き(一時保存)と、取り消しの「下書きに戻す」、計画Issue #410)を追加した。[domain/expense-splitting.md](./domain/expense-splitting.md) 1.5・1.8、[architecture.md](./architecture.md)、[guides/schema-migration.md](./guides/schema-migration.md)、[schema/journal.sql](./schema/journal.sql) に反映した。
