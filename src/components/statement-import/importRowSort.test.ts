@@ -1,7 +1,7 @@
 /**
  * importRowSort(明細取込画面の一覧のヘッダーでの並び替え、計画Issue #231 フェーズ2)のユニットテスト。
  * ヘッダーを押すたびの 昇順→降順→解除 の切り替え、列ごとの並び替えの値(日付・摘要・金額・取込ファイル・相手科目・
- * 取引先・状態)、未設定の値は昇順でも降順でも最後に置くこと、ヘッダーを押した時点の値で並びを決める(押したあとに
+ * 取引先・プロジェクト・メンバー・コメント・状態。後ろの3つは計画Issue #417で足した)、未設定の値は昇順でも降順でも最後に置くこと、ヘッダーを押した時点の値で並びを決める(押したあとに
  * 行の入力を変えても値は変わらない)こと、押した時点に無かった行は並びの最後に置くことを検証する。
  * DB・DOM非依存、外部依存なし。
  */
@@ -16,6 +16,9 @@ const row = (externalId: string, overrides: Partial<SortableRow> = {}): Sortable
   amount: -1000,
   counterAccountName: '',
   counterpartyName: '',
+  projectName: '',
+  memberName: '',
+  comment: '',
   status: 'check',
   ...overrides,
 })
@@ -108,5 +111,22 @@ describe('compareBySort', () => {
     const asc = cycleSort(null, 'amount', rows)
     const later = [row('new', { amount: -9999 }), ...rows]
     expect(order(asc, later)).toEqual(['a', 'b', 'new'])
+  })
+})
+
+describe('プロジェクト・メンバー・コメントの並び替え(計画Issue #417)', () => {
+  it.each([
+    ['project', 'projectName'],
+    ['member', 'memberName'],
+    ['comment', 'comment'],
+  ] as const)('%s の列は、%s の文字列の昇順に並び、未入力の行は最後に置く', (key, field) => {
+    const rows = [row('a', { [field]: 'う' }), row('b'), row('c', { [field]: 'あ' }), row('d', { [field]: 'い' })]
+    expect(order(cycleSort(null, key, rows), rows)).toEqual(['c', 'd', 'a', 'b'])
+  })
+
+  it('降順でも、未入力の行は最後に置く', () => {
+    const rows = [row('a', { comment: 'う' }), row('b'), row('c', { comment: 'あ' })]
+    const asc = cycleSort(null, 'comment', rows)
+    expect(order(cycleSort(asc, 'comment', rows), rows)).toEqual(['a', 'c', 'b'])
   })
 })

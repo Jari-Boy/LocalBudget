@@ -7,8 +7,18 @@
 import { compareByTableSort, cycleTableSort, textSortValue, type SortValue, type TableSort } from '../common/table-sort/tableSort'
 import type { RowStatus } from './importRowModel'
 
-/** 並び替えできる列。チェック・プロジェクト・メンバー・コメント(入力欄の列)は対象にしない */
-export type SortKey = 'file' | 'date' | 'description' | 'amount' | 'counterAccount' | 'counterparty' | 'status'
+/** 並び替えできる列。チェックの列だけは対象にしない(プロジェクト・メンバー・コメントは、押した時点の値で並びを固定するので、計画Issue #417で対象にした) */
+export type SortKey =
+  | 'file'
+  | 'date'
+  | 'description'
+  | 'amount'
+  | 'counterAccount'
+  | 'counterparty'
+  | 'project'
+  | 'member'
+  | 'comment'
+  | 'status'
 
 /** 並び替えの状態。valuesは押した時点の並び替えの値(外部取引IDごと)。以後の入力では更新しない */
 export type ImportSort = TableSort<SortKey>
@@ -22,6 +32,9 @@ export interface SortableRow {
   amount: number
   counterAccountName: string
   counterpartyName: string
+  projectName: string
+  memberName: string
+  comment: string
   status: RowStatus
 }
 
@@ -42,6 +55,12 @@ function sortValueOf(key: SortKey, row: SortableRow): SortValue {
       return textSortValue(row.counterAccountName)
     case 'counterparty':
       return textSortValue(row.counterpartyName)
+    case 'project':
+      return textSortValue(row.projectName)
+    case 'member':
+      return textSortValue(row.memberName)
+    case 'comment':
+      return textSortValue(row.comment)
     case 'status':
       return STATUS_ORDER[row.status]
   }

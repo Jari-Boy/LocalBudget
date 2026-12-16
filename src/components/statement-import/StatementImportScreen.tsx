@@ -1758,6 +1758,10 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         amount: records[i].record.amount,
         counterAccountName: accountList.find((a) => a.id === state.counterAccountId)?.name ?? '',
         counterpartyName: data.counterparties.find((c) => c.id === state.counterpartyId)?.name ?? '',
+        projectName: data.projects.find((pr) => pr.id === state.projectId)?.name ?? '',
+        // 画面に出しているメンバー: 科目に既定のメンバーがあればそのメンバー、無ければ行で選んだメンバー
+        memberName: data.members.find((m) => m.id === (defaultMemberIdOf(state.counterAccountId, accountList) ?? state.householdMemberId))?.name ?? '',
+        comment: state.comment,
         status: statusOf(i),
       }
     })
@@ -2191,10 +2195,9 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
       {sortHeader('amount', t('colAmount'), 'import-num')}
       {sortHeader('counterAccount', t('colCounterAccount'))}
       {sortHeader('counterparty', t('colCounterpartyBatch'))}
-      {/* プロジェクト・メンバー・コメントは入力欄の列なので、並び替えの対象にしない */}
-      {plainHeader('project', t('colProject'))}
-      {plainHeader('member', t('colMember'))}
-      {plainHeader('comment', t('colComment'))}
+      {sortHeader('project', t('colProject'))}
+      {sortHeader('member', t('colMember'))}
+      {sortHeader('comment', t('colComment'))}
       {sortHeader('status', t('colStatus'))}
     </tr>
   </thead>
@@ -2234,9 +2237,9 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         {sortHeader('amount', t('colAmount'), 'import-num')}
         {sortHeader('counterAccount', t('colCounterAccount'))}
         {sortHeader('counterparty', t('colCounterpartyBatch'))}
-        {plainHeader('project', t('colProject'))}
-        {plainHeader('member', t('colMember'))}
-        {plainHeader('comment', t('colComment'))}
+        {sortHeader('project', t('colProject'))}
+        {sortHeader('member', t('colMember'))}
+        {sortHeader('comment', t('colComment'))}
         {plainHeader('existing', t('colExistingEntry'))}
         {plainHeader('similarAction', t('dupActionLabel'))}
       </tr>

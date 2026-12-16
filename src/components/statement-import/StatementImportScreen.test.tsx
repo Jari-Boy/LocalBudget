@@ -3376,16 +3376,13 @@ describe('StatementImportScreen', () => {
     })
 
     describe('並び替え', () => {
-      it('日付・摘要・金額・相手科目・取引先・状態のヘッダーはボタンで、チェック・プロジェクト・メンバー・コメントの列はボタンにしない', async () => {
+      it('チェックの列以外の見出しは、並び替えのボタンになる', async () => {
         makeMapping()
         renderScreen()
         await chooseCsv(CSV3)
 
-        for (const name of ['日付', '摘要', '金額', '相手科目', '取引先・精算バッチ', '状態']) {
-          expect(within(header(name)).getByRole('button')).toBeInTheDocument()
-        }
-        for (const name of ['プロジェクト', 'メンバー', 'コメント']) {
-          expect(within(header(name)).queryByRole('button')).not.toBeInTheDocument()
+        for (const name of ['日付', '摘要', '金額', '相手科目', '取引先・精算バッチ', 'プロジェクト', 'メンバー', 'コメント', '状態']) {
+          expect(within(header(name)).getByRole('button', { name: new RegExp('^' + name) })).toBeInTheDocument()
         }
       })
 

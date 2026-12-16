@@ -1290,3 +1290,9 @@
   border-color: var(--color-accent);
   color: var(--color-accent-hover);
 }
+
+/* 横にスクロールしたとき、ページ送りが表の見えている幅だけ残って罫線が途中で切れないよう、左端に貼り付けて見える幅を保つ */
+.import-table-wrap > .list-pager {
+  position: sticky;
+  left: 0;
+}
