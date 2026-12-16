@@ -261,6 +261,19 @@
   flex: 1 1 auto;
 }
 
+/*
+ * 編集中の左側の入力欄(取引日・摘要・コメント)は、1行目の高さの分だけ、左の縦線と下の横線で範囲を示す。
+ * セル全体(複数行にまたがる部分)には罫線を引かない(計画Issue #411)
+ */
+.journal-line-table__cell--left .journal-line-table__control {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.journal-line-table__cell--left .journal-line-table__edit-head > * + *,
+.journal-line-table__cell--left + .journal-line-table__cell--left .journal-line-table__control {
+  border-left: 1px solid var(--color-border);
+}
+
 /* 左側の入力欄の文字は、閲覧のセル(左右6px)と同じ位置から始める。高さは、借方・貸方の1行目の入力欄と同じ(計画Issue #411) */
 .journal-line-table__cell--left .journal-line-table__control {
   padding: 0 6px;
