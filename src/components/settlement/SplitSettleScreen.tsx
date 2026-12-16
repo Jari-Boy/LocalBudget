@@ -4,15 +4,17 @@ import { countClosedWithBalance } from '../../domain/settlement-batch/settlement
 import { summarizeSettlementBatches } from '../../domain/settlement-batch/summarizeSettlementBatches'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { SettleTab } from './SettleTab'
+import { SplitDraftsTab } from './SplitDraftsTab'
 import { SplitHistoryTab } from './SplitHistoryTab'
 import { SplitTab } from './SplitTab'
 import { SettlementBatchGroupsContext, useSettlementBatchGroups } from '../master/SettlementBatchGroupsContext'
+import type { ExpenseSplitDraft } from '../../domain/expense-splitting/ExpenseSplitDraft'
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { deriveSplitSettle, loadSplitSettleData, type SplitSettleData, type SplitSettleRepositories } from './splitSettleData'
 import './SplitSettleScreen.css'
 import { localToday } from '../../domain/shared/localToday'
 
-export type SplitSettleTab = 'split' | 'settle' | 'history'
+export type SplitSettleTab = 'split' | 'drafts' | 'settle' | 'history'
 
 export interface SplitSettleScreenProps {
   repositories: SplitSettleRepositories
@@ -32,13 +34,15 @@ export interface SplitSettleScreenProps {
 
 const TABS: { key: SplitSettleTab; label: string }[] = [
   { key: 'split', label: '割勘' },
+  { key: 'drafts', label: '下書き' },
   { key: 'settle', label: '精算' },
   { key: 'history', label: '履歴' },
 ]
 
 /**
  * 割勘・精算画面(計画Issue #153、承認済みモックアップ)。旧「割勘の対象選択」「割勘フォーム」
- * 「精算」「割勘履歴」の4画面を、「割勘」「精算」の2タブにまとめた1画面。割勘履歴は、割勘タブの最下部に埋もれないよう
+ * 「精算」「割勘履歴」の4画面を、「割勘」「精算」の2タブにまとめた1画面。割勘の下書き(一時保存・取り消しから)は、
+ * 割勘の右どなりの「下書き」タブに置く(計画Issue #410)。下書きの「再開」は割勘タブへ移り、入力を戻す。割勘履歴は、割勘タブの最下部に埋もれないよう
  * 精算の右どなりの「履歴」タブに置く(計画Issue #268)。タブの切り替えではURLを変えず、データはこの画面で1回読み込んで
  * 各タブに渡す。書き込みのあとは読み直す。
  */
@@ -52,6 +56,16 @@ export function SplitSettleScreen({
   onOpenJournalEntry,
 }: SplitSettleScreenProps) {
   const [tab, setTab] = useState<SplitSettleTab>(initialTab)
+  /** 下書きタブの「再開」で割勘タブへ渡す下書き(計画Issue #410)。割勘タブは開くたびに作り直されるので、開いた時点の入力にだけ使う。別のタブへ移ると終える */
+  const [resumeDraft, setResumeDraft] = useState<ExpenseSplitDraft | null>(null)
+  const selectTab = (next: SplitSettleTab) => {
+    setResumeDraft(null)
+    setTab(next)
+  }
+  const resume = (draft: ExpenseSplitDraft) => {
+    setResumeDraft(draft)
+    setTab('split')
+  }
   /** 精算タブの作業画面で開いているバッチ(nullなら一覧)と、その「精算する仕訳を探す」の絞り込み条件・開閉(計画Issue #342) */
   const [settleBatchId, setSettleBatchId] = useState<number | null>(initialSettleBatchId)
   const [settleFilter, setSettleFilter] = useState<JournalEntryFilter>({})
@@ -111,23 +125,30 @@ export function SplitSettleScreen({
   if (data === null || derived === null) return <p role="status">読み込み中...</p>
 
   const date = today ?? localToday()
+  /** 下書きのRepositoryが無いときは、下書きタブを出さない */
+  const shownTabs = TABS.filter((item) => item.key !== 'drafts' || repositories.expenseSplitDraftRepository !== undefined)
 
   return (
     <SettlementBatchGroupsContext.Provider value={batchGroups}>
       <div className="split-settle" style={{ '--sticky-head-h': `calc(${tabbarHeight}px + var(--sticky-banner-h, 0px))` } as CSSProperties}>
         <h1 className="split-settle__title">割勘・精算</h1>
         <div className="split-settle__tabbar" ref={setTabbarElement}>
-          <div role="tablist" aria-label="割勘・精算・履歴" className="split-settle__tabs">
-            {TABS.map((item) => (
+          <div role="tablist" aria-label="割勘・下書き・精算・履歴" className="split-settle__tabs">
+            {shownTabs.map((item) => (
               <button
                 key={item.key}
                 type="button"
                 role="tab"
                 aria-selected={tab === item.key}
                 className={`split-settle__tab${tab === item.key ? ' split-settle__tab--current' : ''}`}
-                onClick={() => setTab(item.key)}
+                onClick={() => selectTab(item.key)}
               >
                 {item.label}
+                {item.key === 'drafts' && data.drafts.length > 0 && (
+                  <span className="split-settle__count" aria-label={`、下書きが${data.drafts.length}件`}>
+                    {data.drafts.length}
+                  </span>
+                )}
                 {item.key === 'settle' && closedWithBalance > 0 && (
                   <span className="split-settle__dot" aria-label={`、精算済みなのに残高があるバッチが${closedWithBalance}件`}>
                     {closedWithBalance}
@@ -151,7 +172,11 @@ export function SplitSettleScreen({
             filterOpen={filterOpen}
             onFilterOpenChange={setFilterOpen}
             onOpenJournalEntry={onOpenJournalEntry}
+            resumeDraft={resumeDraft}
+            onResumeEnd={() => setResumeDraft(null)}
           />
+        ) : tab === 'drafts' ? (
+          <SplitDraftsTab drafts={data.drafts} repositories={repositories} onChanged={reload} onResume={resume} />
         ) : tab === 'history' ? (
           <SplitHistoryTab data={data} repositories={repositories} onChanged={reload} onOpenJournalEntry={onOpenJournalEntry} />
         ) : (

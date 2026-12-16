@@ -59,7 +59,14 @@ export interface EntryRowsTableProps {
   /** 渡すと、行(摘要のボタン)を押せるようにする。押すとその行を渡して呼ぶ */
   onOpenRow?: (row: EntryRow) => void
   /** 渡すと、末尾に操作の列を足す(並び替え・列幅の対象にしない)。操作を押しても行は開かない */
-  actions?: { label: string; render: (row: EntryRow) => ReactNode }
+  actions?: {
+    label: string
+    render: (row: EntryRow) => ReactNode
+    /** trueなら、見出しの文言を画面に出す(「理由」など、中身が文言の列に使う。省略時は読み上げ専用。計画Issue #410) */
+    showLabel?: boolean
+    /** 列の幅(px)。省略時は48(「⋯」ボタン1つ分) */
+    width?: number
+  }
   /** 行が無いときの文言 */
   emptyText?: string
   /** 渡すと、表の下に合計行を足す(ラベルは左、金額は金額の列。計画Issue #409)。行が無いときは出さない */
@@ -94,7 +101,7 @@ export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, ac
   const rangeAnchor = useRangeAnchor<number | string>()
   const allBoxRef = useRef<HTMLInputElement>(null)
   const tableWidth =
-    COLUMNS.reduce((sum, key) => sum + widths[key], 0) + (actions ? ACTION_WIDTH : 0) + (selection ? CHECK_WIDTH : 0)
+    COLUMNS.reduce((sum, key) => sum + widths[key], 0) + (actions ? (actions.width ?? ACTION_WIDTH) : 0) + (selection ? CHECK_WIDTH : 0)
   const selectedCount = selection ? rows.filter((row) => selection.selectedIds.includes(row.id)).length : 0
   const allSelected = rows.length > 0 && selectedCount === rows.length
   const someSelected = selectedCount > 0 && !allSelected
@@ -131,7 +138,7 @@ export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, ac
           {COLUMNS.map((key) => (
             <col key={key} style={{ width: widths[key] }} />
           ))}
-          {actions && <col style={{ width: ACTION_WIDTH }} />}
+          {actions && <col style={{ width: actions.width ?? ACTION_WIDTH }} />}
         </colgroup>
         <thead>
           <tr>
@@ -167,8 +174,8 @@ export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, ac
               </SortableHeaderCell>
             ))}
             {actions && (
-              <th scope="col" className="entry-rows-table__actions-head" aria-label={actions.label}>
-                <span className="entry-rows-table__sr-only">{actions.label}</span>
+              <th scope="col" className={`entry-rows-table__actions-head${actions.showLabel ? ' entry-rows-table__actions--text' : ''}`} aria-label={actions.label}>
+                {actions.showLabel ? actions.label : <span className="entry-rows-table__sr-only">{actions.label}</span>}
               </th>
             )}
           </tr>
@@ -216,7 +223,7 @@ export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, ac
                 <td className="entry-rows-table__comment">{row.comment === null || row.comment === '' ? '—' : row.comment}</td>
                 <td className="entry-rows-table__num">{row.amountText}</td>
                 {actions && (
-                  <td className="entry-rows-table__actions" onClick={(event) => event.stopPropagation()}>
+                  <td className={`entry-rows-table__actions${actions.showLabel ? ' entry-rows-table__actions--text' : ''}`} onClick={(event) => event.stopPropagation()}>
                     {actions.render(row)}
                   </td>
                 )}

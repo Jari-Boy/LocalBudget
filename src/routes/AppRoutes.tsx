@@ -20,6 +20,7 @@ import type { SettlementBatchRepository } from '../domain/settlement-batch/Settl
 import type { ImportMappingDefinitionRepository } from '../domain/statement-import/ImportMappingDefinitionRepository'
 import type { ExternalTransactionRefRepository } from '../domain/reconciliation/ExternalTransactionRefRepository'
 import type { StatementImportDraftRepository } from '../domain/statement-import/StatementImportDraftRepository'
+import type { ExpenseSplitDraftRepository } from '../domain/expense-splitting/ExpenseSplitDraftRepository'
 import type { HistoryRpcApi, JournalEntryDraftRpcApi } from '../infrastructure/rpc/createRepositoryRegistry'
 import type { RecurringTransactionProposalRpcApi } from '../infrastructure/rpc/createRecurringTransactionProposalApi'
 import type { AccountBalanceRecordRepository } from '../domain/reconciliation/AccountBalanceRecordRepository'
@@ -140,6 +141,7 @@ export function AppRoutes() {
     importMappingDefinitionRepository,
     externalTransactionRefRepository,
     statementImportDraftRepository,
+    expenseSplitDraftRepository,
     budgetRepository,
     recurringTransactionRuleRepository,
     recurringTransactionProposalApi,
@@ -178,6 +180,8 @@ export function AppRoutes() {
         client.externalTransactionRef as unknown as Comlink.Remote<ExternalTransactionRefRepository>,
       statementImportDraftRepository:
         client.statementImportDraft as unknown as Comlink.Remote<StatementImportDraftRepository>,
+      expenseSplitDraftRepository:
+        client.expenseSplitDraft as unknown as Comlink.Remote<ExpenseSplitDraftRepository>,
       budgetRepository: client.budget as unknown as Comlink.Remote<BudgetRepository>,
       recurringTransactionRuleRepository:
         client.recurringTransactionRule as unknown as Comlink.Remote<RecurringTransactionRuleRepository>,
@@ -484,6 +488,7 @@ export function AppRoutes() {
             householdMemberRepository={householdMemberRepository}
             settlementBatchGroupRepository={settlementBatchGroupRepository}
             settlementBatchRepository={settlementBatchRepository}
+            expenseSplitDraftRepository={expenseSplitDraftRepository}
           />
         }
       />
@@ -627,7 +632,7 @@ function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
-  const initialTab: SplitSettleTab = tabParam === 'settle' || tabParam === 'history' ? tabParam : 'split'
+  const initialTab: SplitSettleTab = tabParam === 'settle' || tabParam === 'history' || tabParam === 'drafts' ? tabParam : 'split'
   const entryIds = (location.state as { entryIds?: number[] } | null)?.entryIds
   // 精算タブの作業画面で開くバッチ(`batch`)。最初に開くときにだけ使い、画面内で変わったらURLに書く(履歴は積まない、計画Issue #342)
   const batchParam = Number(searchParams.get('batch'))

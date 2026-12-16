@@ -176,6 +176,22 @@ BEGIN
   SELECT RAISE(ABORT, 'expense split source line cannot change side or amount');
 END;
 
+-- 割勘の入力スナップショット(計画Issue #410)。割勘タブの入力(選んだ元の行・分担・按分・案件・精算バッチの選択・摘要・起票者)を
+-- JSONで持つ。origin = 'recorded' は、記録した割勘仕訳が持つスナップショット(split_entry_id で仕訳に結びつく。仕訳を削除すると連鎖して消える)。
+-- 履歴タブの取り消しで「下書きに戻す」を選ぶと、origin = 'cancelled'・split_entry_id = NULL に昇格して下書きとして残る
+-- (仕訳の削除の前に昇格する)。'manual' は割勘タブの「一時保存」。下書きは仕訳に結びつかない。
+-- 参照先(元の行・案件・精算バッチ・世帯メンバー・取引先)には外部キーを張らない。再開時に検証して、戻せないものは外す
+-- (docs/decisions/2026-11-19-03.md の明細取込の一時保存と同じ方針)。書き込みは操作履歴に残さない(docs/decisions/2026-12-16-06.md)。
+CREATE TABLE expense_split_snapshots (
+  id             INTEGER PRIMARY KEY,
+  split_entry_id INTEGER UNIQUE REFERENCES journal_entries(id) ON DELETE CASCADE,
+  origin         TEXT NOT NULL CHECK (origin IN ('recorded', 'manual', 'cancelled')),
+  snapshot       TEXT NOT NULL,
+  created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK ((origin = 'recorded') = (split_entry_id IS NOT NULL))
+);
+
 -- クローズ時の振替仕訳(計画Issue #249)。残高が残ったままの精算バッチをクローズすると、残りの残高を雑損失・雑収入へ
 -- 振り替える仕訳を自動で作る。その仕訳を記録する表で、再オープンのときに、ここにある仕訳を削除して残高を元に戻す。
 -- 仕訳を削除すると記録も消える(ON DELETE CASCADE。画面から振替仕訳を消した場合は、再オープンで消す対象が減るだけ)。

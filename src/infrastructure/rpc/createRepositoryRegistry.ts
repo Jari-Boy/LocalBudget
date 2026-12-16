@@ -11,6 +11,7 @@ import type { ExternalTransactionRefRepository } from '../../domain/reconciliati
 import type { HouseholdMemberRepository } from '../../domain/household-member/HouseholdMemberRepository'
 import type { ImportMappingDefinitionRepository } from '../../domain/statement-import/ImportMappingDefinitionRepository'
 import type { StatementImportDraftRepository } from '../../domain/statement-import/StatementImportDraftRepository'
+import type { ExpenseSplitDraftRepository } from '../../domain/expense-splitting/ExpenseSplitDraftRepository'
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import type {
   CreateJournalEntryDraftInput,
@@ -37,6 +38,7 @@ import { SqlJsExternalTransactionRefRepository } from '../db/SqlJsExternalTransa
 import { SqlJsHouseholdMemberRepository } from '../db/SqlJsHouseholdMemberRepository'
 import { SqlJsImportMappingDefinitionRepository } from '../db/SqlJsImportMappingDefinitionRepository'
 import { SqlJsStatementImportDraftRepository } from '../db/SqlJsStatementImportDraftRepository'
+import { SqlJsExpenseSplitDraftRepository } from '../db/SqlJsExpenseSplitDraftRepository'
 import { SqlJsJournalEntryDraftRepository } from '../db/SqlJsJournalEntryDraftRepository'
 import { SqlJsJournalEntryRepository } from '../db/SqlJsJournalEntryRepository'
 import { SqlJsJournalEntryLinkGroupRepository } from '../db/SqlJsJournalEntryLinkGroupRepository'
@@ -129,6 +131,8 @@ export interface RepositoryRegistry {
   importMappingDefinition: ImportMappingDefinitionRepository
   /** 明細取込の一時保存(計画Issue #231 フェーズ3)。取込先の科目ごとに1つ。操作履歴には記録しない(CSVの生データを含み、取り消す意味が無い) */
   statementImportDraft: StatementImportDraftRepository
+  /** 割勘の下書き(計画Issue #410)。操作履歴には記録しない(取り消す意味が無く、割勘仕訳のスナップショットと同じ扱い) */
+  expenseSplitDraft: ExpenseSplitDraftRepository
   journalEntry: JournalEntryRepository
   journalEntryDraft: JournalEntryDraftRpcApi
   /** 関連仕訳グループ(計画Issue #138)。表示専用、残高計算・消込判定には関与しない */
@@ -228,6 +232,7 @@ export function createRepositoryRegistry(
     householdMember: recorded('householdMember', new SqlJsHouseholdMemberRepository(db)),
     importMappingDefinition: recorded('importMappingDefinition', new SqlJsImportMappingDefinitionRepository(db)),
     statementImportDraft: untrackedByHistory(history, new SqlJsStatementImportDraftRepository(db)),
+    expenseSplitDraft: untrackedByHistory(history, new SqlJsExpenseSplitDraftRepository(db)),
     journalEntry: recorded('journalEntry', journalEntryRepository),
     journalEntryDraft: recorded('journalEntryDraft', {
       create: (input) => journalEntryDraftRepository.create(input),

@@ -18,7 +18,7 @@ okf_version: "0.2"
 * [勘定科目ドメイン](./domain/accounts.md) - 勘定科目(5区分・ライフサイクル・グルーピング)と、科目管理・口座登録のUX。
 * [予算ドメイン](./domain/budgets.md) - 勘定科目ごとの月次予算額と、実績との比較。
 * [取引先ドメイン](./domain/counterparties.md) - 取引先マスタと、摘要のキーワードルールによる取引先・科目の推定。
-* [経費割勘(按分)ドメイン](./domain/expense-splitting.md) - 複数人で分担する支出の按分(割勘)と、未収金(精算バッチ)を経由した精算。
+* [経費割勘(按分)ドメイン](./domain/expense-splitting.md) - 複数人で分担する支出の按分(割勘)と、未収金(精算バッチ)を経由した精算。割勘の下書き(一時保存)と取り消しの「下書きに戻す」を含む。
 * [期間確定・財務諸表ドメイン](./domain/financial-statements.md) - 期間確定を設けない方針と、PL/BS等の財務諸表の生成方式・表示。
 * [世帯メンバードメイン](./domain/household-members.md) - 世帯メンバー(個人・グループ)マスタと、明細行の世帯メンバーの決め方。
 * [仕訳テンプレートドメイン](./domain/journal-templates.md) - よく使う仕訳のひな形(仕訳テンプレート)と、そこからの起票。
@@ -46,7 +46,7 @@ DDL の唯一の情報源(`?raw` インポートで実装が直接読む)。概�
 * [budgets.sql](./schema/budgets.sql) - 予算。
 * [counterparties.sql](./schema/counterparties.sql) - 取引先・取引先グループ・統合ログ。
 * [household_members.sql](./schema/household_members.sql) - 世帯メンバーとグループの所属。
-* [journal.sql](./schema/journal.sql) - 仕訳・仕訳明細・下書き・関連仕訳グループ・割勘元明細。
+* [journal.sql](./schema/journal.sql) - 仕訳・仕訳明細・下書き・関連仕訳グループ・割勘元明細・割勘の入力スナップショット。
 * [journal_templates.sql](./schema/journal_templates.sql) - 仕訳テンプレートとそのグループ。
 * [keyword_rules.sql](./schema/keyword_rules.sql) - 摘要のキーワードルール。
 * [projects.sql](./schema/projects.sql) - プロジェクトとそのグループ。

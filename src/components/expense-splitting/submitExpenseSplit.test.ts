@@ -672,3 +672,53 @@ describe('submitExpenseSplit', () => {
     expect(repos.journalEntryLinkGroupRepository.linkAllAnchors).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('submitExpenseSplit の入力スナップショット(計画Issue #410)', () => {
+  it('割勘仕訳の作成に、画面の入力(選んだ行・分担・案件・摘要・起票者)のスナップショットを持たせる', async () => {
+    const { repos, created } = fakeRepos()
+
+    await submitExpenseSplit({
+      ...base,
+      selectedLines: pick(original(1, 1000), 0),
+      participants: SPLIT_50,
+      selections: { '1:2:': 'new' },
+      bookkeeperMemberId: 2,
+      repositories: repos,
+    })
+
+    expect(created[0].expenseSplitSnapshot).toMatchObject({
+      version: 1,
+      sourceLineIds: [10],
+      allocationMode: 'ratio',
+      caseGroupId: 300,
+      batchPicks: { '1:2:': 'new' },
+      memo: 'ランチの割勘',
+      bookkeeperMemberId: 2,
+    })
+    expect(created[0].expenseSplitSnapshot?.participants).toHaveLength(2)
+  })
+
+  it('既存のバッチを選んだときは、そのidを文字列で持つ', async () => {
+    const { repos, created } = fakeRepos()
+
+    await submitExpenseSplit({
+      ...base,
+      settlementBatches: [existingBatch({})],
+      selectedLines: pick(original(1, 1000), 0),
+      participants: SPLIT_50,
+      selections: { '1:2:': 5 },
+      repositories: repos,
+    })
+
+    expect(created[0].expenseSplitSnapshot?.batchPicks).toEqual({ '1:2:': '5' })
+  })
+
+  it('自分が立て替えた行だけを選んだときも、選んだ行はすべてスナップショットに残る(復元で選び直さずに済む)', async () => {
+    const { repos, created } = fakeRepos()
+    const e = entryOf(1, [line(FOOD, 'debit', 600, 10), line(FOOD, 'debit', 400, 12), line(CASH, 'credit', 1000, 11)])
+
+    await submitExpenseSplit({ ...base, selectedLines: pick(e, 0, 1), participants: SPLIT_50, repositories: repos })
+
+    expect(created[0].expenseSplitSnapshot?.sourceLineIds).toEqual([10, 12])
+  })
+})

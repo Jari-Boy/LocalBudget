@@ -22,6 +22,10 @@ import { ScrollHideBar } from '../common/sticky/ScrollHideBar'
 import { useElementHeight } from '../common/sticky/useElementHeight'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
+import { DroppedLinesDialog } from './DroppedLinesDialog'
+import { formatDraftSavedAt } from './splitDraftModel'
+import type { ExpenseSplitDraft } from '../../domain/expense-splitting/ExpenseSplitDraft'
+import { buildExpenseSplitSnapshot, describeDroppedLines, restoreExpenseSplitSnapshot } from '../expense-splitting/expenseSplitSnapshot'
 import { QuickCreateDialog } from '../statement-import/QuickCreateDialog'
 import { EntryEditHost } from '../common/entry-edit/EntryEditHost'
 import { describeDroppedSelections, findDroppedSelections } from './splitEntryEditModel'
@@ -77,6 +81,10 @@ export interface SplitTabProps {
   onFilterOpenChange: (open: boolean) => void
   /** 詳細ダイアログの「この仕訳に移動」で、仕訳一覧のその仕訳へ移る(計画Issue #391)。省略時はボタンを出さない */
   onOpenJournalEntry?: (entryId: number) => void
+  /** 下書きの「再開」で渡す下書き(計画Issue #410)。画面を開いた時点の入力を、これから戻す(いまの帳簿に照らして検証し、戻せないものは外して知らせる) */
+  resumeDraft?: ExpenseSplitDraft | null
+  /** 再開した下書きから割勘を記録し、下書きを消したとき。呼び出し側が持つ再開の状態を終える */
+  onResumeEnd?: () => void
 }
 
 const ERROR_TEXT: Record<SubmitExpenseSplitError, string> = {
@@ -153,6 +161,8 @@ export function SplitTab({
   filterOpen,
   onFilterOpenChange,
   onOpenJournalEntry,
+  resumeDraft = null,
+  onResumeEnd,
 }: SplitTabProps) {
   /**
    * 「割勘する仕訳を探す」の見出しの行(絞り込みの開閉ボタンがある行)の要素と高さ(計画Issue #355)。この行は分担のバーの下に固定し、
@@ -179,22 +189,43 @@ export function SplitTab({
     [data.entries, data.accounts, relatedIds, data.sourceLinks],
   )
 
-  const [checkedIds, setCheckedIds] = useState<ReadonlySet<number>>(
-    () => new Set(selectableLineIdsOfEntries(candidates, initialCheckedEntryIds)),
-  )
-  const nextKey = useRef(3)
-  // 負担する人。最初から2行で、割合は50%ずつ。1行目の世帯メンバーは、選んだ行の立替者のうち最も行数の多い人を自動で入れる
-  const [partnerInputs, setPartners] = useState<ExpenseSplittingParticipantRow[]>([
-    { key: 1, kind: 'householdMember', targetId: null, ratioInput: '50', amountInput: '' },
-    { key: 2, kind: 'householdMember', targetId: null, ratioInput: '50', amountInput: '' },
-  ])
-  /** 1行目を自分で選んだら、以後は行の選択を変えても自動では上書きしない */
-  const [firstRowTouched, setFirstRowTouched] = useState(false)
-  /** 割合・金額を自分で入力したら、以後は均等な初期値を入れ直さない(行を増減したら、また均等に入れ直す) */
-  const [ratiosTouched, setRatiosTouched] = useState(false)
-  const [amountsTouched, setAmountsTouched] = useState(false)
-  const [mode, setMode] = useState<ExpenseSplittingAllocationMode>('ratio')
   const contextGroups = useSettlementBatchGroups()
+  /**
+   * 下書きの再開(計画Issue #410)。開いた時点の帳簿に照らして、保存した入力を検証して戻す。参照先に外部キーが無いので、
+   * 元の行・案件・精算バッチ・分担相手・起票者のうち戻せないものは外す。外した行は固定バーの「N行を外しました」に出す
+   */
+  const [restored] = useState(() =>
+    resumeDraft === null
+      ? null
+      : restoreExpenseSplitSnapshot(resumeDraft.snapshot, {
+          entries: data.entries,
+          candidates,
+          sourceLinks: data.sourceLinks,
+          caseGroupIds: new Set(contextGroups.map((g) => g.id)),
+          members: data.members,
+          counterparties: data.counterparties,
+          batches: data.batches,
+        }),
+  )
+  const [checkedIds, setCheckedIds] = useState<ReadonlySet<number>>(
+    () => (restored !== null ? new Set(restored.checkedLineIds) : new Set(selectableLineIdsOfEntries(candidates, initialCheckedEntryIds))),
+  )
+  const nextKey = useRef(restored !== null ? restored.participants.length + 1 : 3)
+  // 負担する人。最初から2行で、割合は50%ずつ。1行目の世帯メンバーは、選んだ行の立替者のうち最も行数の多い人を自動で入れる
+  const [partnerInputs, setPartners] = useState<ExpenseSplittingParticipantRow[]>(() =>
+    restored !== null
+      ? restored.participants.map((p, i) => ({ key: i + 1, ...p }))
+      : [
+          { key: 1, kind: 'householdMember', targetId: null, ratioInput: '50', amountInput: '' },
+          { key: 2, kind: 'householdMember', targetId: null, ratioInput: '50', amountInput: '' },
+        ],
+  )
+  /** 1行目を自分で選んだら、以後は行の選択を変えても自動では上書きしない(再開した入力は、保存したとおりに使う) */
+  const [firstRowTouched, setFirstRowTouched] = useState(restored !== null)
+  /** 割合・金額を自分で入力したら、以後は均等な初期値を入れ直さない(行を増減したら、また均等に入れ直す) */
+  const [ratiosTouched, setRatiosTouched] = useState(restored !== null)
+  const [amountsTouched, setAmountsTouched] = useState(restored !== null)
+  const [mode, setMode] = useState<ExpenseSplittingAllocationMode>(restored?.allocationMode ?? 'ratio')
   /** この画面で追加した案件(精算バッチのグループ)。画面全体の読み込み(contextGroups)に反映されるまで補う */
   const [createdGroups, setCreatedGroups] = useState<readonly SettlementBatchGroup[]>([])
   const batchGroups = useMemo(
@@ -202,13 +233,13 @@ export function SplitTab({
     [contextGroups, createdGroups],
   )
   /** 案件(精算バッチのグループ)。必須で、新しく作る精算バッチはこの中に入り、名前の先頭になる */
-  const [caseGroupId, setCaseGroupId] = useState<number | null>(null)
+  const [caseGroupId, setCaseGroupId] = useState<number | null>(restored?.caseGroupId ?? null)
   const [createCaseOpen, setCreateCaseOpen] = useState(false)
   /** 組(splitBatchPairKey)ごとに選んだ精算バッチ('new'か既存のid)。選ばなければ、案件の中の同じ組のバッチ、なければ新規 */
-  const [batchPicks, setBatchPicks] = useState<Readonly<Record<string, string>>>({})
-  const [memoInput, setMemoInput] = useState('')
+  const [batchPicks, setBatchPicks] = useState<Readonly<Record<string, string>>>(restored?.batchPicks ?? {})
+  const [memoInput, setMemoInput] = useState(restored?.memo ?? '')
   /** 仕訳の起票者として自分で選んだ世帯メンバーのid。選ばなければnullで、既定の先頭の立替者になる(計画Issue #356) */
-  const [bookkeeperPick, setBookkeeperPick] = useState<number | null>(null)
+  const [bookkeeperPick, setBookkeeperPick] = useState<number | null>(restored?.bookkeeperMemberId ?? null)
   const [submitting, setSubmitting] = useState(false)
   const [flash, setFlash] = useState('')
   const [error, setError] = useState('')
@@ -221,7 +252,18 @@ export function SplitTab({
   /** 編集ダイアログで開いている仕訳のid(計画Issue #378)。割勘の入力を保ったまま、仕訳画面と同じ入力欄で直す */
   const [editEntryId, setEditEntryId] = useState<number | null>(null)
   /** 編集の結果、選んだ行が割勘の対象でなくなって選択から外したことを知らせる文面。空なら出さない(計画Issue #378) */
-  const [dropNotice, setDropNotice] = useState('')
+  const [dropNotice, setDropNotice] = useState(restored?.notices.join('。') ?? '')
+  /**
+   * 下書きとの結びつき(計画Issue #410)。再開した下書き(resumed)か、この画面で一時保存した下書き(saved)。ある間は、一時保存が
+   * この下書きを上書きし、割勘を記録するとこの下書きを消す。savedAt は表示用の保存日時
+   */
+  const [activeDraft, setActiveDraft] = useState<{ id: number; kind: 'resumed' | 'saved'; savedAt: string } | null>(
+    resumeDraft === null ? null : { id: resumeDraft.id, kind: 'resumed', savedAt: formatDraftSavedAt(resumeDraft.updatedAt) },
+  )
+  /** 再開で戻せなかった元の行。バーの「N行を外しました」と、「詳細」のダイアログに出す */
+  const [droppedLines] = useState(restored?.droppedLines ?? [])
+  const [droppedOpen, setDroppedOpen] = useState(false)
+  const [savingDraft, setSavingDraft] = useState(false)
   /**
    * 候補の表の、列見出しでの並び替え(計画Issue #302)。見出しを押した時点に描画している候補(1ページ分)の値で並びを決め、
    * 以後は動かさない(チェックは行のid基準なので並べても保たれる)。絞り込み条件を変えると解除する
@@ -456,6 +498,40 @@ export function SplitTab({
     setError('')
   }
 
+  /**
+   * 「一時保存」(計画Issue #410)。いまの入力を下書きにする。検証では止めない(行を選んでいなくても、相手・案件が未選択でも保存できる)。
+   * 再開中・保存済みの下書きがあれば上書きし、なければ新しく作って、以後はそれを上書きする
+   */
+  const saveDraft = async () => {
+    const draftRepository = repositories.expenseSplitDraftRepository
+    if (draftRepository === undefined || savingDraft) return
+    setSavingDraft(true)
+    setError('')
+    setFlash('')
+    try {
+      const snapshot = buildExpenseSplitSnapshot({
+        selectedLines: chosen,
+        participants: partners,
+        allocationMode: mode,
+        caseGroup,
+        batchPicks: Object.fromEntries(planned.batches.map((b) => [b.key, pickOf(b)])),
+        memo: memoInput,
+        bookkeeperMemberId: bookkeeperPick,
+        memberName: memberNameOf,
+        counterpartyName: counterpartyNameOf,
+      })
+      const saved = activeDraft === null ? await draftRepository.create(snapshot) : await draftRepository.update(activeDraft.id, snapshot)
+      setActiveDraft({ id: saved.id, kind: 'saved', savedAt: formatDraftSavedAt(saved.updatedAt) })
+      await onChanged()
+      setFlash('一時保存しました')
+    } catch {
+      setErrorTarget('commit')
+      setError('一時保存できませんでした')
+    } finally {
+      setSavingDraft(false)
+    }
+  }
+
   const commit = async () => {
     if (submitting || chosen.length === 0) return
     // 分担相手のエラーは入力欄の近くに出すので、たたんでいたら開いて見せる
@@ -496,6 +572,16 @@ export function SplitTab({
       setMemoInput('')
       setBookkeeperPick(null)
       setBatchPicks({})
+      // 下書きから記録したときは、その下書きを消す。消せなくても記録は済んでいる(下書きは一覧から破棄できる)
+      if (activeDraft !== null) {
+        try {
+          await repositories.expenseSplitDraftRepository?.delete(activeDraft.id)
+        } catch {
+          // 下書きタブから破棄できるので、記録の成功は取り消さない
+        }
+        setActiveDraft(null)
+        onResumeEnd?.()
+      }
       await onChanged()
       setFlash('割勘を記録しました')
     } catch {
@@ -743,6 +829,24 @@ export function SplitTab({
                     {caseGroup === null ? '案件が未選択です' : `案件「${caseGroup.name}」`}
                   </span>
                 )}
+                {activeDraft !== null && (
+                  <span className="resume-line">
+                    <span className="split-settle__bar-recap resume-line__recap">
+                      {`${activeDraft.kind === 'resumed' ? '下書きを再開中' : '下書きに保存済み'}(${activeDraft.savedAt})`}
+                    </span>
+                    {droppedLines.length > 0 && (
+                      <>
+                        <span role="status" className="split-settle__note split-settle__note--warn resume-line__notice">
+                          <span className="resume-line__head">{`${droppedLines.length}行を外しました:`}</span>
+                          <span className="resume-line__text">{describeDroppedLines(droppedLines)}</span>
+                        </span>
+                        <button type="button" className="split-settle__link resume-line__more" onClick={() => setDroppedOpen(true)}>
+                          詳細
+                        </button>
+                      </>
+                    )}
+                  </span>
+                )}
                 {totalsMismatch && (
                   <p role="status" className="split-settle__note split-settle__note--warn">
                     {mode === 'ratio'
@@ -770,6 +874,11 @@ export function SplitTab({
               <button type="button" className="split-settle__btn split-settle__btn--small" disabled={chosen.length === 0} onClick={clearSelection}>
                 選択をすべて解除
               </button>
+              {repositories.expenseSplitDraftRepository !== undefined && (
+                <button type="button" className="split-settle__btn split-settle__btn--small" disabled={savingDraft} onClick={() => void saveDraft()}>
+                  一時保存
+                </button>
+              )}
               <button
                 type="button"
                 className="split-settle__btn split-settle__btn--small split-settle__btn--primary"
@@ -1175,6 +1284,16 @@ export function SplitTab({
           </section>
         )}
       </div>
+
+      {droppedOpen && (
+        <DroppedLinesDialog
+          dropped={droppedLines}
+          entries={data.entries}
+          members={data.members}
+          onOpenEntry={setDetailEntryId}
+          onClose={() => setDroppedOpen(false)}
+        />
+      )}
 
       {detailEntry !== undefined && (
         <EntryDetailDialog

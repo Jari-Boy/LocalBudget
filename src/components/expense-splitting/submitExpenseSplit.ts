@@ -5,6 +5,7 @@ import type {
   SettlementBatch,
   SettlementBatchPartner,
 } from '../../domain/settlement-batch/SettlementBatch'
+import { buildExpenseSplitSnapshot } from './expenseSplitSnapshot'
 import { buildNettedSplitLines, payersOf, type SplitBatchPair } from './buildNettedSplitLines'
 import type { ExpenseSplittingAllocationMode, ExpenseSplittingParticipantRow } from './expenseSplittingFormParticipant'
 import { planLineExpenseSplit, type PlanLineExpenseSplitError, type SelectedSplitLine } from './planLineExpenseSplit'
@@ -188,6 +189,18 @@ export async function submitExpenseSplit(params: SubmitExpenseSplitParams): Prom
     lines: netLines.map((l) => (l.settlementBatchId == null ? l : { ...l, settlementBatchId: realIdByTempId.get(l.settlementBatchId) })),
     // 同じ元の行を複数の相手で割ることがあるので、重複なく持たせる(割勘対象行の記録は、仕訳と元の行の組で1件)
     expenseSplitSourceLineIds: netted.sourceLineIds,
+    // 取り消しで「下書きに戻す」ために、入力を同じトランザクションで保存する(計画Issue #410)。選んだ行はすべて残す
+    expenseSplitSnapshot: buildExpenseSplitSnapshot({
+      selectedLines,
+      participants,
+      allocationMode,
+      caseGroup,
+      batchPicks: Object.fromEntries(Object.entries(selections ?? {}).map(([key, pick]) => [key, String(pick)])),
+      memo: params.memo,
+      bookkeeperMemberId: params.bookkeeperMemberId ?? null,
+      memberName: params.memberName,
+      counterpartyName: params.counterpartyName,
+    }),
   }
   const createdEntry = await repositories.journalEntryRepository.create(merged)
   await repositories.journalEntryLinkGroupRepository.linkAllAnchors(originalEntryIds, [createdEntry.id], {

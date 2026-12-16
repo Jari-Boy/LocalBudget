@@ -72,6 +72,13 @@
   text-align: center;
 }
 
+.entry-rows-table__table th.entry-rows-table__actions--text,
+.entry-rows-table__table td.entry-rows-table__actions--text {
+  padding: 0 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
 .entry-rows-table__sr-only {
   position: absolute;
   width: 1px;

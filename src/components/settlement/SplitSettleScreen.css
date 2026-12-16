@@ -1286,3 +1286,85 @@
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
+
+/* 下書きタブ(計画Issue #410)。案件・摘要・分担は1行で省略記号に切る(ホバーで全文)。操作の列は右端に固定し、表が横にあふれても「再開」「破棄」が見える */
+.split-settle__table--drafts th,
+.split-settle__table--drafts td {
+  white-space: nowrap;
+}
+
+.split-settle__draft-cell {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.split-settle__table--drafts th:last-child,
+.split-settle__table--drafts td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--color-surface);
+  box-shadow: -8px 0 8px -8px rgba(0, 0, 0, 0.25);
+  text-align: right;
+}
+
+.split-settle__table--drafts td:last-child .split-settle__confirm {
+  justify-content: flex-end;
+}
+
+/* 再開中の表示(計画Issue #410)。固定バーの1段目が2行にならないよう、1つの枠に1行で収める。件数を含む先頭は切らず、後ろの内訳だけ省略記号で切る */
+.resume-line {
+  flex: 1 1 0;
+  min-width: 160px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.resume-line__recap {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.resume-line__notice {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+}
+
+.resume-line__head {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.resume-line__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-line__more {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* 固定バー1段目のボタンは折り返さない。折り返すのは概要の側(計画Issue #410) */
+.split-settle__bar-top > .split-settle__btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* タブの件数(下書き)。精算タブの赤丸のような警告色にせず、灰色にする */
+.split-settle__count {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--color-border-soft);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs, 12px);
+  font-weight: 600;
+}

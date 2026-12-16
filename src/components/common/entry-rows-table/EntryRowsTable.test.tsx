@@ -139,6 +139,38 @@ describe('EntryRowsTable', () => {
     expect(screen.getAllByRole('columnheader')).toHaveLength(6)
   })
 
+  it('操作列に見出しの表示(showLabel)と幅(width)を渡すと、見出しを画面に出し、列の幅を変える(「理由」の列に使う、計画Issue #410)', () => {
+    const { container } = render(
+      <I18nextProvider i18n={i18n}>
+        <EntryRowsTable
+          rows={[row(1)]}
+          storageKey="test:entry-rows"
+          defaultCompare={newestFirst}
+          actions={{ label: '理由', showLabel: true, width: 96, render: () => <span>割勘済み</span> }}
+        />
+      </I18nextProvider>,
+    )
+
+    const head = screen.getByRole('columnheader', { name: '理由' })
+    expect(head).toBeVisible()
+    expect(head.querySelector('.entry-rows-table__sr-only')).toBeNull()
+    expect(screen.getByText('割勘済み')).toBeInTheDocument()
+    const cols = container.querySelectorAll('col')
+    expect((cols[cols.length - 1] as HTMLElement).style.width).toBe('96px')
+  })
+
+  it('showLabel・widthを渡さない操作列は、これまでどおり見出しを読み上げ専用にし、幅は48px', () => {
+    const { container } = render(
+      <I18nextProvider i18n={i18n}>
+        <EntryRowsTable rows={[row(1)]} storageKey="test:entry-rows" defaultCompare={newestFirst} actions={{ label: '操作', render: () => <span>…</span> }} />
+      </I18nextProvider>,
+    )
+
+    expect(screen.getByRole('columnheader', { name: '操作' }).querySelector('.entry-rows-table__sr-only')).not.toBeNull()
+    const cols = container.querySelectorAll('col')
+    expect((cols[cols.length - 1] as HTMLElement).style.width).toBe('48px')
+  })
+
   it('列幅を見出しのつまみで調整でき、調整した幅は渡した保存先のキーで保存する', () => {
     renderTable([row(1)])
     const handle = screen.getByRole('separator', { name: '摘要の列幅' })

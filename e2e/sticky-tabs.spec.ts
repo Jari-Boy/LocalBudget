@@ -53,7 +53,7 @@ test.describe('各画面のタブ・絞り込み欄の上部固定', () => {
     await makeTallAndScroll(page, '.split-settle__stack')
 
     // 絞り込み欄は下スクロールで隠れる。タブの行と、絞り込みの開閉ボタンの行は固定されて見え続ける
-    const tabs = page.getByRole('tablist', { name: '割勘・精算・履歴' })
+    const tabs = page.getByRole('tablist', { name: '割勘・下書き・精算・履歴' })
     const toggle = page.getByRole('button', { name: /^絞り込みを閉じる/ })
     await expect(tabs).toBeInViewport({ ratio: 1 })
     await expect(toggle).toBeInViewport({ ratio: 1 })
@@ -231,7 +231,7 @@ test.describe('各画面のタブ・絞り込み欄の上部固定', () => {
 
     await expect(floating).toHaveAttribute('data-stuck', 'true')
     const header = floating.getByRole('columnheader', { name: '日付' })
-    const tabs = page.getByRole('tablist', { name: '割勘・精算・履歴' })
+    const tabs = page.getByRole('tablist', { name: '割勘・下書き・精算・履歴' })
     await expectHeaderStuckBelow(page, header, tabs)
     // 見出しの列は、本物の行の列とずれない(日付の列)
     const firstRowDate = page.getByRole('region', { name: '割勘する行' }).locator('tbody tr').first().getByRole('cell').nth(0)
