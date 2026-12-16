@@ -158,6 +158,18 @@ describe('JournalTemplateTab: 追加', () => {
     await waitFor(() => expect(templates.findAll()[0].name).toBe('コンビニ'))
   })
 
+  it('Ctrl+Enter で保存できる(入力欄の中から)。ボタンにキーのガイドが付き、保存できない間は何もしない(計画Issue #411)', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: 'テンプレートを追加' }))
+    await screen.findByRole('region', { name: 'テンプレートの編集' })
+    await panel().findByText('科目が未選択の行があります')
+    expect(panel().getByRole('button', { name: '保存' })).toHaveAttribute('data-command-tip', '保存  Ctrl+Enter')
+
+    fireEvent.change(panel().getByLabelText('名称'), { target: { value: 'コンビニ' } })
+    fireEvent.keyDown(panel().getByLabelText('名称'), { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(templates.findAll()[0].name).toBe('コンビニ'))
+  })
+
   it('科目が空のまま摘要を変えると、保存ボタンが無効になり、科目を選ぶよう案内が出る', async () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: 'テンプレートを追加' }))

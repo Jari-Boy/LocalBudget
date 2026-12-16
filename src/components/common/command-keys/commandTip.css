@@ -1,0 +1,42 @@
+/*
+ * コマンドのガイド(計画Issue #411)。data-command-tip を持つボタンに、ホバー・キーボードのフォーカスでふきだしを出す。
+ * ボタンの上に出す。既定は左そろえ(右へ伸びる)で、長い文言は折り返す。右端にそろえて置く明細行単位の表の保存の行だけ右そろえにする。押せないボタンでも、ホバーで出す(理由の手がかり)
+ */
+[data-command-tip] {
+  position: relative;
+}
+
+[data-command-tip]::after {
+  /* 「/ ''」は代替テキストを空にする指定。付けないと、ふきだしの文言がボタンのアクセシブルネーム(読み上げ・名前での検索)に入ってしまう */
+  content: attr(data-command-tip) / '';
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 40;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  width: max-content;
+  max-width: 240px;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(2px);
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+
+[data-command-tip]:hover::after,
+[data-command-tip]:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+
+.journal-line-table [data-command-tip]::after {
+  left: auto;
+  right: 0;
+}

@@ -4,6 +4,8 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-16
 
+* **Add**: [decisions/2026-12-16-04.md](./decisions/2026-12-16-04.md)(仕訳の右パネルの保存・削除確認のキーを一覧にフォーカスがあっても効かせ、キーのガイドを左そろえ+折り返しにする、計画Issue #411)を追加した。[2026-12-16-03](./decisions/2026-12-16-03.md)に `partially_superseded_by` を足した。
+* **Add**: [decisions/2026-12-16-03.md](./decisions/2026-12-16-03.md)(仕訳の行の操作の帯を右クリックメニューに移し、編集画面に保存・キャンセル・削除の共通のキー操作を付ける、計画Issue #411)を追加した。[2026-12-14-07](./decisions/2026-12-14-07.md)に `partially_superseded_by` を足した。[architecture.md](./architecture.md)・[domain/journal.md](./domain/journal.md) に反映した。
 * **Add**: [decisions/2026-12-16-02.md](./decisions/2026-12-16-02.md)(複数タブの警告と外部更新の警告を固定コンテナ StickyBanners にまとめて画面上端に固定する、計画Issue #413)を追加した。[architecture.md](./architecture.md) に反映した。
 * **Add**: [decisions/2026-12-16-01.md](./decisions/2026-12-16-01.md)(分析画面の比較を開いた直後から「前期」にし、仕訳行ダイアログで当期と比較期を切り替えて見られるようにする、計画Issue #409)を追加した。[architecture.md](./architecture.md) に反映した。
 

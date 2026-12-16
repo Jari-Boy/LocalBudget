@@ -116,6 +116,26 @@ describe('ModalDialog', () => {
     expect(closeLower).not.toHaveBeenCalled()
   })
 
+  it('別の部品のダイアログ(ModalDialog ではない aria-modal の dialog)の中のEscapeでは、下のダイアログを閉じず、そのダイアログに任せる', () => {
+    const closeLower = vi.fn()
+    const onOther = vi.fn()
+    render(
+      <>
+        <ModalDialog title="下" onClose={closeLower}>
+          <p>下の中身</p>
+        </ModalDialog>
+        <div role="dialog" aria-modal="true" aria-label="仕訳を編集" onKeyDown={(e) => e.key === 'Escape' && onOther()}>
+          <input aria-label="摘要" />
+        </div>
+      </>,
+    )
+    fireEvent.keyDown(screen.getByLabelText('摘要'), { key: 'Escape' })
+    expect(onOther).toHaveBeenCalledTimes(1)
+    expect(closeLower).not.toHaveBeenCalled()
+    fireEvent.keyDown(screen.getByLabelText('摘要'), { key: 'Tab' })
+    expect(screen.getByLabelText('摘要')).toBeInTheDocument()
+  })
+
   it('閉じると、開く前にフォーカスしていた要素にフォーカスを戻す', () => {
     function Opener() {
       const [open, setOpen] = useState(false)

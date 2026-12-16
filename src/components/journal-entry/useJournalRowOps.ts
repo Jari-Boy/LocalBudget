@@ -46,6 +46,8 @@ export interface JournalRowOps {
   /** 別の欄へ移った・別の操作をしたとき。次の変更は新しい操作になる */
   endCoalescing: () => void
   onHandleClick: (key: number, event: MouseEvent) => void
+  /** その行だけを選ぶ(すでにその行を含む選択中は何もしない)。右クリックのメニューを開くときに使う(計画Issue #411) */
+  selectOnly: (key: number) => void
   copy: () => void
   pasteOverwrite: () => void
   pasteInsert: () => void
@@ -119,6 +121,13 @@ export function useJournalRowOps({ lines, onChange, accountById, lockedKeys, sel
     setNotice(null)
     endCoalescing()
     setSelection((prev) => selectRow(prev, linesRef.current, key, { additive: event.ctrlKey || event.metaKey, range: event.shiftKey }))
+  }
+
+  const selectOnly = (key: number) => {
+    if (selected.has(key)) return
+    setNotice(null)
+    endCoalescing()
+    setSelection({ selected: new Set([key]), anchor: key })
   }
 
   const copy = () => {
@@ -207,6 +216,7 @@ export function useJournalRowOps({ lines, onChange, accountById, lockedKeys, sel
     commit,
     endCoalescing,
     onHandleClick,
+    selectOnly,
     copy,
     pasteOverwrite: () => paste(false),
     pasteInsert: () => paste(true),

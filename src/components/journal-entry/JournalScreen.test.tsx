@@ -1944,12 +1944,13 @@ describe('JournalScreen(明細行単位)', () => {
       expect(screen.getByLabelText('摘要')).toHaveValue('ランチ')
     })
 
-    it('削除は2回押して確定する(確認中は元に戻せない旨を表示し、「やめる」で何も消えない)', async () => {
+    it('削除は2回押して確定する(確認中は「やめる」「本当に削除する」だけを出し、警告の文言は支援技術にだけ伝える。「やめる」で何も消えない。計画Issue #411)', async () => {
       const props = await setupLineView()
       fireEvent.click(screen.getByRole('button', { name: 'ランチ' }))
       fireEvent.click(screen.getByRole('button', { name: '仕訳を削除' }))
       expect(props.journalEntryRepository.delete).not.toHaveBeenCalled()
-      expect(screen.getByRole('alert')).toHaveTextContent('この仕訳を削除します。元に戻せません。')
+      expect(screen.getByRole('alert')).not.toHaveTextContent('元に戻せません')
+      expect(screen.getByRole('alert')).toHaveAttribute('aria-label', expect.stringContaining('元に戻せません'))
 
       fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
       expect(screen.queryByRole('button', { name: '本当に削除する' })).not.toBeInTheDocument()
@@ -3460,5 +3461,51 @@ describe('JournalScreen: 明細行単位の列見出しでの並び替え(計画
     fireEvent.click(within(screen.getByRole('group', { name: '表示方式' })).getByRole('button', { name: '明細行単位' }))
     expect(headerCell('摘要')).toHaveAttribute('aria-sort', 'none')
     expect(orderOf()).toEqual([1, 2, 3, 4])
+  })
+})
+
+describe('JournalScreen: 詳細パネルの保存・削除のキー操作(計画Issue #411)', () => {
+  it('Ctrl+Enter で、入力欄の中からでも保存する。保存ボタンには、キーのガイドが付く', async () => {
+    const props = setup()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: /家賃/ }))
+    expect(within(detail()).getByRole('button', { name: '保存' })).toHaveAttribute('data-command-tip', '保存  Ctrl+Enter')
+    fireEvent.keyDown(within(detail()).getByLabelText('摘要(任意)'), { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(props.journalEntryRepository.update).toHaveBeenCalled())
+  })
+
+  it('Ctrl+Delete(入力欄の外)で削除の確認を開くだけで、削除はしない。確認中の Ctrl+Delete でも削除しない', async () => {
+    const props = setup()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: /家賃/ }))
+    const del = within(detail()).getByRole('button', { name: 'この仕訳を削除' })
+    expect(del).toHaveAttribute('data-command-tip', expect.stringContaining('Ctrl+Delete'))
+
+    // 入力欄の中は、ブラウザ標準(次の単語を削除)を優先して、確認を開かない
+    fireEvent.keyDown(within(detail()).getByLabelText('摘要(任意)'), { key: 'Delete', ctrlKey: true })
+    expect(within(detail()).queryByText('この仕訳を削除します。元に戻せません。')).not.toBeInTheDocument()
+
+    fireEvent.keyDown(del, { key: 'Delete', ctrlKey: true })
+    expect(within(detail()).getByText('この仕訳を削除します。元に戻せません。')).toBeInTheDocument()
+    fireEvent.keyDown(within(detail()).getByRole('button', { name: 'やめる' }), { key: 'Delete', ctrlKey: true })
+    expect(props.journalEntryRepository.delete).not.toHaveBeenCalled()
+  })
+  it('一覧の行を押した直後(フォーカスが一覧にある)でも、Ctrl+Delete で削除の確認、Ctrl+Enter で保存ができる。一覧の上の検索欄の中では効かない', async () => {
+    const props = setup()
+    await ready()
+    const row = screen.getByRole('button', { name: /家賃/ })
+    fireEvent.click(row)
+
+    // 絞り込みの検索欄(入力欄)の中は、ブラウザ標準を優先して、保存も削除の確認も開かない
+    fireEvent.keyDown(memoSearch(), { key: 'Delete', ctrlKey: true })
+    fireEvent.keyDown(memoSearch(), { key: 'Enter', ctrlKey: true })
+    expect(within(detail()).queryByText('この仕訳を削除します。元に戻せません。')).not.toBeInTheDocument()
+    expect(props.journalEntryRepository.update).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(row, { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(props.journalEntryRepository.update).toHaveBeenCalled())
+    fireEvent.keyDown(row, { key: 'Delete', ctrlKey: true })
+    expect(within(detail()).getByText('この仕訳を削除します。元に戻せません。')).toBeInTheDocument()
+    expect(props.journalEntryRepository.delete).not.toHaveBeenCalled()
   })
 })

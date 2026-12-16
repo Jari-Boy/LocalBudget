@@ -92,13 +92,38 @@
   background: var(--color-hover);
 }
 
+/*
+ * 明細の1行の高さは、閲覧と編集(入力欄)で同じ var(--control-height) にそろえる(計画Issue #411)。閲覧のセルは上下の余白を持たず、
+ * 行の高さをセルの高さで決める。編集の入力欄・選択欄の高さも同じ値(下の .journal-line-table__control・.tree-select__trigger)
+ */
 .journal-line-table__cell {
-  padding: 7px 6px;
+  height: var(--control-height);
+  padding: 0 6px;
   overflow: hidden;
   /* 閲覧の行と編集中の入力欄(.journal-line-table__control)で文字の大きさを揃える */
   font-size: var(--font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * 左側(日付・出どころ・摘要・コメント)は、仕訳ごとに1つのセル(rowspan)で、複数行をまたぐ(計画Issue #411)。中には縦線も横線も引かず、
+ * 文字は1行目の高さにそろえる(上詰め。借方・貸方の1行目と同じ余白・文字の大きさなので高さがそろう)。選択・hover の強調は、
+ * 行(tr)ではなくセルに直接付ける(rowspan のセルは、最初の行の背景では塗られないため)
+ */
+.journal-line-table__cell--left {
+  vertical-align: top;
+  /* 1行目の行の高さの中で、文字を縦中央にそろえる(借方・貸方の1行目と同じ高さ) */
+  line-height: var(--control-height);
+}
+
+.journal-line-table tbody:not(.journal-line-table__editing) td.journal-line-table__cell--left:hover {
+  background: var(--color-hover);
+}
+
+.journal-line-table td.journal-line-table__cell--entry-selected,
+.journal-line-table tbody:not(.journal-line-table__editing) td.journal-line-table__cell--entry-selected:hover {
+  background: var(--color-accent-soft);
 }
 
 .journal-line-table__cell--account {
@@ -176,6 +201,9 @@
 
 .journal-line-table__tag {
   display: inline-block;
+  /* 左側のセルは行の高さの line-height を持つため、タグは自前の高さにする(縦に膨らませない) */
+  line-height: 1.5;
+  vertical-align: middle;
   padding: 1px 7px;
   border-radius: 10px;
   font-size: 11px;
@@ -216,7 +244,12 @@
  * 編集中の入力欄は、枠つきのカードにせず、セルいっぱいに広げて罫線で区切る(カードだと余白が増えて
  * 場所を取るため)。入力欄そのものの枠・角丸・背景は付けず、触れたときだけ背景と枠で示す
  */
-.journal-line-table__editing td.journal-line-table__cell:not(.journal-line-table__debit-start):not(.journal-line-table__credit-start) {
+.journal-line-table tbody.journal-line-table__editing:focus {
+  /* 編集中の仕訳へのフォーカス(キー操作を届けるため)は、見た目には出さない */
+  outline: none;
+}
+
+.journal-line-table__editing td.journal-line-table__cell:not(.journal-line-table__debit-start):not(.journal-line-table__credit-start):not(.journal-line-table__cell--left) {
   /* 各ブロック(セル)の境界が分かるよう、薄い罫線を引く */
   border-left: 1px solid var(--color-border);
 }
@@ -241,14 +274,34 @@
 
 .journal-line-table__edit-head > * + * {
   flex: 1 1 auto;
+}
+
+/*
+ * 編集中の左側の入力欄(取引日・摘要・コメント)は、1行目の高さの分だけ、左の縦線と下の横線で範囲を示す。
+ * セル全体(複数行にまたがる部分)には罫線を引かない(計画Issue #411)
+ */
+.journal-line-table__cell--left .journal-line-table__control {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.journal-line-table__cell--left .journal-line-table__edit-head > * + *,
+.journal-line-table__cell--left + .journal-line-table__cell--left .journal-line-table__control {
   border-left: 1px solid var(--color-border);
+}
+
+/* 左側の入力欄の文字は、閲覧のセル(左右6px)と同じ位置から始める。高さは、借方・貸方の1行目の入力欄と同じ(計画Issue #411) */
+.journal-line-table__cell--left .journal-line-table__control {
+  padding: 0 6px;
+  /* 1行目の高さ(行の高さ + 下の罫線の1px)に固定する。取引日の入力欄は、固定しないと標準の高さで行からはみ出す */
+  height: calc(var(--control-height) + 1px);
+  min-height: 0;
 }
 
 .journal-line-table__control {
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 34px;
+  min-height: var(--control-height);
   box-sizing: border-box;
   padding: 4px 8px;
   border: 0;
@@ -280,7 +333,7 @@
 }
 
 .journal-line-table .tree-select__trigger {
-  min-height: 34px;
+  min-height: var(--control-height);
   padding: 0 8px;
   border: 0;
   border-radius: 0;
@@ -361,17 +414,8 @@
 .journal-line-table__actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-/* 貸借の一致状況: 貸方合計の左隣に出す(合計とともに貸方の列の右端に寄せる) */
-.journal-line-table__balance-total {
-  display: flex;
-  align-items: center;
   justify-content: flex-end;
-  gap: 12px;
-  min-width: 0;
+  gap: 16px;
 }
 
 .journal-line-table__balance {
@@ -386,19 +430,14 @@
   color: var(--color-danger, #b42318);
 }
 
-/* 保存できない理由は、横スクロールしても左端の見える位置に留める */
-.journal-line-table__error-slot {
-  position: sticky;
-  left: 8px;
-}
-
 .journal-line-table__error {
   font-size: var(--font-size-xs);
 }
 
+/* 通知・保存・キャンセル・仕訳を削除は、表を横にスクロールしても、見えている範囲の右端に留める(計画Issue #411)。通知はボタンのすぐ左 */
 .journal-line-table__buttons {
   position: sticky;
-  right: 8px;
+  right: 6px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -445,11 +484,6 @@
   align-items: center;
   gap: 8px;
   font-size: var(--font-size-xs);
-}
-
-.journal-line-table__delete-title {
-  font-weight: 700;
-  color: var(--color-danger, #b42318);
 }
 
 .journal-line-table__empty {
@@ -506,27 +540,4 @@
 
 .journal-line-table__cell--row-selected .journal-line-table__handle {
   color: var(--color-accent);
-}
-
-.journal-line-table__rowops {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-
-.journal-line-table__selcount {
-  color: var(--color-accent);
-}
-
-.journal-line-table__small-button--danger {
-  color: var(--color-danger);
-  border-color: var(--color-danger);
-}
-
-.journal-line-table__small-button kbd {
-  font: inherit;
-  color: var(--color-text-muted);
 }

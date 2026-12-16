@@ -111,6 +111,11 @@ describe('SettleEntryDialog', () => {
     expect(context).toHaveTextContent('￥12,000')
   })
 
+  it('開いた直後に、フォーカスがダイアログの中に移る(下のダイアログの Esc ではなく、このダイアログの Esc が効くように)', () => {
+    renderDialog()
+    expect(screen.getByRole('dialog', { name: '精算の仕訳を起票' })).toContainElement(document.activeElement as HTMLElement)
+  })
+
   it('仕訳画面の新規仕訳と同じ入力欄(取引日・摘要・起票者・コメント・借方・貸方)を出し、摘要の初期値は「バッチ名 精算」になる', () => {
     renderDialog()
 
@@ -218,5 +223,18 @@ describe('SettleEntryDialog', () => {
     const debit = screen.getByRole('group', { name: '借方' })
     fireEvent.click(within(debit).getAllByRole('button', { name: /^取引先/ })[0])
     expect(within(screen.getByRole('dialog', { name: '取引先' })).queryByRole('button', { name: /新規追加/ })).not.toBeInTheDocument()
+  })
+  it('Ctrl+Enter で、入力欄の中からでも起票できる(計画Issue #411)。起票中は何もしない。ボタンには、キーのガイドが付く', () => {
+    const { onSubmit } = renderDialog({ initialValue: withCounterAccount() })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'キャンセル' }), { key: 'Enter', ctrlKey: true })
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: '起票してバッチに紐付け' })).toHaveAttribute('data-command-tip', '起票してバッチに紐付け  Ctrl+Enter')
+    expect(screen.getByRole('button', { name: 'キャンセル' })).toHaveAttribute('data-command-tip', 'キャンセル  Esc')
+  })
+
+  it('起票中(submitting)の Ctrl+Enter は、二重に起票しない', () => {
+    const { onSubmit } = renderDialog({ initialValue: withCounterAccount(), submitting: true })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'キャンセル' }), { key: 'Enter', ctrlKey: true })
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })

@@ -49,3 +49,8 @@
   font-size: var(--font-size-sm);
   color: var(--color-danger);
 }
+
+/* 開いたときフォーカスをダイアログ自身に置く(Esc を受けるため)。枠は出さない */
+.entry-edit:focus {
+  outline: none;
+}

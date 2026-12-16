@@ -260,14 +260,14 @@ describe('JournalLineTable(インライン編集)', () => {
 
     // 1行だけの側(借方)は、選んで削除しようとしても消えない
     fireEvent.click(screen.getByRole('button', { name: '借方の行を選択' }))
-    fireEvent.click(screen.getByRole('button', { name: /^削除/ }))
+    fireEvent.keyDown(screen.getByRole('button', { name: '借方の行を選択' }), { key: 'Delete' })
     expect(onValue).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: '+ 借方の行' }))
     const handles = screen.getAllByRole('button', { name: '借方の行を選択' })
     expect(handles).toHaveLength(2)
     fireEvent.click(handles[1])
-    fireEvent.click(screen.getByRole('button', { name: /^削除/ }))
+    fireEvent.keyDown(handles[1], { key: 'Delete' })
     expect(onValue.mock.calls.at(-1)![0].lines).toHaveLength(2)
   })
 
@@ -278,15 +278,12 @@ describe('JournalLineTable(インライン編集)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('貸借が一致しています')
   })
 
-  it('貸借の一致状況は、貸方合計の左隣(貸方の列の同じ行)に出る。保存などのボタンとは別の行', () => {
+  it('貸借の一致状況は、保存ボタンの行(保存・キャンセルと同じ行)に出る。貸方合計の行には出さない(計画Issue #411)', () => {
     render(<Harness />)
     const status = screen.getByRole('status')
     const creditTotal = screen.getByText(`貸方合計 ${yen(1280)}`, { exact: false })
-    // 貸方の列(境目の縦線のクラスが付いたセル)の中で、貸方合計と同じセル・同じ行にあり、貸方合計より前(左)にある
-    expect(status.closest('td')).toHaveClass('journal-line-table__credit-start')
-    expect(status.closest('td')).toBe(creditTotal.closest('td'))
-    expect(creditTotal.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-    expect(status.closest('tr')).not.toBe(screen.getByRole('button', { name: '保存' }).closest('tr'))
+    expect(status.closest('tr')).toBe(screen.getByRole('button', { name: '保存' }).closest('tr'))
+    expect(status.closest('tr')).not.toBe(creditTotal.closest('tr'))
   })
 
   it('編集中の仕訳には出どころのタグを出さない(他の仕訳には出る)', () => {
@@ -336,12 +333,13 @@ describe('JournalLineTable(インライン編集)', () => {
     expect(onDelete).toHaveBeenCalledTimes(1)
   })
 
-  it('削除の確認中(deleteArmed)は、元に戻せない旨と「本当に削除する」「やめる」を表示する', () => {
+  it('削除の確認中(deleteArmed)は、警告の文言は出さず(支援技術には伝える)、「本当に削除する」「やめる」だけを表示する(計画Issue #411)', () => {
     const onDelete = vi.fn()
     const onDeleteCancel = vi.fn()
     render(<Harness deleteArmed onDelete={onDelete} onDeleteCancel={onDeleteCancel} />)
     const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('この仕訳を削除します。元に戻せません。')
+    expect(alert).not.toHaveTextContent('元に戻せません')
+    expect(alert).toHaveAttribute('aria-label', expect.stringContaining('元に戻せません'))
     fireEvent.click(within(alert).getByRole('button', { name: 'やめる' }))
     expect(onDeleteCancel).toHaveBeenCalledTimes(1)
     fireEvent.click(within(alert).getByRole('button', { name: '本当に削除する' }))

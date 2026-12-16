@@ -4,6 +4,10 @@ import './TreeContextMenu.css'
 export interface TreeContextMenuItem {
   label: string
   onSelect: () => void
+  /** 項目名の右に併記するショートカットのキー(例: Ctrl+C)。表示だけで、キーの処理は呼び出し側が持つ(計画Issue #411) */
+  shortcut?: string
+  /** 選べない項目。薄く表示し、押しても操作せず、↑↓の移動からも外す(計画Issue #411) */
+  disabled?: boolean
 }
 
 export interface TreeContextMenuSection {
@@ -31,7 +35,7 @@ export function TreeContextMenu({ x, y, ariaLabel, sections, onClose }: TreeCont
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
     const onPointerDown = (event: MouseEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) onClose()
     }
@@ -46,7 +50,7 @@ export function TreeContextMenu({ x, y, ariaLabel, sections, onClose }: TreeCont
   }, [])
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])]
     const index = items.indexOf(document.activeElement as HTMLElement)
     const focusAt = (next: number) => {
       event.preventDefault()
@@ -85,12 +89,14 @@ export function TreeContextMenu({ x, y, ariaLabel, sections, onClose }: TreeCont
               type="button"
               role="menuitem"
               className="tree-context-menu__item"
+              disabled={item.disabled}
               onClick={() => {
                 item.onSelect()
                 onClose()
               }}
             >
-              {item.label}
+              <span>{item.label}</span>
+              {item.shortcut !== undefined && <span className="tree-context-menu__shortcut">{item.shortcut}</span>}
             </button>
           ))}
         </div>
