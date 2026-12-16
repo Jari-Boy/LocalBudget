@@ -1501,6 +1501,18 @@ export function JournalScreen(props: JournalScreenProps) {
             ? SOURCE_TAGS.manual
             : null
 
+  // 保存(Ctrl+Enter)と仕訳の削除(Ctrl+Delete。確認を開くだけ)のキー操作の中身(計画Issue #411)
+  const detailKeyOptions = {
+    onSave: busy
+      ? undefined
+      : selection?.kind === 'entry' || selection?.kind === 'new'
+        ? () => void saveEntry(false)
+        : selection?.kind === 'draft'
+          ? () => void saveDraft('stay')
+          : undefined,
+    onDelete: busy || selection?.kind !== 'entry' || selectedEntry === undefined || deleteArmed ? undefined : deleteEntry,
+  }
+
   const title =
     selection?.kind === 'new'
       ? '新しい仕訳'
@@ -1635,7 +1647,18 @@ export function JournalScreen(props: JournalScreenProps) {
         </div>
       )}
 
-      <div className="journal-screen__body">
+      <div
+        className="journal-screen__body"
+        onKeyDown={(event) => {
+          // 一覧の行を押した直後などフォーカスが右パネルの外にあっても、保存・削除の確認のキーを効かせる(計画Issue #411)。
+          // 入力欄の中・右パネルの中(パネル側で扱う)・明細行単位の表示では扱わない
+          if (lineView || event.defaultPrevented) return
+          const target = event.target as HTMLElement
+          if (detailPanelRef.current?.contains(target)) return
+          if (target.closest('input,textarea,select,[contenteditable="true"]')) return
+          handleEditCommandKey(event, detailKeyOptions)
+        }}
+      >
         <div className={lineView ? 'journal-screen__list journal-screen__list--wide' : 'journal-screen__list'}>
           {tab === 'list' && matchedIds !== undefined && !lineView && (
             <p className="journal-screen__note">科目に一致した明細の金額を表示しています</p>
@@ -1782,16 +1805,7 @@ export function JournalScreen(props: JournalScreenProps) {
         <section ref={detailPanelRef} aria-label="仕訳の詳細" className="journal-screen__detail" onKeyDown={(event) => {
             escapeDiscard.onKeyDown(event)
             // 保存(Ctrl+Enter)と仕訳の削除(Ctrl+Delete。確認を開くだけ)のキー操作(計画Issue #411)。Esc は上の破棄の確認が扱う
-            handleEditCommandKey(event, {
-              onSave: busy
-                ? undefined
-                : selection?.kind === 'entry' || selection?.kind === 'new'
-                  ? () => void saveEntry(false)
-                  : selection?.kind === 'draft'
-                    ? () => void saveDraft('stay')
-                    : undefined,
-              onDelete: busy || selection?.kind !== 'entry' || selectedEntry === undefined || deleteArmed ? undefined : deleteEntry,
-            })
+            handleEditCommandKey(event, detailKeyOptions)
           }}
         >
           {editor === null || selection === null ? (

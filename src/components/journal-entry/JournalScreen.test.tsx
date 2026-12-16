@@ -3490,4 +3490,22 @@ describe('JournalScreen: 詳細パネルの保存・削除のキー操作(計画
     fireEvent.keyDown(within(detail()).getByRole('button', { name: 'やめる' }), { key: 'Delete', ctrlKey: true })
     expect(props.journalEntryRepository.delete).not.toHaveBeenCalled()
   })
+  it('一覧の行を押した直後(フォーカスが一覧にある)でも、Ctrl+Delete で削除の確認、Ctrl+Enter で保存ができる。一覧の上の検索欄の中では効かない', async () => {
+    const props = setup()
+    await ready()
+    const row = screen.getByRole('button', { name: /家賃/ })
+    fireEvent.click(row)
+
+    // 絞り込みの検索欄(入力欄)の中は、ブラウザ標準を優先して、保存も削除の確認も開かない
+    fireEvent.keyDown(memoSearch(), { key: 'Delete', ctrlKey: true })
+    fireEvent.keyDown(memoSearch(), { key: 'Enter', ctrlKey: true })
+    expect(within(detail()).queryByText('この仕訳を削除します。元に戻せません。')).not.toBeInTheDocument()
+    expect(props.journalEntryRepository.update).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(row, { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(props.journalEntryRepository.update).toHaveBeenCalled())
+    fireEvent.keyDown(row, { key: 'Delete', ctrlKey: true })
+    expect(within(detail()).getByText('この仕訳を削除します。元に戻せません。')).toBeInTheDocument()
+    expect(props.journalEntryRepository.delete).not.toHaveBeenCalled()
+  })
 })
