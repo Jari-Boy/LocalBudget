@@ -109,11 +109,6 @@
   color: var(--color-text-muted);
 }
 
-.import-error {
-  margin: 0;
-  color: var(--color-danger);
-}
-
 .import-warning {
   margin: 0;
   width: fit-content;
@@ -272,6 +267,10 @@
 .import-note {
   font-size: 12px;
   color: var(--color-text-muted);
+}
+
+.import-note--danger {
+  color: var(--color-danger);
 }
 
 .import-row--dup {
@@ -554,6 +553,10 @@
   margin: 0;
   font-size: var(--font-size-base);
   font-weight: 600;
+}
+
+.import-panel__title--danger {
+  color: var(--color-danger);
 }
 
 .import-panel__value {
@@ -926,26 +929,7 @@
   font-size: 12px;
 }
 
-/* 一時保存(計画Issue #231 フェーズ3): 通知と、開始状態の一覧 */
-.import-notice {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: var(--radius-lg);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.import-notice--info {
-  background: var(--color-accent-soft);
-  color: #0b4f43;
-}
-
-.import-notice--warn {
-  background: #fff7e8;
-  border: 1px solid #e3c9a3;
-  color: #6e3b00;
-}
-
+/* 一時保存(計画Issue #231 フェーズ3): 開始状態の一覧。通知の帯は共通部品 InlineMessage(計画Issue #421) */
 .import-drafts {
   list-style: none;
   margin: 0;

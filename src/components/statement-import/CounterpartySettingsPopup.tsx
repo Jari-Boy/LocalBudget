@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { TreeSelect } from '../common/tree-select/TreeSelect'
 import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import { KeywordList, type KeywordListItem } from './KeywordList'
+import { InlineMessage } from '../common/inline-message/InlineMessage'
 
 export interface CounterpartySettingsPopupProps {
   /** 取引先のキーワード(既定)か、科目のキーワード(取引先なしで、その科目を持つキーワード。計画Issue #219・#259)か。見出しの文言と、科目の選択欄の有無が変わる */
@@ -166,9 +167,9 @@ export function CounterpartySettingsPopup(props: CounterpartySettingsPopupProps)
                 />
 
                 {saveError !== '' && (
-                  <span className="import-error" role="alert">
+                  <InlineMessage variant="error" display="inline" role="alert">
                     {saveError}
-                  </span>
+                  </InlineMessage>
                 )}
                 {message !== '' && (
                   <span className="import-note" role="status">

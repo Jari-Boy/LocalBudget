@@ -11,6 +11,7 @@ import {
   type MappingForm,
 } from '../master/mappingForm'
 import { FinancialInstitutionSelect } from '../master/FinancialInstitutionSelect'
+import { InlineMessage } from '../common/inline-message/InlineMessage'
 
 export interface MappingCreateDialogProps {
   /** 取込画面で選んだCSVの元のバイト列。文字コードを変えると、これを読み直してプレビューを更新する */
@@ -247,22 +248,22 @@ export function MappingCreateDialog({ bytes, institutionNames, onSave, onCancel 
         )}
 
         {unusable && (
-          <p role="status" className="import-error">
+          <InlineMessage variant="error" as="p" role="status">
             {unusableMessage}
-          </p>
+          </InlineMessage>
         )}
-        {errorCount > readableCount && !unusable && <p className="import-error">{tMaster('mappingTab.majorityWarning')}</p>}
+        {errorCount > readableCount && !unusable && <InlineMessage variant="error" as="p">{tMaster('mappingTab.majorityWarning')}</InlineMessage>}
         {errorCount > 0 && !unusable && <p className="import-note">{t('mappingDialogSkipNote')}</p>}
         <p className="import-note">{t('mappingDialogNote')}</p>
 
         {reasons.length > 0 && (
-          <ul className="import-error">
+          <InlineMessage variant="error" as="ul" display="inline">
             {reasons.map((reason) => (
               <li key={reason}>{tMaster(`mappingTab.reason${reason[0].toUpperCase()}${reason.slice(1)}`)}</li>
             ))}
-          </ul>
+          </InlineMessage>
         )}
-        {failed && <p role="alert" className="import-error">{t('mappingDialogSaveError')}</p>}
+        {failed && <InlineMessage variant="error" as="p" role="alert">{t('mappingDialogSaveError')}</InlineMessage>}
 
         <div className="import-dialog__actions">
           <button type="button" className="import-btn" onClick={onCancel}>

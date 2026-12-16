@@ -48,6 +48,8 @@ describe('デザイントークン', () => {
     ['--color-accent-hover', '#084E43'],
     ['--color-accent-soft', '#E6F0ED'],
     ['--color-danger', '#B3261E'],
+    ['--color-danger-soft', '#FDECEB'],
+    ['--color-danger-line', '#EFC2BE'],
     ['--color-warning-text', '#8A4B00'],
     ['--color-nav-bg', '#17231F'],
     ['--color-nav-active', '#2F443D'],

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { KeywordError } from './counterpartyKeywordModel'
+import { InlineMessage } from '../common/inline-message/InlineMessage'
 
 export interface KeywordListItem {
   key: string
@@ -126,7 +127,7 @@ export function KeywordList({ items, onTextChange, onCommit, onDelete, onAdd, re
               </svg>
             </button>
           </div>
-          {item.error !== null && <span className="import-error import-settings__error">{errorText(item.error)}</span>}
+          {item.error !== null && <InlineMessage variant="error" display="inline" className="import-settings__error">{errorText(item.error)}</InlineMessage>}
           {/* 現在の明細の摘要にマッチしない新規キーワードは、登録できるが、タイプミスなどに気づけるよう注意を出す(計画Issue #236) */}
           {item.error === null && item.kind === 'new' && item.text.trim() !== '' && item.count === 0 && (
             <span className="import-warning import-settings__error">{t('patternWarnNoMatch')}</span>

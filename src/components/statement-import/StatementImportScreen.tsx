@@ -155,7 +155,9 @@ import type { KeywordListItem } from './KeywordList'
 import { mappingFormToInput } from '../master/mappingForm'
 import { QuickCreateDialog } from './QuickCreateDialog'
 import { useGuardedAction, useUnsavedEditGuard } from '../common/unsaved-changes/useUnsavedEditGuard'
+import { InlineMessage } from '../common/inline-message/InlineMessage'
 import './StatementImportScreen.css'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 /**
  * 確定版候補(近似重複)探索の既定閾値。金融機関によって速報/確定のズレ方が異なるため
@@ -624,7 +626,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   }, [data, targetAccount?.id])
 
   if (data === null || categories === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   const eligibleTargets = data.accounts.filter(isStatementImportEligibleAccount)
@@ -1677,7 +1679,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   /** 日付・金額を読めず、取り込まない行の一覧(3つ目のタブの内容)。読めない行の方が多いときの警告を、先頭に出す */
   const unreadablePanel = session ? (
     <section aria-label={t('unreadableTitle', { count: unreadableCount })} className="import-panel import-unreadable-panel">
-      {unreadableMajority && <p className="import-error">{t('unreadableMajorityWarning')}</p>}
+      {unreadableMajority && <InlineMessage variant="error" as="p">{t('unreadableMajorityWarning')}</InlineMessage>}
       <p className="import-note">{t('unreadableNote')}</p>
       <ul className="import-unreadable">
         {session.review.unreadableRows.map((row) => (
@@ -1688,9 +1690,9 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                 : t('unreadableRow', { row: row.rowNumber })}
             </span>
             <span className="import-unreadable__cells">{row.cells.filter((c) => c !== '').join(' / ')}</span>
-            <span className="import-error">
+            <InlineMessage variant="error" display="inline">
               {row.error === 'invalidAmount' ? tMaster('mappingTab.errorInvalidAmount') : tMaster('mappingTab.errorInvalidDate')}
-            </span>
+            </InlineMessage>
           </li>
         ))}
       </ul>
@@ -2391,21 +2393,21 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         </div>
       </div>
 
-      {error && <p role="alert" className="import-error">{error}</p>}
+      {error && <InlineMessage variant="error" as="p" role="alert">{error}</InlineMessage>}
       {draftMessage && (
-        <p role="status" className="import-notice import-notice--info">
+        <InlineMessage variant="info" as="p" role="status">
           {draftMessage}
-        </p>
+        </InlineMessage>
       )}
       {draftNotice && (
-        <p role="status" className="import-notice import-notice--info">
+        <InlineMessage variant="info" as="p" role="status">
           {t('draftResumed', { time: formatDraftSavedAt(draftNotice.savedAt) })}
-        </p>
+        </InlineMessage>
       )}
       {draftNotice !== null && draftNotice.dropped > 0 && (
-        <p role="status" className="import-notice import-notice--warn">
+        <InlineMessage variant="warning" as="p" role="status">
           {t('draftDropped', { count: draftNotice.dropped })}
-        </p>
+        </InlineMessage>
       )}
 
       <input ref={fileInputRef} type="file" accept=".csv" multiple hidden aria-label={t('chooseCsv')} disabled={busy} onChange={handleFile} />
@@ -2465,7 +2467,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
           aria-label={t('draftStaleTitle', { files: staleDraft.files.map((f) => f.fileName).join('、') })}
           className="import-panel"
         >
-          <p className="import-panel__title import-error">
+          <p className="import-panel__title import-panel__title--danger">
             {t('draftStaleTitle', { files: staleDraft.files.map((f) => f.fileName).join('、') })}
           </p>
           <p className="import-note">{t('draftStaleBody')}</p>
@@ -2485,7 +2487,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
 
       {csv && noMatch && staleDraft === null && (
         <section role="alert" aria-label={noMatchTitle} className="import-panel">
-          <p className="import-panel__title import-error">{noMatchTitle}</p>
+          <p className="import-panel__title import-panel__title--danger">{noMatchTitle}</p>
           <p className="import-note">{t('noMatchBody')}</p>
           <div className="import-panel__actions">
             <button type="button" className="import-btn import-btn--primary" onClick={() => setShowMappingDialog(true)}>
@@ -2608,7 +2610,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
             )}
           </div>
           {match && targetAccount && (
-            <p className={`import-note${targetAccount.householdMemberId === null && statementOwnerId === null ? ' import-error' : ''}`}>
+            <p className={`import-note${targetAccount.householdMemberId === null && statementOwnerId === null ? ' import-note--danger' : ''}`}>
               {targetAccount.householdMemberId !== null
                 ? t('statementOwnerHintFixed', { name: data.members.find((m) => m.id === targetAccount.householdMemberId)?.name ?? '' })
                 : t('statementOwnerHintRequired')}
@@ -2621,7 +2623,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
 
       {csv && !noMatch && match && match.excluded.length > 0 && (
         <section aria-label={t('excludedTitle', { count: match.excluded.length })} className="import-panel">
-          <p className="import-panel__title import-error">{t('excludedTitle', { count: match.excluded.length })}</p>
+          <p className="import-panel__title import-panel__title--danger">{t('excludedTitle', { count: match.excluded.length })}</p>
           <ul className="import-files">
             {match.excluded.map((file) => (
               <li key={file.fileName}>
@@ -2666,7 +2668,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
               // 同じCSVを別の取込先に取り込み済み(計画Issue #417)。取り違えの気づきのために、取込先と日付を伝え、証憑へ移れるようにする
               const batch = session.sameCsvBatches[0]
               return (
-                <div role="status" aria-label={t('csvAlreadyImportedTitle')} className="import-notice import-notice--warn import-csv-imported">
+                <InlineMessage variant="warning" role="status" aria-label={t('csvAlreadyImportedTitle')} className="import-csv-imported">
                   <div>
                     <strong>{t('csvAlreadyImportedLead')}</strong>
                     <br />
@@ -2679,7 +2681,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                       {t('viewEvidence')}
                     </button>
                   )}
-                </div>
+                </InlineMessage>
               )
             })()}
 
@@ -2706,12 +2708,12 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
           )}
 
           {reconciliation && reconciliation.gaps.length === 0 && (
-            <p role="status" className="import-summary">
+            <InlineMessage variant="success" as="p" role="status">
               {t('balanceReconciled')}
-            </p>
+            </InlineMessage>
           )}
           {reconciliation && reconciliation.gaps.length > 0 && (
-            <div role="alert" className="import-error">
+            <InlineMessage variant="error" role="alert">
               <p>{t(reconciliation.adjusted ? 'balanceGapAdjusted' : 'balanceGapNotAdjusted')}</p>
               <ul>
                 {reconciliation.gaps.slice(0, 5).map((gap) => (
@@ -2724,7 +2726,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                 ))}
                 {reconciliation.gaps.length > 5 && <li>{t('balanceGapMore', { count: reconciliation.gaps.length - 5 })}</li>}
               </ul>
-            </div>
+            </InlineMessage>
           )}
 
           {/* タブの行と絞り込み欄は、スクロールしても画面の上部に固定する(計画Issue #266)。高さは下の固定要素(一括設定の領域)の top に渡す */}
@@ -3276,7 +3278,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                                 <div className="import-dup-note__line">
                                   {replacementTargetOf(reviewRecord, state) === null ? (
                                     <>
-                                      <span className="import-error">{t('replacementTargetUnselected')}</span>{' '}
+                                      <InlineMessage variant="error" display="inline">{t('replacementTargetUnselected')}</InlineMessage>{' '}
                                       <button type="button" className="import-link" onClick={() => setSimilarPick(index)}>
                                         {t('replacementPickButton')}
                                       </button>
