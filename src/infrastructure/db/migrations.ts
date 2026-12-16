@@ -36,6 +36,7 @@ import { MIGRATION_V17_SETTLEMENT_CLOSE_SOURCE } from './migrationV17SettlementC
 import { MIGRATION_V19_DRAFT_SETTLEMENT_BATCH } from './migrationV19DraftSettlementBatch'
 import { MIGRATION_V20_LINK_GROUP_ORIGIN_ENTRY } from './migrationV20LinkGroupOriginEntry'
 import { MIGRATION_V21_EXPENSE_SPLIT_SNAPSHOTS } from './migrationV21ExpenseSplitSnapshots'
+import { MIGRATION_V22_STATEMENT_IMPORT_BATCHES } from './migrationV22StatementImportBatches'
 
 /**
  * 最新スキーマと差分の2本立て(計画Issue #42、docs/decisions/2026-11-15-06.md。
@@ -55,7 +56,7 @@ export interface MigrationPlan {
   diffs: Readonly<Record<number, readonly MigrationStep[]>>
 }
 
-export const LATEST_SCHEMA_VERSION = 21
+export const LATEST_SCHEMA_VERSION = 22
 
 // household_members → accounts(household_membersを参照) → projects/counterparties
 // → settlement_batches(counterpartiesを参照) → journal(accounts/projects/counterparties/
@@ -131,6 +132,8 @@ export const SCHEMA_PLAN: MigrationPlan = {
     20: MIGRATION_V20_LINK_GROUP_ORIGIN_ENTRY,
     // v21(計画Issue #410): 割勘の入力スナップショットの表(expense_split_snapshots)の追加。記録した割勘のスナップショットと下書きを持つ
     21: MIGRATION_V21_EXPENSE_SPLIT_SNAPSHOTS,
+    // v22(計画Issue #417): 取込の証憑の表(statement_import_batches・_contents・_lines)と、修正・削除を拒否するトリガーの追加
+    22: MIGRATION_V22_STATEMENT_IMPORT_BATCHES,
   },
 }
 

@@ -132,7 +132,13 @@ interface StoredOperation extends HistoryOperation {
 }
 
 /** 書き込みを履歴に残さない表(取消用の記録を作るトリガーを付けない)。計画Issue #410 */
-const UNTRACKED_TABLES: readonly string[] = ['expense_split_snapshots']
+const UNTRACKED_TABLES: readonly string[] = [
+  'expense_split_snapshots',
+  // 取込の証憑(計画Issue #417)。修正も削除もできない記録で、原本のBLOBを履歴に写さない。仕訳の削除による参照の解除だけに任せる
+  'statement_import_batches',
+  'statement_import_batch_contents',
+  'statement_import_batch_lines',
+]
 
 const LOG_TABLE = '__undo_log'
 const CTL_TABLE = '__undo_ctl'

@@ -10,6 +10,7 @@ import type { CounterpartyGroupRepository } from '../../domain/counterparty-grou
 import type { ExternalTransactionRefRepository } from '../../domain/reconciliation/ExternalTransactionRefRepository'
 import type { HouseholdMemberRepository } from '../../domain/household-member/HouseholdMemberRepository'
 import type { ImportMappingDefinitionRepository } from '../../domain/statement-import/ImportMappingDefinitionRepository'
+import type { StatementImportBatchRepository } from '../../domain/statement-import/StatementImportBatchRepository'
 import type { StatementImportDraftRepository } from '../../domain/statement-import/StatementImportDraftRepository'
 import type { ExpenseSplitDraftRepository } from '../../domain/expense-splitting/ExpenseSplitDraftRepository'
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
@@ -37,6 +38,7 @@ import { SqlJsCounterpartyGroupRepository } from '../db/SqlJsCounterpartyGroupRe
 import { SqlJsExternalTransactionRefRepository } from '../db/SqlJsExternalTransactionRefRepository'
 import { SqlJsHouseholdMemberRepository } from '../db/SqlJsHouseholdMemberRepository'
 import { SqlJsImportMappingDefinitionRepository } from '../db/SqlJsImportMappingDefinitionRepository'
+import { SqlJsStatementImportBatchRepository } from '../db/SqlJsStatementImportBatchRepository'
 import { SqlJsStatementImportDraftRepository } from '../db/SqlJsStatementImportDraftRepository'
 import { SqlJsExpenseSplitDraftRepository } from '../db/SqlJsExpenseSplitDraftRepository'
 import { SqlJsJournalEntryDraftRepository } from '../db/SqlJsJournalEntryDraftRepository'
@@ -131,6 +133,8 @@ export interface RepositoryRegistry {
   importMappingDefinition: ImportMappingDefinitionRepository
   /** 明細取込の一時保存(計画Issue #231 フェーズ3)。取込先の科目ごとに1つ。操作履歴には記録しない(CSVの生データを含み、取り消す意味が無い) */
   statementImportDraft: StatementImportDraftRepository
+  /** 取込の証憑(計画Issue #417)。取込バッチ・原本CSV・取込した明細。修正も削除もできない記録で、操作履歴には記録しない(原本のBLOBを履歴に写さない) */
+  statementImportBatch: StatementImportBatchRepository
   /** 割勘の下書き(計画Issue #410)。操作履歴には記録しない(取り消す意味が無く、割勘仕訳のスナップショットと同じ扱い) */
   expenseSplitDraft: ExpenseSplitDraftRepository
   journalEntry: JournalEntryRepository
@@ -232,6 +236,7 @@ export function createRepositoryRegistry(
     householdMember: recorded('householdMember', new SqlJsHouseholdMemberRepository(db)),
     importMappingDefinition: recorded('importMappingDefinition', new SqlJsImportMappingDefinitionRepository(db)),
     statementImportDraft: untrackedByHistory(history, new SqlJsStatementImportDraftRepository(db)),
+    statementImportBatch: untrackedByHistory(history, new SqlJsStatementImportBatchRepository(db)),
     expenseSplitDraft: untrackedByHistory(history, new SqlJsExpenseSplitDraftRepository(db)),
     journalEntry: recorded('journalEntry', journalEntryRepository),
     journalEntryDraft: recorded('journalEntryDraft', {

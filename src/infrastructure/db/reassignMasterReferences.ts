@@ -58,6 +58,8 @@ export function reassignAccountReferences(db: Database, targetId: number, source
   reassignKeepingTarget(db, 'account_balance_records', 'account_id', targetId, sourceId)
   reassignKeepingTarget(db, 'import_mapping_definition_accounts', 'account_id', targetId, sourceId)
   reassignKeepingTarget(db, 'statement_import_drafts', 'target_account_id', targetId, sourceId)
+  // 取込の証憑(計画Issue #417)。取込先の付け替えだけが、DBのトリガーでも許される(取込先の名前は取込時のまま)
+  db.run('UPDATE statement_import_batches SET target_account_id = ? WHERE target_account_id = ?', [targetId, sourceId])
 }
 
 export function reassignCounterpartyReferences(db: Database, targetId: number, sourceId: number): void {
