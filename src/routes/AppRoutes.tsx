@@ -632,7 +632,7 @@ function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
-  const initialTab: SplitSettleTab = tabParam === 'settle' || tabParam === 'history' ? tabParam : 'split'
+  const initialTab: SplitSettleTab = tabParam === 'settle' || tabParam === 'history' || tabParam === 'drafts' ? tabParam : 'split'
   const entryIds = (location.state as { entryIds?: number[] } | null)?.entryIds
   // 精算タブの作業画面で開くバッチ(`batch`)。最初に開くときにだけ使い、画面内で変わったらURLに書く(履歴は積まない、計画Issue #342)
   const batchParam = Number(searchParams.get('batch'))

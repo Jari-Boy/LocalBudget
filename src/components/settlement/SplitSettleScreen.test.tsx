@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * 割勘・精算画面(SplitSettleScreen、計画Issue #153)のコンポーネントテスト。
- * 「割勘」「精算」「履歴」の3タブが画面遷移なしで切り替わること、開くタブを指定できること、読み込み中の表示、
+ * 「割勘」「下書き」「精算」「履歴」の4タブ(計画Issue #410で下書きを足した)が画面遷移なしで切り替わること、開くタブを指定できること、読み込み中の表示、
  * 書き込みのあとにデータを読み直すことを、インメモリの偽Repository(vi.fn)で検証する。
  * 割勘タブの絞り込み欄の開閉(計画Issue #266、初期は閉・タブの行のアイコンボタン・条件の保持と件数バッジ)も検証する。
  * 履歴タブ(計画Issue #268)は、タブの並び・精算の右どなりであること・絞り込みボタンを出さないことを検証する。
@@ -12,13 +12,14 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '../../infrastructure/i18n/i18n'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ExpenseSplitDraft } from '../../domain/expense-splitting/ExpenseSplitDraft'
 import type { JournalEntry } from '../../domain/journal/JournalEntry'
 import { SplitSettleScreen } from './SplitSettleScreen'
 import type { SplitSettleRepositories } from './splitSettleData'
 
 afterEach(cleanup)
 
-function makeRepositories() {
+function makeRepositories(drafts: ExpenseSplitDraft[] = []) {
   const accounts = [
     { id: 1, name: '食費', category: 'expense', isActive: true, isSystemManaged: false, accountGroupId: null, sortOrder: 1 },
     { id: 2, name: '普通預金', category: 'asset', isActive: true, isSystemManaged: false, accountGroupId: null, sortOrder: 2 },
@@ -68,23 +69,32 @@ function makeRepositories() {
       update: vi.fn(),
       findCloseEntryIds: vi.fn(async (): Promise<number[]> => []),
     },
+    expenseSplitDraftRepository: {
+      findAll: vi.fn(async () => drafts),
+      findRecordedEntryIds: vi.fn(async (): Promise<number[]> => []),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(async () => {}),
+    },
   }
   return repositories
 }
 
 function renderScreen(
   props: {
-    initialTab?: 'split' | 'settle' | 'history'
+    initialTab?: 'split' | 'drafts' | 'settle' | 'history'
     initialSettleBatchId?: number | null
     onSettleBatchChange?: (id: number | null) => void
+    drafts?: ExpenseSplitDraft[]
   } = {},
 ) {
-  const repositories = makeRepositories()
+  const { drafts, ...screenProps } = props
+  const repositories = makeRepositories(drafts)
   render(
     <SplitSettleScreen
       repositories={repositories as unknown as SplitSettleRepositories}
       today="2026-10-31"
-      {...props}
+      {...screenProps}
     />,
   )
   return { repositories }
@@ -106,7 +116,7 @@ describe('SplitSettleScreen: 絞り込み欄の開閉(計画Issue #266)', () => 
   it('開閉ボタンは「割勘する仕訳を探す」の見出しの行にあり、タブ(tablist)の中にはない', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '割勘・精算' })
-    const tabs = screen.getByRole('tablist', { name: '割勘・精算・履歴' })
+    const tabs = screen.getByRole('tablist', { name: '割勘・下書き・精算・履歴' })
     const toggle = screen.getByRole('button', { name: '絞り込みを開く' })
     const heading = screen.getByRole('heading', { name: /割勘する仕訳を探す/ })
     expect(heading.parentElement).toContainElement(toggle)
@@ -239,12 +249,12 @@ describe('SplitSettleScreen', () => {
 })
 
 describe('SplitSettleScreen: 履歴タブ(計画Issue #268)', () => {
-  it('タブは「割勘」「精算」「履歴」の順に並び、履歴は精算の右どなりにある', async () => {
+  it('履歴は精算の右どなり(末尾)にある', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '割勘・精算' })
 
     const names = screen.getAllByRole('tab').map((tab) => tab.textContent)
-    expect(names).toEqual(['割勘', '精算', '履歴'])
+    expect(names.slice(-2)).toEqual(['精算', '履歴'])
   })
 
   it('「履歴」タブに切り替えると過去の割勘を出し、割勘する行は出さない。画面遷移はしない', async () => {
@@ -327,5 +337,103 @@ describe('SplitSettleScreen: 精算タブの赤丸(計画Issue #249)', () => {
     await screen.findByRole('tab', { name: /^精算/ })
     expect(screen.getByRole('tab', { name: '割勘' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '履歴' })).toBeInTheDocument()
+  })
+})
+
+describe('SplitSettleScreen: 下書きタブ(計画Issue #410)', () => {
+  const draft = (id: number, memo: string): ExpenseSplitDraft => ({
+    id,
+    origin: 'manual',
+    createdAt: '2026-12-16 00:00:00',
+    updatedAt: '2026-12-16 00:12:00',
+    snapshot: {
+      version: 1,
+      sourceLineIds: [11],
+      allocationMode: 'ratio',
+      participants: [
+        { kind: 'householdMember', targetId: 1, ratioInput: '50', amountInput: '' },
+        { kind: 'householdMember', targetId: 2, ratioInput: '50', amountInput: '' },
+      ],
+      caseGroupId: null,
+      batchPicks: {},
+      memo,
+      bookkeeperMemberId: null,
+      summary: { caseName: '', memo, partnerLabel: '夫 50% / 妻 50%', totalAmount: 1200 },
+    },
+  })
+
+  it('タブは「割勘・下書き・精算・履歴」の順に並ぶ', async () => {
+    renderScreen()
+    await screen.findByRole('heading', { name: '割勘・精算' })
+
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['割勘', '下書き', '精算', '履歴'])
+  })
+
+  it('下書きがあるときだけ、下書きタブに件数を灰色の数で出す(精算タブの警告の赤丸とは別)', async () => {
+    renderScreen({ drafts: [draft(1, 'a'), draft(2, 'b')] })
+    await screen.findByRole('heading', { name: '割勘・精算' })
+
+    expect(screen.getByRole('tab', { name: /^下書き/ })).toHaveTextContent('下書き2')
+    expect(screen.getByLabelText('、下書きが2件')).toHaveClass('split-settle__count')
+    cleanup()
+
+    renderScreen()
+    await screen.findByRole('heading', { name: '割勘・精算' })
+    expect(screen.getByRole('tab', { name: '下書き' })).toHaveTextContent(/^下書き$/)
+  })
+
+  it('下書きタブを開くと、下書きの一覧が出る', async () => {
+    renderScreen({ drafts: [draft(1, '焼肉')] })
+    await screen.findByRole('heading', { name: '割勘・精算' })
+
+    fireEvent.click(screen.getByRole('tab', { name: /^下書き/ }))
+
+    expect(within(screen.getByRole('region', { name: '割勘の下書き' })).getByText('焼肉')).toBeInTheDocument()
+  })
+
+  it('「再開」を押すと割勘タブへ移り、下書きの入力が戻って「下書きを再開中」と出る', async () => {
+    renderScreen({ drafts: [draft(1, '焼肉')] })
+    await screen.findByRole('heading', { name: '割勘・精算' })
+    fireEvent.click(screen.getByRole('tab', { name: /^下書き/ }))
+
+    fireEvent.click(screen.getByRole('button', { name: '再開' }))
+
+    expect(screen.getByRole('tab', { name: '割勘' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('摘要')).toHaveValue('焼肉')
+    expect(screen.getByText(/^下書きを再開中/)).toBeInTheDocument()
+  })
+
+  it('再開したまま別のタブへ移って戻ると、再開は終わり、入力は空に戻る(下書きは残る)', async () => {
+    const { repositories } = renderScreen({ drafts: [draft(1, '焼肉')] })
+    await screen.findByRole('heading', { name: '割勘・精算' })
+    fireEvent.click(screen.getByRole('tab', { name: /^下書き/ }))
+    fireEvent.click(screen.getByRole('button', { name: '再開' }))
+
+    fireEvent.click(screen.getByRole('tab', { name: '履歴' }))
+    fireEvent.click(screen.getByRole('tab', { name: '割勘' }))
+
+    expect(screen.getByLabelText('摘要')).toHaveValue('')
+    expect(screen.queryByText(/^下書きを再開中/)).not.toBeInTheDocument()
+    expect(repositories.expenseSplitDraftRepository.delete).not.toHaveBeenCalled()
+  })
+
+  it('下書きを破棄すると、データを読み直して一覧から消える', async () => {
+    const { repositories } = renderScreen({ drafts: [draft(1, '焼肉')] })
+    await screen.findByRole('heading', { name: '割勘・精算' })
+    fireEvent.click(screen.getByRole('tab', { name: /^下書き/ }))
+    repositories.expenseSplitDraftRepository.findAll.mockResolvedValue([])
+
+    fireEvent.click(screen.getByRole('button', { name: '破棄' }))
+    fireEvent.click(screen.getByRole('button', { name: '本当に破棄する' }))
+
+    await waitFor(() => expect(screen.getByText('下書きはありません')).toBeInTheDocument())
+  })
+
+  it('下書きのRepositoryが無いときは、下書きタブを出さない', async () => {
+    const repositories = makeRepositories()
+    render(<SplitSettleScreen repositories={{ ...repositories, expenseSplitDraftRepository: undefined } as unknown as SplitSettleRepositories} today="2026-10-31" />)
+    await screen.findByRole('heading', { name: '割勘・精算' })
+
+    expect(screen.queryByRole('tab', { name: /^下書き/ })).not.toBeInTheDocument()
   })
 })

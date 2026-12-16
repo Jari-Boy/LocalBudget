@@ -18,6 +18,7 @@ import type { JournalEntry, JournalLine } from '../../domain/journal/JournalEntr
 import '../../infrastructure/i18n/i18n'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
 import { formatDate } from '../../infrastructure/i18n/formatDate'
+import type { ExpenseSplitDraft, ExpenseSplitSnapshot } from '../../domain/expense-splitting/ExpenseSplitDraft'
 import type { SettlementBatch } from '../../domain/settlement-batch/SettlementBatch'
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { SettlementBatchGroupsContext } from '../master/SettlementBatchGroupsContext'
@@ -130,9 +131,15 @@ function setup(
     filterOpen?: boolean
     /** 渡すと詳細ダイアログに「この仕訳に移動」が出る(計画Issue #391) */
     onOpenJournalEntry?: (entryId: number) => void
+    /** 下書きから再開した入力(計画Issue #410) */
+    resumeDraft?: ExpenseSplitDraft | null
+    onResumeEnd?: () => void
+    /** trueなら、下書きのRepositoryを渡さない(一時保存を出さない) */
+    withoutDrafts?: boolean
   } = {},
   groups: readonly SettlementBatchGroup[] = [CASE_GROUP],
 ) {
+  const { withoutDrafts = false, ...tabProps } = extraProps
   const repositories = {
     journalEntryRepository: {
       create: vi.fn(async () => ({ id: 500 }) as JournalEntry),
@@ -146,6 +153,11 @@ function setup(
     },
     settlementBatchGroupRepository: { create: vi.fn(async (input: { name: string }) => ({ id: 300, name: input.name })) },
     counterpartyRepository: { create: vi.fn(async () => ({ id: 20, name: '新しい人' })) },
+    expenseSplitDraftRepository: {
+      create: vi.fn(async (snapshot: ExpenseSplitSnapshot) => ({ id: 9, origin: 'manual', snapshot, createdAt: '', updatedAt: '2026-12-16 00:12:00' })),
+      update: vi.fn(async (id: number, snapshot: ExpenseSplitSnapshot) => ({ id, origin: 'manual', snapshot, createdAt: '', updatedAt: '2026-12-16 00:30:00' })),
+      delete: vi.fn(async () => {}),
+    },
   }
   const onChanged = vi.fn(async () => {})
   render(
@@ -153,14 +165,14 @@ function setup(
       <SplitTab
         data={data}
         derived={deriveSplitSettle(data)}
-        repositories={repositories as unknown as SplitSettleRepositories}
+        repositories={(withoutDrafts ? { ...repositories, expenseSplitDraftRepository: undefined } : repositories) as unknown as SplitSettleRepositories}
         today="2026-10-31"
         onChanged={onChanged}
         filter={{}}
         onFilterChange={() => {}}
         filterOpen={false}
         onFilterOpenChange={() => {}}
-        {...extraProps}
+        {...tabProps}
       />
     </SettlementBatchGroupsContext.Provider>,
   )
@@ -1773,5 +1785,180 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
     fireEvent.click(screen.getByRole('button', { name: '破棄する' }))
     expect(screen.queryByRole('dialog', { name: '仕訳を編集' })).not.toBeInTheDocument()
     expect(update).not.toHaveBeenCalled()
+  })
+})
+
+describe('SplitTab: 一時保存と下書きの再開(計画Issue #410)', () => {
+  const snapshot = (overrides: Partial<ExpenseSplitSnapshot> = {}): ExpenseSplitSnapshot => ({
+    version: 1,
+    sourceLineIds: [11],
+    allocationMode: 'ratio',
+    participants: [
+      { kind: 'householdMember', targetId: 2, ratioInput: '50', amountInput: '' },
+      { kind: 'householdMember', targetId: 1, ratioInput: '50', amountInput: '' },
+    ],
+    caseGroupId: 300,
+    batchPicks: {},
+    memo: '焼肉',
+    bookkeeperMemberId: null,
+    summary: { caseName: '10月の飲み会', memo: '焼肉', partnerLabel: '妻 50% / 夫 50%', totalAmount: 1200 },
+    ...overrides,
+  })
+  const draftOf = (overrides: Partial<ExpenseSplitSnapshot> = {}, id = 5): ExpenseSplitDraft => ({
+    id,
+    origin: 'cancelled',
+    createdAt: '2026-12-16 00:00:00',
+    updatedAt: '2026-12-16 00:12:00',
+    snapshot: snapshot(overrides),
+  })
+
+  it('「一時保存」は、行を1つも選んでいなくても押せ、入力のスナップショットで下書きを作って、保存したことを知らせる', async () => {
+    const { repositories } = setup()
+
+    const button = screen.getByRole('button', { name: '一時保存' })
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+
+    await waitFor(() => expect(screen.getByText('一時保存しました')).toBeInTheDocument())
+    const [saved] = repositories.expenseSplitDraftRepository.create.mock.calls[0]
+    expect(saved).toMatchObject({ version: 1, sourceLineIds: [], caseGroupId: null })
+  })
+
+  it('一時保存は、相手が未選択・案件が未選択・割合が合わないままでも、検証で止まらずに保存できる', async () => {
+    const { repositories } = setup()
+
+    fireEvent.click(debitBox('ランチ'))
+    fireEvent.click(screen.getByRole('button', { name: '一時保存' }))
+
+    await waitFor(() => expect(repositories.expenseSplitDraftRepository.create).toHaveBeenCalled())
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    expect(repositories.expenseSplitDraftRepository.create.mock.calls[0][0].participants).toHaveLength(2)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('一時保存は、選んだ行・分担・案件・摘要を保存し、割勘仕訳も精算バッチも作らない', async () => {
+    const { repositories } = setup()
+
+    fireEvent.click(debitBox('ランチ'))
+    choosePartnersAndCase()
+    fireEvent.change(screen.getByLabelText('摘要'), { target: { value: '焼肉' } })
+    fireEvent.click(screen.getByRole('button', { name: '一時保存' }))
+
+    await waitFor(() => expect(repositories.expenseSplitDraftRepository.create).toHaveBeenCalled())
+    expect(repositories.expenseSplitDraftRepository.create.mock.calls[0][0]).toMatchObject({
+      sourceLineIds: [11],
+      caseGroupId: 300,
+      memo: '焼肉',
+      participants: [
+        { kind: 'householdMember', targetId: 2 },
+        { kind: 'householdMember', targetId: 1 },
+      ],
+    })
+    expect(repositories.journalEntryRepository.create).not.toHaveBeenCalled()
+    expect(repositories.settlementBatchRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('一時保存のあと、もう一度押すと、同じ下書きを上書きする(下書きが増えない)', async () => {
+    const { repositories } = setup()
+
+    fireEvent.click(screen.getByRole('button', { name: '一時保存' }))
+    await waitFor(() => expect(repositories.expenseSplitDraftRepository.create).toHaveBeenCalledTimes(1))
+    await screen.findByText('一時保存しました')
+    fireEvent.click(screen.getByRole('button', { name: '一時保存' }))
+
+    await waitFor(() => expect(repositories.expenseSplitDraftRepository.update).toHaveBeenCalledWith(9, expect.anything()))
+    expect(repositories.expenseSplitDraftRepository.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('下書きのRepositoryが無いときは、「一時保存」を出さない', () => {
+    setup(makeData(), { withoutDrafts: true })
+
+    expect(screen.queryByRole('button', { name: '一時保存' })).not.toBeInTheDocument()
+  })
+
+  it('下書きを再開すると、選んだ行・分担・案件・摘要が戻り、「下書きを再開中」を1行で出す', () => {
+    setup(makeData(), { resumeDraft: draftOf() })
+
+    expect(debitBox('ランチ')).toBeChecked()
+    expect(screen.getByLabelText('摘要')).toHaveValue('焼肉')
+    const panel = screen.getByRole('region', { name: '分担' })
+    expect(within(panel).getByText(/^下書きを再開中/)).toBeInTheDocument()
+    expect(within(panel).getByText('選んだ行').nextElementSibling).toHaveTextContent('1行')
+    expect(within(panel).queryByRole('button', { name: '詳細' })).not.toBeInTheDocument()
+  })
+
+  it('再開は、保存したときの金額ではなく、いまの元の行の金額で合計を計算し直す', () => {
+    const data = makeData()
+    data.entries = data.entries.map((e) =>
+      e.id === 1 ? { ...e, lines: e.lines.map((l) => (l.id === 11 || l.id === 12 ? { ...l, amount: 3000 } : l)) } : e,
+    )
+    setup(data, { resumeDraft: draftOf() })
+
+    const panel = screen.getByRole('region', { name: '分担' })
+    expect(within(panel).getByText('選択した合計').nextElementSibling).toHaveTextContent(formatCurrency(3000, 'JPY'))
+  })
+
+  it('戻せなかった行は外して、「N行を外しました: 内訳」と「詳細」を出す。内訳は理由ごとの件数', () => {
+    const data = makeData()
+    data.sourceLinks = [{ splitEntryId: 3, sourceLineId: 21 }]
+    setup(data, { resumeDraft: draftOf({ sourceLineIds: [11, 21, 999] }) })
+
+    expect(debitBox('ランチ')).toBeChecked()
+    const panel = screen.getByRole('region', { name: '分担' })
+    expect(within(panel).getByText('2行を外しました:')).toBeInTheDocument()
+    expect(within(panel).getByText('割勘済み1・削除済み1')).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: '詳細' })).toBeInTheDocument()
+  })
+
+  it('「詳細」で、外した行のダイアログを開き、閉じられる', () => {
+    const data = makeData()
+    data.sourceLinks = [{ splitEntryId: 3, sourceLineId: 21 }]
+    setup(data, { resumeDraft: draftOf({ sourceLineIds: [11, 21, 999] }) })
+
+    fireEvent.click(screen.getByRole('button', { name: '詳細' }))
+    const dialog = screen.getByRole('dialog', { name: '外した行' })
+    expect(within(dialog).getByText('2行を外しました。うち1行は削除済みのため、下の表には出ません。')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }))
+
+    expect(screen.queryByRole('dialog', { name: '外した行' })).not.toBeInTheDocument()
+  })
+
+  it('案件・分担相手などが無いときは、外したことを通知し、画面は壊れない', () => {
+    setup(makeData(), { resumeDraft: draftOf({ caseGroupId: 777, participants: [{ kind: 'householdMember', targetId: 55, ratioInput: '100', amountInput: '' }] }) })
+
+    expect(screen.getByText(/案件「10月の飲み会」が見つからないため、未選択に戻しました/)).toBeInTheDocument()
+    expect(screen.getByText(/分担相手1人が見つからないため、未選択に戻しました/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '割勘を記録' })).toBeDisabled()
+  })
+
+  it('再開した下書きに一時保存し直すと、その下書きを上書きする', async () => {
+    const { repositories } = setup(makeData(), { resumeDraft: draftOf() })
+
+    fireEvent.click(screen.getByRole('button', { name: '一時保存' }))
+
+    await waitFor(() => expect(repositories.expenseSplitDraftRepository.update).toHaveBeenCalledWith(5, expect.anything()))
+    expect(repositories.expenseSplitDraftRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('再開した下書きから割勘を記録すると、その下書きを削除し、再開の終わりを知らせる', async () => {
+    const onResumeEnd = vi.fn()
+    const { repositories, onChanged } = setup(makeData(), { resumeDraft: draftOf(), onResumeEnd })
+
+    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(repositories.journalEntryRepository.create).toHaveBeenCalledTimes(1)
+    expect(repositories.expenseSplitDraftRepository.delete).toHaveBeenCalledWith(5)
+    expect(onResumeEnd).toHaveBeenCalled()
+  })
+
+  it('記録に失敗したときは、再開した下書きを消さない', async () => {
+    const { repositories } = setup(makeData(), { resumeDraft: draftOf() })
+    repositories.journalEntryRepository.create.mockRejectedValue(new Error('失敗'))
+
+    fireEvent.click(screen.getByRole('button', { name: '割勘を記録' }))
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('割勘を記録できませんでした'))
+    expect(repositories.expenseSplitDraftRepository.delete).not.toHaveBeenCalled()
   })
 })

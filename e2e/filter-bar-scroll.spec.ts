@@ -82,7 +82,7 @@ test.describe('絞り込み欄の置き場所とスクロールでの出し入�
     // 欄(パネルの枠)の下端とカードの上端の間は、画面の縦の間隔(16px)
     expect(Math.abs(cardBox.y - (panel.y + panel.height) - 16)).toBeLessThan(3)
     // タブの行と欄の間には、分担のバー・見出しの行がある(タブ直下ではない)
-    const tabs = await boxOf(page.getByRole('tablist', { name: '割勘・精算・履歴' }))
+    const tabs = await boxOf(page.getByRole('tablist', { name: '割勘・下書き・精算・履歴' }))
     expect(panel.y).toBeGreaterThan(tabs.y + tabs.height + 100)
   })
 
