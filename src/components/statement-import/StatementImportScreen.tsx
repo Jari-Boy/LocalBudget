@@ -95,6 +95,7 @@ import { JournalLineTableResizeHandle } from '../journal-entry/JournalLineTableR
 import '../journal-entry/JournalLineTable.css'
 import {
   DEFAULT_IMPORT_COLUMN_WIDTHS,
+  DUPLICATE_TAB_DESCRIPTION_WIDTH,
   FALLBACK_IMPORT_COLUMN_WIDTH,
   IMPORT_COLUMN_WIDTHS_STORAGE_KEY,
   clampImportColumnWidth,
@@ -1770,7 +1771,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   const columnResizer = (key: string, label: string) => (
     <JournalLineTableResizeHandle
       label={t('columnWidthLabel', { column: label })}
-      value={colWidths[key] ?? DEFAULT_IMPORT_COLUMN_WIDTHS[key] ?? FALLBACK_IMPORT_COLUMN_WIDTH}
+      value={colWidths[key] ?? defaultColumnWidth(key) ?? FALLBACK_IMPORT_COLUMN_WIDTH}
       getScale={() => 1}
       onResize={(w) => {
         // キーボードでは、変更と保存が同じイベントで続くので、保存に使う値(ref)も先に更新する
@@ -1786,8 +1787,11 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
       }}
     />
   )
+  /** 初期の列幅。重複タブは入力欄が無く横に余裕があるので、摘要を広めにする */
+  const defaultColumnWidth = (key: string) =>
+    key === 'description' && shownRowTab === 'duplicate' ? DUPLICATE_TAB_DESCRIPTION_WIDTH : DEFAULT_IMPORT_COLUMN_WIDTHS[key]
   const columnStyle = (key: string) => {
-    const w = colWidths[key] ?? DEFAULT_IMPORT_COLUMN_WIDTHS[key]
+    const w = colWidths[key] ?? defaultColumnWidth(key)
     return w === undefined ? undefined : { width: w, minWidth: w }
   }
   /** 並び替えない列の見出し(列幅のつまみつき) */

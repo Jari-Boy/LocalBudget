@@ -8,6 +8,9 @@ export const IMPORT_COLUMN_WIDTHS_STORAGE_KEY = 'localbudget:import-column-width
 /** 最初から幅を決めておく列(摘要は広がりすぎやすいので、あらかじめ絞る) */
 export const DEFAULT_IMPORT_COLUMN_WIDTHS: ImportColumnWidths = { description: 240 }
 
+/** 重複タブの摘要の初期の幅。入力欄が無く横に余裕があるので、他のタブより広げる */
+export const DUPLICATE_TAB_DESCRIPTION_WIDTH = 420
+
 /** つまみの操作の起点にする、幅が決まっていない列の仮の幅 */
 export const FALLBACK_IMPORT_COLUMN_WIDTH = 120
 
