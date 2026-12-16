@@ -7,6 +7,7 @@ import { SetupScreen, type FolderChoice, type SetupValues } from './SetupScreen'
 import { AboutContent } from '../about/AboutContent'
 import { WelcomeScreen } from './WelcomeScreen'
 import './onboarding.css'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface OnboardingGateProps {
   /** 初回セットアップのWorker側API(RPC越しなのでPromiseで受ける) */
@@ -139,7 +140,7 @@ export function OnboardingGate({ onboarding, storage, folderPicker, reload, chil
     setView('ready')
   }
 
-  if (view === 'checking') return <p role="status">{tc('loading')}</p>
+  if (view === 'checking') return <LoadingText>{tc('loading')}</LoadingText>
   if (view === 'ready') return <>{children}</>
   if (view === 'setup') {
     return (

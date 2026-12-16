@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { EntitySelect, type EntityGroup } from '../common/entity-select/EntitySelect'
+import { InlineMessage } from '../common/inline-message/InlineMessage'
 
 export interface QuickCreateGroupField {
   /** グループの選択欄の名称(「取引先グループ」など) */
@@ -124,7 +125,7 @@ export function QuickCreateDialog({
           </div>
         )}
         {children}
-        {failed && <p role="alert">{failedMessage ?? t('newCounterpartyError')}</p>}
+        {failed && <InlineMessage variant="error" as="p" role="alert">{failedMessage ?? t('newCounterpartyError')}</InlineMessage>}
         <div className="import-dialog__actions">
           <button type="button" className="import-btn" onClick={onCancel}>
             {t('cancelButton')}

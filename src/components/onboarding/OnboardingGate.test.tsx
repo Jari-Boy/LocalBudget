@@ -71,6 +71,8 @@ describe('OnboardingGate', () => {
     setup()
 
     expect(screen.getByRole('status')).toHaveTextContent('読み込み中')
+    // 共通の読み込み中の表示(LoadingText)で出す(計画Issue #421)
+    expect(screen.getByRole('status')).toHaveClass('loading-text')
     expect(screen.queryByText('アプリ本体')).not.toBeInTheDocument()
   })
 

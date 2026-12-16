@@ -175,6 +175,8 @@ describe('QuickCreateDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
+    // 保存の失敗は共通のエラーの表示(InlineMessage)で出す(計画Issue #421)
+    expect(screen.getByRole('alert')).toHaveClass('inline-message--error')
     await waitFor(() => expect(screen.getByRole('button', { name: '追加' })).toBeEnabled())
   })
 
