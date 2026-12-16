@@ -26,7 +26,7 @@ tags: [guide, schema]
 
 デプロイの仕組みが無いため、凍結は手作業とする。**初回の本番デプロイの直前に、次の手順を必ず行う**(忘れると、以後の差分の書き忘れをCIが検出できない)。
 
-1. `main` が最新で、`npx vitest run` が通ることと、`LATEST_SCHEMA_VERSION` が凍結するバージョンであることを確認する(v2〜v21の差分を足したため、現在は21。1から始めたい場合は、v2〜v21の差分の扱いを先に決める)。
+1. `main` が最新で、`npx vitest run` が通ることと、`LATEST_SCHEMA_VERSION` が凍結するバージョンであることを確認する(v2〜v22の差分を足したため、現在は22。1から始めたい場合は、v2〜v22の差分の扱いを先に決める)。
 2. `npm run schema:freeze` を実行する。`src/infrastructure/db/schemaFixtures/v{N}.sql`(N = `LATEST_SCHEMA_VERSION`。スキーマと、起動時の初期投入データ)が作られる。凍結済みのバージョンのファイルは上書きしない(公開済みスキーマの記録は不変)。
 3. 生成された `v{N}.sql` を確認してコミットする。あわせて、凍結した各バージョンのバックアップ(フィクスチャ)を `runMigrations` で最新にしたとき、トリガー・ビューの定義が最新スキーマから作ったDBと一致することを確かめるテストを足す。バックアップの取り込みは、トリガー・ビューのSQL全文を基準DBと比べる許可リスト検査(`assertOnlyKnownSchemaObjects`、計画Issue #334)を通るため、凍結後の旧バックアップで定義が食い違うと正規のバックアップを誤って拒否してしまう。トリガー・ビューの定義を変える差分を書くときも、同じテストで一致を確認する。
 4. 次の「凍結時の後片付け」を行う。
@@ -90,3 +90,5 @@ SQLiteは、これらを `ALTER TABLE` で変えられない。**テーブルを
 - 古いUIがすでにファイルを開いている状態で別の端末が更新した場合は、外部変更の検知(計画Issue #175)が上書きを防ぐ。
 
 記録(表の追加): v21(計画Issue #410、`migrationV21ExpenseSplitSnapshots.ts`)は、割勘の入力スナップショットと下書きの表`expense_split_snapshots`を足す。既存の割勘仕訳はスナップショットを持たない(補完しない)ので、取り消しても下書きには戻らない。表がすでにあるDBには何もしない(冪等)。この表は操作履歴の記録の対象外(`OperationHistory`の`UNTRACKED_TABLES`)。
+
+記録(表の追加): v22(計画Issue #417、`migrationV22StatementImportBatches.ts`)は、取込の証憑の3表(`statement_import_batches`・`statement_import_batch_contents`・`statement_import_batch_lines`)と、取込後の更新・削除を拒むトリガーを足す。過去の取込は証憑を持たない(補完しない)。表がすでにあるDBには何もしない(冪等)。3表は操作履歴の記録の対象外(`OperationHistory`の`UNTRACKED_TABLES`)。
