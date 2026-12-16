@@ -7,7 +7,8 @@
 }
 
 [data-command-tip]::after {
-  content: attr(data-command-tip);
+  /* 「/ ''」は代替テキストを空にする指定。付けないと、ふきだしの文言がボタンのアクセシブルネーム(読み上げ・名前での検索)に入ってしまう */
+  content: attr(data-command-tip) / '';
   position: absolute;
   right: 0;
   bottom: calc(100% + 6px);

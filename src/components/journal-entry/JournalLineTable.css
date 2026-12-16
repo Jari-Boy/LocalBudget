@@ -92,8 +92,13 @@
   background: var(--color-hover);
 }
 
+/*
+ * 明細の1行の高さは、閲覧と編集(入力欄)で同じ var(--control-height) にそろえる(計画Issue #411)。閲覧のセルは上下の余白を持たず、
+ * 行の高さをセルの高さで決める。編集の入力欄・選択欄の高さも同じ値(下の .journal-line-table__control・.tree-select__trigger)
+ */
 .journal-line-table__cell {
-  padding: 7px 6px;
+  height: var(--control-height);
+  padding: 0 6px;
   overflow: hidden;
   /* 閲覧の行と編集中の入力欄(.journal-line-table__control)で文字の大きさを揃える */
   font-size: var(--font-size-xs);
@@ -108,6 +113,8 @@
  */
 .journal-line-table__cell--left {
   vertical-align: top;
+  /* 1行目の行の高さの中で、文字を縦中央にそろえる(借方・貸方の1行目と同じ高さ) */
+  line-height: var(--control-height);
 }
 
 .journal-line-table tbody:not(.journal-line-table__editing) td.journal-line-table__cell--left:hover {
@@ -194,6 +201,9 @@
 
 .journal-line-table__tag {
   display: inline-block;
+  /* 左側のセルは行の高さの line-height を持つため、タグは自前の高さにする(縦に膨らませない) */
+  line-height: 1.5;
+  vertical-align: middle;
   padding: 1px 7px;
   border-radius: 10px;
   font-size: 11px;
@@ -282,14 +292,16 @@
 /* 左側の入力欄の文字は、閲覧のセル(左右6px)と同じ位置から始める。高さは、借方・貸方の1行目の入力欄と同じ(計画Issue #411) */
 .journal-line-table__cell--left .journal-line-table__control {
   padding: 0 6px;
-  min-height: var(--control-height);
+  /* 1行目の高さ(行の高さ + 下の罫線の1px)に固定する。取引日の入力欄は、固定しないと標準の高さで行からはみ出す */
+  height: calc(var(--control-height) + 1px);
+  min-height: 0;
 }
 
 .journal-line-table__control {
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 34px;
+  min-height: var(--control-height);
   box-sizing: border-box;
   padding: 4px 8px;
   border: 0;
@@ -321,7 +333,7 @@
 }
 
 .journal-line-table .tree-select__trigger {
-  min-height: 34px;
+  min-height: var(--control-height);
   padding: 0 8px;
   border: 0;
   border-radius: 0;
