@@ -20,6 +20,7 @@ const row = (externalId: string, overrides: Partial<SortableRow> = {}): Sortable
   memberName: '',
   comment: '',
   status: 'check',
+  fromDuplicate: false,
   ...overrides,
 })
 
@@ -128,5 +129,17 @@ describe('プロジェクト・メンバー・コメントの並び替え(計画
     const rows = [row('a', { comment: 'う' }), row('b'), row('c', { comment: 'あ' })]
     const asc = cycleSort(null, 'comment', rows)
     expect(order(cycleSort(asc, 'comment', rows), rows)).toEqual(['a', 'c', 'b'])
+  })
+})
+
+describe('状態の並び替えで、重複から取り込んだ行を分ける(計画Issue #417)', () => {
+  it('重複から取り込んだ行は、通常の行の後ろにまとまり、その中は状態の順', () => {
+    const rows = [
+      row('a', { status: 'new', fromDuplicate: true }),
+      row('b', { status: 'new' }),
+      row('c', { status: 'check', fromDuplicate: true }),
+      row('d', { status: 'check' }),
+    ]
+    expect(order(cycleSort(null, 'status', rows), rows)).toEqual(['d', 'b', 'c', 'a'])
   })
 })

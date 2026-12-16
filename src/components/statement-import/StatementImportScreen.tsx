@@ -1764,6 +1764,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         memberName: data.members.find((m) => m.id === (defaultMemberIdOf(state.counterAccountId, accountList) ?? state.householdMemberId))?.name ?? '',
         comment: state.comment,
         status: statusOf(i),
+        fromDuplicate: records[i].isExactDuplicate && session!.rows[i].includeDuplicate,
       }
     })
   /** 並び替えできる列の見出し。ボタンで 昇順→降順→解除 を切り替え、aria-sort で今の状態を伝える */
@@ -2953,8 +2954,16 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                   const counterpartyName = data.counterparties.find((c) => c.id === state.counterpartyId)?.name ?? ''
                   const setCounterAccount = (id: number | null) =>
                     updateRow(index, (s) => withCounterAccount(s, id, accountList))
-                  const statusText =
+                  /** 重複から「取り込む」を選んだ行(新規タブに移る)。他の行と状態の文言を分け、状態の並び替えでもまとまるようにする(計画Issue #417) */
+                  const fromDuplicate = reviewRecord.isExactDuplicate && state.includeDuplicate
+                  const baseStatusText =
                     status === 'new' ? t('statusNew') : status === 'duplicate' ? t('statusDuplicate') : status === 'skipped' ? t('statusSkipped') : t('statusCheck')
+                  const statusText = fromDuplicate
+                    ? t('statusWithOrigin', {
+                        state: baseStatusText,
+                        origin: reviewRecord.isCrossAccountDuplicate ? t('originCrossAccount') : t('originDuplicate'),
+                      })
+                    : baseStatusText
 
                   return (
                     <Fragment key={reviewRecord.externalId + index}>
@@ -3316,9 +3325,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                                     if (e.target.value === 'exclude') updateRow(index, (s) => ({ ...s, includeDuplicate: false }))
                                   }}
                                 >
-                                  <option value="include">
-                                    {reviewRecord.isCrossAccountDuplicate ? t('statusIncludedCrossAccount') : t('statusIncludedDuplicate')}
-                                  </option>
+                                  <option value="include">{t('importAnyway')}</option>
                                   <option value="exclude">{t('excludeAgain')}</option>
                                 </select>
                               </>

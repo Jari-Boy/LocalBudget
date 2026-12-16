@@ -396,9 +396,9 @@ describe('StatementImportScreen', () => {
     // 取り込むと、行は「新規」タブへ移り、そのタブが開いて行を見失わない
     expect(screen.getByRole('tab', { name: /^新規/ })).toHaveAttribute('aria-selected', 'true')
     expect(rowOf(/スーパー/).getByLabelText('スーパーのコメント')).toBeInTheDocument()
-    expect(rowOf(/スーパー/).getByText('未入力')).toBeInTheDocument()
     // 新規タブに移っても、重複から取り込んだ行だと分かる区分が状態に出る(計画Issue #417)
-    expect(rowOf(/スーパー/).getByRole('combobox', { name: '扱い' })).toHaveDisplayValue('重複から取り込み')
+    expect(rowOf(/スーパー/).getByText('未入力(重複から)')).toBeInTheDocument()
+    expect(rowOf(/スーパー/).getByRole('combobox', { name: '扱い' })).toHaveDisplayValue('取り込む')
     expect(screen.queryByRole('tab', { name: /^重複/ })).not.toBeInTheDocument()
 
     // 同じ「扱い」の選択で「取り込まない」に戻せて、行は重複タブに戻る

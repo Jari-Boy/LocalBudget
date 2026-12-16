@@ -36,10 +36,15 @@ export interface SortableRow {
   memberName: string
   comment: string
   status: RowStatus
+  /** 重複から「取り込む」を選んだ行(計画Issue #417)。状態の並び替えで、ほかの行と分けてまとめる */
+  fromDuplicate: boolean
 }
 
 /** 状態の並び。要確認(これから入力する行)を先頭に出す */
 const STATUS_ORDER: Record<RowStatus, number> = { check: 0, new: 1, skipped: 2, duplicate: 3 }
+
+/** 重複から取り込んだ行は、状態の順の後ろにまとめる(その中は通常の状態の順) */
+const FROM_DUPLICATE_OFFSET = 10
 
 function sortValueOf(key: SortKey, row: SortableRow): SortValue {
   switch (key) {
@@ -62,7 +67,7 @@ function sortValueOf(key: SortKey, row: SortableRow): SortValue {
     case 'comment':
       return textSortValue(row.comment)
     case 'status':
-      return STATUS_ORDER[row.status]
+      return (row.fromDuplicate ? FROM_DUPLICATE_OFFSET : 0) + STATUS_ORDER[row.status]
   }
 }
 
