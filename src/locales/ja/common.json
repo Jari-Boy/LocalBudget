@@ -55,6 +55,8 @@
   },
   "nav": {
     "mainMenu": "メインメニュー",
+    "collapse": "サイドナビを折り畳む",
+    "expand": "サイドナビを開く",
     "areaTabs": "領域内のタブ",
     "journal": "仕訳",
     "split": "割勘・精算",

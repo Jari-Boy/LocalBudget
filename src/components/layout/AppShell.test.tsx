@@ -4,12 +4,13 @@
  * 常設の左サイドナビ(仕訳・マスタ・割勘・精算・分析、一番下に区切って設定)から1クリックで各領域へ
  * 移動でき、現在の領域が強調され、承認待ちの定期仕訳提案の件数が「仕訳」に表示されること、
  * 旧ハブ画面の入口が領域内のタブとして残ることを検証する。
+ * 後半の describe は、サイドナビの折り畳み(アイコンレール、計画Issue #416)を検証する。
  * 外部依存: react-routerのMemoryRouter(DB・Repositoryには依存しない)。
  */
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useEffect } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { I18nextProvider } from 'react-i18next'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import i18n from '../../infrastructure/i18n/i18n'
@@ -202,5 +203,146 @@ describe('AppShell', () => {
   it('子ルートの画面をmain内に表示する', () => {
     renderShell('/master/projects')
     expect(within(screen.getByRole('main')).getByTestId('where')).toHaveTextContent('/master/projects')
+  })
+})
+
+/**
+ * サイドナビの折り畳み(アイコンレール、計画Issue #416)。折り畳んだままでも各領域へ移動でき、
+ * 現在の領域・件数バッジ・未保存の確認が保たれ、開閉状態が localStorage に保存・復元されることを検証する。
+ * 幅(768px未満で開閉ボタンを隠す・レール幅)はCSSなので、e2e/side-nav.spec.ts で検証する。
+ */
+describe('AppShell のサイドナビ折り畳み(計画Issue #416)', () => {
+  beforeEach(() => localStorage.clear())
+
+  const toggle = () => within(nav()).getByRole('button', { name: /サイドナビを(折り畳む|開く)/ })
+
+  it('はじめは開いた状態で、開閉ボタンは「折り畳む」名で aria-expanded="true"', () => {
+    renderShell('/journal/entries')
+    expect(toggle()).toHaveAccessibleName('サイドナビを折り畳む')
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+    expect(nav()).not.toHaveClass('app-shell__nav--collapsed')
+  })
+
+  it('開閉ボタンを押すと折り畳み状態になり、名前は「開く」・aria-expanded="false"で、もう一度押すと戻る', () => {
+    renderShell('/journal/entries')
+    fireEvent.click(toggle())
+    expect(nav()).toHaveClass('app-shell__nav--collapsed')
+    expect(toggle()).toHaveAccessibleName('サイドナビを開く')
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle())
+    expect(nav()).not.toHaveClass('app-shell__nav--collapsed')
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('折り畳み状態は localStorage に保存され、再び描画すると折り畳みのまま復元される', () => {
+    renderShell('/journal/entries')
+    fireEvent.click(toggle())
+    expect(localStorage.getItem('localbudget:nav-collapsed')).toBe('yes')
+    cleanup()
+    renderShell('/journal/entries')
+    expect(nav()).toHaveClass('app-shell__nav--collapsed')
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('折り畳み状態でもアプリ名はDOMに残る(幅による出し分けはCSSに任せ、768px未満で保存値が折り畳みでも消えない)', () => {
+    localStorage.setItem('localbudget:nav-collapsed', 'yes')
+    renderShell('/journal/entries')
+    expect(nav()).toHaveClass('app-shell__nav--collapsed')
+    expect(within(nav()).getByText('LocalBudget')).toBeInTheDocument()
+  })
+
+  it('保存された値が不正でも開いた状態で表示される', () => {
+    localStorage.setItem('localbudget:nav-collapsed', 'maybe')
+    renderShell('/journal/entries')
+    expect(nav()).not.toHaveClass('app-shell__nav--collapsed')
+  })
+
+  it('開いた状態でも折り畳んだ状態でも、8領域すべてのリンクにアイコン(読み上げ対象外)がある', () => {
+    renderShell('/journal/entries')
+    const check = () => {
+      const links = within(nav()).getAllByRole('link')
+      expect(links).toHaveLength(8)
+      for (const link of links) {
+        const icon = link.querySelector('svg')
+        expect(icon).not.toBeNull()
+        expect(icon).toHaveAttribute('aria-hidden', 'true')
+      }
+    }
+    check()
+    fireEvent.click(toggle())
+    check()
+  })
+
+  it('折り畳み中も、リンクの名前は領域名のままで、クリックで移動でき、現在の領域が aria-current で分かる', () => {
+    renderShell('/journal/entries')
+    fireEvent.click(toggle())
+    expect(within(nav()).getByRole('link', { name: '仕訳' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(within(nav()).getByRole('link', { name: '分析' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/reports/analysis')
+    expect(within(nav()).getByRole('link', { name: '分析' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav()).getByRole('link', { name: '仕訳' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('折り畳み中も「仕訳」の確認待ち件数バッジが残る', () => {
+    renderShell('/journal/entries', 3)
+    fireEvent.click(toggle())
+    expect(within(nav()).getByRole('link', { name: /仕訳/ })).toHaveTextContent('3')
+  })
+
+  it('折り畳み中は、リンクにフォーカスを当てると領域名の吹き出しが出て、外すと消える', () => {
+    renderShell('/journal/entries')
+    fireEvent.click(toggle())
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    fireEvent.focus(within(nav()).getByRole('link', { name: '分析' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('分析')
+    fireEvent.blur(within(nav()).getByRole('link', { name: '分析' }))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('折り畳み中は、ホバーでも領域名の吹き出しが出て、離れると消える', () => {
+    renderShell('/journal/entries')
+    fireEvent.click(toggle())
+    fireEvent.mouseEnter(within(nav()).getByRole('link', { name: '用語集' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('用語集')
+    fireEvent.mouseLeave(within(nav()).getByRole('link', { name: '用語集' }))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('開いた状態では吹き出しを出さない(領域名がすでに見えているため)', () => {
+    renderShell('/journal/entries')
+    fireEvent.focus(within(nav()).getByRole('link', { name: '分析' }))
+    fireEvent.mouseEnter(within(nav()).getByRole('link', { name: '分析' }))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('折り畳み中のアイコンをクリックしても、未保存の変更のガードが働いて確認に回る', () => {
+    let proceed: (() => void) | undefined
+    function Guarding() {
+      const guard = useUnsavedChangesGuard()
+      useEffect(() => {
+        guard.register((p) => {
+          proceed = p
+          return true
+        })
+        return () => guard.register(null)
+      }, [guard])
+      return <Where />
+    }
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter initialEntries={['/master/accounts']}>
+          <Routes>
+            <Route element={<AppShell pendingProposalCount={0} />}>
+              <Route path="*" element={<Guarding />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </I18nextProvider>,
+    )
+    fireEvent.click(toggle())
+    fireEvent.click(within(nav()).getByRole('link', { name: '分析' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/master/accounts')
+    act(() => proceed?.())
+    expect(screen.getByTestId('where')).toHaveTextContent('/reports/analysis')
   })
 })

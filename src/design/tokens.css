@@ -66,6 +66,7 @@
   --control-height-sm: 30px;
   --nav-item-height: 44px;
   --nav-width: 200px;
+  --nav-rail-width: 56px;
 
   /* 影・フォント */
   --shadow-popup: 0 6px 18px rgba(23, 35, 31, 0.18);
