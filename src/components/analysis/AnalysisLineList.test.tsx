@@ -176,13 +176,14 @@ describe('AnalysisLineSections', () => {
     expect(screen.getByText('食費 9,650(4行)')).toBeInTheDocument()
   })
 
-  it('compactTitle を渡すと、区画の見出しは名前と行数を省き「合計 金額」だけにする(ダイアログのタイトルが科目名と行数を持つとき、計画Issue #409)', () => {
+  it('totalFooter を渡すと、区画の見出しを出さず、表の下の合計行に「合計」と金額を出す(ダイアログのタイトルが科目名と行数を持つとき、計画Issue #409)', () => {
     render(
       <I18nextProvider i18n={i18n}>
-        <AnalysisLineSections sections={[{ key: 'a', name: '食費', lines }]} compactTitle />
+        <AnalysisLineSections sections={[{ key: 'a', name: '食費', lines }]} totalFooter />
       </I18nextProvider>,
     )
-    expect(screen.getByText('合計 9,650')).toBeInTheDocument()
+    const footerRow = screen.getByRole('row', { name: '合計 9,650' })
+    expect(footerRow.closest('tfoot')).not.toBeNull()
     expect(screen.queryByText(/食費 9,650/)).toBeNull()
   })
 

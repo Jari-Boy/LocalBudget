@@ -205,7 +205,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, comparison
           {comparisonPeriod && (
             <PeriodLinesSwitch currentLabel={periodLabel} compareLabel={comparisonLabel} value={lineSide} onChange={setLineSide} />
           )}
-          <AnalysisLineSections sections={dialogSections} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} compactTitle />
+          <AnalysisLineSections sections={dialogSections} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} totalFooter />
         </ModalDialog>
       )}
     </section>

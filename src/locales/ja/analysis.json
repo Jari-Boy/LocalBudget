@@ -125,7 +125,7 @@
       "more": "ほか{{count}}行",
       "pinHint": "クリックで全行を表示",
       "sectionTitle": "{{name}} {{amount}}({{count}}行)",
-      "totalOnlyTitle": "合計 {{amount}}",
+      "total": "合計",
       "titleWithCount": "{{title}}({{count}}行)",
       "close": "内訳を閉じる",
       "none": "該当する仕訳はありません",

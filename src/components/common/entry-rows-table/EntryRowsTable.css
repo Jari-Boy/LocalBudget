@@ -41,6 +41,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.entry-rows-table__table tfoot td {
+  font-weight: 600;
+  background: var(--color-hover);
+  border-top: 1px solid var(--color-border-strong);
+  border-bottom: 0;
+}
+
 .entry-rows-table__date {
   color: var(--color-text-muted);
 }

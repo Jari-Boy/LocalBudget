@@ -36,19 +36,22 @@ export interface AnalysisLineSectionsProps {
   /** ダイアログの表の「起票者」の名前を引く(世帯メンバーidから)。ホバー用では使わない。省略時は空欄 */
   memberNameOf?: (householdMemberId: number) => string
   /**
-   * ダイアログの区画の見出しを「合計 金額」だけにする(名前・行数を省く)。ダイアログのタイトルが科目名と行数を持つとき、
-   * 見出しと同じ内容が2つ並んで見分けにくくなるため(計画Issue #409)。区画が複数あるダイアログでは使わない。ホバー用には効かない
+   * ダイアログの区画の見出し(名前・合計・行数)を出さず、合計を表の下の合計行(金額の列の真下)に出す。ダイアログのタイトルが
+   * 科目名と行数を持つとき、見出しと同じ内容が2つ並んで見分けにくくなるため(計画Issue #409)。区画が複数あるダイアログでは使わない。ホバー用には効かない
    */
-  compactTitle?: boolean
+  totalFooter?: boolean
 }
 
-/** 区画の見出し(名前・合計・行数。compact のときは合計だけ)。ホバーとダイアログで共通 */
-function SectionTitle({ section, lines, compact = false }: { section: AnalysisLineSection; lines: readonly AnalysisLine[]; compact?: boolean }) {
+/** 区画の見出し(名前・合計・行数)。ホバーとダイアログで共通 */
+function SectionTitle({ section, lines }: { section: AnalysisLineSection; lines: readonly AnalysisLine[] }) {
   const { t } = useTranslation('analysis')
-  const amount = section.signed ? signedYen(total(lines)) : yen(total(lines))
   return (
     <div className="analysis-lines__title">
-      {compact ? t('charts.lines.totalOnlyTitle', { amount }) : t('charts.lines.sectionTitle', { name: section.name, amount, count: lines.length })}
+      {t('charts.lines.sectionTitle', {
+        name: section.name,
+        amount: section.signed ? signedYen(total(lines)) : yen(total(lines)),
+        count: lines.length,
+      })}
     </div>
   )
 }
@@ -103,12 +106,12 @@ function TableSections({
   sections,
   onOpenLine,
   memberNameOf,
-  compactTitle,
+  totalFooter,
 }: {
   sections: readonly AnalysisLineSection[]
   onOpenLine?: (line: AnalysisLine) => void
   memberNameOf: (householdMemberId: number) => string
-  compactTitle?: boolean
+  totalFooter?: boolean
 }) {
   const { t } = useTranslation('analysis')
   return (
@@ -133,13 +136,14 @@ function TableSections({
         }
         return (
           <div key={section.key} className="analysis-lines__section">
-            <SectionTitle section={section} lines={section.lines} compact={compactTitle} />
+            {!totalFooter && <SectionTitle section={section} lines={section.lines} />}
             <EntryRowsTable
               rows={rows}
               storageKey={COLUMN_WIDTHS_STORAGE_KEY}
               defaultCompare={byNewestRow}
               onOpenRow={onOpenLine && ((row) => onOpenLine(lineById.get(row.id as number) as AnalysisLine))}
               emptyText={t('charts.lines.none')}
+              footer={totalFooter ? { label: t('charts.lines.total'), amountText: section.signed ? signedYen(total(section.lines)) : yen(total(section.lines)) } : undefined}
             />
           </div>
         )
@@ -153,9 +157,9 @@ function TableSections({
  * ホバー用はlimit行(金額順の上位)と「ほかN行・クリックで全行を表示」を行で出し、ダイアログ用は全行を表で出す
  * (日付の新しい順、列見出しで並び替え。行を押すと仕訳の詳細を出す。計画Issue #339・#351。仕訳一覧へは移動しない)。DB非依存。
  */
-export function AnalysisLineSections({ sections, limit, onOpenLine, memberNameOf = () => '', compactTitle }: AnalysisLineSectionsProps) {
+export function AnalysisLineSections({ sections, limit, onOpenLine, memberNameOf = () => '', totalFooter }: AnalysisLineSectionsProps) {
   return limit === undefined ? (
-    <TableSections sections={sections} onOpenLine={onOpenLine} memberNameOf={memberNameOf} compactTitle={compactTitle} />
+    <TableSections sections={sections} onOpenLine={onOpenLine} memberNameOf={memberNameOf} totalFooter={totalFooter} />
   ) : (
     <HoverSections sections={sections} limit={limit} />
   )

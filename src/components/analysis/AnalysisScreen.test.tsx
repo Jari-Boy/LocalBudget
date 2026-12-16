@@ -616,7 +616,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
     fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
     const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
-    expect(within(dialog).getByText('合計 6,000')).toBeInTheDocument()
+    expect(within(dialog).getByRole('row', { name: '合計 6,000' })).toBeInTheDocument()
     expect(within(dialog).getByText('スーパー')).toBeInTheDocument()
   })
 
@@ -635,7 +635,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     fireEvent.click(within(bs).getByRole('button', { name: '現金' }))
     const dialog = screen.getByRole('dialog', { name: '2025年8月〜2026年7月 現金の増減(8行)' })
     // 5月の初期残高100,000と6月の食費4,000も含む。7月は +233,700
-    expect(within(dialog).getByText('合計 +329,700')).toBeInTheDocument()
+    expect(within(dialog).getByRole('row', { name: '合計 +329,700' })).toBeInTheDocument()
     expect(within(dialog).getByText('2026/05/01')).toBeInTheDocument()
   })
 
@@ -749,7 +749,7 @@ describe('AnalysisScreen(比較の既定と、仕訳行ダイアログの当期�
     fireEvent.click(within(lineSwitch(dialog)!).getByRole('button', { name: '2026年6月' }))
     // 6月末まで: 5月の初期残高100,000と6月の食費4,000だけ。7月の取引は含まない
     const compare = screen.getByRole('dialog', { name: '2025年7月〜2026年6月 現金の増減(2行)' })
-    expect(within(compare).getByText('合計 +96,000')).toBeInTheDocument()
+    expect(within(compare).getByRole('row', { name: '合計 +96,000' })).toBeInTheDocument()
     expect(within(compare).queryByText('スーパー')).toBeNull()
   })
 
