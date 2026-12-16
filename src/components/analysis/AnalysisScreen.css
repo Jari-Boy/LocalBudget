@@ -481,6 +481,8 @@
 }
 
 .analysis-lines .entry-rows-table__table th {
+  /* 行(40px)・合計行と同じ高さにそろえる */
+  height: 40px;
   position: sticky;
   top: var(--lines-head-top, 0px);
   z-index: 2;

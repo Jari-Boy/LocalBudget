@@ -105,6 +105,11 @@ test.describe('分析画面', () => {
     expect(Math.abs(switchBox.y - switchBefore.y)).toBeLessThanOrEqual(1)
     expect(Math.abs(headBox.y - headBefore.y)).toBeLessThanOrEqual(1)
 
+    // 列見出しの行と合計の行は、同じ高さにそろえる
+    const headRowBox = (await head.locator('xpath=..').boundingBox())!
+    const footerRowBox = (await dialog.getByRole('row', { name: /^合計/ }).boundingBox())!
+    expect(Math.abs(headRowBox.height - footerRowBox.height)).toBeLessThanOrEqual(1)
+
     // 最初の区画の上に区切り線は引かず、列見出しは本文(白)と区別できる背景色にする
     const sectionBorder = await dialog.locator('.analysis-lines__section').first().evaluate((el) => getComputedStyle(el).borderTopWidth)
     expect(sectionBorder).toBe('0px')
