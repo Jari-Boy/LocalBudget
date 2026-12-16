@@ -298,20 +298,19 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
     expect(novRow.getByLabelText('Amazonのコメント')).toBeInTheDocument()
   })
 
-  it('「取り込む」を押した重複行は、「取り込まない」を押すと重複(対象外)の行に戻り、確定の件数からも外れる', async () => {
+  it('「取り込む」を選んだ重複行は、扱いを「取り込まない」に戻すと重複(対象外)の行に戻り、確定の件数からも外れる', async () => {
     renderScreen()
     await chooseCsvs([OCT, NOV], /2ファイルを読み込み済み/)
     openTab('重複')
     fireEvent.change(rowOf(/Amazon/).getByRole('combobox', { name: '扱い' }), { target: { value: 'include' } })
     expect(screen.getByRole('button', { name: /^\d+ \/ 4 件を「普通預金」に確定$/ })).toBeInTheDocument()
 
-    fireEvent.click(rowsOf(/Amazon/).find((r) => r.queryByText('nov.csv'))!.getByRole('button', { name: '取り込まない' }))
+    fireEvent.change(rowsOf(/Amazon/).find((r) => r.queryByText('nov.csv'))!.getByRole('combobox', { name: '扱い' }), { target: { value: 'exclude' } })
 
     openTab('重複')
     const duplicate = rowOf(/Amazon/)
     expect(duplicate.getByText('ファイル「oct.csv」の同じ明細と重複のため対象外です')).toBeInTheDocument()
-    expect(duplicate.queryByRole('button', { name: '取り込まない' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^\d+ \/ 3 件を「普通預金」に確定$/ })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /^\d+ \/ 3 件を「普通預金」に確定$/ })).toBeInTheDocument()
   })
 
   it('別の形式のファイルが混ざっていても、そのファイルだけを「取り込めなかったファイル」に理由つきで出し、残りを取り込める', async () => {

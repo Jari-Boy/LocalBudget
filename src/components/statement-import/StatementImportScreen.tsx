@@ -3276,18 +3276,20 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                             {reviewRecord.isExactDuplicate && state.includeDuplicate && (
                               <>
                                 <br />
-                                {/* 重複から「取り込む」を選んだ行は、新規タブに移っても由来が分かるよう、状態に区分を出す(計画Issue #417) */}
-                                <span className="import-tag import-tag--registered">
-                                  {reviewRecord.isCrossAccountDuplicate ? t('statusIncludedCrossAccount') : t('statusIncludedDuplicate')}
-                                </span>
-                                <br />
-                                <button
-                                  type="button"
-                                  className="import-link"
-                                  onClick={() => updateRow(index, (s) => ({ ...s, includeDuplicate: false }))}
+                                {/* 重複から「取り込む」を選んだ行は、新規タブに移っても由来と、取り込まない操作ができることが分かるよう、状態に「扱い」の選択を出す(計画Issue #417) */}
+                                <select
+                                  className="import-control import-control--compact import-control--included"
+                                  aria-label={t('dupActionLabel')}
+                                  value="include"
+                                  onChange={(e) => {
+                                    if (e.target.value === 'exclude') updateRow(index, (s) => ({ ...s, includeDuplicate: false }))
+                                  }}
                                 >
-                                  {t('excludeAgain')}
-                                </button>
+                                  <option value="include">
+                                    {reviewRecord.isCrossAccountDuplicate ? t('statusIncludedCrossAccount') : t('statusIncludedDuplicate')}
+                                  </option>
+                                  <option value="exclude">{t('excludeAgain')}</option>
+                                </select>
                               </>
                             )}
                             {firstDuplicateOf.has(index) && (

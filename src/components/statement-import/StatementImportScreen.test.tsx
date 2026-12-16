@@ -398,8 +398,12 @@ describe('StatementImportScreen', () => {
     expect(rowOf(/スーパー/).getByLabelText('スーパーのコメント')).toBeInTheDocument()
     expect(rowOf(/スーパー/).getByText('要確認')).toBeInTheDocument()
     // 新規タブに移っても、重複から取り込んだ行だと分かる区分が状態に出る(計画Issue #417)
-    expect(rowOf(/スーパー/).getByText('重複から取り込み')).toBeInTheDocument()
+    expect(rowOf(/スーパー/).getByRole('combobox', { name: '扱い' })).toHaveDisplayValue('重複から取り込み')
     expect(screen.queryByRole('tab', { name: /^重複/ })).not.toBeInTheDocument()
+
+    // 同じ「扱い」の選択で「取り込まない」に戻せて、行は重複タブに戻る
+    fireEvent.change(rowOf(/スーパー/).getByRole('combobox', { name: '扱い' }), { target: { value: 'exclude' } })
+    expect(await screen.findByRole('tab', { name: /^重複/ })).toBeInTheDocument()
   })
 
   it('一括編集のバー: 仕訳一覧と同じ骨格(2段構成)で、1段目に件数・選択解除・適用、2段目に6項目をラベル付きで出す。何も選んでいないときは適用できない', async () => {

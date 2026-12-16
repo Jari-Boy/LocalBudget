@@ -1280,3 +1280,11 @@
 .import-dup-note .import-control--compact {
   margin-left: auto;
 }
+
+/* 重複から取り込んだ行の「扱い」: 他の行と見分けがつくよう枠を強調し、長い区分名も切れない幅にする */
+.import-control--included {
+  min-width: 0;
+  max-width: 100%;
+  border-color: var(--color-accent);
+  color: var(--color-accent-hover);
+}
