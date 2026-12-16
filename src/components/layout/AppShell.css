@@ -93,6 +93,9 @@
 
 .app-shell__icon {
   flex: none;
+  /* 文字と並べたときに高く見えるため、実機の確認で1px下げた */
+  position: relative;
+  top: 1px;
 }
 
 .app-shell__nav-label {
