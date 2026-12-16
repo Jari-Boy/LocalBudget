@@ -35,18 +35,20 @@ export interface AnalysisLineSectionsProps {
   onOpenLine?: (line: AnalysisLine) => void
   /** ダイアログの表の「起票者」の名前を引く(世帯メンバーidから)。ホバー用では使わない。省略時は空欄 */
   memberNameOf?: (householdMemberId: number) => string
+  /**
+   * ダイアログの区画の見出しを「合計 金額」だけにする(名前・行数を省く)。ダイアログのタイトルが科目名と行数を持つとき、
+   * 見出しと同じ内容が2つ並んで見分けにくくなるため(計画Issue #409)。区画が複数あるダイアログでは使わない。ホバー用には効かない
+   */
+  compactTitle?: boolean
 }
 
-/** 区画の見出し(名前・合計・行数)。ホバーとダイアログで共通 */
-function SectionTitle({ section, lines }: { section: AnalysisLineSection; lines: readonly AnalysisLine[] }) {
+/** 区画の見出し(名前・合計・行数。compact のときは合計だけ)。ホバーとダイアログで共通 */
+function SectionTitle({ section, lines, compact = false }: { section: AnalysisLineSection; lines: readonly AnalysisLine[]; compact?: boolean }) {
   const { t } = useTranslation('analysis')
+  const amount = section.signed ? signedYen(total(lines)) : yen(total(lines))
   return (
     <div className="analysis-lines__title">
-      {t('charts.lines.sectionTitle', {
-        name: section.name,
-        amount: section.signed ? signedYen(total(lines)) : yen(total(lines)),
-        count: lines.length,
-      })}
+      {compact ? t('charts.lines.totalOnlyTitle', { amount }) : t('charts.lines.sectionTitle', { name: section.name, amount, count: lines.length })}
     </div>
   )
 }
@@ -101,10 +103,12 @@ function TableSections({
   sections,
   onOpenLine,
   memberNameOf,
+  compactTitle,
 }: {
   sections: readonly AnalysisLineSection[]
   onOpenLine?: (line: AnalysisLine) => void
   memberNameOf: (householdMemberId: number) => string
+  compactTitle?: boolean
 }) {
   const { t } = useTranslation('analysis')
   return (
@@ -129,7 +133,7 @@ function TableSections({
         }
         return (
           <div key={section.key} className="analysis-lines__section">
-            <SectionTitle section={section} lines={section.lines} />
+            <SectionTitle section={section} lines={section.lines} compact={compactTitle} />
             <EntryRowsTable
               rows={rows}
               storageKey={COLUMN_WIDTHS_STORAGE_KEY}
@@ -149,9 +153,9 @@ function TableSections({
  * ホバー用はlimit行(金額順の上位)と「ほかN行・クリックで全行を表示」を行で出し、ダイアログ用は全行を表で出す
  * (日付の新しい順、列見出しで並び替え。行を押すと仕訳の詳細を出す。計画Issue #339・#351。仕訳一覧へは移動しない)。DB非依存。
  */
-export function AnalysisLineSections({ sections, limit, onOpenLine, memberNameOf = () => '' }: AnalysisLineSectionsProps) {
+export function AnalysisLineSections({ sections, limit, onOpenLine, memberNameOf = () => '', compactTitle }: AnalysisLineSectionsProps) {
   return limit === undefined ? (
-    <TableSections sections={sections} onOpenLine={onOpenLine} memberNameOf={memberNameOf} />
+    <TableSections sections={sections} onOpenLine={onOpenLine} memberNameOf={memberNameOf} compactTitle={compactTitle} />
   ) : (
     <HoverSections sections={sections} limit={limit} />
   )

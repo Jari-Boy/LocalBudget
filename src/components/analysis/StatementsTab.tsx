@@ -354,6 +354,7 @@ export function StatementsTab({
             ]}
             onOpenLine={onOpenLine}
             memberNameOf={memberNameResolver(data.members)}
+            compactTitle
           />
         </ModalDialog>
       )}

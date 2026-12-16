@@ -171,6 +171,21 @@ describe('AnalysisLineSections', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
+  it('区画の見出しは、既定では「名前 合計(行数)」で出す', () => {
+    renderLines(lines)
+    expect(screen.getByText('食費 9,650(4行)')).toBeInTheDocument()
+  })
+
+  it('compactTitle を渡すと、区画の見出しは名前と行数を省き「合計 金額」だけにする(ダイアログのタイトルが科目名と行数を持つとき、計画Issue #409)', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <AnalysisLineSections sections={[{ key: 'a', name: '食費', lines }]} compactTitle />
+      </I18nextProvider>,
+    )
+    expect(screen.getByText('合計 9,650')).toBeInTheDocument()
+    expect(screen.queryByText(/食費 9,650/)).toBeNull()
+  })
+
   it('列見出しの右端に、列幅を変えるつまみ(日付・でどころ・起票者・摘要・コメント・金額)を出す', () => {
     renderLines(lines)
     expect(screen.getAllByRole('separator').map((h) => h.getAttribute('aria-label'))).toEqual([
