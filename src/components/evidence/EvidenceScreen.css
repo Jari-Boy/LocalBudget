@@ -1,0 +1,104 @@
+/* 証憑の画面(計画Issue #417)。トークンは src/design/tokens.css */
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  font-size: var(--font-size-base);
+}
+.evidence__title {
+  margin: 0;
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+.evidence__lead,
+.evidence__empty {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.evidence__error {
+  margin: 0;
+  color: var(--color-danger, #b00020);
+}
+.evidence__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-end;
+}
+.evidence__filters label,
+.evidence__meta dt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.evidence__btn {
+  padding: 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 6px);
+  background: var(--color-surface);
+  color: inherit;
+  cursor: pointer;
+}
+.evidence__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.evidence__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.evidence__table th,
+.evidence__table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+.evidence__num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.evidence__badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: var(--font-size-sm);
+}
+.evidence__badge--ok {
+  color: var(--color-accent-hover);
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.evidence__badge--warn {
+  color: #8a5a00;
+  border-color: #d9a441;
+}
+.evidence__meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px 24px;
+  margin: 0;
+}
+.evidence__meta dd {
+  margin: 0;
+}
+.evidence__tabs {
+  display: flex;
+  gap: 8px;
+}
+.evidence__csv {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-size: var(--font-size-sm);
+  white-space: pre;
+}

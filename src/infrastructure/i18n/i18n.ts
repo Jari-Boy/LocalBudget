@@ -13,6 +13,7 @@ import history from '../../locales/ja/history.json'
 import help from '../../locales/ja/help.json'
 import onboarding from '../../locales/ja/onboarding.json'
 import about from '../../locales/ja/about.json'
+import evidence from '../../locales/ja/evidence.json'
 
 /**
  * ドメイン別の名前空間(account.json等)は、それぞれのUI実装Issue(D1〜D10、
@@ -32,6 +33,7 @@ import about from '../../locales/ja/about.json'
  * history名前空間は計画Issue #202(操作履歴・ロールバック)で追加した。
  * help名前空間は計画Issue #177(用語集)で、onboarding名前空間は同(初回セットアップ)で追加した。
  * about名前空間は計画Issue #334 項目4(「このアプリについて」: プライバシー・免責・バックアップの案内・ライセンス)で追加した。
+ * evidence名前空間は計画Issue #417(取込の証憑: 取り込んだCSVの原本と明細の記録)で追加した。
  */
 void i18n.use(initReactI18next).init({
   lng: 'ja',
@@ -52,6 +54,7 @@ void i18n.use(initReactI18next).init({
       help,
       onboarding,
       about,
+      evidence,
     },
   },
   interpolation: {

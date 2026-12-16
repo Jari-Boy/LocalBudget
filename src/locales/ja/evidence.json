@@ -1,0 +1,65 @@
+{
+  "title": "証憑",
+  "lead": "取り込んだCSVの原本と、取り込んだ明細の記録です。取込後は変更も削除もできません。",
+  "empty": "取り込んだCSVはまだありません。明細取込を確定すると、ここに記録されます。",
+  "loadError": "証憑を読み込めませんでした。",
+  "filter": {
+    "account": "取込先",
+    "allAccounts": "すべて",
+    "from": "取込日(から)",
+    "to": "取込日(まで)",
+    "fileName": "ファイル名"
+  },
+  "col": {
+    "select": "選択",
+    "importedAt": "取込日時",
+    "fileName": "ファイル名",
+    "account": "取込先",
+    "mapping": "マッピング定義",
+    "rows": "行数(取込 / CSV)",
+    "open": "開く"
+  },
+  "open": "開く",
+  "downloadSelected": "選択した{{count}}件をZIPでダウンロード",
+  "downloadFiltered": "絞り込み中の{{count}}件をZIPでダウンロード",
+  "downloadFailed": "ダウンロードを作れませんでした。",
+  "rowsValue": "{{lines}} / {{csv}}",
+  "detail": {
+    "back": "証憑の一覧へ戻る",
+    "notFound": "この証憑は見つかりません。",
+    "importedAt": "取込日時",
+    "account": "取込先",
+    "mapping": "マッピング定義",
+    "owner": "世帯メンバー",
+    "file": "ファイル",
+    "fileValue": "{{name}}({{size}} バイト、{{encoding}})",
+    "hashMatch": "ハッシュ一致",
+    "hashMismatch": "ハッシュ不一致",
+    "hashMatchHint": "保存した原本のSHA-256が、取込時に控えた値と一致しています。",
+    "hashMismatchHint": "保存した原本のSHA-256が、取込時に控えた値と一致しません。",
+    "techDetail": "技術的な詳細",
+    "sha256": "SHA-256",
+    "tabLines": "取り込んだ明細",
+    "tabContent": "原本CSV",
+    "col": {
+      "date": "日付",
+      "description": "摘要(取込時)",
+      "amount": "金額(取込時)",
+      "counter": "いまの仕訳の相手科目",
+      "status": "状態",
+      "entry": "仕訳"
+    },
+    "split": "{{count}}行に分割",
+    "status": {
+      "unchanged": "取込時のまま",
+      "edited": "取込後に仕訳を編集",
+      "deleted": "仕訳は削除済み"
+    },
+    "viewEntry": "仕訳を見る",
+    "noCounter": "—",
+    "noLines": "取り込んだ明細はありません。",
+    "noContent": "この取込には原本CSVがありません。",
+    "download": "原本CSVをダウンロード",
+    "contentLead": "取込時のまま保存した原本を、取込時の文字コード({{encoding}})で表示しています。"
+  }
+}

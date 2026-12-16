@@ -48,6 +48,8 @@ import { MappingMasterTab } from '../components/master/MappingMasterTab'
 import { KeywordMasterTab } from '../components/master/KeywordMasterTab'
 import { RuleMasterTab } from '../components/master/RuleMasterTab'
 import { JournalTemplateTab } from '../components/journal-template/JournalTemplateTab'
+import { EvidenceDetailRoute } from '../components/evidence/EvidenceDetailRoute'
+import { EvidenceListScreen } from '../components/evidence/EvidenceListScreen'
 import { HistoryScreen } from '../components/history/HistoryScreen'
 import { GlossaryScreen } from '../components/help/GlossaryScreen'
 import { AboutScreen } from '../components/about/AboutScreen'
@@ -419,6 +421,7 @@ export function AppRoutes() {
             settlementBatchRepository={settlementBatchRepository}
             accountBalanceRecordRepository={accountBalanceRecordRepository}
             onEditMappings={() => navigate('/master/mappings')}
+            onOpenEvidence={(batchId) => navigate(`/evidence/${batchId}`)}
           />
         }
       />
@@ -544,6 +547,24 @@ export function AppRoutes() {
 
       {/* 操作履歴画面(計画Issue #202)。履歴はWorkerのメモリ上にだけあり、再読み込みで消える */}
       <Route path="/history" element={<HistoryScreen history={historyApi} />} />
+
+      {/* 証憑(計画Issue #417)。取り込んだCSVの原本と明細の記録。閲覧のみ */}
+      <Route
+        path="/evidence"
+        element={<EvidenceListScreen statementImportBatchRepository={statementImportBatchRepository} onOpenBatch={(id) => navigate(`/evidence/${id}`)} />}
+      />
+      <Route
+        path="/evidence/:batchId"
+        element={
+          <EvidenceDetailRoute
+            statementImportBatchRepository={statementImportBatchRepository}
+            journalEntryRepository={journalEntryRepository}
+            accountRepository={accountRepository}
+            onBack={() => navigate('/evidence')}
+            onOpenJournalEntry={(id) => navigate(journalEntryPath(id))}
+          />
+        }
+      />
 
       {/* 用語集(計画Issue #177)。LocalBudget特有の言葉の解説で、DBには依存しない */}
       <Route path="/glossary" element={<GlossaryScreen />} />

@@ -19,6 +19,8 @@ const ICON_PATHS: Record<AreaKey, string> = {
   analysis: 'M4 20V10 M10 20V4 M16 20v-7 M22 20H2',
   // 時計
   history: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 8v4l3 2',
+  // 書類(折り目つき)
+  evidence: 'M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6 M9 16h6',
   // 開いた本
   glossary: 'M3 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H3z M21 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z',
   // スライダー

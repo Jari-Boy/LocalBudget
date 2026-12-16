@@ -17,11 +17,17 @@ export interface EvidenceLineJudgement {
   isSplit: boolean
 }
 
+/** 判定に使う仕訳の最小の形(日付と、行の科目・貸借・金額) */
+export interface JudgeableEntry {
+  entryDate: string
+  lines: readonly Pick<JournalEntry['lines'][number], 'accountId' | 'side' | 'amount'>[]
+}
+
 export interface JudgeEvidenceLineParams {
   /** 取込時の日付と金額(取込先の科目の残高が増える向きを正とする符号付き) */
   line: { entryDate: string; amount: number }
   /** 取込で作った仕訳のいまの姿。削除・置き換えで無ければnull */
-  entry: Pick<JournalEntry, 'entryDate' | 'lines'> | null
+  entry: JudgeableEntry | null
   targetAccountId: number
   targetAccountCategory: AccountCategory
 }
