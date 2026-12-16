@@ -3018,9 +3018,6 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                                   const importedAccountName = (cross ? data?.accounts.find((a) => a.id === cross.accountId) : session.targetAccount)?.name ?? ''
                                   return (
                                     <>
-                                      {cross && (
-                                        <span>{t('crossAccountNote', { account: importedAccountName })}</span>
-                                      )}
                                       {entry && ref && (
                                         // 取込済みの仕訳の日付・摘要・取込先の科目を、押すと詳細のダイアログを開くリンクにする(計画Issue #417)
                                         <button

@@ -200,7 +200,6 @@
   "viewEntryLinkLabel": "仕訳を見る({{summary}})",
   "colExistingEntry": "取込済みの仕訳",
   "dupActionLabel": "扱い",
-  "crossAccountNote": "別の科目「{{account}}」で取込済みです",
   "tabStateCrossAccount": "別の科目で取込済み {{count}}",
   "csvAlreadyImportedTitle": "このCSVは取込済みです",
   "csvAlreadyImportedLead": "このCSVは取込済みです。",

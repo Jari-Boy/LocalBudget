@@ -197,7 +197,8 @@ describe('同じCSV・別の科目への取込の検知', () => {
     expect(screen.getByRole('tab', { name: /^重複/ })).toHaveTextContent('別の科目で取込済み 2')
     fireEvent.click(screen.getByRole('tab', { name: /^重複/ }))
     const row = within(screen.getAllByRole('row', { name: /コンビニ/ })[0])
-    expect(row.getByText('別の科目「普通預金」で取込済みです')).toBeInTheDocument()
+    // 別の科目の取込済みの仕訳は、日付・摘要・取込先の科目のリンクで示す
+    expect(row.getByRole('button', { name: /^仕訳を見る.*普通預金/ })).toBeInTheDocument()
     // 取込済みの仕訳は、その場で詳細ダイアログを開いて確かめられる(画面を離れない)
     fireEvent.click(row.getByRole('button', { name: /^仕訳を見る/ }))
     expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('コンビニ')).toBeInTheDocument()
