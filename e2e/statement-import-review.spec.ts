@@ -185,7 +185,7 @@ async function chooseOwner(page: Page) {
 /** 行の中の選択ツリーを開き、検索して項目を選ぶ */
 async function pickTree(page: Page, scope: Locator, label: string, item: string) {
   await scope.getByRole('button', { name: new RegExp(`^${label}`) }).click()
-  const dialog = page.getByRole('dialog', { name: label })
+  const dialog = page.getByRole('dialog', { name: label.replace(/:.*/, '') })
   await dialog.getByRole('searchbox').fill(item)
   await dialog.getByRole('button', { name: item, exact: true }).click()
 }
@@ -563,6 +563,78 @@ test.describe('明細取込画面', () => {
 
     await expect(accountDialog).toBeHidden()
     await expect(counterpartyDialog.getByRole('button', { name: /^キーワード1の科目: 新聞図書費/ })).toBeVisible()
+  })
+
+  test('似た取引の候補が複数あるとき、「置き換える」を選ぶと候補の選択ダイアログが開き、選ぶまで確定できず、選ぶと削除する仕訳が行に出る(計画Issue #417)', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    const provisional = (memo: string, externalId: string) => ({
+      entryDate: '2026-07-20',
+      memo,
+      sourceType: 'external_import',
+      lines: [
+        { accountIndex: 0, side: 'credit', amount: 3000 },
+        { accountIndex: 1, side: 'debit', amount: 3000 },
+      ],
+      externalTransactionRef: {
+        accountIndex: 0,
+        externalId,
+        entryDate: '2026-07-20',
+        description: memo,
+        amount: -3000,
+        isSettled: false,
+      },
+    })
+    await setupAccountsAndMapping(
+      page,
+      BANK_AND_EXPENSE,
+      { ...BANK_MAPPING, balanceColumn: undefined },
+      [provisional('スーパー速報A', 'TX-PROV-A'), provisional('スーパー速報B', 'TX-PROV-B')],
+    )
+
+    await startImport(page, '普通預金', '日付,摘要,金額\n2026/07/20,スーパー,-3000\n')
+
+    // 候補が2件あるので、「置き換える」を選ぶと候補の選択ダイアログが開く。選ぶまで「この仕訳を置き換える」は押せない
+    await page.getByRole('combobox', { name: '扱い' }).selectOption('replace')
+    const pick = page.getByRole('dialog', { name: '置き換える登録済みの仕訳を選ぶ' })
+    await expect(pick).toBeVisible()
+    await expect(pick.getByRole('button', { name: 'この仕訳を置き換える' })).toBeDisabled()
+
+    // 選ばずに閉じると、行は「未選択」で、「仕訳を選ぶ」から開き直せる
+    await pick.getByRole('button', { name: '閉じる' }).click()
+    await expect(pick).toHaveCount(0)
+    const row = rowOf(page, /スーパー/)
+    await expect(row).toContainText('未選択')
+    await row.getByRole('button', { name: '仕訳を選ぶ' }).click()
+
+    // 1件選ぶと押せるようになり、確定すると行に「削除する仕訳: …」と「変更」が出る
+    await pick.getByRole('radio').nth(1).check()
+    await expect(pick.getByRole('button', { name: 'この仕訳を置き換える' })).toBeEnabled()
+    await pick.getByRole('button', { name: 'この仕訳を置き換える' }).click()
+    await expect(pick).toHaveCount(0)
+    await expect(row).toContainText('削除する仕訳:')
+    await expect(row.getByRole('button', { name: '変更' })).toBeVisible()
+  })
+
+  test('同じCSVを別の取込先へ取り込もうとすると「このCSVは取込済みです」の帯が出て、「証憑を見る」で取込の証憑を開ける(計画Issue #417)', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    await setupAccountsAndMapping(page, [...BANK_AND_EXPENSE, { category: 'asset', name: '貯蓄預金', isReconcilable: true }], BANK_MAPPING)
+    const csv = '日付,摘要,金額,残高\n2026/07/20,スーパー,-3000,97000\n'
+
+    await startImport(page, '普通預金', csv)
+    await pickTree(page, rowOf(page, /スーパー/), '相手科目', 'テスト費目')
+    await page.getByRole('button', { name: /^1 \/ 1 件を「普通預金」に確定$/ }).click()
+    await expect(page.getByText('確定しました。続けて明細を選択してください。')).toBeVisible()
+
+    await page.getByLabel('CSVを選択', { exact: true }).setInputFiles(csvFile(csv))
+    // 取込先を別の科目(貯蓄預金)に変えると、同じ内容のCSVを別の科目へ取り込もうとしていることを帯で伝える
+    await pickTree(page, page.locator('body'), '科目: 普通預金', '貯蓄預金')
+    const banner = page.getByRole('status', { name: 'このCSVは取込済みです' })
+    await expect(banner).toContainText('「普通預金」へ取り込んでいます')
+    await banner.getByRole('button', { name: '証憑を見る' }).click()
+    await expect(page.getByRole('heading', { name: 'statement.csv' })).toBeVisible()
+    await expect(page.getByText('ハッシュ一致')).toBeVisible()
   })
 
   test('取引先の推定・重複の行・一括設定を経て確定するまでの一連のフローが完結する', async ({ page }) => {
