@@ -57,7 +57,8 @@ export function AppShell({ pendingProposalCount }: AppShellProps) {
           aria-label={t('nav.mainMenu')}
         >
           <div className="app-shell__nav-head">
-            {!collapsed && <div className="app-shell__brand">{t('appName')}</div>}
+            {/* 折り畳み中の非表示は768px以上のときだけ(CSS)。ここで外すと、狭い画面でアプリ名が消え、開閉ボタンも無く戻せない */}
+            <div className="app-shell__brand">{t('appName')}</div>
             <button
               type="button"
               className="app-shell__nav-toggle"

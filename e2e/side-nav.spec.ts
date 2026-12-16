@@ -92,6 +92,13 @@ test.describe('サイドナビの折り畳み', () => {
     await page.setViewportSize({ width: 600, height: 800 })
     await expect(nav.getByRole('button')).toBeHidden()
     await expect(nav.getByText('マスタ', { exact: true })).toBeVisible()
+    // アプリ名も消えない(幅による出し分けはCSSだけで行う。消えると、開閉ボタンも無く戻せない)
+    await expect(nav.getByText('LocalBudget', { exact: true })).toBeVisible()
     expect((await nav.boundingBox())?.width).toBeGreaterThan(300)
+
+    // 広い画面へ戻すと、折り畳み状態のレールに戻り、アプリ名は隠れる
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await expect.poll(async () => (await nav.boundingBox())?.width).toBeCloseTo(56, 0)
+    await expect(nav.getByText('LocalBudget', { exact: true })).toBeHidden()
   })
 })

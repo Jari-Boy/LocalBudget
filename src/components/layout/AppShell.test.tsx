@@ -244,6 +244,13 @@ describe('AppShell のサイドナビ折り畳み(計画Issue #416)', () => {
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('折り畳み状態でもアプリ名はDOMに残る(幅による出し分けはCSSに任せ、768px未満で保存値が折り畳みでも消えない)', () => {
+    localStorage.setItem('localbudget:nav-collapsed', 'yes')
+    renderShell('/journal/entries')
+    expect(nav()).toHaveClass('app-shell__nav--collapsed')
+    expect(within(nav()).getByText('LocalBudget')).toBeInTheDocument()
+  })
+
   it('保存された値が不正でも開いた状態で表示される', () => {
     localStorage.setItem('localbudget:nav-collapsed', 'maybe')
     renderShell('/journal/entries')
