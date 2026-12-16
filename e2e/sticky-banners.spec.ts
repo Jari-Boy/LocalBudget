@@ -81,3 +81,58 @@ test.describe('警告バナーの上部固定', () => {
     expect(tabsBox.y).toBeLessThan(next.y + next.height + 2)
   })
 })
+
+test.describe('警告バナーの狭い画面・ダイアログとの前後関係', () => {
+  test('スマートフォン幅でも、警告は画面の高さの40%までに収まり、本文が隠れすぎない', async ({ page, context }) => {
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    const second = await context.newPage()
+    await second.setViewportSize({ width: 375, height: 667 })
+    await second.goto('/')
+    await expect(second.getByRole('alert')).toContainText('別のタブでこのアプリを開いています')
+    await makeTallAndScroll(second)
+
+    const box = (await second.locator('.sticky-banners').boundingBox())!
+    expect(box.y).toBeLessThan(2)
+    expect(box.height).toBeLessThanOrEqual(667 * 0.4 + 1)
+    await expect(second.getByRole('alert')).toBeInViewport({ ratio: 1 })
+    // 警告の下に、本文が見える領域が十分に残る
+    expect(667 - (box.y + box.height)).toBeGreaterThan(667 * 0.5)
+  })
+
+  test('警告が長文で2本あっても、スマートフォン幅では40%を超えず、警告の中でスクロールして読める', async ({ page, context }) => {
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    const second = await context.newPage()
+    await second.setViewportSize({ width: 375, height: 667 })
+    await second.goto('/')
+    await expect(second.getByRole('alert')).toContainText('別のタブでこのアプリを開いています')
+    // 実物のバナーと同じクラスの警告を足し、長文でも高さの上限が効くことを確かめる
+    await second.evaluate(() => {
+      const extra = document.createElement('div')
+      extra.setAttribute('role', 'alert')
+      extra.className = 'settings__external-change'
+      extra.textContent = '外部更新の警告(テスト用)。'.repeat(60)
+      document.querySelector('.sticky-banners')?.appendChild(extra)
+    })
+    const container = second.locator('.sticky-banners')
+    const box = (await container.boundingBox())!
+    expect(box.height).toBeLessThanOrEqual(667 * 0.4 + 1)
+    expect(await container.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  })
+
+  test('ダイアログは、警告より手前に出る(警告の位置を覆う)', async ({ page, context }) => {
+    const second = await openReadOnlyTab(page, context)
+    await second.getByRole('link', { name: '仕訳', exact: true }).click()
+    await second.getByRole('button', { name: 'テンプレートから起票' }).click()
+    await expect(second.getByRole('dialog', { name: 'テンプレートから起票' })).toBeVisible()
+
+    // 警告の中央にあるいちばん手前の要素は、警告ではなくダイアログの背面(ダイアログ側)
+    const topmostIsBanner = await second.evaluate(() => {
+      const banner = document.querySelector('.sticky-banners [role="alert"]')!.getBoundingClientRect()
+      const hit = document.elementFromPoint(banner.x + banner.width / 2, banner.y + banner.height / 2)
+      return hit?.closest('.sticky-banners') !== null
+    })
+    expect(topmostIsBanner).toBe(false)
+  })
+})

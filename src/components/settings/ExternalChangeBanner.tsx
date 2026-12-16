@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { StorageStatus } from '../../infrastructure/rpc/createStorageApi'
 import '../common/unsaved-changes/UnsavedChangesDialog.css'
@@ -90,7 +91,9 @@ export function ExternalChangeBanner({
         </div>
       </div>
 
-      {confirming && (
+      {/* 確認ダイアログは body 直下に出す。固定コンテナ(StickyBanners)の中に置くと、重なり順がコンテナの中に閉じ込められる(計画Issue #413) */}
+      {confirming &&
+        createPortal(
         <div className="unsaved-dialog__backdrop">
           <div role="dialog" aria-modal="true" aria-labelledby="external-change-title" className="unsaved-dialog">
             <h2 id="external-change-title" className="unsaved-dialog__title">
@@ -112,7 +115,8 @@ export function ExternalChangeBanner({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )
