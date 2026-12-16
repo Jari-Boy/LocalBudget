@@ -1252,3 +1252,12 @@
   align-items: center;
   justify-content: space-between;
 }
+
+/* 重複の行の「取込済みの仕訳」は、注記と「仕訳を見る」を1行に並べる(折り返さない) */
+.import-dup-note .import-dup-note__line {
+  flex-wrap: nowrap;
+}
+.import-dup-note .import-btn--compact {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
