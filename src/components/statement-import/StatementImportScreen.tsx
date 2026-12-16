@@ -3225,6 +3225,11 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                             {reviewRecord.isExactDuplicate && state.includeDuplicate && (
                               <>
                                 <br />
+                                {/* 重複から「取り込む」を選んだ行は、新規タブに移っても由来が分かるよう、状態に区分を出す(計画Issue #417) */}
+                                <span className="import-tag import-tag--registered">
+                                  {reviewRecord.isCrossAccountDuplicate ? t('statusIncludedCrossAccount') : t('statusIncludedDuplicate')}
+                                </span>
+                                <br />
                                 <button
                                   type="button"
                                   className="import-link"
