@@ -19,6 +19,7 @@ import type { JournalTemplateGroupRepository } from '../domain/journal-template-
 import type { SettlementBatchRepository } from '../domain/settlement-batch/SettlementBatchRepository'
 import type { ImportMappingDefinitionRepository } from '../domain/statement-import/ImportMappingDefinitionRepository'
 import type { ExternalTransactionRefRepository } from '../domain/reconciliation/ExternalTransactionRefRepository'
+import type { StatementImportBatchRepository } from '../domain/statement-import/StatementImportBatchRepository'
 import type { StatementImportDraftRepository } from '../domain/statement-import/StatementImportDraftRepository'
 import type { ExpenseSplitDraftRepository } from '../domain/expense-splitting/ExpenseSplitDraftRepository'
 import type { HistoryRpcApi, JournalEntryDraftRpcApi } from '../infrastructure/rpc/createRepositoryRegistry'
@@ -141,6 +142,7 @@ export function AppRoutes() {
     importMappingDefinitionRepository,
     externalTransactionRefRepository,
     statementImportDraftRepository,
+    statementImportBatchRepository,
     expenseSplitDraftRepository,
     budgetRepository,
     recurringTransactionRuleRepository,
@@ -180,6 +182,8 @@ export function AppRoutes() {
         client.externalTransactionRef as unknown as Comlink.Remote<ExternalTransactionRefRepository>,
       statementImportDraftRepository:
         client.statementImportDraft as unknown as Comlink.Remote<StatementImportDraftRepository>,
+      statementImportBatchRepository:
+        client.statementImportBatch as unknown as Comlink.Remote<StatementImportBatchRepository>,
       expenseSplitDraftRepository:
         client.expenseSplitDraft as unknown as Comlink.Remote<ExpenseSplitDraftRepository>,
       budgetRepository: client.budget as unknown as Comlink.Remote<BudgetRepository>,
@@ -404,6 +408,7 @@ export function AppRoutes() {
             importMappingDefinitionRepository={importMappingDefinitionRepository}
             externalTransactionRefRepository={externalTransactionRefRepository}
             statementImportDraftRepository={statementImportDraftRepository}
+            statementImportBatchRepository={statementImportBatchRepository}
             journalEntryRepository={journalEntryRepository}
             counterpartyRepository={counterpartyRepository}
             keywordRuleRepository={keywordRuleRepository}

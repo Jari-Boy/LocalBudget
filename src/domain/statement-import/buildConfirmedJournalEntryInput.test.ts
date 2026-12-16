@@ -313,3 +313,27 @@ describe('金融機関名(計画Issue #289)', () => {
     expect(input.externalTransactionRef?.financialInstitutionName).toBeNull()
   })
 })
+
+describe('取込バッチ(取込の証憑、計画Issue #417)', () => {
+  const base = {
+    record: record(),
+    externalId: 'HASH-001',
+    targetAccountId: 1,
+    targetAccountCategory: 'asset' as const,
+    counterAccountId: 2,
+    entryHouseholdMemberId: 99,
+    resolveLineHouseholdMemberId,
+  }
+
+  it('取込バッチのidを渡すと、取込の記録(externalTransactionRef)に持たせる(仕訳と同じトランザクションで証憑に記録するため)', () => {
+    const input = buildConfirmedJournalEntryInput({ ...base, importBatchId: 7 })
+
+    expect(input.externalTransactionRef?.importBatchId).toBe(7)
+  })
+
+  it('取込バッチのidを渡さなければ、取込の記録は証憑を指さない(従来どおり)', () => {
+    const input = buildConfirmedJournalEntryInput(base)
+
+    expect(input.externalTransactionRef?.importBatchId).toBeUndefined()
+  })
+})

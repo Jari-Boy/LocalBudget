@@ -31,6 +31,7 @@ import { SqlJsKeywordRuleRepository } from '../../infrastructure/db/SqlJsKeyword
 import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjectGroupRepository'
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
+import { SqlJsStatementImportBatchRepository } from '../../infrastructure/db/SqlJsStatementImportBatchRepository'
 import { SqlJsStatementImportDraftRepository } from '../../infrastructure/db/SqlJsStatementImportDraftRepository'
 import { UnsavedGuardHarness } from '../master/UnsavedGuardHarness'
 import { StatementImportScreen } from './StatementImportScreen'
@@ -91,6 +92,7 @@ function renderScreen() {
           accountGroupRepository={new SqlJsAccountGroupRepository(db)}
           importMappingDefinitionRepository={mappings}
           externalTransactionRefRepository={new SqlJsExternalTransactionRefRepository(db)}
+          statementImportBatchRepository={new SqlJsStatementImportBatchRepository(db)}
           journalEntryRepository={entries}
           counterpartyRepository={new SqlJsCounterpartyRepository(db)}
           keywordRuleRepository={new SqlJsKeywordRuleRepository(db)}

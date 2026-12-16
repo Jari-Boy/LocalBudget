@@ -1222,3 +1222,33 @@
 .import-overwrite-confirm .confirm-dialog__backdrop {
   z-index: 31;
 }
+
+/* 取込の証憑(計画Issue #417): 重複の行の「仕訳を見る」・扱いの選択と、同じCSVの取込済みの帯 */
+.import-btn--compact {
+  min-height: 28px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.import-dup-note__line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.import-control--compact {
+  min-height: 28px;
+  padding: 0 6px;
+  min-width: 112px;
+  font: inherit;
+  font-size: var(--font-size-xs);
+}
+
+.import-csv-imported {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}

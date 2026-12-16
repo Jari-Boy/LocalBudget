@@ -35,6 +35,7 @@ import { SqlJsKeywordRuleRepository } from '../../infrastructure/db/SqlJsKeyword
 import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjectGroupRepository'
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
+import { SqlJsStatementImportBatchRepository } from '../../infrastructure/db/SqlJsStatementImportBatchRepository'
 import { SqlJsStatementImportDraftRepository } from '../../infrastructure/db/SqlJsStatementImportDraftRepository'
 import { SettlementBatchPartnersContext } from '../master/SettlementBatchPartnersContext'
 import { UnsavedGuardHarness } from '../master/UnsavedGuardHarness'
@@ -116,6 +117,7 @@ function renderScreen(
         accountGroupRepository={new SqlJsAccountGroupRepository(db)}
         importMappingDefinitionRepository={mappings}
         externalTransactionRefRepository={new SqlJsExternalTransactionRefRepository(db)}
+        statementImportBatchRepository={new SqlJsStatementImportBatchRepository(db)}
         journalEntryRepository={entries}
         counterpartyRepository={counterpartyRepository}
         keywordRuleRepository={keywordRuleRepository}
@@ -372,9 +374,9 @@ describe('StatementImportScreen', () => {
     expect(await row.findByText('取り込み済みのため対象外です')).toBeInTheDocument()
     expect(row.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(row.queryByLabelText('スーパーのコメント')).not.toBeInTheDocument()
-    expect(row.getByText('重複・除外')).toBeInTheDocument()
+    expect(row.getByRole('combobox', { name: '扱い' })).toHaveValue('exclude')
 
-    fireEvent.click(row.getByRole('button', { name: '取り込む' }))
+    fireEvent.change(row.getByRole('combobox', { name: '扱い' }), { target: { value: 'include' } })
 
     // 取り込むと、行は「新規」タブへ移り、そのタブが開いて行を見失わない
     expect(screen.getByRole('tab', { name: /^新規/ })).toHaveAttribute('aria-selected', 'true')
