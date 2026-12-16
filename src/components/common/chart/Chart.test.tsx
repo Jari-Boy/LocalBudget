@@ -156,6 +156,27 @@ describe('Chart(ホバー・フォーカス・内訳のダイアログ)', () => 
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('renderDetailDialog を渡すと、内訳のダイアログは呼び出し側が組み立て(renderDetail は使わない)、閉じる関数を受け取る(計画Issue #409)', () => {
+    render(
+      <Chart
+        {...baseProps}
+        renderDetail={() => <p>既定の内訳</p>}
+        renderDetailDialog={(i, onClose) => (
+          <div role="dialog" aria-label={`独自の内訳${i}`}>
+            <button type="button" onClick={onClose}>
+              独自に閉じる
+            </button>
+          </div>
+        )}
+      />,
+    )
+    fireEvent.click(hitOf(/11月/))
+    expect(screen.queryByText('既定の内訳')).toBeNull()
+    const dialog = screen.getByRole('dialog', { name: '独自の内訳1' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '独自に閉じる' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('内訳のダイアログを閉じてフォーカスが戻っても、ツールチップは出さない', () => {
     render(<Chart {...baseProps} renderDetail={() => <p>内訳</p>} />)
     const hit = hitOf(/11月/)

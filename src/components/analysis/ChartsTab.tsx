@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  comparisonMonthOf,
   periodOfMonth,
   resolveTrendWindowMonths,
   type AnalysisComparisonBasis,
@@ -17,6 +18,8 @@ import type { AnalysisData } from './analysisData'
 import { compactYen, percent, signedYen, trendAxisLabels, yearMonthLabel, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
 import { memberNameResolver } from './memberNameResolver'
+import { PointLinesDialog } from './PointLinesDialog'
+import type { LineSide } from './PeriodLinesSwitch'
 import { ExpenseBreakdown } from './ExpenseBreakdown'
 import { ExpenseTrendChart } from './ExpenseTrendChart'
 import { MonthlyTable } from './MonthlyTable'
@@ -116,24 +119,39 @@ export function ChartsTab({
   ]
 
   // ---- 内訳の仕訳行(ホバー・クリックのときだけ計算する) ----
-  const flowSections = (index: number): AnalysisLineSection[] => {
-    const month = periodOfMonth(windowMonths[index])
+  // 点の比較月(比較が無ければnull)。点の内訳のダイアログで、当期と比較月を切り替えて見る(計画Issue #409)
+  const compareMonthOf = (index: number) => comparisonMonthOf(windowMonths[index], comparisonMode, comparisonBasis)
+  const monthOfSide = (index: number, side: LineSide) => (side === 'compare' ? (compareMonthOf(index) ?? windowMonths[index]) : windowMonths[index])
+  const flowSections = (index: number, side: LineSide = 'current'): AnalysisLineSection[] => {
+    const month = periodOfMonth(monthOfSide(index, side))
     return [
       { key: 'revenue', name: t('charts.flow.revenue'), lines: listPeriodLines(entries, accounts, month, filter, { categories: ['revenue'] }) },
       { key: 'expense', name: t('charts.flow.expense'), lines: listPeriodLines(entries, accounts, month, filter, { categories: ['expense'] }) },
     ]
   }
-  const equitySections = (index: number): AnalysisLineSection[] => [
+  const equitySections = (index: number, side: LineSide = 'current'): AnalysisLineSection[] => [
     {
       key: 'equity',
       name: t('charts.equityTrend.change'),
       signed: true,
-      lines: listEquityChangeLines(entries, accounts, periodOfMonth(windowMonths[index]), filter),
+      lines: listEquityChangeLines(entries, accounts, periodOfMonth(monthOfSide(index, side)), filter),
     },
   ]
 
   const tooltipOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} limit={TOOLTIP_LINE_COUNT} />
   const detailOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} />
+  /** 月の点の内訳のダイアログ(当期｜比較月の切替つき)。側ごとの区画は sectionsOf が作る */
+  const pointDialogOf = (index: number, onClose: () => void, sectionsOf: (index: number, side: LineSide) => AnalysisLineSection[]) => {
+    const compareMonth = compareMonthOf(index)
+    return (
+      <PointLinesDialog
+        heading={headings[index]}
+        compareHeading={compareMonth === null ? null : yearMonthLabel(t, compareMonth)}
+        renderBody={(side) => detailOf(sectionsOf(index, side))}
+        onClose={onClose}
+      />
+    )
+  }
   const highlight = [rangeStart, rangeEnd] as const
 
   return (
@@ -164,7 +182,7 @@ export function ChartsTab({
           summary={t('charts.flow.summary')}
           highlightRange={highlight}
           renderTooltipExtra={(i) => tooltipOf(flowSections(i))}
-          renderDetail={(i) => detailOf(flowSections(i))}
+          renderDetailDialog={(i, onClose) => pointDialogOf(i, onClose, flowSections)}
           showTable={false}
         />
         <Chart
@@ -179,7 +197,7 @@ export function ChartsTab({
           summary={t('charts.equityTrend.summary')}
           highlightRange={highlight}
           renderTooltipExtra={(i) => tooltipOf(equitySections(i))}
-          renderDetail={(i) => detailOf(equitySections(i))}
+          renderDetailDialog={(i, onClose) => pointDialogOf(i, onClose, equitySections)}
           showTable={false}
         />
       </div>
@@ -202,6 +220,7 @@ export function ChartsTab({
           axisLabels={axisLabels}
           headings={headings}
           monthPeriod={periodOfMonth}
+          comparisonMonthOf={(month) => comparisonMonthOf(month, comparisonMode, comparisonBasis)}
           highlightRange={highlight}
           filter={filter}
           onOpenLine={onOpenLine}

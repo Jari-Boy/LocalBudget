@@ -128,6 +128,37 @@ test.describe('分析画面', () => {
     await expect(bs.getByText(/貸借が一致/)).toHaveCount(0)
   })
 
+  test('グラフの月の点の内訳にも「当期｜比較期」の切替があり、スクロールしても上に残り、押すと比較月(前月)の内訳に替わる(計画Issue #409)', async ({ page }) => {
+    await setupData(page, 30)
+    await openAnalysis(page)
+    await page.getByRole('tab', { name: 'グラフ分析' }).click()
+
+    const now = new Date()
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const label = (d: Date) => `${d.getFullYear()}年${d.getMonth() + 1}月`
+    await page.getByRole('region', { name: '月次の収益と費用' }).getByRole('button', { name: new RegExp(`^${now.getMonth() + 1}月`) }).click()
+    const dialog = page.getByRole('dialog', { name: `${label(now)}の内訳` })
+    const body = dialog.locator('.modal-dialog__body')
+    const switchGroup = dialog.getByRole('group', { name: '表示する期間' })
+    await expect(switchGroup).toBeVisible()
+
+    // 費用の行が31行あり、本文より高い。スクロールしても切替は本文の上端に残る
+    const scrolled = await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+      return el.scrollTop
+    })
+    expect(scrolled).toBeGreaterThan(200)
+    const bodyBox = (await body.boundingBox())!
+    const switchBox = (await switchGroup.boundingBox())!
+    expect(Math.abs(switchBox.y - bodyBox.y)).toBeLessThanOrEqual(1)
+
+    // 比較月(前月)に切り替えると、タイトルが前月に替わる(前月には仕訳が無い)
+    await switchGroup.getByRole('button', { name: label(prev) }).click()
+    const compare = page.getByRole('dialog', { name: `${label(prev)}の内訳` })
+    await expect(compare).toBeVisible()
+    await expect(compare.getByText('該当する仕訳はありません').first()).toBeVisible()
+  })
+
   test('グラフ分析タブでグラフを押すと内訳のダイアログが開き、行を押すと仕訳の詳細が出る', async ({ page }) => {
     await setupData(page)
     await openAnalysis(page)
