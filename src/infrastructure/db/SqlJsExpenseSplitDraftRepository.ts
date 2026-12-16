@@ -71,10 +71,6 @@ export class SqlJsExpenseSplitDraftRepository implements ExpenseSplitDraftReposi
     this.db.run("DELETE FROM expense_split_snapshots WHERE id = ? AND origin != 'recorded'", [id])
   }
 
-  deleteRecorded(splitEntryId: number): void {
-    this.db.run("DELETE FROM expense_split_snapshots WHERE split_entry_id = ? AND origin = 'recorded'", [splitEntryId])
-  }
-
   private toDraft(columns: string[], row: unknown[]): ExpenseSplitDraft {
     const get = <T,>(name: string): T => row[columns.indexOf(name)] as T
     return {

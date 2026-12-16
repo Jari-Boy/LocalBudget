@@ -3,7 +3,8 @@
  * 履歴タブ(SplitHistoryTab、計画Issue #268)のコンポーネントテスト。割勘タブの最下部にあった「過去の割勘」を、
  * 画面最上位の「履歴」タブに移したもの。
  * これまでの割勘が参加者・割勘の総額・状態つきで出ること、「未精算」「精算済み」で分かれること、摘要から詳細ダイアログが開くこと、
- * 取り消し(2回押し)で仕訳を削除し、紐づく仕訳が0件になった精算バッチも削除すること、
+ * 取り消しは確認ダイアログ(下書きに戻す・完全に削除する・キャンセル。計画Issue #410)で選び、仕訳を削除し、紐づく仕訳が0件になった精算バッチも削除すること、
+ * 実行中は二重に押せず、完了を知らせること、入力のスナップショットが無い古い割勘は下書きに戻せない2択になること、
  * 件数が150件を超えるときは150件ずつのページ送り(表の上下に置く)で出すことを、インメモリの偽Repository(vi.fn)で検証する。
  */
 import '@testing-library/jest-dom/vitest'
@@ -112,17 +113,23 @@ function makeData(extraEntries: JournalEntry[] = []): SplitSettleData {
   }
 }
 
-function setup(data: SplitSettleData, groups: readonly SettlementBatchGroup[] = [], onOpenJournalEntry?: (entryId: number) => void) {
+function setup(
+  data: SplitSettleData,
+  groups: readonly SettlementBatchGroup[] = [],
+  onOpenJournalEntry?: (entryId: number) => void,
+  withDraftRepository = true,
+) {
   const repositories = {
     journalEntryRepository: { delete: vi.fn(async () => {}), update: vi.fn(async () => ({}) as JournalEntry) },
     settlementBatchRepository: { delete: vi.fn(async () => {}), create: vi.fn() },
+    expenseSplitDraftRepository: { promoteRecordedToDraft: vi.fn(async () => ({ id: 1 })) },
   }
   const onChanged = vi.fn(async () => {})
   render(
     <SettlementBatchGroupsContext.Provider value={groups}>
       <SplitHistoryTab
         data={data}
-        repositories={repositories as unknown as SplitSettleRepositories}
+        repositories={(withDraftRepository ? repositories : { ...repositories, expenseSplitDraftRepository: undefined }) as unknown as SplitSettleRepositories}
         onChanged={onChanged}
         onOpenJournalEntry={onOpenJournalEntry}
       />
@@ -306,28 +313,127 @@ describe('SplitHistoryTab: 行全体のクリック', () => {
 })
 
 describe('SplitHistoryTab: 割勘の取り消しと精算バッチ', () => {
-  const cancel = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'この割勘を取り消す' }))
-    fireEvent.click(screen.getByRole('button', { name: '本当に取り消す' }))
+  /** 入力のスナップショットを持たない(v20以前に記録した)割勘 */
+  const openCancelDialog = () => fireEvent.click(screen.getByRole('button', { name: 'この割勘を取り消す' }))
+  const dialog = () => screen.getByRole('dialog', { name: '割勘を取り消しますか?' })
+  const withSnapshot = () => {
+    const data = historyData(false)
+    data.recordedSnapshotEntryIds = [3]
+    return data
   }
+  const batch7 = { id: 7, name: 'ランチの割勘', type: 'expense_splitting' as const, householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }
 
-  it('取り消しは2回押して確定し、仕訳を削除して画面を更新する', async () => {
-    const { repositories, onChanged } = setup(historyData(false))
+  it('「この割勘を取り消す」を押しただけでは削除せず、確認ダイアログを出す', () => {
+    const { repositories } = setup(withSnapshot())
 
-    fireEvent.click(screen.getByRole('button', { name: 'この割勘を取り消す' }))
+    openCancelDialog()
+
+    expect(dialog()).toBeInTheDocument()
     expect(repositories.journalEntryRepository.delete).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '本当に取り消す' }))
+  })
 
-    await waitFor(() => expect(repositories.journalEntryRepository.delete).toHaveBeenCalledWith(3))
+  it('スナップショットのある割勘は、「下書きに戻す」「完全に削除する」「キャンセル」の3択を出す', () => {
+    setup(withSnapshot())
+
+    openCancelDialog()
+
+    const buttons = within(dialog()).getAllByRole('button').map((b) => b.textContent)
+    expect(buttons).toEqual(['下書きに戻す', '完全に削除する', 'キャンセル'])
+  })
+
+  it('「下書きに戻す」は、スナップショットを下書きへ昇格してから仕訳を削除し、画面を更新して完了を知らせる', async () => {
+    const { repositories, onChanged } = setup(withSnapshot())
+    const order: string[] = []
+    repositories.expenseSplitDraftRepository.promoteRecordedToDraft.mockImplementation(async () => {
+      order.push('promote')
+      return { id: 1 }
+    })
+    repositories.journalEntryRepository.delete.mockImplementation(async () => {
+      order.push('delete')
+    })
+
+    openCancelDialog()
+    fireEvent.click(within(dialog()).getByRole('button', { name: '下書きに戻す' }))
+
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(repositories.expenseSplitDraftRepository.promoteRecordedToDraft).toHaveBeenCalledWith(3)
+    expect(order).toEqual(['promote', 'delete'])
+    expect(screen.queryByRole('dialog', { name: '割勘を取り消しますか?' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('下書きに戻しました')
+  })
+
+  it('「完全に削除する」は、下書きを作らずに仕訳を削除し、完了を知らせる', async () => {
+    const { repositories, onChanged } = setup(withSnapshot())
+
+    openCancelDialog()
+    fireEvent.click(within(dialog()).getByRole('button', { name: '完全に削除する' }))
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(repositories.journalEntryRepository.delete).toHaveBeenCalledWith(3)
+    expect(repositories.expenseSplitDraftRepository.promoteRecordedToDraft).not.toHaveBeenCalled()
+    expect(screen.getByRole('status')).toHaveTextContent('取り消しました')
+  })
+
+  it('「キャンセル」とEscapeは、何も削除せずにダイアログを閉じる', () => {
+    const { repositories } = setup(withSnapshot())
+
+    openCancelDialog()
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'キャンセル' }))
+    expect(screen.queryByRole('dialog', { name: '割勘を取り消しますか?' })).not.toBeInTheDocument()
+    openCancelDialog()
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    expect(screen.queryByRole('dialog', { name: '割勘を取り消しますか?' })).not.toBeInTheDocument()
+    expect(repositories.journalEntryRepository.delete).not.toHaveBeenCalled()
+  })
+
+  it('実行中は、全部のボタンを押せず、ダイアログは完了まで閉じず、二度押しても削除は1回だけ', async () => {
+    const { repositories, onChanged } = setup(withSnapshot())
+    let finish: () => void = () => {}
+    repositories.journalEntryRepository.delete.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)))
+
+    openCancelDialog()
+    const toDraft = within(dialog()).getByRole('button', { name: '下書きに戻す' })
+    fireEvent.click(toDraft)
+    fireEvent.click(toDraft)
+    fireEvent.click(within(dialog()).getByRole('button', { name: '完全に削除する' }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    await waitFor(() => expect(repositories.journalEntryRepository.delete).toHaveBeenCalledTimes(1))
+    expect(dialog()).toBeInTheDocument()
+    expect(within(dialog()).getByRole('button', { name: '下書きに戻す' })).toBeDisabled()
+    expect(within(dialog()).getByRole('button', { name: '完全に削除する' })).toBeDisabled()
+    expect(repositories.expenseSplitDraftRepository.promoteRecordedToDraft).toHaveBeenCalledTimes(1)
+
+    finish()
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('dialog', { name: '割勘を取り消しますか?' })).not.toBeInTheDocument()
+  })
+
+  it('スナップショットの無い割勘(v20以前)は、下書きに戻せない理由を示した「キャンセル」「完全に削除する」の2択になる', () => {
+    setup(historyData(false))
+
+    openCancelDialog()
+
+    expect(within(dialog()).getByText(/下書きに戻せません/)).toBeInTheDocument()
+    expect(within(dialog()).getAllByRole('button').map((b) => b.textContent)).toEqual(['キャンセル', '完全に削除する'])
+  })
+
+  it('下書きのRepositoryが渡されていないときも、下書きに戻せない2択で取り消せる', () => {
+    setup(withSnapshot(), [], undefined, false)
+
+    openCancelDialog()
+
+    expect(within(dialog()).getAllByRole('button').map((b) => b.textContent)).toEqual(['キャンセル', '完全に削除する'])
   })
 
   it('取り消した結果、精算バッチに紐づく仕訳が0件になるなら、精算バッチも削除する', async () => {
     const data = historyData(false)
-    data.batches = [{ id: 7, name: 'ランチの割勘', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }]
+    data.batches = [batch7]
     const { repositories, onChanged } = setup(data)
 
-    cancel()
+    openCancelDialog()
+    fireEvent.click(within(dialog()).getByRole('button', { name: '完全に削除する' }))
 
     await waitFor(() => expect(repositories.settlementBatchRepository.delete).toHaveBeenCalledWith(7))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
@@ -336,7 +442,7 @@ describe('SplitHistoryTab: 割勘の取り消しと精算バッチ', () => {
 
   it('同じ精算バッチに別の仕訳が残っているなら、精算バッチは削除しない', async () => {
     const data = historyData(false)
-    data.batches = [{ id: 7, name: 'ランチの割勘', type: 'expense_splitting', householdMemberId: 1, otherHouseholdMemberId: 2, counterpartyId: null, isActive: true, settlementBatchGroupId: null, sortOrder: 0, createdAt: '', updatedAt: '' }]
+    data.batches = [batch7]
     data.entries.push(
       entry(5, '2026-10-31', '別の割勘', 'expense_splitting', [
         line(51, 5, 'debit', 3, 300, { householdMemberId: 1, settlementBatchId: 7 }),
@@ -346,10 +452,21 @@ describe('SplitHistoryTab: 割勘の取り消しと精算バッチ', () => {
     const { repositories, onChanged } = setup(data)
 
     fireEvent.click(screen.getAllByRole('button', { name: 'この割勘を取り消す' })[0])
-    fireEvent.click(screen.getByRole('button', { name: '本当に取り消す' }))
+    fireEvent.click(within(dialog()).getByRole('button', { name: '完全に削除する' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(repositories.settlementBatchRepository.delete).not.toHaveBeenCalled()
+  })
+
+  it('取り消しに失敗したら、ダイアログを閉じて失敗を知らせる(完了の通知は出さない)', async () => {
+    const { repositories } = setup(withSnapshot())
+    repositories.journalEntryRepository.delete.mockRejectedValue(new Error('失敗'))
+
+    openCancelDialog()
+    fireEvent.click(within(dialog()).getByRole('button', { name: '完全に削除する' }))
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('取り消せませんでした'))
+    expect(screen.queryByRole('dialog', { name: '割勘を取り消しますか?' })).not.toBeInTheDocument()
   })
 })
 

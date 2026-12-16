@@ -24,6 +24,4 @@ export interface ExpenseSplitDraftRepository {
   promoteRecordedToDraft(splitEntryId: number): ExpenseSplitDraft | null
   /** 下書きを破棄する */
   delete(id: number): void
-  /** 割勘仕訳のスナップショットを消す(取り消しで「完全に削除する」を選んだとき) */
-  deleteRecorded(splitEntryId: number): void
 }

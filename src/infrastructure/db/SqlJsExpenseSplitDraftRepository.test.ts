@@ -185,16 +185,6 @@ describe('取り消しで「下書きに戻す」', () => {
 
     expect(drafts.promoteRecordedToDraft(entry.id)).toBeNull()
   })
-
-  it('deleteRecorded は、仕訳に結びついたスナップショットだけを消し、手動の下書きは残す', () => {
-    const entry = createSplitEntry()
-    const manual = drafts.create(snapshot())
-
-    drafts.deleteRecorded(entry.id)
-
-    expect(drafts.findRecordedEntryIds()).toEqual([])
-    expect(drafts.findAll().map((d) => d.id)).toEqual([manual.id])
-  })
 })
 
 describe('操作履歴との関係', () => {

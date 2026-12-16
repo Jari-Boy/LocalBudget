@@ -322,7 +322,7 @@ test.describe('割勘タブ', () => {
     await waitForJournalEntryCount(page, 3)
   })
 
-  test('精算前の割勘は履歴タブから2回押して取り消せる', async ({ page }) => {
+  test('精算前の割勘は履歴タブから、確認ダイアログで「完全に削除する」を選んで取り消せる', async ({ page }) => {
     await page.goto('/')
     const data = await setupBaseData(page, '取り消しテスト')
     await createOriginalExpenseEntry(page, data, '取り消しテストの食事代', 1000)
@@ -333,7 +333,7 @@ test.describe('割勘タブ', () => {
     await page.getByRole('tab', { name: '履歴' }).click()
     const row = page.getByRole('region', { name: '割勘履歴' }).getByRole('row').filter({ hasText: '取り消しテストの食事代' })
     await row.getByRole('button', { name: 'この割勘を取り消す' }).click()
-    await row.getByRole('button', { name: '本当に取り消す' }).click()
+    await page.getByRole('dialog', { name: '割勘を取り消しますか?' }).getByRole('button', { name: '完全に削除する' }).click()
 
     await waitForJournalEntryCount(page, 1)
     await page.getByRole('tab', { name: '割勘' }).click()
