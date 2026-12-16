@@ -1,0 +1,41 @@
+/*
+ * 仕訳行ダイアログの「当期｜比較期」の切替(計画Issue #409)。選択中は濃い色で塗りつぶし、未選択は溝に背景なしで置く。
+ * ダイアログの本文(.modal-dialog__body)をスクロールしても上に残るよう、不透明な帯で包んで固定する。
+ * 帯の高さ(切替40px + 下の余白8px)は、表の列見出しの固定位置(AnalysisScreen.css の --lines-head-top)と合わせる
+ */
+.period-lines-switch-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-bottom: 8px;
+  background: var(--color-surface);
+}
+
+.period-lines-switch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--color-hover);
+  border-radius: var(--radius-lg);
+}
+
+.period-lines-switch__button {
+  min-width: 130px;
+  min-height: 34px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.period-lines-switch__button[aria-pressed='true'] {
+  color: #ffffff;
+  background: var(--color-accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}

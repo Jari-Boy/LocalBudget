@@ -2,6 +2,10 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-12-16
+
+* **Add**: [decisions/2026-12-16-01.md](./decisions/2026-12-16-01.md)(分析画面の比較を開いた直後から「前期」にし、仕訳行ダイアログで当期と比較期を切り替えて見られるようにする、計画Issue #409)を追加した。[architecture.md](./architecture.md) に反映した。
+
 ## 2026-12-15
 
 * **Add**: [decisions/2026-12-15-02.md](./decisions/2026-12-15-02.md)(共通ダイアログ ModalDialog を createPortal で body 直下に出す、計画Issue #403)を追加した。[architecture.md](./architecture.md) に反映した。

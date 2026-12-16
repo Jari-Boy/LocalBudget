@@ -5,11 +5,13 @@
  * 比較期間は期間の指定の仕方で決まる: 月単位なら前月・前年同月、年単位なら前年。「期間を指定」(任意の範囲)は、
  * 月の範囲(月初〜月末)なら同じ月数だけ前の月の範囲・1年前の同じ月の範囲、月の途中から始まる範囲(日付での指定)なら
  * 従来どおり前期(同じ日数の直前、getPreviousPeriod)・前年同期(getPreviousYearPeriod)。
+ * グラフの月の点の比較月(comparisonMonthOf、計画Issue #409)も検証する: 前年は12か月前、前期は月・期間指定の基準なら前の月、年の基準なら12か月前。
  * DB非依存、外部依存なし。
  */
 import { describe, expect, it } from 'vitest'
 import {
   comparisonModesFor,
+  comparisonMonthOf,
   listMonthsOfPeriod,
   periodOfMonth,
   resolveBalanceLinePeriod,
@@ -180,5 +182,25 @@ describe('resolveComparisonPeriod', () => {
 describe('periodOfMonth', () => {
   it("'YYYY-MM' の月初から月末までを返す(うるう年の2月)", () => {
     expect(periodOfMonth('2028-02')).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+  })
+})
+
+describe('comparisonMonthOf(グラフの月の点の比較月、計画Issue #409)', () => {
+  it('比較なしは null', () => {
+    expect(comparisonMonthOf('2026-07', 'none', 'month')).toBeNull()
+  })
+
+  it('前期は、月・期間を指定の基準なら前の月(年をまたぐ)', () => {
+    expect(comparisonMonthOf('2026-07', 'previousPeriod', 'month')).toBe('2026-06')
+    expect(comparisonMonthOf('2026-01', 'previousPeriod', 'custom')).toBe('2025-12')
+  })
+
+  it('前期は、年の基準なら12か月前(前年の同じ月)', () => {
+    expect(comparisonMonthOf('2026-07', 'previousPeriod', 'year')).toBe('2025-07')
+  })
+
+  it('前年(同月・同期)は、基準に関わらず12か月前', () => {
+    expect(comparisonMonthOf('2026-07', 'previousYear', 'month')).toBe('2025-07')
+    expect(comparisonMonthOf('2026-07', 'previousYear', 'custom')).toBe('2025-07')
   })
 })

@@ -51,6 +51,21 @@ export function shiftUnitAnchor(unit: AnalysisPeriodUnit, anchor: AnalysisAnchor
   return fromYearMonthIndex(toYearMonthIndex(anchor.year, anchor.month) + delta)
 }
 
+/**
+ * グラフの月の点('YYYY-MM')の比較月(計画Issue #409)。点は常に1か月なので、期間の比較(resolveComparisonPeriod)とは別に決める。
+ * 前年(前年同月・前年同期)は12か月前。前期は、月・期間を指定の基準なら前の月、年の基準なら前年の同じ月(12か月前)。比較なしはnull。
+ * DB非依存の純粋関数。
+ */
+export function comparisonMonthOf(
+  month: string,
+  mode: AnalysisComparisonMode,
+  basis: AnalysisComparisonBasis,
+): string | null {
+  if (mode === 'none') return null
+  const shiftMonths = mode === 'previousYear' || basis === 'year' ? -12 : -1
+  return formatYearMonth(indexOfDate(`${month}-01`) + shiftMonths)
+}
+
 /** 'YYYY-MM' の月の、月初から月末まで */
 export function periodOfMonth(month: string): Period {
   return resolveUnitPeriod('month', { year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) })

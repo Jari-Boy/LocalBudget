@@ -125,9 +125,12 @@
       "more": "ほか{{count}}行",
       "pinHint": "クリックで全行を表示",
       "sectionTitle": "{{name}} {{amount}}({{count}}行)",
+      "total": "合計",
+      "subtotal": "小計",
       "titleWithCount": "{{title}}({{count}}行)",
       "close": "内訳を閉じる",
       "none": "該当する仕訳はありません",
+      "periodSwitch": "表示する期間",
       "columnWidth": "{{name}}の列幅",
       "columns": {
         "date": "日付",

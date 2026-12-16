@@ -62,6 +62,8 @@ export interface EntryRowsTableProps {
   actions?: { label: string; render: (row: EntryRow) => ReactNode }
   /** 行が無いときの文言 */
   emptyText?: string
+  /** 渡すと、表の下に合計行を足す(ラベルは左、金額は金額の列。計画Issue #409)。行が無いときは出さない */
+  footer?: { label: string; amountText: string }
   /**
    * 渡すと、先頭にチェック列(行ごとのチェックボックスと、見出しの全選択・全解除)を足す(計画Issue #371)。
    * Shift+クリックの範囲(画面に見えている並びの順)・Ctrl/Cmd+クリックの個別切り替えは共通フック(useRangeSelection)が決める。
@@ -83,7 +85,7 @@ export interface EntryRowsTableProps {
  * 列幅は見出しの右端のつまみで調整してlocalStorageに保存・復元する(明細行単位の表と同じ共通部品。計画Issue #182・#351)。
  * 表示用に整形済みの行だけを受け取り、DB・Repositoryには依存しない。
  */
-export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, actions, emptyText, selection }: EntryRowsTableProps) {
+export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, actions, emptyText, footer, selection }: EntryRowsTableProps) {
   const { t } = useTranslation('common')
   const [sort, setSort] = useState<TableSort<SortKey> | null>(null)
   const columns = useJournalLineTableColumns(storageKey)
@@ -222,6 +224,15 @@ export function EntryRowsTable({ rows, storageKey, defaultCompare, onOpenRow, ac
             )
           })}
         </tbody>
+        {footer && (
+          <tfoot>
+            <tr className="entry-rows-table__footer">
+              <td colSpan={COLUMNS.length - 1 + (selection ? 1 : 0)}>{footer.label}</td>
+              <td className="entry-rows-table__num">{footer.amountText}</td>
+              {actions && <td />}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   )

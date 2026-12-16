@@ -11,6 +11,7 @@
  * - 純資産は初期残高(純資産科目)と損益の累計に分けて表示する
  * - グループ・合計の行の右クリック(Shift+F10)で、マスタと同じ「すべて展開・折りたたむ」ができる(計画Issue #339)
  * - 科目名を押すと、仕訳一覧へは移動せず、期間のその科目の仕訳行をダイアログに出し、行から仕訳の詳細を開く(計画Issue #339。BSの科目は、期間が短くても直近12か月の増減)
+ * - 比較は開いた直後から「前期」(月は前月)で、「なし」を選べば外れる。比較が有効なとき、仕訳行ダイアログに「当期｜比較期」の切替を出す(計画Issue #409)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
@@ -142,6 +143,8 @@ const bsSection = () => screen.getByRole('region', { name: '貸借対照表(BS)'
 const rowOf = (section: HTMLElement, name: string) => within(section).getByText(name).closest('tr')!
 
 const periodButton = (name: string) => screen.getByRole('button', { name })
+/** 比較の選択欄を「なし」にする(開いた直後は「前月」なので、比較列の無い表を確かめるテストで使う、計画Issue #409) */
+const selectNoComparison = () => fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'none' } })
 /** 期間の選択欄(仕訳の絞り込みと同じ選択ツリー)。名前は「ラベル: 選択中の値」 */
 const trigger = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label.replace(/[()]/g, '\\$&')}:`) })
 /** 選択欄を開き、年のグループが閉じていれば開いて、項目を選ぶ */
@@ -272,6 +275,7 @@ describe('AnalysisScreen(画面の枠と条件バー)', () => {
   it('「日付で指定」にすると日付の入力に変わり、日単位の期間で集計できる', async () => {
     renderScreen()
     await screen.findByRole('heading', { name: '分析' })
+    selectNoComparison()
     fireEvent.click(periodButton('期間を指定 ▸'))
     fireEvent.click(screen.getByLabelText('日付で指定'))
     fireEvent.change(screen.getByLabelText('開始'), { target: { value: '2026-07-11' } })
@@ -514,6 +518,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
   it('BSの純資産は、初期残高と損益の累計に分けて表示する', async () => {
     renderScreen()
     const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
+    selectNoComparison()
     expect(within(rowOf(bs, '初期残高')).getByText('100,000')).toBeInTheDocument()
     expect(within(rowOf(bs, '損益の累計')).getByText('237,700')).toBeInTheDocument()
     expect(within(rowOf(bs, '純資産合計')).getByText('337,700')).toBeInTheDocument()
@@ -602,6 +607,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
   it('比較なしのときは、差額列を出さない', async () => {
     renderScreen()
     await screen.findByRole('region', { name: '損益計算書(PL)' })
+    selectNoComparison()
     expect(within(plSection()).queryByRole('columnheader', { name: '差額' })).toBeNull()
   })
 
@@ -610,7 +616,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
     fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
     const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
-    expect(within(dialog).getByText('食費 6,000(1行)')).toBeInTheDocument()
+    expect(within(dialog).getByRole('row', { name: '合計 6,000' })).toBeInTheDocument()
     expect(within(dialog).getByText('スーパー')).toBeInTheDocument()
   })
 
@@ -629,7 +635,7 @@ describe('AnalysisScreen(財務諸表タブ)', () => {
     fireEvent.click(within(bs).getByRole('button', { name: '現金' }))
     const dialog = screen.getByRole('dialog', { name: '2025年8月〜2026年7月 現金の増減(8行)' })
     // 5月の初期残高100,000と6月の食費4,000も含む。7月は +233,700
-    expect(within(dialog).getByText('現金 +329,700(8行)')).toBeInTheDocument()
+    expect(within(dialog).getByRole('row', { name: '合計 +329,700' })).toBeInTheDocument()
     expect(within(dialog).getByText('2026/05/01')).toBeInTheDocument()
   })
 
@@ -695,5 +701,84 @@ describe('AnalysisScreen(財務諸表の右クリックのメニュー、計画I
     const pl = await openPl()
     fireEvent.keyDown(within(pl).getByRole('button', { name: '食を開閉' }), { key: 'F10', shiftKey: true })
     expect(screen.getByRole('menu', { name: '食の展開・折りたたみ' })).toBeInTheDocument()
+  })
+})
+
+describe('AnalysisScreen(比較の既定と、仕訳行ダイアログの当期｜比較期の切替、計画Issue #409)', () => {
+  /** ダイアログの当期｜比較期の切替(期間名のボタン2つ) */
+  const lineSwitch = (dialog: HTMLElement) => within(dialog).queryByRole('group', { name: '表示する期間' })
+
+  it('開いた直後から、比較は「前月」になり、比較列と差額列を出す', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    expect(screen.getByLabelText('比較')).toHaveValue('previousPeriod')
+    expect(within(pl).getByRole('columnheader', { name: '差額' })).toBeInTheDocument()
+    expect(within(pl).getByRole('columnheader', { name: '2026年6月' })).toBeInTheDocument()
+  })
+
+  it('比較で「なし」を選ぶと比較列が消え、期間を動かしても「なし」のまま保たれる', async () => {
+    renderScreen()
+    await screen.findByRole('region', { name: '損益計算書(PL)' })
+    selectNoComparison()
+    fireEvent.click(periodButton('前へ'))
+    expect(screen.getByLabelText('比較')).toHaveValue('none')
+    expect(within(plSection()).queryByRole('columnheader', { name: '差額' })).toBeNull()
+  })
+
+  it('PLの科目の仕訳行ダイアログは、最初は当期で、切替を押すと比較期(前月)の仕訳行とタイトルに替わる', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
+    const group = lineSwitch(dialog)!
+    expect(within(group).getByRole('button', { name: '2026年7月' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(group).getByRole('button', { name: '2026年6月' })).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(within(group).getByRole('button', { name: '2026年6月' }))
+    const compare = screen.getByRole('dialog', { name: '2026年6月 食費(1行)' })
+    expect(within(compare).getByText('食費(前月)')).toBeInTheDocument()
+    expect(within(compare).queryByText('スーパー')).toBeNull()
+    expect(within(lineSwitch(compare)!).getByRole('button', { name: '2026年6月' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('BSの科目の比較期は、比較期の終了日までの直近12か月の増減を出す', async () => {
+    renderScreen()
+    const bs = await screen.findByRole('region', { name: '貸借対照表(BS)' })
+    fireEvent.click(within(bs).getByRole('button', { name: '現金' }))
+    const dialog = screen.getByRole('dialog', { name: '2025年8月〜2026年7月 現金の増減(8行)' })
+    fireEvent.click(within(lineSwitch(dialog)!).getByRole('button', { name: '2026年6月' }))
+    // 6月末まで: 5月の初期残高100,000と6月の食費4,000だけ。7月の取引は含まない
+    const compare = screen.getByRole('dialog', { name: '2025年7月〜2026年6月 現金の増減(2行)' })
+    expect(within(compare).getByRole('row', { name: '合計 +96,000' })).toBeInTheDocument()
+    expect(within(compare).queryByText('スーパー')).toBeNull()
+  })
+
+  it('比較が「なし」のときは、ダイアログに切替を出さず、当期の仕訳行だけを出す', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    selectNoComparison()
+    fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })
+    expect(lineSwitch(dialog)).toBeNull()
+  })
+
+  it('ダイアログを閉じて開き直すと、比較期を見ていても当期に戻る', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
+    fireEvent.click(within(lineSwitch(screen.getByRole('dialog'))!).getByRole('button', { name: '2026年6月' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '閉じる' }))
+    fireEvent.click(within(pl).getByRole('button', { name: '食費' }))
+    expect(screen.getByRole('dialog', { name: '2026年7月 食費(1行)' })).toBeInTheDocument()
+  })
+
+  it('比較期に仕訳が無いときは、切替先に「該当なし」の表示を出す', async () => {
+    renderScreen()
+    const pl = await screen.findByRole('region', { name: '損益計算書(PL)' })
+    // 給与は6月に仕訳が無い
+    fireEvent.click(within(pl).getByRole('button', { name: '給与' }))
+    fireEvent.click(within(lineSwitch(screen.getByRole('dialog'))!).getByRole('button', { name: '2026年6月' }))
+    const compare = screen.getByRole('dialog', { name: '2026年6月 給与(0行)' })
+    expect(within(compare).getByText('該当する仕訳はありません')).toBeInTheDocument()
   })
 })

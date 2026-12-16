@@ -454,8 +454,42 @@
   font-size: var(--font-size-base);
 }
 
+.analysis-lines__section:first-child:has(> .entry-rows-table) {
+  /* 区画を分ける線は2つ目以降だけに引く。最初の区画の上の線は、切替・ダイアログの上端と二重になって要らない(計画Issue #409) */
+  padding-top: 0;
+  border-top: 0;
+}
+
 .analysis-lines__section:has(> .entry-rows-table) .analysis-lines__title {
   font-size: var(--font-size-base);
+}
+
+/*
+ * ダイアログの表の列見出しは、本文をスクロールしても上に残す(計画Issue #409)。
+ * 表を包む枠(.entry-rows-table)は横スクロール用の overflow-x: auto を持ち、それが縦の固定の基準になって効かなくなるため、
+ * 分析のダイアログでは枠のスクロールをやめ、本文(.modal-dialog__body)のスクロールに任せる。
+ * 「当期｜比較期」の切替があるときは、その帯(40px + 8px)の下に固定する
+ */
+.modal-dialog__body:has(.period-lines-switch-bar) {
+  --lines-head-top: 48px;
+  /* 本文の子の間隔(12px)は、固定したあとは効かず、スクロール前後で列見出しが12pxずれる。間隔は帯の余白(8px)だけにそろえる */
+  gap: 0;
+}
+
+.analysis-lines .entry-rows-table {
+  overflow: visible;
+}
+
+.analysis-lines .entry-rows-table__table th {
+  /* 行(40px)・合計行と同じ高さにそろえる */
+  height: 40px;
+  position: sticky;
+  top: var(--lines-head-top, 0px);
+  z-index: 2;
+  background: var(--color-hover);
+  /* 固定すると border-collapse の下線が本文と一緒に流れて消えるため、線は影で引く */
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--color-border);
 }
 
 /* ---- 費用の内訳 ---- */

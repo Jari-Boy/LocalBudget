@@ -89,7 +89,7 @@ function renderBreakdown(data: AnalysisData) {
   const total = data.entries.reduce((sum, e) => sum + e.lines[0].amount, 0)
   return render(
     <I18nextProvider i18n={i18n}>
-      <ExpenseBreakdown data={data} period={PERIOD} filter={{}} periodLabel="2026年10月" total={total} onOpenLine={() => {}} />
+      <ExpenseBreakdown data={data} period={PERIOD} filter={{}} periodLabel="2026年10月" comparisonPeriod={null} comparisonLabel="" total={total} onOpenLine={() => {}} />
     </I18nextProvider>,
   )
 }
@@ -209,7 +209,7 @@ describe('ExpenseBreakdown(返金・ダイアログ・注記)', () => {
   it('返金でマイナスになった行も出し、棒は描かず、割合はマイナスで出す', () => {
     render(
       <I18nextProvider i18n={i18n}>
-        <ExpenseBreakdown data={refunded} period={PERIOD} filter={{}} periodLabel="2026年10月" total={700} onOpenLine={() => {}} />
+        <ExpenseBreakdown data={refunded} period={PERIOD} filter={{}} periodLabel="2026年10月" comparisonPeriod={null} comparisonLabel="" total={700} onOpenLine={() => {}} />
       </I18nextProvider>,
     )
     expect(names()).toEqual(['食費', '日用品'])
@@ -266,7 +266,7 @@ describe('ExpenseBreakdown(返金の端の場合とStrictMode)', () => {
   it('期間の費用の合計が0以下のときは、割合を「—」にする', () => {
     render(
       <I18nextProvider i18n={i18n}>
-        <ExpenseBreakdown data={data} period={PERIOD} filter={{}} periodLabel="2026年10月" total={-300} onOpenLine={() => {}} />
+        <ExpenseBreakdown data={data} period={PERIOD} filter={{}} periodLabel="2026年10月" comparisonPeriod={null} comparisonLabel="" total={-300} onOpenLine={() => {}} />
       </I18nextProvider>,
     )
     expect(screen.getByRole('button', { name: /^住居費/ })).toHaveTextContent('—')
@@ -277,7 +277,7 @@ describe('ExpenseBreakdown(返金の端の場合とStrictMode)', () => {
     render(
       <StrictMode>
         <I18nextProvider i18n={i18n}>
-          <ExpenseBreakdown data={data} period={PERIOD} filter={{}} periodLabel="2026年10月" total={300} onOpenLine={() => {}} />
+          <ExpenseBreakdown data={data} period={PERIOD} filter={{}} periodLabel="2026年10月" comparisonPeriod={null} comparisonLabel="" total={300} onOpenLine={() => {}} />
         </I18nextProvider>
       </StrictMode>,
     )

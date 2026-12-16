@@ -151,7 +151,7 @@ export function AnalysisScreen({ repositories, today, entryEdit, onOpenJournalEn
   const [editEntryId, setEditEntryId] = useState<number | null>(null)
   const [tab, setTab] = useState<AnalysisTab>('statements')
   const [periodInput, setPeriodInput] = useState<AnalysisPeriodInput>(() => initialPeriodInput(todayDate))
-  const [comparison, setComparison] = useState<AnalysisComparisonMode>('none')
+  const [comparison, setComparison] = useState<AnalysisComparisonMode>('previousPeriod')
   const [values, setValues] = useState<AnalysisConditionValues>(NO_CONDITIONS)
 
   useEffect(() => {
@@ -354,6 +354,7 @@ export function AnalysisScreen({ repositories, today, entryEdit, onOpenJournalEn
           comparisonBasis={comparisonBasis}
           filter={statementFilter}
           periodLabel={periodLabel}
+          comparisonLabel={comparisonLabel}
           onOpenLine={openLine}
         />
       )}

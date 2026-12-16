@@ -28,6 +28,11 @@ export interface ChartProps {
   summary: string
   /** 渡すと、カテゴリを押したときに内訳をダイアログに出す */
   renderDetail?: (categoryIndex: number) => ReactNode
+  /**
+   * 渡すと、内訳のダイアログを呼び出し側が組み立てる(renderDetail の代わり。ダイアログ自体の部品・タイトル・切替などを持てる)。
+   * 閉じる関数を受け取る。グラフの月の点で当期と比較期を切り替える分析のグラフが使う(計画Issue #409)
+   */
+  renderDetailDialog?: (categoryIndex: number, onClose: () => void) => ReactNode
   /** 縦軸の目盛りだけの整形(例: 「10万」)。省略時はformatValue */
   formatAxis?: (value: number) => string
   /** 選択した範囲(カテゴリの番号、両端を含む)。すべてを覆うときは帯を出さない */
@@ -64,6 +69,7 @@ export function Chart({
   formatValue,
   summary,
   renderDetail,
+  renderDetailDialog,
   formatAxis = formatValue,
   highlightRange,
   renderTooltipExtra,
@@ -111,7 +117,7 @@ export function Chart({
   }
 
   const openDetail = (categoryIndex: number) => {
-    if (renderDetail) setPinned(categoryIndex)
+    if (renderDetail || renderDetailDialog) setPinned(categoryIndex)
   }
 
   return (
@@ -235,7 +241,7 @@ export function Chart({
               role="button"
               tabIndex={0}
               aria-label={hitLabel(hit.categoryIndex)}
-              aria-pressed={renderDetail ? pinned === hit.categoryIndex : undefined}
+              aria-pressed={renderDetail || renderDetailDialog ? pinned === hit.categoryIndex : undefined}
               data-hit={hit.categoryIndex}
               onMouseEnter={(event) => {
                 tooltip.followMouse(event)
@@ -273,7 +279,8 @@ export function Chart({
         )}
       </div>
 
-      {renderDetail && pinned !== null && (
+      {renderDetailDialog && pinned !== null && renderDetailDialog(pinned, () => setPinned(null))}
+      {!renderDetailDialog && renderDetail && pinned !== null && (
         <ModalDialog title={`${headings[pinned]}の内訳`} width="wide" onClose={() => setPinned(null)}>
           {renderDetail(pinned)}
         </ModalDialog>

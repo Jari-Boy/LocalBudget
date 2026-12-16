@@ -3,7 +3,7 @@
  * 仕訳の行の共通の表(EntryRowsTable、計画Issue #364)のコンポーネントテスト。
  * 「日付／でどころ／起票者／摘要／コメント／金額」の6列を、関連仕訳(仕訳画面)と分析画面のダイアログで共有する。
  * 列の並びと中身(でどころのタグ・起票者・コメントの「—」・年つきの日付)、見出しでの並び替え(昇順→降順→解除)、
- * 行を押したときの通知、末尾の操作列(渡したときだけ出る)、列幅の保存先を検証する。
+ * 行を押したときの通知、末尾の操作列(渡したときだけ出る)、列幅の保存先、表の下の合計行(渡したときだけ出る、計画Issue #409)を検証する。
  * 表示用に整形済みの行(EntryRow)だけを受け取り、DB・Repositoryには依存しない。外部依存なし。
  */
 import '@testing-library/jest-dom/vitest'
@@ -67,6 +67,18 @@ describe('EntryRowsTable', () => {
     const rows = screen.getAllByRole('row').slice(1)
     expect(within(rows[0]).getByText('会社の同僚と')).toBeInTheDocument()
     expect(within(rows[1]).getByText('—')).toBeInTheDocument()
+  })
+
+  it('footer を渡すと、表の下に合計行を出し、ラベルは左、金額は金額の列(右寄せ)に置く(計画Issue #409)', () => {
+    renderTable([row(1), row(2)], { footer: { label: '合計', amountText: '¥3,000' } })
+    const footerRow = screen.getByRole('row', { name: '合計 ¥3,000' })
+    expect(footerRow.closest('tfoot')).not.toBeNull()
+    expect(within(footerRow).getByRole('cell', { name: '¥3,000' })).toHaveClass('entry-rows-table__num')
+  })
+
+  it('footer を渡さなければ、合計行は出さない', () => {
+    renderTable([row(1)])
+    expect(document.querySelector('tfoot')).toBeNull()
   })
 
   it('金額は渡された表記のまま、右寄せの列に出す', () => {
