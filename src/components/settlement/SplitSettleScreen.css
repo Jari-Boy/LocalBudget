@@ -18,7 +18,7 @@
 /* スクロールしても画面の上部に固定する。画面タイトルは固定しない。重なり順は、ポップアップ・ダイアログ(z-index: 30)より下にする */
 .split-settle__tabbar {
   position: sticky;
-  top: 0;
+  top: var(--sticky-banner-h, 0px);
   z-index: 20;
   display: flex;
   align-items: center;

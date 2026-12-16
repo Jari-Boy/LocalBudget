@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-16
 
+* **Add**: [decisions/2026-12-16-02.md](./decisions/2026-12-16-02.md)(複数タブの警告と外部更新の警告を固定コンテナ StickyBanners にまとめて画面上端に固定する、計画Issue #413)を追加した。[architecture.md](./architecture.md) に反映した。
 * **Add**: [decisions/2026-12-16-01.md](./decisions/2026-12-16-01.md)(分析画面の比較を開いた直後から「前期」にし、仕訳行ダイアログで当期と比較期を切り替えて見られるようにする、計画Issue #409)を追加した。[architecture.md](./architecture.md) に反映した。
 
 ## 2026-12-15

@@ -166,7 +166,7 @@ describe('BudgetScreen(固定したタブの下に表の見出しを固定する
     })
     await openScreen()
     const root = screen.getByRole('heading', { name: '予算' }).closest('.budget') as HTMLElement
-    expect(root.style.getPropertyValue('--sticky-head-h')).toBe('41px')
+    expect(root.style.getPropertyValue('--sticky-head-h')).toBe('calc(41px + var(--sticky-banner-h, 0px))')
   })
 })
 

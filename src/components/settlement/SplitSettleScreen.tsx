@@ -114,7 +114,7 @@ export function SplitSettleScreen({
 
   return (
     <SettlementBatchGroupsContext.Provider value={batchGroups}>
-      <div className="split-settle" style={{ '--sticky-head-h': `${tabbarHeight}px` } as CSSProperties}>
+      <div className="split-settle" style={{ '--sticky-head-h': `calc(${tabbarHeight}px + var(--sticky-banner-h, 0px))` } as CSSProperties}>
         <h1 className="split-settle__title">割勘・精算</h1>
         <div className="split-settle__tabbar" ref={setTabbarElement}>
           <div role="tablist" aria-label="割勘・精算・履歴" className="split-settle__tabs">

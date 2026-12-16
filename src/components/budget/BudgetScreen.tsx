@@ -86,7 +86,7 @@ export function BudgetScreen({ repositories, today, entryEdit, onOpenJournalEntr
   const effectiveUnit: AnalysisPeriodUnit = tab === 'settings' ? 'month' : unit
 
   return (
-    <div className="budget" style={{ '--sticky-head-h': `${tabsHeight}px` } as CSSProperties}>
+    <div className="budget" style={{ '--sticky-head-h': `calc(${tabsHeight}px + var(--sticky-banner-h, 0px))` } as CSSProperties}>
       <h1 className="analysis__title">{t('title')}</h1>
 
       <div role="group" aria-label={tAnalysis('conditionsLabel')} className="analysis__conditions">

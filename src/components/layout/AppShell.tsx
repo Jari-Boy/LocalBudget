@@ -56,7 +56,7 @@ export function AppShell({ pendingProposalCount }: AppShellProps) {
             )
           })}
         </nav>
-        <main className="app-shell__main" style={{ '--sticky-head-h': `${tabsHeight}px` } as CSSProperties}>
+        <main className="app-shell__main" style={{ '--sticky-head-h': `calc(${tabsHeight}px + var(--sticky-banner-h, 0px))` } as CSSProperties}>
           {/* 他の領域は各画面が見出しを持つ。マスタ・予算はタブごとの画面なので、枠がタイトルを出す */}
           {currentArea?.showTitle && <h1 className="app-shell__title">{t(`nav.${currentArea.key}`)}</h1>}
           {currentArea && currentArea.tabs.length > 0 && (

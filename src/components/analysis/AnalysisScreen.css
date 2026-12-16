@@ -97,7 +97,7 @@
 /* スクロールしても画面の上部に固定する(計画Issue #266)。条件バー(期間・比較・絞り込み)は固定せず、縦の領域を節約する */
 .analysis__tabs {
   position: sticky;
-  top: 0;
+  top: var(--sticky-banner-h, 0px);
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
