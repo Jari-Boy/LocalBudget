@@ -1,7 +1,12 @@
 import type { Account } from '../../domain/account/Account'
-import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { AmountInput } from '../common/amount-input/AmountInput'
 import { useJournalRowOps } from './useJournalRowOps'
+import { commandTipProps } from '../common/command-keys/commandTip'
+import { useEditCommandKeys } from '../common/command-keys/useEditCommandKeys'
+import { ConfirmDialog } from '../common/confirm-dialog/ConfirmDialog'
+import { TreeContextMenu } from '../common/tree-table/TreeContextMenu'
+import '../common/command-keys/commandTip.css'
 import { FloatingTableHeader } from '../common/sticky/FloatingTableHeader'
 import { SortableHeaderCell } from '../common/table-sort/SortableHeaderCell'
 import type { JournalSort, JournalSortKey } from './journalEntrySort'
@@ -42,6 +47,8 @@ export interface JournalLineTableEditing {
   master: JournalEditorMaster
   /** 保存・削除の処理中。保存を押せなくする */
   busy: boolean
+  /** 未保存の変更がある。あると、Esc のキャンセルは「変更を破棄しますか?」の確認を挟む(計画Issue #411) */
+  dirty?: boolean
   onSave: () => void
   onCancel: () => void
   /** 「仕訳を削除」。1回目は親が確認表示(deleteArmed)に切り替え、確認中の「本当に削除する」で実際に消す */
@@ -267,6 +274,34 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     lockedKeys: NO_KEYS,
     selectable: editing !== undefined,
   })
+
+  /** 明細行の右クリックのメニュー(計画Issue #411)。開いた位置(画面の座標)。閉じているときは null */
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
+  /** Esc で「変更を破棄しますか?」の確認を出している */
+  const [discardOpen, setDiscardOpen] = useState(false)
+
+  // 保存(Ctrl+Enter)・キャンセル(Esc。変更があれば破棄の確認)・仕訳の削除(Ctrl+Delete。確認を開くだけ)のキー操作(計画Issue #411)
+  const editBalanced = editing === undefined ? false : summarizeBalance(editing.value.lines.map((l) => l.line)).isBalanced
+  const keys = useEditCommandKeys({
+    onSave: editing === undefined || editing.busy || !editBalanced ? undefined : editing.onSave,
+    onCancel: editing === undefined ? undefined : () => (editing.dirty === true ? setDiscardOpen(true) : editing.onCancel()),
+    onDelete: editing === undefined || editing.deleteArmed ? undefined : editing.onDelete,
+  })
+  /** 編集中の仕訳の onKeyDown。行の操作(Ctrl+C/V・Delete・Ctrl+Z など)が処理したキーは、保存・キャンセルのキーとして扱わない */
+  const handleEditKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    ops.onKeyDown(event)
+    if (!event.isPropagationStopped()) keys.onKeyDown(event)
+  }
+  /** 明細行(のうち入力欄でない部分)の右クリック: その行を選んで、操作の一覧を出す。入力欄の上はブラウザ標準のメニューのまま */
+  const handleEditContextMenu = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement
+    if (target.closest('input,textarea') !== null) return
+    const cell = target.closest<HTMLElement>('td[data-line-key]')
+    if (cell === null) return
+    event.preventDefault()
+    ops.selectOnly(Number(cell.dataset.lineKey))
+    setMenuAt({ x: event.clientX, y: event.clientY })
+  }
 
   if (entries.length === 0) {
     return <p className="journal-line-table__empty">該当する仕訳がありません</p>
@@ -512,6 +547,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
       <td
         key={SIDE_COLUMNS[i].key}
         colSpan={i === 0 ? accountSpan : undefined}
+        data-line-key={key}
         className={`${i === 0 ? accountClass : cellClass(i, side, hasCheck)}${isSelected ? ' journal-line-table__cell--row-selected' : ''}`}
       >
         {cell}
@@ -523,60 +559,8 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     const balance = summarizeBalance(e.value.lines.map((l) => l.line))
     return (
       <>
-        {/* 行の操作の帯(計画Issue #397): 選択中の行の操作と、元に戻す・やり直す */}
-        <tr className="journal-line-table__bar journal-line-table__bar--rowops">
-          <td colSpan={COLUMN_COUNT + (hasCheck ? 2 : 0)}>
-            <div className="journal-line-table__rowops" data-row-ops="">
-              {ops.selected.size > 0 && (
-                <>
-                  <b className="journal-line-table__selcount">{`${ops.selected.size}行を選択中`}</b>
-                  <button type="button" className="journal-line-table__small-button" onClick={ops.copy}>
-                    コピー <kbd>Ctrl+C</kbd>
-                  </button>
-                  <button type="button" className="journal-line-table__small-button" disabled={!ops.canPaste} onClick={ops.pasteOverwrite}>
-                    上書き貼り付け <kbd>Ctrl+V</kbd>
-                  </button>
-                  <button type="button" className="journal-line-table__small-button" disabled={!ops.canPaste} onClick={ops.pasteInsert}>
-                    下に挿入 <kbd>Ctrl+Shift+V</kbd>
-                  </button>
-                  <button type="button" className="journal-line-table__small-button journal-line-table__small-button--danger" onClick={ops.remove}>
-                    削除 <kbd>Delete</kbd>
-                  </button>
-                  <button type="button" className="journal-line-table__small-button" onClick={ops.clearSelection}>
-                    選択解除 <kbd>Esc</kbd>
-                  </button>
-                </>
-              )}
-              {ops.notice !== null && (
-                <span role="alert" className="journal-line-table__error">
-                  {ops.notice}
-                </span>
-              )}
-              <button
-                type="button"
-                className="journal-line-table__small-button"
-                aria-label="元に戻す"
-                title="元に戻す(Ctrl+Z)。この入力画面の行の編集を戻します"
-                disabled={!ops.canUndo}
-                onClick={ops.undo}
-              >
-                ↶ 元に戻す
-              </button>
-              <button
-                type="button"
-                className="journal-line-table__small-button"
-                aria-label="やり直す"
-                title="やり直す(Ctrl+Y)。この入力画面の行の編集をやり直します"
-                disabled={!ops.canRedo}
-                onClick={ops.redo}
-              >
-                ↷ やり直す
-              </button>
-            </div>
-          </td>
-        </tr>
         <tr className="journal-line-table__bar">
-          <td colSpan={4} />
+          {/* 左側(日付〜コメント)は、上の明細行から続く1つのセル(rowspan)なので、この行には出さない(計画Issue #411) */}
           <td colSpan={sideSpan} className="journal-line-table__debit-start">
             <div className="journal-line-table__bar-side">
               <button type="button" className="journal-line-table__small-button" onClick={() => addLine('debit')}>
@@ -590,30 +574,43 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
               <button type="button" className="journal-line-table__small-button" onClick={() => addLine('credit')}>
                 + 貸方の行
               </button>
-              {/* 貸借の一致状況は、貸方合計の左隣に出す */}
-              <span className="journal-line-table__balance-total">
-                <span
-                  role="status"
-                  className={`journal-line-table__balance${balance.isBalanced ? '' : ' journal-line-table__balance--off'}`}
-                >
-                  {balance.isBalanced ? '貸借が一致しています' : `貸借が合っていません(差額 ${formatCurrency(balance.difference, 'JPY')})`}
-                </span>
-                <span className="journal-line-table__total">{`貸方合計 ${formatCurrency(balance.creditTotal, 'JPY')}`}</span>
-              </span>
+              <span className="journal-line-table__total">{`貸方合計 ${formatCurrency(balance.creditTotal, 'JPY')}`}</span>
             </div>
           </td>
         </tr>
         <tr className="journal-line-table__bar journal-line-table__bar--actions">
           <td colSpan={COLUMN_COUNT + (hasCheck ? 2 : 0)}>
             <div className="journal-line-table__actions">
-              <span className="journal-line-table__error-slot">
+              {/* 通知・保存・キャンセル・仕訳を削除は、横にスクロールしても見えている範囲の右端に留める。通知はボタンのすぐ左(計画Issue #411) */}
+              <span className="journal-line-table__buttons">
                 {e.error !== undefined && e.error !== '' && (
                   <span role="alert" className="journal-line-table__error">
                     {e.error}
                   </span>
                 )}
-              </span>
-              <span className="journal-line-table__buttons">
+                {ops.notice !== null && (
+                  <span role="alert" className="journal-line-table__error">
+                    {ops.notice}
+                  </span>
+                )}
+                <span
+                  role="status"
+                  className={`journal-line-table__balance${balance.isBalanced ? '' : ' journal-line-table__balance--off'}`}
+                >
+                  {balance.isBalanced ? '貸借が一致しています' : `貸借が合っていません(差額 ${formatCurrency(balance.difference, 'JPY')})`}
+                </span>
+                <button
+                  type="button"
+                  className="journal-line-table__button journal-line-table__button--primary"
+                  disabled={e.busy || !balance.isBalanced}
+                  onClick={e.onSave}
+                  {...commandTipProps('保存', 'Ctrl+Enter', 'Control+Enter')}
+                >
+                  保存
+                </button>
+                <button type="button" className="journal-line-table__button" onClick={e.onCancel} {...commandTipProps('キャンセル', 'Esc', 'Escape')}>
+                  キャンセル
+                </button>
                 {e.deleteArmed ? (
                   <span role="alert" className="journal-line-table__delete-box">
                     <span className="journal-line-table__delete-title">この仕訳を削除します。元に戻せません。</span>
@@ -638,21 +635,11 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
                     className="journal-line-table__button journal-line-table__button--danger"
                     disabled={e.busy}
                     onClick={e.onDelete}
+                    {...commandTipProps('仕訳を削除', 'Ctrl+Delete', 'Control+Delete', '確認を開きます')}
                   >
                     仕訳を削除
                   </button>
                 )}
-                <button type="button" className="journal-line-table__button" onClick={e.onCancel}>
-                  キャンセル
-                </button>
-                <button
-                  type="button"
-                  className="journal-line-table__button journal-line-table__button--primary"
-                  disabled={e.busy || !balance.isBalanced}
-                  onClick={e.onSave}
-                >
-                  保存
-                </button>
               </span>
             </div>
           </td>
@@ -777,42 +764,45 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
           if (isEditing) {
             const e = editing
             const items = e.value.lines.map((l) => ({ ...l, side: l.line.side }))
+            const pairs = pairLinesBySide(items)
+            /** 左側(日付〜コメント)のセルは、明細の行と「+ 借方の行」の行をまたぐ1つのセルにする(計画Issue #411) */
+            const leftSpan = pairs.length + 1
             return (
-              <tbody key={entry.id} data-entry-id={entry.id} className="journal-line-table__editing" onKeyDown={ops.onKeyDown}>
-                {pairLinesBySide(items).map((pair, index) => (
+              <tbody key={entry.id} data-entry-id={entry.id} className="journal-line-table__editing" onKeyDown={handleEditKeyDown} onContextMenu={handleEditContextMenu}>
+                {pairs.map((pair, index) => (
                   <tr key={index} className="journal-line-table__row--editing">
                     {/* 編集中は出どころのタグを出さず、その列の幅を取引日と摘要の入力欄に回す(日付・出どころ・摘要の3列分を1つのセルにする) */}
-                    <td colSpan={3} className="journal-line-table__cell">
-                      {index === 0 && (
-                        <div className="journal-line-table__edit-head">
-                          <input
-                            type="date"
-                            className="journal-line-table__control journal-line-table__edit-date"
-                            // 摘要の入力欄が、閲覧の行の摘要の列と同じ位置から始まるよう、日付と出どころの列の幅に合わせる
-                            style={{ flexBasis: widths.date + widths.source, width: widths.date + widths.source }}
-                            aria-label="取引日"
-                            value={e.value.entryDate}
-                            onChange={(ev) => update({ entryDate: ev.target.value })}
-                          />
+                    {index === 0 && (
+                      <>
+                        <td colSpan={3} rowSpan={leftSpan} className="journal-line-table__cell journal-line-table__cell--left">
+                          <div className="journal-line-table__edit-head">
+                            <input
+                              type="date"
+                              className="journal-line-table__control journal-line-table__edit-date"
+                              // 摘要の入力欄が、閲覧の行の摘要の列と同じ位置から始まるよう、日付と出どころの列の幅に合わせる
+                              style={{ flexBasis: widths.date + widths.source, width: widths.date + widths.source }}
+                              aria-label="取引日"
+                              value={e.value.entryDate}
+                              onChange={(ev) => update({ entryDate: ev.target.value })}
+                            />
+                            <input
+                              className="journal-line-table__control"
+                              aria-label="摘要"
+                              value={e.value.memo}
+                              onChange={(ev) => update({ memo: ev.target.value })}
+                            />
+                          </div>
+                        </td>
+                        <td rowSpan={leftSpan} className="journal-line-table__cell journal-line-table__cell--left">
                           <input
                             className="journal-line-table__control"
-                            aria-label="摘要"
-                            value={e.value.memo}
-                            onChange={(ev) => update({ memo: ev.target.value })}
+                            aria-label="コメント"
+                            value={e.value.comment}
+                            onChange={(ev) => update({ comment: ev.target.value })}
                           />
-                        </div>
-                      )}
-                    </td>
-                    <td className="journal-line-table__cell">
-                      {index === 0 && (
-                        <input
-                          className="journal-line-table__control"
-                          aria-label="コメント"
-                          value={e.value.comment}
-                          onChange={(ev) => update({ comment: ev.target.value })}
-                        />
-                      )}
-                    </td>
+                        </td>
+                      </>
+                    )}
                     {editSideCells(pair.debit, 'debit')}
                     {editSideCells(pair.credit, 'credit')}
                   </tr>
@@ -822,32 +812,39 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
             )
           }
 
+          const viewPairs = pairLinesBySide(entry.lines)
+          /** 左側のセルは、仕訳の全行をまたぐ1つのセル(計画Issue #411)。選択中の仕訳は、行と同じ強調の背景にする */
+          const leftClass = `journal-line-table__cell journal-line-table__cell--left${selected ? ' journal-line-table__cell--entry-selected' : ''}`
           return (
             <tbody key={entry.id} data-entry-id={entry.id}>
-              {pairLinesBySide(entry.lines).map((pair, index) => (
+              {viewPairs.map((pair, index) => (
                 <tr
                   key={index}
                   className={selected ? 'journal-line-table__row--selected' : undefined}
                   aria-current={selected ? 'true' : undefined}
                   onClick={(event) => handleRowClick(event, entry.id, pair)}
                 >
-                  <td className="journal-line-table__cell">{index === 0 ? formatDate(toDate(entry.entryDate)) : ''}</td>
-                  <td className="journal-line-table__cell">
-                    {index === 0 && (
-                      <span className="journal-line-table__tag" style={{ background: tag.bg, color: tag.fg }}>
-                        {tag.label}
-                      </span>
-                    )}
-                  </td>
-                  <td className="journal-line-table__cell">
-                    {/* 行のどこを押しても選べるが、キーボードで選べるよう、摘要はボタンにする */}
-                    {index === 0 && (
-                      <button type="button" className="journal-line-table__memo">
-                        {memo}
-                      </button>
-                    )}
-                  </td>
-                  <td className="journal-line-table__cell journal-line-table__comment">{index === 0 ? (entry.comment ?? '') : ''}</td>
+                  {index === 0 && (
+                    <>
+                      <td rowSpan={viewPairs.length} className={leftClass}>
+                        {formatDate(toDate(entry.entryDate))}
+                      </td>
+                      <td rowSpan={viewPairs.length} className={leftClass}>
+                        <span className="journal-line-table__tag" style={{ background: tag.bg, color: tag.fg }}>
+                          {tag.label}
+                        </span>
+                      </td>
+                      <td rowSpan={viewPairs.length} className={leftClass}>
+                        {/* 行のどこを押しても選べるが、キーボードで選べるよう、摘要はボタンにする */}
+                        <button type="button" className="journal-line-table__memo">
+                          {memo}
+                        </button>
+                      </td>
+                      <td rowSpan={viewPairs.length} className={`${leftClass} journal-line-table__comment`}>
+                        {entry.comment ?? ''}
+                      </td>
+                    </>
+                  )}
                   {viewSideCells(pair.debit, entry.currency, 'debit')}
                   {viewSideCells(pair.credit, entry.currency, 'credit')}
                 </tr>
@@ -857,6 +854,46 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         })}
       </table>
       </div>
+      {menuAt !== null && editing !== undefined && (
+        <TreeContextMenu
+          x={menuAt.x}
+          y={menuAt.y}
+          ariaLabel="明細行の操作"
+          onClose={() => setMenuAt(null)}
+          sections={[
+            {
+              heading: `${ops.selected.size}行を選択中`,
+              items: [
+                { label: 'コピー', shortcut: 'Ctrl+C', onSelect: ops.copy },
+                { label: '上書き貼り付け', shortcut: 'Ctrl+V', disabled: !ops.canPaste, onSelect: ops.pasteOverwrite },
+                { label: '下に挿入', shortcut: 'Ctrl+Shift+V', disabled: !ops.canPaste, onSelect: ops.pasteInsert },
+                { label: '削除', shortcut: 'Delete', onSelect: ops.remove },
+                { label: '選択解除', shortcut: 'Esc', onSelect: ops.clearSelection },
+              ],
+            },
+            {
+              items: [
+                { label: '元に戻す', shortcut: 'Ctrl+Z', disabled: !ops.canUndo, onSelect: ops.undo },
+                { label: 'やり直す', shortcut: 'Ctrl+Y', disabled: !ops.canRedo, onSelect: ops.redo },
+              ],
+            },
+          ]}
+        />
+      )}
+      {discardOpen && editing !== undefined && (
+        <ConfirmDialog
+          title="変更を破棄しますか?"
+          message="保存していない変更は、元に戻せません。"
+          confirmLabel="破棄する"
+          cancelLabel="編集を続ける"
+          focusConfirm
+          onConfirm={() => {
+            setDiscardOpen(false)
+            editing.onCancel()
+          }}
+          onCancel={() => setDiscardOpen(false)}
+        />
+      )}
     </div>
   )
 }

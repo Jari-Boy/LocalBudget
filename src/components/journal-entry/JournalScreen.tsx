@@ -1463,6 +1463,7 @@ export function JournalScreen(props: JournalScreenProps) {
           onChange: changeEditor,
           master,
           busy,
+          dirty,
           onSave: () => void saveEntry(false),
           onCancel: cancelLineEdit,
           onDelete: deleteEntry,
