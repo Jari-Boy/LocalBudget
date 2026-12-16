@@ -45,6 +45,10 @@ export function ModalDialog({ title, children, onClose, width = 'medium', action
     stack.push(id)
     const onKeyDown = (event: KeyboardEvent) => {
       if (stack[stack.length - 1] !== id) return
+      // 別の部品のダイアログ(仕訳の編集ダイアログなど。この土台を使わない aria-modal の dialog)が上に重なっているときは、
+      // その中のキーはそのダイアログに任せる。ここで受けると、下のこのダイアログが先に閉じてしまう
+      const inOtherDialog = event.target instanceof Element ? event.target.closest('[aria-modal="true"]') : null
+      if (inOtherDialog !== null && inOtherDialog !== dialogRef.current) return
       if (event.key === 'Escape') {
         event.preventDefault()
         onCloseRef.current()
