@@ -25,7 +25,9 @@
 }
 
 .tree-context-menu__item {
-  display: block;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
   width: 100%;
   padding: 7px 12px;
   border: 0;
@@ -37,7 +39,17 @@
   cursor: pointer;
 }
 
-.tree-context-menu__item:hover,
+.tree-context-menu__shortcut {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.tree-context-menu__item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tree-context-menu__item:hover:not(:disabled),
 .tree-context-menu__item:focus-visible {
   background: var(--color-accent-soft);
   color: var(--color-accent);
