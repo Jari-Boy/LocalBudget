@@ -1,3 +1,5 @@
+import type { ExpenseSplitSnapshot } from '../expense-splitting/ExpenseSplitDraft'
+
 export type JournalLineSide = 'debit' | 'credit'
 
 export type JournalEntrySourceType =
@@ -105,6 +107,11 @@ export interface CreateJournalEntryInput {
    * 割勘対象行の記録(expense_split_source_lines)に保存する。割勘済みの行の判定に使う
    */
   expenseSplitSourceLineIds?: readonly number[]
+  /**
+   * 割勘仕訳の入力スナップショット(計画Issue #410)。仕訳と同じトランザクションで expense_split_snapshots に保存する。
+   * 取り消しで「下書きに戻す」を選んだとき、これが下書きになる。割勘仕訳以外には渡さない
+   */
+  expenseSplitSnapshot?: ExpenseSplitSnapshot
 }
 
 export interface CreateExternalTransactionRefTarget {

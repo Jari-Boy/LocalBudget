@@ -131,6 +131,9 @@ interface StoredOperation extends HistoryOperation {
   bytes: number
 }
 
+/** 書き込みを履歴に残さない表(取消用の記録を作るトリガーを付けない)。計画Issue #410 */
+const UNTRACKED_TABLES: readonly string[] = ['expense_split_snapshots']
+
 const LOG_TABLE = '__undo_log'
 const CTL_TABLE = '__undo_ctl'
 
@@ -465,6 +468,9 @@ function installTriggers(db: Database): void {
     .map((row) => row[0] as string)
     // 履歴自身の表は記録しない(履歴への書き込みを履歴に残さない。計画Issue #296)
     .filter((name) => !HISTORY_TABLES.includes(name))
+    // 割勘の入力スナップショット・下書きの表も記録しない(計画Issue #410)。割勘仕訳と同じトランザクションで書く
+    // スナップショットが、仕訳の取消と食い違わないよう、仕訳の削除による連鎖の削除にだけ任せる(docs/decisions/2026-12-16-06.md)
+    .filter((name) => !UNTRACKED_TABLES.includes(name))
 
   for (const table of tables) {
     const columns = (db.exec(`PRAGMA main.table_info(${quoteIdent(table)})`)[0]?.values ?? []).map(

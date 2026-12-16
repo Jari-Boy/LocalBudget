@@ -92,6 +92,13 @@ export class SqlJsJournalEntryRepository implements JournalEntryRepository {
     for (const sourceLineId of input.expenseSplitSourceLineIds ?? []) {
       this.db.run('INSERT INTO expense_split_source_lines (split_entry_id, source_line_id) VALUES (?, ?)', [entryId, sourceLineId])
     }
+    if (input.expenseSplitSnapshot !== undefined) {
+      // 入力スナップショット(計画Issue #410)。仕訳と同じトランザクションで書くので、どちらか一方だけが残ることはない
+      this.db.run(
+        "INSERT INTO expense_split_snapshots (split_entry_id, origin, snapshot) VALUES (?, 'recorded', ?)",
+        [entryId, JSON.stringify(input.expenseSplitSnapshot)],
+      )
+    }
 
     if (input.externalTransactionRef) {
       // 単一INSERTのみでBEGIN/COMMITを持たないため、この既存トランザクションへ安全に合流する

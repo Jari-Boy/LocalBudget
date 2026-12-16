@@ -35,6 +35,7 @@ import { MIGRATION_V16_SETTLEMENT_BATCH_PAIR } from './migrationV16SettlementBat
 import { MIGRATION_V17_SETTLEMENT_CLOSE_SOURCE } from './migrationV17SettlementCloseSource'
 import { MIGRATION_V19_DRAFT_SETTLEMENT_BATCH } from './migrationV19DraftSettlementBatch'
 import { MIGRATION_V20_LINK_GROUP_ORIGIN_ENTRY } from './migrationV20LinkGroupOriginEntry'
+import { MIGRATION_V21_EXPENSE_SPLIT_SNAPSHOTS } from './migrationV21ExpenseSplitSnapshots'
 
 /**
  * 最新スキーマと差分の2本立て(計画Issue #42、docs/decisions/2026-11-15-06.md。
@@ -54,7 +55,7 @@ export interface MigrationPlan {
   diffs: Readonly<Record<number, readonly MigrationStep[]>>
 }
 
-export const LATEST_SCHEMA_VERSION = 20
+export const LATEST_SCHEMA_VERSION = 21
 
 // household_members → accounts(household_membersを参照) → projects/counterparties
 // → settlement_batches(counterpartiesを参照) → journal(accounts/projects/counterparties/
@@ -128,6 +129,8 @@ export const SCHEMA_PLAN: MigrationPlan = {
     19: MIGRATION_V19_DRAFT_SETTLEMENT_BATCH,
     // v20: 関連仕訳グループに作成元の仕訳の列(journal_entry_link_groups.origin_entry_id)を追加。割勘仕訳の削除でグループも消す
     20: MIGRATION_V20_LINK_GROUP_ORIGIN_ENTRY,
+    // v21(計画Issue #410): 割勘の入力スナップショットの表(expense_split_snapshots)の追加。記録した割勘のスナップショットと下書きを持つ
+    21: MIGRATION_V21_EXPENSE_SPLIT_SNAPSHOTS,
   },
 }
 
