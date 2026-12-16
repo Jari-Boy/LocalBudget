@@ -169,6 +169,8 @@ function makeData(): SplitSettleData {
     memberships: [],
     sourceLinks: [],
     closeEntries: [],
+    drafts: [],
+    recordedSnapshotEntryIds: [],
   }
 }
 

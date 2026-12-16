@@ -96,6 +96,7 @@ describe('createRepositoryRegistry', () => {
     )
     expect(registry.householdMember).toBeInstanceOf(SqlJsHouseholdMemberRepository)
     expect(registry.statementImportDraft).toBeInstanceOf(SqlJsStatementImportDraftRepository)
+    expect(registry.expenseSplitDraft).toBeDefined()
     expect(registry.importMappingDefinition).toBeInstanceOf(
       SqlJsImportMappingDefinitionRepository,
     )

@@ -107,6 +107,8 @@ function makeData(extraEntries: JournalEntry[] = []): SplitSettleData {
     memberships: [],
     sourceLinks: [],
     closeEntries: [],
+    drafts: [],
+    recordedSnapshotEntryIds: [],
   }
 }
 
