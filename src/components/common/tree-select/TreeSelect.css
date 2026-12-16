@@ -47,7 +47,8 @@
 .tree-select__popup {
   /* 位置(position: fixed、top・left)はTreeSelect.tsxがボタンの位置から決める */
   overflow-y: auto;
-  z-index: 30;
+  /* body直下に出るので、読み物のダイアログ(ModalDialog、60)より前面、未保存の確認(70)より背面にする(計画Issue #425) */
+  z-index: 65;
   width: 300px;
   max-width: 80vw;
   box-sizing: border-box;
