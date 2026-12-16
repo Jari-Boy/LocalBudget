@@ -209,6 +209,28 @@ describe('JournalLineTable(インライン編集)のキー操作', () => {
     expect(onCancel).toHaveBeenCalledTimes(1)
   })
 
+  it('編集を始めた直後(どの欄も押していない状態)でも、フォーカスが編集中の仕訳の中にあり、Esc・Ctrl+Enter が効く', () => {
+    const onCancel = vi.fn()
+    const onSave = vi.fn()
+    render(<Harness handlers={{ onCancel, onSave }} />)
+    const active = document.activeElement as HTMLElement
+    expect(active.closest('tbody')).toHaveClass('journal-line-table__editing')
+    fireEvent.keyDown(active, { key: 'Enter', ctrlKey: true })
+    expect(onSave).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(active, { key: 'Escape' })
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('編集中の仕訳の余白(入力欄でない部分)を押しても、フォーカスは編集中の仕訳の中に残り、Esc が効く', () => {
+    const onCancel = vi.fn()
+    render(<Harness handlers={{ onCancel }} />)
+    const body = screen.getAllByLabelText('借方の金額')[0].closest('tbody') as HTMLElement
+    expect(body).toHaveAttribute('tabindex', '-1')
+    body.focus()
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' })
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
   it('行を選択中の Esc は、キャンセルではなく選択解除だけ(ハンドルにフォーカスがあるとき)', () => {
     const onCancel = vi.fn()
     render(<Harness handlers={{ onCancel }} />)

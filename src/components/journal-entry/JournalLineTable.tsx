@@ -1,5 +1,5 @@
 import type { Account } from '../../domain/account/Account'
-import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { AmountInput } from '../common/amount-input/AmountInput'
 import { useJournalRowOps } from './useJournalRowOps'
 import { commandTipProps } from '../common/command-keys/commandTip'
@@ -302,6 +302,15 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
     ops.selectOnly(Number(cell.dataset.lineKey))
     setMenuAt({ x: event.clientX, y: event.clientY })
   }
+
+  // 編集を始めた(別の仕訳の編集に移った)ときは、編集中の仕訳へフォーカスを移す。行を押して編集に入ると押した行が入力欄に
+  // 置き換わってフォーカスが画面の外へ落ちるため、そのままだと Esc・Ctrl+Enter などのキーが編集中の仕訳に届かない(計画Issue #411)
+  const editingEntryId = editing?.entryId
+  useEffect(() => {
+    if (editingEntryId === undefined) return
+    const body = tableRef.current?.querySelector<HTMLElement>('tbody.journal-line-table__editing')
+    if (body !== null && body !== undefined && !body.contains(document.activeElement)) body.focus({ preventScroll: true })
+  }, [editingEntryId])
 
   if (entries.length === 0) {
     return <p className="journal-line-table__empty">該当する仕訳がありません</p>
@@ -768,7 +777,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
             /** 左側(日付〜コメント)のセルは、明細の行と「+ 借方の行」の行をまたぐ1つのセルにする(計画Issue #411) */
             const leftSpan = pairs.length + 1
             return (
-              <tbody key={entry.id} data-entry-id={entry.id} className="journal-line-table__editing" onKeyDown={handleEditKeyDown} onContextMenu={handleEditContextMenu}>
+              <tbody key={entry.id} data-entry-id={entry.id} className="journal-line-table__editing" tabIndex={-1} onKeyDown={handleEditKeyDown} onContextMenu={handleEditContextMenu}>
                 {pairs.map((pair, index) => (
                   <tr key={index} className="journal-line-table__row--editing">
                     {/* 編集中は出どころのタグを出さず、その列の幅を取引日と摘要の入力欄に回す(日付・出どころ・摘要の3列分を1つのセルにする) */}

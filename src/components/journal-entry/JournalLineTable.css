@@ -234,6 +234,11 @@
  * 編集中の入力欄は、枠つきのカードにせず、セルいっぱいに広げて罫線で区切る(カードだと余白が増えて
  * 場所を取るため)。入力欄そのものの枠・角丸・背景は付けず、触れたときだけ背景と枠で示す
  */
+.journal-line-table tbody.journal-line-table__editing:focus {
+  /* 編集中の仕訳へのフォーカス(キー操作を届けるため)は、見た目には出さない */
+  outline: none;
+}
+
 .journal-line-table__editing td.journal-line-table__cell:not(.journal-line-table__debit-start):not(.journal-line-table__credit-start):not(.journal-line-table__cell--left) {
   /* 各ブロック(セル)の境界が分かるよう、薄い罫線を引く */
   border-left: 1px solid var(--color-border);
