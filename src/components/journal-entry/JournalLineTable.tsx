@@ -621,11 +621,12 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
                   キャンセル
                 </button>
                 {e.deleteArmed ? (
-                  <span role="alert" className="journal-line-table__delete-box">
-                    <span className="journal-line-table__delete-title">この仕訳を削除します。元に戻せません。</span>
-                    {(e.deleteNotes ?? []).map((note) => (
-                      <span key={note}>{note}</span>
-                    ))}
+                  // 警告の文言は画面に出さない(押す前に「やめる」「本当に削除する」で分かるため。計画Issue #411)。支援技術には、aria-label で伝える
+                  <span
+                    role="alert"
+                    className="journal-line-table__delete-box"
+                    aria-label={['この仕訳を削除します。元に戻せません。', ...(e.deleteNotes ?? [])].join(' ')}
+                  >
                     <button type="button" className="journal-line-table__button" onClick={e.onDeleteCancel}>
                       やめる
                     </button>

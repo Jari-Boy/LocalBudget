@@ -474,11 +474,6 @@
   font-size: var(--font-size-xs);
 }
 
-.journal-line-table__delete-title {
-  font-weight: 700;
-  color: var(--color-danger, #b42318);
-}
-
 .journal-line-table__empty {
   margin: 0;
   padding: 16px 12px;

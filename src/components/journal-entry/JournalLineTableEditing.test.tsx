@@ -333,12 +333,13 @@ describe('JournalLineTable(インライン編集)', () => {
     expect(onDelete).toHaveBeenCalledTimes(1)
   })
 
-  it('削除の確認中(deleteArmed)は、元に戻せない旨と「本当に削除する」「やめる」を表示する', () => {
+  it('削除の確認中(deleteArmed)は、警告の文言は出さず(支援技術には伝える)、「本当に削除する」「やめる」だけを表示する(計画Issue #411)', () => {
     const onDelete = vi.fn()
     const onDeleteCancel = vi.fn()
     render(<Harness deleteArmed onDelete={onDelete} onDeleteCancel={onDeleteCancel} />)
     const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('この仕訳を削除します。元に戻せません。')
+    expect(alert).not.toHaveTextContent('元に戻せません')
+    expect(alert).toHaveAttribute('aria-label', expect.stringContaining('元に戻せません'))
     fireEvent.click(within(alert).getByRole('button', { name: 'やめる' }))
     expect(onDeleteCancel).toHaveBeenCalledTimes(1)
     fireEvent.click(within(alert).getByRole('button', { name: '本当に削除する' }))

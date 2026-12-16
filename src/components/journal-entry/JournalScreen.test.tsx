@@ -1944,12 +1944,13 @@ describe('JournalScreen(明細行単位)', () => {
       expect(screen.getByLabelText('摘要')).toHaveValue('ランチ')
     })
 
-    it('削除は2回押して確定する(確認中は元に戻せない旨を表示し、「やめる」で何も消えない)', async () => {
+    it('削除は2回押して確定する(確認中は「やめる」「本当に削除する」だけを出し、警告の文言は支援技術にだけ伝える。「やめる」で何も消えない。計画Issue #411)', async () => {
       const props = await setupLineView()
       fireEvent.click(screen.getByRole('button', { name: 'ランチ' }))
       fireEvent.click(screen.getByRole('button', { name: '仕訳を削除' }))
       expect(props.journalEntryRepository.delete).not.toHaveBeenCalled()
-      expect(screen.getByRole('alert')).toHaveTextContent('この仕訳を削除します。元に戻せません。')
+      expect(screen.getByRole('alert')).not.toHaveTextContent('元に戻せません')
+      expect(screen.getByRole('alert')).toHaveAttribute('aria-label', expect.stringContaining('元に戻せません'))
 
       fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
       expect(screen.queryByRole('button', { name: '本当に削除する' })).not.toBeInTheDocument()
