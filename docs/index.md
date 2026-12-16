@@ -54,4 +54,4 @@ DDL の唯一の情報源(`?raw` インポートで実装が直接読む)。概�
 * [recurring_transactions.sql](./schema/recurring_transactions.sql) - 定期仕訳のルール・金額・スキップ。
 * [seed_markers.sql](./schema/seed_markers.sql) - 初期データ投入の冪等化マーカー。
 * [settlement_batches.sql](./schema/settlement_batches.sql) - 精算バッチ。
-* [statement_import.sql](./schema/statement_import.sql) - 明細取込のマッピング定義・下書き。
+* [statement_import.sql](./schema/statement_import.sql) - 明細取込のマッピング定義・下書き・取込の証憑(取込バッチ・原本CSV・取込した明細、スキーマv22)。
