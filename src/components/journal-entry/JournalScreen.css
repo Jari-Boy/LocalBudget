@@ -33,7 +33,7 @@
  */
 .journal-screen__sticky {
   position: sticky;
-  top: 0;
+  top: var(--sticky-banner-h, 0px);
   z-index: 20;
   display: flex;
   flex-direction: column;

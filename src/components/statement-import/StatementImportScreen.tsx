@@ -2034,7 +2034,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   return (
     <div
       className={`import-screen${bulkBarShown ? ' import-screen--bulk' : ''}`}
-      style={{ '--sticky-head-h': `${stickyHeight}px` } as CSSProperties}
+      style={{ '--sticky-head-h': `calc(${stickyHeight}px + var(--sticky-banner-h, 0px))` } as CSSProperties}
     >
       {unsavedDialog}
       {overwriteConfirm !== null &&

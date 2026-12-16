@@ -53,6 +53,7 @@ import { OnboardingChecklist } from '../components/onboarding/OnboardingChecklis
 import type { OnboardingRpcApi } from '../infrastructure/rpc/createOnboardingApi'
 import { SettingsScreen, type BackupApi } from '../components/settings/SettingsScreen'
 import { ExternalChangeBanner } from '../components/settings/ExternalChangeBanner'
+import { StickyBanners } from '../components/layout/StickyBanners'
 import { ReadOnlyBanner } from '../components/settings/ReadOnlyBanner'
 import type { StorageApi } from '../components/settings/StorageSection'
 import { browserFolderPicker } from '../infrastructure/storage/browserFolderPicker'
@@ -247,15 +248,18 @@ export function AppRoutes() {
 
   return (
     <>
-    {/* 別のタブが書き込みの権利を持つとき、このタブの変更が保存されないことを画面の上部に知らせる(計画Issue #174) */}
-    <ReadOnlyBanner storage={storageApi} reload={() => window.location.reload()} />
-    {/* フォルダのファイルが別の端末で更新され、保存を止めているとき、入力が保存されないことを常駐で知らせる(計画Issue #175) */}
-    <ExternalChangeBanner
-      storage={storageApi}
-      backup={backupApi}
-      download={downloadDatabaseBackup}
-      reload={() => window.location.reload()}
-    />
+    {/* 警告は2本とも1つの固定コンテナに入れ、スクロールしても画面の上端に残す(計画Issue #413) */}
+    <StickyBanners>
+      {/* 別のタブが書き込みの権利を持つとき、このタブの変更が保存されないことを画面の上部に知らせる(計画Issue #174) */}
+      <ReadOnlyBanner storage={storageApi} reload={() => window.location.reload()} />
+      {/* フォルダのファイルが別の端末で更新され、保存を止めているとき、入力が保存されないことを常駐で知らせる(計画Issue #175) */}
+      <ExternalChangeBanner
+        storage={storageApi}
+        backup={backupApi}
+        download={downloadDatabaseBackup}
+        reload={() => window.location.reload()}
+      />
+    </StickyBanners>
     {/* お気に入り(計画Issue #231 フェーズ4)。選択欄とマスタ画面の★が同じ状態を見る。画面を移るたびに読み直して、統合・削除などの変更に追従する */}
     <FavoritesProvider repositories={favoriteRepositories} refreshKey={location.pathname}>
     {/* 精算バッチグループ(計画Issue #275)。精算バッチの選択欄が階層で候補を出す。画面を移るたびに読み直す */}

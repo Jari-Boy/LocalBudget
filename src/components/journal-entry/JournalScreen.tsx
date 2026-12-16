@@ -1520,7 +1520,7 @@ export function JournalScreen(props: JournalScreenProps) {
       className={`journal-screen${bulkBarShown ? ' journal-screen--bulk' : ''}`}
       // 上部に固定した領域(タブの行 + 見えている絞り込み欄)の高さ。下の固定要素(一括編集バー・表の見出しの複製・右のパネル)の top になる。
       // 見えている高さは、ScrollHideBar が --scroll-hide-visible-h としてこの要素に入れる(閉じているときは変数が無く0)
-      style={{ '--sticky-head-h': `calc(${tabsHeight}px + var(--scroll-hide-visible-h, 0px))` } as CSSProperties}
+      style={{ '--sticky-head-h': `calc(${tabsHeight}px + var(--sticky-banner-h, 0px) + var(--scroll-hide-visible-h, 0px))` } as CSSProperties}
     >
       <div className="journal-screen__head">
         <h1 className="journal-screen__title">仕訳</h1>
@@ -1609,7 +1609,7 @@ export function JournalScreen(props: JournalScreenProps) {
         <ScrollHideBar
           id="journal-screen-filter"
           className="journal-screen__filter"
-          top={`${tabsHeight}px`}
+          top={`calc(${tabsHeight}px + var(--sticky-banner-h, 0px))`}
           scopeSelector=".journal-screen"
         >
           <JournalFilterPanel filter={filter} onChange={changeFilter} options={filterOptions} resultCount={matchedEntries.length} />
