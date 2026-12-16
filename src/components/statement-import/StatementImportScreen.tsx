@@ -2330,7 +2330,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
       )}
       {overwriteConfirm !== null &&
         createPortal(
-          // キーワードのポップアップ(z-index 30)より前に出すため、body直下に出し、背面を31にする(import-overwrite-confirm。計画Issue #291)
+          // キーワードの設定ポップアップ(z-index 65)より前に出すため、body直下に出し、背面を66にする(import-overwrite-confirm。計画Issue #291)
           <div className="import-overwrite-confirm">
             <ConfirmDialog
               title={t('overwriteConfirmTitle')}
