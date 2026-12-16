@@ -1,3 +1,6 @@
+import { commandTipProps } from '../command-keys/commandTip'
+import { useEditCommandKeys } from '../command-keys/useEditCommandKeys'
+import '../command-keys/commandTip.css'
 import { useMemo, useState } from 'react'
 import type { JournalEntry, UpdateJournalEntryInput } from '../../../domain/journal/JournalEntry'
 import { ConfirmDialog } from '../confirm-dialog/ConfirmDialog'
@@ -65,6 +68,9 @@ export function EntryEditDialog({ entry, master, creation, note, onSave, onClose
     }
   }
 
+  // 保存は Ctrl+Enter(入力欄の中でも効く)。Esc は、下のダイアログの onKeyDown が破棄の確認つきで扱う(計画Issue #411)
+  const commandKeys = useEditCommandKeys({ onSave: saving ? undefined : () => void save() })
+
   return (
     <div className="entry-edit__backdrop">
       <div
@@ -74,6 +80,7 @@ export function EntryEditDialog({ entry, master, creation, note, onSave, onClose
         className="entry-edit"
         // 選択欄のポップアップのEscapeは、選択欄が止める(preventDefault)ので、ここで扱うのはダイアログ自身のEscapeだけ。日本語入力の変換中は対象にしない
         onKeyDown={(event) => {
+          commandKeys.onKeyDown(event)
           if (event.key !== 'Escape' || event.defaultPrevented || confirming) return
           if (event.nativeEvent.isComposing || event.keyCode === 229) return
           event.preventDefault()
@@ -83,10 +90,10 @@ export function EntryEditDialog({ entry, master, creation, note, onSave, onClose
         <h2 className="entry-edit__title">仕訳を編集</h2>
         <JournalEntryEditor value={value} onChange={setValue} master={master} {...creation} />
         <div className="entry-edit__actions">
-          <button type="button" className="split-settle__btn split-settle__btn--primary" disabled={saving} onClick={() => void save()}>
+          <button type="button" className="split-settle__btn split-settle__btn--primary" disabled={saving} onClick={() => void save()} {...commandTipProps('保存', 'Ctrl+Enter', 'Control+Enter')}>
             保存
           </button>
-          <button type="button" className="split-settle__btn" disabled={saving} onClick={requestClose}>
+          <button type="button" className="split-settle__btn" disabled={saving} onClick={requestClose} {...commandTipProps('キャンセル', 'Esc', 'Escape')}>
             キャンセル
           </button>
           <span className="entry-edit__note">{note === undefined ? DELETE_NOTE : `${note}${DELETE_NOTE}`}</span>

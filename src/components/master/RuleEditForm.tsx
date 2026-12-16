@@ -1,3 +1,6 @@
+import { commandTipProps } from '../common/command-keys/commandTip'
+import { handleEditCommandKey } from '../common/command-keys/useEditCommandKeys'
+import '../common/command-keys/commandTip.css'
 import { useMemo, useState } from 'react'
 import { useEscapeDiscard } from '../common/unsaved-changes/useEscapeDiscard'
 import { useTranslation } from 'react-i18next'
@@ -138,7 +141,18 @@ export function RuleEditForm(props: RuleEditFormProps) {
   )
 
   return (
-    <section className="master-panel" aria-label={title} onKeyDown={escape.onKeyDown}>
+    <section
+      className="master-panel"
+      aria-label={title}
+      onKeyDown={(event) => {
+        escape.onKeyDown(event)
+        // 登録・保存(Ctrl+Enter)と削除の確認(Ctrl+Delete。確認を開くだけ)のキー操作(計画Issue #411)。Esc は上の破棄の確認が扱う
+        handleEditCommandKey(event, {
+          onSave: props.busy || !valid ? undefined : () => void props.onSubmit(form),
+          onDelete: props.isCreate || props.busy || props.armed || props.blockedText !== '' ? undefined : props.onDelete,
+        })
+      }}
+    >
       <div className="master-panel__heading">
         <span className="master-tag">{t('ruleTab.tag')}</span>
         <h2 className="master-panel__title">{title}</h2>
@@ -442,6 +456,7 @@ export function RuleEditForm(props: RuleEditFormProps) {
           className="master-btn master-btn--primary"
           disabled={props.busy || !valid}
           onClick={() => void props.onSubmit(form)}
+          {...commandTipProps(t(props.isCreate ? 'ruleTab.register' : 'accountTab.save'), 'Ctrl+Enter', 'Control+Enter')}
         >
           {t(props.isCreate ? 'ruleTab.register' : 'accountTab.save')}
         </button>
@@ -455,8 +470,8 @@ export function RuleEditForm(props: RuleEditFormProps) {
               type="button"
               className="master-btn"
               disabled={props.busy || !dirty}
-              title={t('accountTab.cancelTitle')}
               onClick={cancel}
+              {...commandTipProps(t('accountTab.cancel'), 'Esc', 'Escape', t('accountTab.cancelTitle'))}
             >
               {t('accountTab.cancel')}
             </button>
@@ -465,6 +480,7 @@ export function RuleEditForm(props: RuleEditFormProps) {
               className={`master-btn${props.armed ? ' master-btn--danger' : ''}`}
               disabled={props.busy || props.blockedText !== ''}
               onClick={props.onDelete}
+              {...(props.armed ? {} : commandTipProps(t('accountTab.delete'), 'Ctrl+Delete', 'Control+Delete', '確認を開きます'))}
             >
               {props.armed ? t('accountTab.deleteConfirm') : t('accountTab.delete')}
             </button>

@@ -266,6 +266,7 @@ export function JournalTemplateTab(props: JournalTemplateTabProps) {
   return (
     <>
     <GroupedMasterTab
+      commandKeys
       tree={tree}
       columns={['内容', '金額', '状態']}
       leafLabel={LEAF_LABEL}

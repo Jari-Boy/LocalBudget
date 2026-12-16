@@ -62,6 +62,9 @@ import { useEscapeToClear } from '../common/range-selection/useEscapeToClear'
 import { UnsavedChangesDialog } from '../common/unsaved-changes/UnsavedChangesDialog'
 import { useUnsavedChangesGuard } from '../common/unsaved-changes/unsavedChangesGuard'
 import { useEscapeDiscard } from '../common/unsaved-changes/useEscapeDiscard'
+import { commandTipProps } from '../common/command-keys/commandTip'
+import { handleEditCommandKey } from '../common/command-keys/useEditCommandKeys'
+import '../common/command-keys/commandTip.css'
 import { loadUnsavedWarningEnabled } from '../common/unsaved-changes/unsavedWarningSetting'
 import { canCreateRuleFromEntry } from '../../domain/recurring-transaction/canCreateRuleFromEntry'
 import { useEntityCreation } from '../common/entity-create/useEntityCreation'
@@ -1384,8 +1387,8 @@ export function JournalScreen(props: JournalScreenProps) {
       type="button"
       className="journal-screen__button"
       disabled={busy || !(canCancel || startedFromEntryId !== null)}
-      title={startedFromEntryId !== null ? '起票をやめて、元の仕訳に戻ります' : '未保存の変更を元に戻します'}
       onClick={() => cancelEdit.current?.()}
+      {...commandTipProps('キャンセル', 'Esc', 'Escape', startedFromEntryId !== null ? '起票をやめて、元の仕訳に戻ります' : '未保存の変更を元に戻します')}
     >
       キャンセル
     </button>
@@ -1776,7 +1779,21 @@ export function JournalScreen(props: JournalScreenProps) {
         </div>
 
         {!lineView && (
-        <section ref={detailPanelRef} aria-label="仕訳の詳細" className="journal-screen__detail" onKeyDown={escapeDiscard.onKeyDown}>
+        <section ref={detailPanelRef} aria-label="仕訳の詳細" className="journal-screen__detail" onKeyDown={(event) => {
+            escapeDiscard.onKeyDown(event)
+            // 保存(Ctrl+Enter)と仕訳の削除(Ctrl+Delete。確認を開くだけ)のキー操作(計画Issue #411)。Esc は上の破棄の確認が扱う
+            handleEditCommandKey(event, {
+              onSave: busy
+                ? undefined
+                : selection?.kind === 'entry' || selection?.kind === 'new'
+                  ? () => void saveEntry(false)
+                  : selection?.kind === 'draft'
+                    ? () => void saveDraft('stay')
+                    : undefined,
+              onDelete: busy || selection?.kind !== 'entry' || selectedEntry === undefined || deleteArmed ? undefined : deleteEntry,
+            })
+          }}
+        >
           {editor === null || selection === null ? (
             <p className="journal-screen__note">仕訳を選ぶか、「手入力で起票」を押してください</p>
           ) : (
@@ -1865,7 +1882,13 @@ export function JournalScreen(props: JournalScreenProps) {
               <div className="journal-screen__actions">
                 {(selection.kind === 'entry' || selection.kind === 'new') && (
                   <>
-                    <button type="button" className="journal-screen__button journal-screen__button--primary" disabled={busy} onClick={() => void saveEntry(false)}>
+                    <button
+                      type="button"
+                      className="journal-screen__button journal-screen__button--primary"
+                      disabled={busy}
+                      onClick={() => void saveEntry(false)}
+                      {...commandTipProps('保存', 'Ctrl+Enter', 'Control+Enter')}
+                    >
                       保存
                     </button>
                     {selection.kind === 'entry' && cancelButton}
@@ -1940,6 +1963,7 @@ export function JournalScreen(props: JournalScreenProps) {
                       className="journal-screen__button journal-screen__button--danger"
                       disabled={busy}
                       onClick={deleteEntry}
+                      {...commandTipProps('この仕訳を削除', 'Ctrl+Delete', 'Control+Delete', '確認を開きます')}
                     >
                       <TrashIcon />
                       この仕訳を削除

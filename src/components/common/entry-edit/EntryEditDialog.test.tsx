@@ -163,4 +163,11 @@ describe('EntryEditDialog', () => {
     expect(screen.getByRole('dialog', { name: '変更を破棄しますか?' })).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
   })
+  it('Ctrl+Enter で、入力欄の中からでも保存できる(計画Issue #411)。ボタンには、ホバーで出すキーのガイドが付く', async () => {
+    const { onSave } = renderDialog()
+    fireEvent.keyDown(screen.getByDisplayValue('ランチ'), { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('button', { name: '保存' })).toHaveAttribute('data-command-tip', '保存  Ctrl+Enter')
+    expect(screen.getByRole('button', { name: 'キャンセル' })).toHaveAttribute('data-command-tip', 'キャンセル  Esc')
+  })
 })

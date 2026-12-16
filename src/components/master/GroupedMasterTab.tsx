@@ -1,3 +1,6 @@
+import { commandTipProps } from '../common/command-keys/commandTip'
+import { handleEditCommandKey } from '../common/command-keys/useEditCommandKeys'
+import '../common/command-keys/commandTip.css'
 import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorDialog } from '../common/error-dialog/ErrorDialog'
@@ -59,6 +62,8 @@ export interface GroupedMasterTabProps {
    * 振替仕訳を伴う精算タブの操作でだけ切り替えるため)。一覧の目のボタンは、状態の列と項目のactiveで決まる
    */
   hideActiveToggle?: boolean
+  /** 右パネルで、保存(Ctrl+Enter)・キャンセル(Esc)・削除の確認(Ctrl+Delete)のキー操作とボタンのガイドを使う。仕訳のテンプレートなど、仕訳の編集画面だけが渡す(計画Issue #411) */
+  commandKeys?: boolean
   /** 項目を削除できない理由(削除できるなら空文字) */
   leafBlockedText: (leafId: number) => string
   /** 変更後に呼び出し元のデータを読み直す */
@@ -101,6 +106,7 @@ export function GroupedMasterTab({
   actions,
   isLeafActive,
   hideActiveToggle,
+  commandKeys,
   favoriteKind,
   leafBlockedText,
   onChanged,
@@ -362,6 +368,7 @@ export function GroupedMasterTab({
           flash={flash}
           armed={armedId === selected.id}
           hideActiveToggle={hideActiveToggle}
+          commandKeys={commandKeys === true}
           isActive={selected.kind === 'leaf' ? isLeafActive(parseNodeId(selected.id).id) : true}
           blockedText={
             selected.kind === 'group'
@@ -417,6 +424,8 @@ interface NodePanelProps {
   armed: boolean
   isActive: boolean
   hideActiveToggle?: boolean
+  /** 保存・キャンセル・削除の確認のキー操作とボタンのガイドを使う(計画Issue #411) */
+  commandKeys: boolean
   blockedText: string
   /** 項目の固有のフォーム。状態を渡すsetFormStateを受け取る */
   renderExtra?: (context: { setFormState: (state: LeafFormState | null) => void }) => ReactNode
@@ -479,7 +488,19 @@ function NodePanel(props: NodePanelProps) {
   const title = isGroup ? t('groupedTab.editGroup') : t('groupedTab.editLeaf', { leaf: props.leafLabel })
 
   return (
-    <section className="master-panel" aria-label={title} onKeyDown={escape.onKeyDown}>
+    <section
+      className="master-panel"
+      aria-label={title}
+      onKeyDown={(event) => {
+        escape.onKeyDown(event)
+        if (!props.commandKeys) return
+        // 保存(Ctrl+Enter)と削除の確認(Ctrl+Delete。確認を開くだけ)。Esc は上の破棄の確認が扱う(計画Issue #411)
+        handleEditCommandKey(event, {
+          onSave: busy || name.trim() === '' || extraBlocking ? undefined : () => void saveAll(),
+          onDelete: busy || props.armed || props.blockedText !== '' ? undefined : props.onDelete,
+        })
+      }}
+    >
       <h2 className="master-panel__title">{title}</h2>
 
       <div className="master-field">
@@ -542,10 +563,19 @@ function NodePanel(props: NodePanelProps) {
           className="master-btn master-btn--primary"
           disabled={busy || name.trim() === '' || extraBlocking}
           onClick={() => void saveAll()}
+          {...(props.commandKeys ? commandTipProps(t('accountTab.save'), 'Ctrl+Enter', 'Control+Enter') : {})}
         >
           {t('accountTab.save')}
         </button>
-        <button type="button" className="master-btn" disabled={busy || !dirty} title={t('accountTab.cancelTitle')} onClick={cancel}>
+        <button
+          type="button"
+          className="master-btn"
+          disabled={busy || !dirty}
+          onClick={cancel}
+          {...(props.commandKeys
+            ? commandTipProps(t('accountTab.cancel'), 'Esc', 'Escape', t('accountTab.cancelTitle'))
+            : { title: t('accountTab.cancelTitle') })}
+        >
           {t('accountTab.cancel')}
         </button>
         <button
@@ -553,6 +583,9 @@ function NodePanel(props: NodePanelProps) {
           className={`master-btn${props.armed ? ' master-btn--danger' : ''}`}
           disabled={busy || props.blockedText !== ''}
           onClick={props.onDelete}
+          {...(props.commandKeys && !props.armed
+            ? commandTipProps(t(isGroup ? 'accountTab.deleteGroup' : 'accountTab.delete'), 'Ctrl+Delete', 'Control+Delete', '確認を開きます')
+            : {})}
         >
           {props.armed ? t('accountTab.deleteConfirm') : t(isGroup ? 'accountTab.deleteGroup' : 'accountTab.delete')}
         </button>

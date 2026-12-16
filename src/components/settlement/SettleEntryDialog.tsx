@@ -1,3 +1,6 @@
+import { commandTipProps } from '../common/command-keys/commandTip'
+import { useEditCommandKeys } from '../common/command-keys/useEditCommandKeys'
+import '../common/command-keys/commandTip.css'
 import { useState } from 'react'
 import type { CreateJournalEntryInput } from '../../domain/journal/JournalEntry'
 import { formatCurrency } from '../../infrastructure/i18n/formatCurrency'
@@ -62,6 +65,8 @@ export function SettleEntryDialog({
     onSubmit(result.input)
   }
   const shownError = validationError || error
+  // 起票は Ctrl+Enter(入力欄の中でも効く)。Esc は下のダイアログの onKeyDown が扱う(計画Issue #411)
+  const commandKeys = useEditCommandKeys({ onSave: submitting ? undefined : submit })
 
   return (
     <div className="settle-entry__backdrop">
@@ -72,6 +77,7 @@ export function SettleEntryDialog({
         className="settle-entry"
         // 選択欄のポップアップのEscapeは、選択欄が止める(伝わらない)ので、ここに届くのはダイアログ自身のEscapeだけ
         onKeyDown={(event) => {
+          commandKeys.onKeyDown(event)
           if (event.key === 'Escape' && !submitting) onClose()
         }}
       >
@@ -99,10 +105,10 @@ export function SettleEntryDialog({
         <JournalEntryEditor value={value} onChange={setValue} master={master} lockedLineKeys={[SETTLEMENT_LINE_KEY]} {...creation} />
 
         <div className="settle-entry__actions">
-          <button type="button" className="split-settle__btn split-settle__btn--primary" disabled={submitting} onClick={submit}>
+          <button type="button" className="split-settle__btn split-settle__btn--primary" disabled={submitting} onClick={submit} {...commandTipProps('起票してバッチに紐付け', 'Ctrl+Enter', 'Control+Enter')}>
             起票してバッチに紐付け
           </button>
-          <button type="button" className="split-settle__btn" disabled={submitting} onClick={onClose}>
+          <button type="button" className="split-settle__btn" disabled={submitting} onClick={onClose} {...commandTipProps('キャンセル', 'Esc', 'Escape')}>
             キャンセル
           </button>
           {shownError !== '' && (

@@ -219,4 +219,17 @@ describe('SettleEntryDialog', () => {
     fireEvent.click(within(debit).getAllByRole('button', { name: /^取引先/ })[0])
     expect(within(screen.getByRole('dialog', { name: '取引先' })).queryByRole('button', { name: /新規追加/ })).not.toBeInTheDocument()
   })
+  it('Ctrl+Enter で、入力欄の中からでも起票できる(計画Issue #411)。起票中は何もしない。ボタンには、キーのガイドが付く', () => {
+    const { onSubmit } = renderDialog({ initialValue: withCounterAccount() })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'キャンセル' }), { key: 'Enter', ctrlKey: true })
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: '起票してバッチに紐付け' })).toHaveAttribute('data-command-tip', '起票してバッチに紐付け  Ctrl+Enter')
+    expect(screen.getByRole('button', { name: 'キャンセル' })).toHaveAttribute('data-command-tip', 'キャンセル  Esc')
+  })
+
+  it('起票中(submitting)の Ctrl+Enter は、二重に起票しない', () => {
+    const { onSubmit } = renderDialog({ initialValue: withCounterAccount(), submitting: true })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'キャンセル' }), { key: 'Enter', ctrlKey: true })
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
 })

@@ -153,6 +153,21 @@ describe('RuleMasterTab', () => {
     })
   })
 
+  it('作成フォームでは Ctrl+Enter で登録できる(入力欄の中から。必須項目が揃うまでは登録しない)。ボタンにキーのガイドが付く(計画Issue #411)', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
+    const form = panel('定期仕訳の追加')
+    fireEvent.change(form.getByLabelText('名称'), { target: { value: '家賃' } })
+    fireEvent.keyDown(form.getByLabelText('名称'), { key: 'Enter', ctrlKey: true })
+    expect(rules.findAll()).toHaveLength(0)
+
+    fillLines(form, '家賃', '楽天銀行', '98000')
+    fireEvent.change(form.getByLabelText('日'), { target: { value: '27' } })
+    expect(form.getByRole('button', { name: '登録' })).toHaveAttribute('data-command-tip', '登録  Ctrl+Enter')
+    fireEvent.keyDown(form.getByLabelText('名称'), { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(rules.findAll()).toHaveLength(1))
+  })
+
   it('繰り返しを毎週にすると曜日の欄が出て、日の欄が消える', async () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
