@@ -22,6 +22,7 @@ import { buildProjectTree, parseNodeId } from './masterTreeNodes'
 import type { MaybeAsync } from './maybeAsync'
 import { ProjectMergePanel } from './ProjectMergePanel'
 import { uniqueName } from './uniqueName'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface ProjectMasterTabProps {
   accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll'>>
@@ -91,7 +92,7 @@ export function ProjectMasterTab({
   )
 
   if (data === null || tree === null || usage === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   const actions: GroupedMasterActions = {

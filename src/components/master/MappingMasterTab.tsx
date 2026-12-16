@@ -38,6 +38,7 @@ import { TreeSearchInput } from '../common/tree-table/TreeSearchInput'
 import { matchesSearch } from '../common/tree-table/filterTreeNodes'
 import { groupMappingDefinitionsByInstitution } from '../../domain/statement-import/groupMappingDefinitionsByInstitution'
 import { StickyToolbar } from '../common/sticky/StickyToolbar'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface MappingMasterTabProps {
   importMappingDefinitionRepository: MaybeAsync<
@@ -153,7 +154,7 @@ export function MappingMasterTab(props: MappingMasterTabProps) {
   }, [data])
 
   if (data === null || accountCategories === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   const accountNameById = new Map(data.accounts.map((a) => [a.id, a.name]))

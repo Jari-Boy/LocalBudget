@@ -12,6 +12,7 @@ import type { ExpenseSplitDraft } from '../../domain/expense-splitting/ExpenseSp
 import type { SettlementBatchGroup } from '../../domain/settlement-batch-group/SettlementBatchGroup'
 import { deriveSplitSettle, loadSplitSettleData, type SplitSettleData, type SplitSettleRepositories } from './splitSettleData'
 import './SplitSettleScreen.css'
+import { LoadingText } from '../common/loading-text/LoadingText'
 import { localToday } from '../../domain/shared/localToday'
 
 export type SplitSettleTab = 'split' | 'drafts' | 'settle' | 'history'
@@ -122,7 +123,7 @@ export function SplitSettleScreen({
     [data],
   )
 
-  if (data === null || derived === null) return <p role="status">読み込み中...</p>
+  if (data === null || derived === null) return <LoadingText>読み込み中...</LoadingText>
 
   const date = today ?? localToday()
   /** 下書きのRepositoryが無いときは、下書きタブを出さない */

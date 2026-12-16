@@ -131,6 +131,7 @@ import './JournalScreen.css'
 
 import type { AccountBalanceRecordRepository } from '../../domain/reconciliation/AccountBalanceRecordRepository'
 import { localToday } from '../../domain/shared/localToday'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export type JournalScreenTab = 'list' | 'drafts' | 'proposals' | 'rules' | 'templates'
 
@@ -835,7 +836,7 @@ export function JournalScreen(props: JournalScreenProps) {
   const escapeDiscard = useEscapeDiscard({ dirty: canCancel, onDiscard: () => cancelEdit.current?.() })
 
   if (data === null || derived === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   const { accountNameOf, master, filterOptions, relatedIdsByEntryId, proposalRows } = derived

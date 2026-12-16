@@ -203,6 +203,8 @@ describe('SplitSettleScreen', () => {
     renderScreen()
 
     expect(screen.getByRole('status')).toHaveTextContent('読み込み中')
+    // 共通の読み込み中の表示(LoadingText)で出す(計画Issue #421)
+    expect(screen.getByRole('status')).toHaveClass('loading-text')
     expect(await screen.findByRole('heading', { name: '割勘・精算' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '割勘' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('region', { name: '割勘する行' })).toBeInTheDocument()

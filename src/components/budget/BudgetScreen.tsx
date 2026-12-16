@@ -12,6 +12,7 @@ import { BudgetSettingsTab } from './BudgetSettingsTab'
 import '../analysis/AnalysisScreen.css'
 import './BudgetScreen.css'
 import { localToday } from '../../domain/shared/localToday'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export type BudgetTab = 'settings' | 'comparison'
 
@@ -80,7 +81,7 @@ export function BudgetScreen({ repositories, today, entryEdit, onOpenJournalEntr
     return listMonthRange(earliest < back ? earliest : back, ahead, monthOfAnchor(anchor))
   }, [data, todayDate, anchor])
 
-  if (data === null) return <p role="status">{t('loading')}</p>
+  if (data === null) return <LoadingText>{t('loading')}</LoadingText>
 
   // 予算設定は月ごとなので、単位は月に固定(予実比較で選んだ単位は保つ)
   const effectiveUnit: AnalysisPeriodUnit = tab === 'settings' ? 'month' : unit

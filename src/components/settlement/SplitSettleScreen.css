@@ -900,6 +900,12 @@
   flex-direction: column;
 }
 
+/* 見出しは本文(16px)を継承せず、案内の帯の中の文字の大きさにそろえる(計画Issue #421) */
+.split-settle__suggest-title {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
 .split-settle__note--warn-text {
   color: var(--color-warning-text);
 }

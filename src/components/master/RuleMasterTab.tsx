@@ -45,6 +45,7 @@ import { StickyToolbar } from '../common/sticky/StickyToolbar'
 import '../journal-entry/JournalEntryEditor.css'
 import './master.css'
 import { localToday } from '../../domain/shared/localToday'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface RuleMasterTabProps {
   recurringTransactionRuleRepository: MaybeAsync<
@@ -233,7 +234,7 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
   }, [data])
 
   if (data === null || pickers === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   const run = async (action: () => unknown, errorMessage: string) => {

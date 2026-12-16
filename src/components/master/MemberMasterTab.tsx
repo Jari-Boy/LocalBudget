@@ -21,6 +21,7 @@ import { ActiveStateButton } from '../common/active-state/ActiveStateButton'
 import { ActiveToggleButton } from './ActiveToggleButton'
 import { StickyToolbar } from '../common/sticky/StickyToolbar'
 import './master.css'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export interface MemberMasterTabProps {
   householdMemberRepository: MaybeAsync<
@@ -108,7 +109,7 @@ export function MemberMasterTab({
   )
 
   if (data === null || usage === null) {
-    return <p role="status">{tCommon('loading')}</p>
+    return <LoadingText>{tCommon('loading')}</LoadingText>
   }
 
   /** 操作を実行する。成功したらtrue、失敗してエラー文言を出したらfalse */
@@ -320,7 +321,7 @@ function MemberPanel(props: MemberPanelProps) {
 
       <div className="master-field">
         <span className="master-field__label">{t('memberTab.typeFixed')}</span>
-        <span>{member.isGroup ? t('memberTab.typeGroup') : t('memberTab.typeIndividual')}</span>
+        <span className="master-field__value">{member.isGroup ? t('memberTab.typeGroup') : t('memberTab.typeIndividual')}</span>
       </div>
 
       {member.isGroup && (

@@ -765,7 +765,7 @@ export function SettleWorkView({
       {isWaitingToClose(summary) && (
         <div className="split-settle__suggest">
           <span className="split-settle__suggest-text">
-            <strong>残高が0になりました。クローズしますか?</strong>
+            <strong className="split-settle__suggest-title">残高が0になりました。クローズしますか?</strong>
             <span className="split-settle__note">クローズすると精算済みに移り、選択欄の候補に出なくなります(あとで再オープンできます)。</span>
           </span>
           <button

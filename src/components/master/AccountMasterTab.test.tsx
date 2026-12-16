@@ -316,6 +316,15 @@ describe('AccountMasterTab', () => {
     expect(await screen.findByRole('region', { name: 'グループの編集' })).toBeInTheDocument()
   })
 
+  it('グループの編集パネルの「区分」の値は、入力欄と同じ大きさの値の表示(master-field__value)で出す(計画Issue #421)', async () => {
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('button', { name: '資産にグループを追加' }))
+
+    const editor = await screen.findByRole('region', { name: 'グループの編集' })
+    expect(within(editor).getByText('資産')).toHaveClass('master-field__value')
+  })
+
   it('区分の見出しの「科目を追加」で登録フォームが右パネルに開き、登録すると一覧に出る', async () => {
     renderTab()
     await selectCategory('費用')

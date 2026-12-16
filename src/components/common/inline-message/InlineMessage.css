@@ -1,0 +1,66 @@
+/*
+ * 画面の中に出すエラー・注意・案内・完了の文(計画Issue #421)。InlineMessage の見た目。
+ * block は枠付きの帯(既存の注意の帯 .import-notice--warn と同じ作り)、inline は文字色だけ。
+ * 色はすべてトークン経由。画面のCSSに依存しない。
+ */
+.inline-message {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.inline-message--block {
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-sm);
+}
+
+/* inline は文字の大きさを決めない(置かれた文の大きさを引き継ぐ) */
+ul.inline-message--inline {
+  padding-left: 20px;
+}
+
+/* 箇条書きの余白。ブラウザ既定(上下1em・左40px)だと、隣の文より大きく開く */
+.inline-message ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.inline-message p {
+  margin: 0;
+}
+
+.inline-message--error {
+  color: var(--color-danger);
+}
+
+.inline-message--error.inline-message--block {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger-line);
+}
+
+.inline-message--warning {
+  color: var(--color-warning-strong);
+}
+
+.inline-message--warning.inline-message--block {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-line);
+}
+
+.inline-message--info {
+  color: var(--color-accent-hover);
+}
+
+.inline-message--info.inline-message--block {
+  background: var(--color-accent-soft);
+}
+
+.inline-message--success {
+  color: var(--color-accent-hover);
+}
+
+.inline-message--success.inline-message--block {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}

@@ -29,6 +29,7 @@ import { loadAnalysisData, type AnalysisData, type AnalysisRepositories } from '
 import { toStatementFilter, type AnalysisConditionValues } from './analysisConditionsModel'
 import './AnalysisScreen.css'
 import { localToday } from '../../domain/shared/localToday'
+import { LoadingText } from '../common/loading-text/LoadingText'
 
 export type AnalysisTab = 'statements' | 'charts'
 
@@ -239,7 +240,7 @@ export function AnalysisScreen({ repositories, today, entryEdit, onOpenJournalEn
     }
   }, [data])
 
-  if (data === null || categories === null) return <p role="status">{t('loading')}</p>
+  if (data === null || categories === null) return <LoadingText>{t('loading')}</LoadingText>
 
   // 進めるのは、今日と最も新しい仕訳の遅いほうの月まで
   const latest = latestEntryDate(data.entries)
