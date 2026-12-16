@@ -91,7 +91,7 @@ export function ExpenseTrendChart({
       <PointLinesDialog
         heading={headings?.[index] ?? categories[index]}
         compareHeading={compareMonth === null ? null : yearMonthLabel(t, compareMonth)}
-        renderBody={(side) => <AnalysisLineSections sections={sectionsOf(index, side)} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} />}
+        renderBody={(side) => <AnalysisLineSections sections={sectionsOf(index, side)} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} subtotalFooter />}
         onClose={onClose}
       />
     )

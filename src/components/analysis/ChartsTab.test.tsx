@@ -297,6 +297,13 @@ describe('ChartsTab(グラフ)', () => {
     expect(within(compare).queryByText('シャンプー')).toBeNull()
   })
 
+  it('月ごとの点の内訳は、区画(収益・費用)ごとの表の下に小計の行を出す(計画Issue #409)', async () => {
+    await openCharts()
+    const dialog = openMonth('月次の収益と費用', /^7月/, '2026年7月の内訳')
+    expect(within(dialog).getByRole('row', { name: '小計 250,000' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('row', { name: '小計 9,100' })).toBeInTheDocument()
+  })
+
   it('純資産の推移と費用の推移の点の内訳にも、同じ切替を出す(計画Issue #409)', async () => {
     await openCharts()
     for (const chartName of ['純資産の推移', '費用の推移']) {

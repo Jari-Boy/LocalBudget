@@ -187,6 +187,27 @@ describe('AnalysisLineSections', () => {
     expect(screen.queryByText(/食費 9,650/)).toBeNull()
   })
 
+  it('subtotalFooter を渡すと、区画の見出しは残したまま、区画ごとの表の下に「小計」の行を出す(区画が1つだけなら「合計」。計画Issue #409)', () => {
+    const render2 = (sections: { key: string; name: string; lines: AnalysisLine[] }[]) =>
+      render(
+        <I18nextProvider i18n={i18n}>
+          <AnalysisLineSections sections={sections} subtotalFooter />
+        </I18nextProvider>,
+      )
+    render2([
+      { key: 'a', name: '収益', lines: [line(1, '2026-07-05', 9000)] },
+      { key: 'b', name: '費用', lines: [line(2, '2026-07-06', 300), line(3, '2026-07-07', 200)] },
+    ])
+    expect(screen.getByText('収益 9,000(1行)')).toBeInTheDocument()
+    expect(screen.getByText('費用 500(2行)')).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '小計 9,000' }).closest('tfoot')).not.toBeNull()
+    expect(screen.getByRole('row', { name: '小計 500' }).closest('tfoot')).not.toBeNull()
+    cleanup()
+    render2([{ key: 'a', name: '食費', lines: [line(1, '2026-07-05', 700)] }])
+    expect(screen.getByText('食費 700(1行)')).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: '合計 700' })).toBeInTheDocument()
+  })
+
   it('列見出しの右端に、列幅を変えるつまみ(日付・でどころ・起票者・摘要・コメント・金額)を出す', () => {
     renderLines(lines)
     expect(screen.getAllByRole('separator').map((h) => h.getAttribute('aria-label'))).toEqual([

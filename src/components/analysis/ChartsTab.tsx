@@ -139,7 +139,7 @@ export function ChartsTab({
   ]
 
   const tooltipOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} limit={TOOLTIP_LINE_COUNT} />
-  const detailOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} />
+  const detailOf = (sections: AnalysisLineSection[]) => <AnalysisLineSections sections={sections} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} subtotalFooter />
   /** 月の点の内訳のダイアログ(当期｜比較月の切替つき)。側ごとの区画は sectionsOf が作る */
   const pointDialogOf = (index: number, onClose: () => void, sectionsOf: (index: number, side: LineSide) => AnalysisLineSection[]) => {
     const compareMonth = compareMonthOf(index)
