@@ -181,3 +181,49 @@ describe('取込後は修正も削除もできない', () => {
     expect(() => db.run('DELETE FROM accounts WHERE id = ?', [cardAccountId])).toThrow()
   })
 })
+
+describe('仕訳の作成と同じトランザクションで、取込した明細を記録する', () => {
+  it('取込バッチのidを付けて仕訳を作ると、取込した明細(取込時の日付・摘要・金額)が仕訳に紐づいて記録される', () => {
+    const batch = createBatch()
+    const entryId = new SqlJsJournalEntryRepository(db).create({
+      entryDate: '2026-11-28',
+      memo: 'セブン',
+      sourceType: 'external_import',
+      householdMemberId: memberId,
+      lines: [
+        { householdMemberId: memberId, accountId: foodAccountId, side: 'debit', amount: 1240 },
+        { householdMemberId: memberId, accountId: cardAccountId, side: 'credit', amount: 1240 },
+      ],
+      externalTransactionRef: {
+        accountId: cardAccountId,
+        externalId: 'HASH-1',
+        entryDate: '2026-11-28',
+        description: 'ｾﾌﾞﾝ-ｲﾚﾌﾞﾝ ｼﾌﾞﾔ',
+        amount: 1240,
+        rowOrder: 4,
+        importBatchId: batch.id,
+      },
+    }).id
+
+    expect(repository.findLines(batch.id)).toEqual([
+      expect.objectContaining({ rowOrder: 4, entryDate: '2026-11-28', description: 'ｾﾌﾞﾝ-ｲﾚﾌﾞﾝ ｼﾌﾞﾔ', amount: 1240, journalEntryId: entryId }),
+    ])
+  })
+
+  it('取込バッチのidを付けなければ、取込した明細は記録しない(従来どおり)', () => {
+    const batch = createBatch()
+    new SqlJsJournalEntryRepository(db).create({
+      entryDate: '2026-11-28',
+      memo: 'セブン',
+      sourceType: 'external_import',
+      householdMemberId: memberId,
+      lines: [
+        { householdMemberId: memberId, accountId: foodAccountId, side: 'debit', amount: 1240 },
+        { householdMemberId: memberId, accountId: cardAccountId, side: 'credit', amount: 1240 },
+      ],
+      externalTransactionRef: { accountId: cardAccountId, externalId: 'HASH-2', entryDate: '2026-11-28', description: 'セブン', amount: 1240 },
+    })
+
+    expect(repository.findLines(batch.id)).toEqual([])
+  })
+})

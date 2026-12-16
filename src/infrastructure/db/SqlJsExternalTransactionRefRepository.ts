@@ -67,7 +67,23 @@ export class SqlJsExternalTransactionRefRepository implements ExternalTransactio
     if (!result) return []
     return result.values.map((row) => mapRowToExternalTransactionRef(result.columns, row))
   }
+
+  findByExternalIds(externalIds: readonly string[]): ExternalTransactionRef[] {
+    // SQLiteの変数の上限(999)を超えないよう、分けて探す
+    const found: ExternalTransactionRef[] = []
+    for (let i = 0; i < externalIds.length; i += EXTERNAL_ID_CHUNK) {
+      const chunk = externalIds.slice(i, i + EXTERNAL_ID_CHUNK)
+      const [result] = this.db.exec(
+        `SELECT * FROM external_transaction_refs WHERE external_id IN (${chunk.map(() => '?').join(', ')})`,
+        [...chunk],
+      )
+      if (result) found.push(...result.values.map((row) => mapRowToExternalTransactionRef(result.columns, row)))
+    }
+    return found
+  }
 }
+
+const EXTERNAL_ID_CHUNK = 500
 
 function boolToSql(value: boolean | null): number | null {
   if (value === null) return null

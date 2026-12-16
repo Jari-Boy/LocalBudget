@@ -22,6 +22,7 @@ import {
 import { ExpenseSplitSourceLineLockedError } from '../../domain/journal/ExpenseSplitSourceLineLockedError'
 import type { ExpenseSplitSourceLink } from '../../domain/expense-splitting/listSplittableLineEntries'
 import { SqlJsExternalTransactionRefRepository } from './SqlJsExternalTransactionRefRepository'
+import { SqlJsStatementImportBatchRepository } from './SqlJsStatementImportBatchRepository'
 
 /**
  * JournalEntryRepository(ドメイン層のポート)のsql.js実装。
@@ -103,10 +104,19 @@ export class SqlJsJournalEntryRepository implements JournalEntryRepository {
     if (input.externalTransactionRef) {
       // 単一INSERTのみでBEGIN/COMMITを持たないため、この既存トランザクションへ安全に合流する
       // (docs/domain/statement-import.md 1.5 手順7の同一トランザクション書き込み要件)。
-      new SqlJsExternalTransactionRefRepository(this.db).create({
-        ...input.externalTransactionRef,
-        journalEntryId: entryId,
-      })
+      const { importBatchId, ...refInput } = input.externalTransactionRef
+      new SqlJsExternalTransactionRefRepository(this.db).create({ ...refInput, journalEntryId: entryId })
+      if (importBatchId != null) {
+        // 取込の証憑(計画Issue #417)。仕訳と同じトランザクションで書くので、証憑だけ・仕訳だけが残ることはない
+        new SqlJsStatementImportBatchRepository(this.db).addLine({
+          batchId: importBatchId,
+          rowOrder: refInput.rowOrder ?? 0,
+          entryDate: refInput.entryDate,
+          description: refInput.description,
+          amount: refInput.amount,
+          journalEntryId: entryId,
+        })
+      }
     }
     return entryId
   }

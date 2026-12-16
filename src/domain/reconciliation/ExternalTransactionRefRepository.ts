@@ -18,4 +18,9 @@ export interface ExternalTransactionRefRepository {
   findByAccountAndExternalId(accountId: number, externalId: string): ExternalTransactionRef | null
   /** 対象口座の突合レコード全件(残高照合の積み上げ・確定版候補サジェスト等に使う) */
   findByAccount(accountId: number): ExternalTransactionRef[]
+  /**
+   * 指定した外部取引IDを持つ突合レコード(科目を問わない)。別の科目に取込済みの明細の検知(計画Issue #417)に使う。
+   * 外部取引IDは科目を含まないため、別のカードの同日・同額・同摘要の明細も一致しうる(警告にとどめ、取り込めるようにする)
+   */
+  findByExternalIds(externalIds: readonly string[]): ExternalTransactionRef[]
 }

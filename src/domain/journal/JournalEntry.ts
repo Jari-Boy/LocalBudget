@@ -127,6 +127,11 @@ export interface CreateExternalTransactionRefTarget {
   financialInstitutionName?: string | null
   /** 取込日時。同じ取込の行で同じ値にそろえる(並び順の判定を取込単位で行うため、計画Issue #205) */
   importedAt?: string
+  /**
+   * この行を取り込んだ取込バッチ(取込の証憑、計画Issue #417)。指定すると、仕訳と同じトランザクションで、
+   * 取込した明細(取込時の日付・摘要・金額)を証憑に記録する。省略すると証憑には記録しない
+   */
+  importBatchId?: number | null
 }
 
 export interface UpdateJournalEntryInput {
