@@ -3253,7 +3253,7 @@ describe('StatementImportScreen', () => {
 `
     const rowEl = (text: RegExp) => findRowEl(text)
     const isBefore = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    const header = (name: string) => screen.getByRole('columnheader', { name })
+    const header = (name: string) => screen.getByRole('columnheader', { name: new RegExp(`^${name}`) })
     const sortButton = (name: string) => within(header(name)).getByRole('button')
     /** 一覧の行(明細の行)を上から並べた摘要 */
     const descriptions = () =>
@@ -3349,6 +3349,25 @@ describe('StatementImportScreen', () => {
         await decide('skip')
 
         expect(findBatchButton('ランチの精算バッチ', rowOf(/ランチ/))).toBeDisabled()
+      })
+    })
+
+    describe('列幅の調整(計画Issue #417)', () => {
+      it('見出しのつまみをキーボードで動かすと列幅が変わり、保存され、ダブルクリックで初期の幅に戻る', async () => {
+        localStorage.removeItem('localbudget:import-column-widths')
+        makeMapping()
+        renderScreen()
+        await chooseCsv(CSV3)
+
+        const handle = () => screen.getAllByRole('separator', { name: '日付の列幅' })[0]
+        const before = Number(handle().getAttribute('aria-valuenow'))
+        fireEvent.keyDown(handle(), { key: 'ArrowRight' })
+
+        expect(Number(handle().getAttribute('aria-valuenow'))).toBe(before + 8)
+        expect(JSON.parse(localStorage.getItem('localbudget:import-column-widths') ?? '{}').date).toBe(before + 8)
+        fireEvent.doubleClick(handle())
+        expect(Number(handle().getAttribute('aria-valuenow'))).toBe(before)
+        localStorage.removeItem('localbudget:import-column-widths')
       })
     })
 

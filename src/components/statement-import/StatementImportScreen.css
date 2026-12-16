@@ -1262,12 +1262,13 @@
   flex-shrink: 0;
 }
 
-/* 摘要の列は、残りの幅を取り合わず、表の2割までにとどめる(重複・似た取引のタブで広がりすぎないように) */
-.import-table td.import-desc {
-  width: 20%;
-}
 
 /* 摘要が複数行になって行が高くなっても、各列の値と入力欄は行の縦の中央にそろえる */
 .import-table td {
   vertical-align: middle;
+}
+
+/* 列幅のつまみ(計画Issue #417): 見出しの右端に置くため、見出しを基準にする。摘要の列幅は見出しで決める(列のつまみで調整できる) */
+.import-table th {
+  position: relative;
 }

@@ -217,13 +217,13 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
     it('取り込むファイルのチェックを切り替えて一覧を作り直しても、並び替えの状態は保たれる', async () => {
       renderScreen()
       await chooseCsvs([OCT, NOV], /2ファイルを読み込み済み/)
-      fireEvent.click(within(screen.getByRole('columnheader', { name: '金額' })).getByRole('button'))
-      expect(screen.getByRole('columnheader', { name: '金額' })).toHaveAttribute('aria-sort', 'ascending')
+      fireEvent.click(within(screen.getByRole('columnheader', { name: /^金額/ })).getByRole('button'))
+      expect(screen.getByRole('columnheader', { name: /^金額/ })).toHaveAttribute('aria-sort', 'ascending')
 
       fireEvent.click(screen.getByRole('checkbox', { name: 'nov.csvを取り込む' }))
 
       await screen.findByText(/oct\.csv を読み込み済み/)
-      expect(screen.getByRole('columnheader', { name: '金額' })).toHaveAttribute('aria-sort', 'ascending')
+      expect(screen.getByRole('columnheader', { name: /^金額/ })).toHaveAttribute('aria-sort', 'ascending')
       // 金額の昇順: Amazon(-2,980) が コンビニ(-420) より先
       expect(rowsOf(/Amazon/)).toHaveLength(1)
       expect(
@@ -232,7 +232,7 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
       ).toBeTruthy()
     })
 
-    const header = (name: string) => screen.getByRole('columnheader', { name })
+    const header = (name: string) => screen.getByRole('columnheader', { name: new RegExp(`^${name}`) })
     const sortButton = (name: string) => within(header(name)).getByRole('button')
     const isBefore = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 
@@ -281,7 +281,7 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
     it('複数のファイルを取り込んでいるときは、「ファイル」列も並び替えられる', async () => {
       renderScreen()
       await chooseCsvs([OCT, NOV], /2ファイルを読み込み済み/)
-      expect(within(screen.getByRole('columnheader', { name: 'ファイル' })).getByRole('button')).toBeInTheDocument()
+      expect(within(screen.getByRole('columnheader', { name: /^ファイル/ })).getByRole('button')).toBeInTheDocument()
     })
   })
 

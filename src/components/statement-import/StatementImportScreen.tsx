@@ -91,6 +91,17 @@ import {
   tabOfRow,
   type RowTab,
 } from './importTabs'
+import { JournalLineTableResizeHandle } from '../journal-entry/JournalLineTableResizeHandle'
+import '../journal-entry/JournalLineTable.css'
+import {
+  DEFAULT_IMPORT_COLUMN_WIDTHS,
+  FALLBACK_IMPORT_COLUMN_WIDTH,
+  IMPORT_COLUMN_WIDTHS_STORAGE_KEY,
+  clampImportColumnWidth,
+  loadImportColumnWidths,
+  saveImportColumnWidths,
+  type ImportColumnWidths,
+} from './importColumnWidths'
 import { SimilarEntriesDialog, type SimilarCandidateRow } from './SimilarEntriesDialog'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
 import { EntryImportSourcesContext, useEntryImportSources } from '../common/entry-detail/EntryImportSourcesContext'
@@ -328,6 +339,10 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   const { t: tMaster } = useTranslation('master')
 
   const [data, setData] = useState<LoadedData | null>(null)
+  /** 一覧の列幅(つまみで調整し、localStorageに保存する。計画Issue #417) */
+  const [colWidths, setColWidths] = useState<ImportColumnWidths>(() => loadImportColumnWidths(localStorage))
+  const colWidthsRef = useRef(colWidths)
+  colWidthsRef.current = colWidths
   /** 似た取引の候補を見るダイアログを開いている行(計画Issue #417) */
   const [similarView, setSimilarView] = useState<number | null>(null)
   /** 「置き換える」で、削除する仕訳を選ぶダイアログを開いている行(計画Issue #417) */
@@ -1731,13 +1746,47 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
       }
     })
   /** 並び替えできる列の見出し。ボタンで 昇順→降順→解除 を切り替え、aria-sort で今の状態を伝える */
+  /** 列幅のつまみ。ドラッグ・キーボード・ダブルクリック(初期の幅に戻す)で調整できる */
+  const columnResizer = (key: string, label: string) => (
+    <JournalLineTableResizeHandle
+      label={t('columnWidthLabel', { column: label })}
+      value={colWidths[key] ?? DEFAULT_IMPORT_COLUMN_WIDTHS[key] ?? FALLBACK_IMPORT_COLUMN_WIDTH}
+      getScale={() => 1}
+      onResize={(w) => {
+        // キーボードでは、変更と保存が同じイベントで続くので、保存に使う値(ref)も先に更新する
+        const next = { ...colWidthsRef.current, [key]: clampImportColumnWidth(w) }
+        colWidthsRef.current = next
+        setColWidths(next)
+      }}
+      onCommit={() => saveImportColumnWidths(localStorage, IMPORT_COLUMN_WIDTHS_STORAGE_KEY, colWidthsRef.current)}
+      onReset={() => {
+        const { [key]: _removed, ...rest } = colWidthsRef.current
+        setColWidths(rest)
+        saveImportColumnWidths(localStorage, IMPORT_COLUMN_WIDTHS_STORAGE_KEY, rest)
+      }}
+    />
+  )
+  const columnStyle = (key: string) => {
+    const w = colWidths[key] ?? DEFAULT_IMPORT_COLUMN_WIDTHS[key]
+    return w === undefined ? undefined : { width: w, minWidth: w }
+  }
+  /** 並び替えない列の見出し(列幅のつまみつき) */
+  const plainHeader = (key: string, label: string, colSpan?: number) => (
+    <th style={columnStyle(key)} colSpan={colSpan}>
+      {label}
+      {columnResizer(key, label)}
+    </th>
+  )
   const sortHeader = (key: SortKey, label: string, className?: string) => (
     <SortableHeaderCell
       label={label}
+      style={columnStyle(key)}
       className={className}
       direction={sort?.key === key ? sort.direction : null}
       onSort={() => setSort((prev) => cycleSort(prev, key, toSortableRows()))}
-    />
+    >
+      {columnResizer(key, label)}
+    </SortableHeaderCell>
   )
   /**
    * 行へ移る。行のあるタブとページを先に開いて描画してから、スクロールして強調する(計画Issue #263)。
@@ -2127,9 +2176,9 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
       {sortHeader('counterAccount', t('colCounterAccount'))}
       {sortHeader('counterparty', t('colCounterpartyBatch'))}
       {/* プロジェクト・メンバー・コメントは入力欄の列なので、並び替えの対象にしない */}
-      <th>{t('colProject')}</th>
-      <th>{t('colMember')}</th>
-      <th>{t('colComment')}</th>
+      {plainHeader('project', t('colProject'))}
+      {plainHeader('member', t('colMember'))}
+      {plainHeader('comment', t('colComment'))}
       {sortHeader('status', t('colStatus'))}
     </tr>
   </thead>
@@ -2144,8 +2193,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         {sortHeader('date', t('colDate'))}
         {sortHeader('description', t('colDescription'))}
         {sortHeader('amount', t('colAmount'), 'import-num')}
-        <th colSpan={5}>{t('colExistingEntry')}</th>
-        <th />
+        {plainHeader('existing', t('colExistingEntry'), 6)}
       </tr>
     </thead>
   )
@@ -2170,11 +2218,11 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         {sortHeader('amount', t('colAmount'), 'import-num')}
         {sortHeader('counterAccount', t('colCounterAccount'))}
         {sortHeader('counterparty', t('colCounterpartyBatch'))}
-        <th>{t('colProject')}</th>
-        <th>{t('colMember')}</th>
-        <th>{t('colComment')}</th>
-        <th>{t('colExistingEntry')}</th>
-        <th>{t('dupActionLabel')}</th>
+        {plainHeader('project', t('colProject'))}
+        {plainHeader('member', t('colMember'))}
+        {plainHeader('comment', t('colComment'))}
+        {plainHeader('existing', t('colExistingEntry'))}
+        {plainHeader('similarAction', t('dupActionLabel'))}
       </tr>
     </thead>
   )
@@ -2932,7 +2980,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                         </td>
                         <td className="import-num">{signedYen(reviewRecord.record.amount)}</td>
                         {isDup ? (
-                          <td colSpan={5} className="import-dup-note">
+                          <td colSpan={6} className="import-dup-note">
                             <div className="import-dup-note__line">
                               {reviewRecord.crossFileDuplicateOf !== null ? (
                                 <>
@@ -2966,6 +3014,20 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                                   )
                                 })()
                               )}
+                              <select
+                                className="import-control import-control--compact"
+                                aria-label={t('dupActionLabel')}
+                                value="exclude"
+                                onChange={(e) => {
+                                  if (e.target.value !== 'include') return
+                                  // 「取り込む」を選ぶと、行は「新規」タブへ移る。見失わないよう、移った先を開いて強調する(計画Issue #263)
+                                  updateRow(index, (s) => ({ ...s, includeDuplicate: true }))
+                                  jumpToRow(index, session.rows.map((s, i) => (i === index ? { ...s, includeDuplicate: true } : s)))
+                                }}
+                              >
+                                <option value="exclude">{t('excludeAgain')}</option>
+                                <option value="include">{t('importAnyway')}</option>
+                              </select>
                             </div>
                           </td>
                         ) : (
@@ -3191,7 +3253,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                               )}
                             </td>
                           </>
-                        ) : (
+                        ) : isDup ? null : (
                           <td className={`import-status import-status--${status}`}>
                             {/* 色だけに頼らないよう、入力済み(新規)には✓、未入力(要確認)には破線の丸を添える。読み上げは文字のまま */}
                             {status === 'new' && (
@@ -3204,24 +3266,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                                 <circle cx="7" cy="7" r="4.5" />
                               </svg>
                             )}
-                            {isDup ? (
-                              <select
-                                className="import-control import-control--compact"
-                                aria-label={t('dupActionLabel')}
-                                value="exclude"
-                                onChange={(e) => {
-                                  if (e.target.value !== 'include') return
-                                  // 「取り込む」を選ぶと、行は「新規」タブへ移る。見失わないよう、移った先を開いて強調する(計画Issue #263)
-                                  updateRow(index, (s) => ({ ...s, includeDuplicate: true }))
-                                  jumpToRow(index, session.rows.map((s, i) => (i === index ? { ...s, includeDuplicate: true } : s)))
-                                }}
-                              >
-                                <option value="exclude">{t('excludeAgain')}</option>
-                                <option value="include">{t('importAnyway')}</option>
-                              </select>
-                            ) : (
-                              statusText
-                            )}
+                            {statusText}
                             {reviewRecord.isExactDuplicate && state.includeDuplicate && (
                               <>
                                 <br />

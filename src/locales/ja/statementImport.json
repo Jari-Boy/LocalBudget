@@ -238,6 +238,7 @@
   "summarySkipped": "(保存しない {{count}} 件)",
   "tabsLabel": "一覧の種類",
   "tabNew": "新規",
+  "columnWidthLabel": "{{column}}の列幅",
   "statusIncludedDuplicate": "重複から取り込み",
   "statusIncludedCrossAccount": "別の科目で取込済みを取り込み",
   "tabSimilar": "似た取引",
