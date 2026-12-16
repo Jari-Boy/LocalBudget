@@ -10,6 +10,7 @@ import type { FinancialStatementFilter } from '../../domain/financial-statement/
 import type { Period } from '../../domain/financial-statement/Period'
 import { useCursorTooltip } from '../common/chart/useCursorTooltip'
 import { ModalDialog } from '../common/modal-dialog/ModalDialog'
+import { PeriodLinesSwitch, type LineSide } from './PeriodLinesSwitch'
 import type { AnalysisData } from './analysisData'
 import { percent, yen } from './analysisFormat'
 import { AnalysisLineSections, TOOLTIP_LINE_COUNT, type AnalysisLineSection } from './AnalysisLineList'
@@ -25,6 +26,9 @@ export interface ExpenseBreakdownProps {
   filter: FinancialStatementFilter
   /** 期間の見出し(例: 「2026年7月」) */
   periodLabel: string
+  /** 比較期(比較が無いときはnull)。あれば、仕訳行のダイアログで当期と切り替えて見られる(計画Issue #409) */
+  comparisonPeriod: Period | null
+  comparisonLabel: string
   /** 期間の費用の合計。割合の分母 */
   total: number
   onOpenLine: (line: AnalysisLine) => void
@@ -45,12 +49,14 @@ function largestAmount(nodes: readonly BreakdownNode[]): number {
  * グループの行を右クリックすると、マスタと同じ「すべて展開・折りたたむ」のメニューを出す(計画Issue #339)。
  * 行にカーソルを合わせると、カーソルの横に仕訳行の上位を出し、末端の行を押すと全行をダイアログに出し、行を押すと仕訳の詳細を出す。
  */
-export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onOpenLine }: ExpenseBreakdownProps) {
+export function ExpenseBreakdown({ data, period, filter, periodLabel, comparisonPeriod, comparisonLabel, total, onOpenLine }: ExpenseBreakdownProps) {
   const { t } = useTranslation('analysis')
   const [dimension, setDimension] = useState<BreakdownDimension>('account')
   const { expanded, toggle: toggleExpanded, collapseAll, setOpen } = useExpandedKeys()
   const [hovered, setHovered] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
+  /** 仕訳行のダイアログで見ている期間。ダイアログを閉じる・切り口を変えると当期に戻す */
+  const [lineSide, setLineSide] = useState<LineSide>('current')
   const tooltip = useCursorTooltip(hovered)
 
   const roots = useMemo(
@@ -71,16 +77,19 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
   const maxAmount = largestAmount(roots)
   const hasGroup = rows.some(({ node }) => node.children !== undefined)
 
-  const sectionOf = (node: BreakdownNode): AnalysisLineSection[] => [
+  const sectionOf = (node: BreakdownNode, linePeriod: Period = period): AnalysisLineSection[] => [
     {
       key: node.key,
       name: node.name,
-      lines: listPeriodLines(data.entries, data.accounts, period, filter, breakdownSelection(dimension, node.entityIds)),
+      lines: listPeriodLines(data.entries, data.accounts, linePeriod, filter, breakdownSelection(dimension, node.entityIds)),
     },
   ]
   const findNode = (key: string | null) => (key === null ? undefined : rows.find((row) => row.node.key === key)?.node)
   const hoveredNode = findNode(hovered)
   const pinnedNode = findNode(pinned)
+  // ダイアログに出す期間。比較が無いときは、見ていた側にかかわらず当期
+  const showingCompare = comparisonPeriod !== null && lineSide === 'compare'
+  const dialogSections = pinnedNode ? sectionOf(pinnedNode, showingCompare ? comparisonPeriod : period) : []
 
   // ツールチップはカーソルを追って何度も描き直すので、中身は対象が変わったときだけ作る
   const tooltipContent = useMemo(
@@ -141,6 +150,7 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
                   return
                 }
                 setHovered(null)
+                setLineSide('current')
                 setPinned(node.key)
               }}
             >
@@ -186,13 +196,16 @@ export function ExpenseBreakdown({ data, period, filter, periodLabel, total, onO
       {pinnedNode && (
         <ModalDialog
           title={t('charts.lines.titleWithCount', {
-            title: `${periodLabel} ${pinnedNode.name}`,
-            count: sectionOf(pinnedNode)[0].lines.length,
+            title: `${showingCompare ? comparisonLabel : periodLabel} ${pinnedNode.name}`,
+            count: dialogSections[0].lines.length,
           })}
           width="wide"
           onClose={() => setPinned(null)}
         >
-          <AnalysisLineSections sections={sectionOf(pinnedNode)} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} />
+          {comparisonPeriod && (
+            <PeriodLinesSwitch currentLabel={periodLabel} compareLabel={comparisonLabel} value={lineSide} onChange={setLineSide} />
+          )}
+          <AnalysisLineSections sections={dialogSections} onOpenLine={onOpenLine} memberNameOf={memberNameResolver(data.members)} />
         </ModalDialog>
       )}
     </section>

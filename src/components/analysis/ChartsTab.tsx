@@ -38,6 +38,8 @@ export interface ChartsTabProps {
   filter: FinancialStatementFilter
   /** 期間の見出し(例: 「2026年7月」) */
   periodLabel: string
+  /** 比較期の見出し(比較が無いときは空)。費用の内訳のダイアログの「当期｜比較期」の切替に出す(計画Issue #409) */
+  comparisonLabel?: string
   /** 内訳のダイアログの行を押したとき(仕訳の詳細を出す) */
   onOpenLine: (line: AnalysisLine) => void
 }
@@ -63,6 +65,7 @@ export function ChartsTab({
   comparisonBasis = 'custom',
   filter,
   periodLabel,
+  comparisonLabel = '',
   onOpenLine,
 }: ChartsTabProps) {
   const { t } = useTranslation('analysis')
@@ -187,6 +190,8 @@ export function ChartsTab({
           period={period}
           filter={filter}
           periodLabel={periodLabel}
+          comparisonPeriod={comparisonPeriod}
+          comparisonLabel={comparisonLabel}
           total={pl.totalExpense}
           onOpenLine={onOpenLine}
         />

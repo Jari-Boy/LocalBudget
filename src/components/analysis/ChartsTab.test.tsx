@@ -11,6 +11,7 @@
  * - 内訳の行を押すと、仕訳一覧へは移動せず、仕訳の詳細のダイアログを出す(計画Issue #339)
  * - グラフと同じ数値を、月次の表でも確認できる
  * - 費用の内訳と月次の推移の表は、グループの行(表は合計の行も)を右クリックして、マスタと同じ「すべて展開・折りたたむ」ができる(計画Issue #339)
+ * - 費用の内訳のダイアログは、比較が有効なら「当期｜比較期」の切替を出す(計画Issue #409)
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
 import '@testing-library/jest-dom/vitest'
@@ -280,6 +281,27 @@ describe('ChartsTab(グラフ)', () => {
     const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })
     fireEvent.click(within(dialog).getByRole('button', { name: /コンビニ/ }))
     expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('2026/07/11')).toBeInTheDocument()
+  })
+
+  it('費用の内訳のダイアログも、比較が有効なら「当期｜比較期」の切替を出し、押すと比較期(前月)の仕訳行に替わる(計画Issue #409)', async () => {
+    await openCharts()
+    const breakdown = chart('費用の内訳')
+    fireEvent.click(within(breakdown).getByRole('button', { name: /^生活/ }))
+    fireEvent.click(within(breakdown).getByRole('button', { name: /^食費/ }))
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })
+    fireEvent.click(within(within(dialog).getByRole('group', { name: '表示する期間' })).getByRole('button', { name: '2026年6月' }))
+    const compare = screen.getByRole('dialog', { name: '2026年6月 食費(1行)' })
+    expect(within(compare).getByText('食費(前月)')).toBeInTheDocument()
+  })
+
+  it('費用の内訳のダイアログは、比較が「なし」のときは切替を出さない(計画Issue #409)', async () => {
+    await openCharts()
+    fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'none' } })
+    const breakdown = chart('費用の内訳')
+    fireEvent.click(within(breakdown).getByRole('button', { name: /^生活/ }))
+    fireEvent.click(within(breakdown).getByRole('button', { name: /^食費/ }))
+    const dialog = screen.getByRole('dialog', { name: '2026年7月 食費(2行)' })
+    expect(within(dialog).queryByRole('group', { name: '表示する期間' })).toBeNull()
   })
 
   it('費用の内訳の切り口を、科目・取引先・プロジェクト・精算バッチに切り替えられる(最初は科目)', async () => {

@@ -9,6 +9,7 @@ import type { Period } from '../../domain/financial-statement/Period'
 import { generateFilteredBalanceSheet } from '../../domain/financial-statement/generateFilteredBalanceSheet'
 import { generateFilteredProfitAndLoss } from '../../domain/financial-statement/generateFilteredProfitAndLoss'
 import { ModalDialog } from '../common/modal-dialog/ModalDialog'
+import { PeriodLinesSwitch, type LineSide } from './PeriodLinesSwitch'
 import { TreeContextMenu, type TreeContextMenuSection } from '../common/tree-table/TreeContextMenu'
 import type { AnalysisData } from './analysisData'
 import { signedYen, yearMonthLabel, yen } from './analysisFormat'
@@ -77,6 +78,8 @@ export function StatementsTab({
   const { t } = useTranslation('analysis')
   /** 仕訳行のダイアログを開いている科目 */
   const [openAccountId, setOpenAccountId] = useState<number | null>(null)
+  /** 仕訳行のダイアログで見ている期間(計画Issue #409)。科目を開くたびに当期から始める */
+  const [lineSide, setLineSide] = useState<LineSide>('current')
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set())
   const toggle = (groupId: number) =>
     setCollapsed((prev) => {
@@ -251,7 +254,10 @@ export function StatementsTab({
                 {/* 三角印の無い行も同じ幅を空けて、子の名前が親の名前より深くなるようにする */}
                 {!r.isSummary && r.row?.kind !== 'group' && <span className="analysis__toggle-spacer" aria-hidden="true" />}
                 {r.row?.kind === 'account' ? (
-                  <button type="button" className="analysis__link" onClick={() => setOpenAccountId(r.row!.accountId!)}>
+                  <button type="button" className="analysis__link" onClick={() => {
+                      setLineSide('current')
+                      setOpenAccountId(r.row!.accountId!)
+                    }}>
                     {r.name}
                   </button>
                 ) : (
@@ -277,9 +283,11 @@ export function StatementsTab({
   const openAccount = data.accounts.find((a) => a.id === openAccountId)
   const isBalanceAccount = openAccount !== undefined && openAccount.category !== 'revenue' && openAccount.category !== 'expense'
   // BSの科目は残高の成り立ちを追えるよう、選んだ期間が短くても直近12か月を出す(見出しにその範囲を書く)
-  const linePeriod = isBalanceAccount ? resolveBalanceLinePeriod(period) : period
+  // 比較が有効なら、当期か比較期のどちらかを見る。比較期のBSも、当期と同じく比較期の終了日までの直近12か月にする
+  const lineSource = comparisonPeriod !== null && lineSide === 'compare' ? { period: comparisonPeriod, label: comparisonLabel } : { period, label: periodLabel }
+  const linePeriod = isBalanceAccount ? resolveBalanceLinePeriod(lineSource.period) : lineSource.period
   const lineLabel = !isBalanceAccount
-    ? periodLabel
+    ? lineSource.label
     : isWholeMonthPeriod(linePeriod)
       ? `${yearMonthLabel(t, linePeriod.from)}〜${yearMonthLabel(t, linePeriod.to)}`
       : `${linePeriod.from}〜${linePeriod.to}`
@@ -331,6 +339,9 @@ export function StatementsTab({
           width="wide"
           onClose={() => setOpenAccountId(null)}
         >
+          {comparisonPeriod && (
+            <PeriodLinesSwitch currentLabel={periodLabel} compareLabel={comparisonLabel} value={lineSide} onChange={setLineSide} />
+          )}
           <AnalysisLineSections
             sections={[
               {

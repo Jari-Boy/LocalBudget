@@ -1,0 +1,30 @@
+/* 仕訳行ダイアログの「当期｜比較期」の切替(計画Issue #409)。選択中は濃い色で塗りつぶし、未選択は溝に背景なしで置く */
+.period-lines-switch {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 3px;
+  padding: 3px;
+  background: var(--color-hover);
+  border-radius: var(--radius-lg);
+}
+
+.period-lines-switch__button {
+  min-width: 130px;
+  min-height: 34px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.period-lines-switch__button[aria-pressed='true'] {
+  color: #ffffff;
+  background: var(--color-accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
