@@ -1261,3 +1261,8 @@
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* 摘要の列は、残りの幅を取り合わず、表の2割までにとどめる(重複・似た取引のタブで広がりすぎないように) */
+.import-table td.import-desc {
+  width: 20%;
+}
