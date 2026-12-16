@@ -1266,3 +1266,8 @@
 .import-table td.import-desc {
   width: 20%;
 }
+
+/* 摘要が複数行になって行が高くなっても、各列の値と入力欄は行の縦の中央にそろえる */
+.import-table td {
+  vertical-align: middle;
+}
