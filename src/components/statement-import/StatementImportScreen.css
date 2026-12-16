@@ -1225,7 +1225,8 @@
 
 /* 取込の証憑(計画Issue #417): 重複の行の「仕訳を見る」・扱いの選択と、同じCSVの取込済みの帯 */
 .import-btn--compact {
-  min-height: 28px;
+  /* 同じ行の入力欄(.import-control)と高さをそろえる */
+  min-height: 36px;
   padding: 0 10px;
   white-space: nowrap;
 }
@@ -1238,11 +1239,12 @@
 }
 
 .import-control--compact {
-  min-height: 28px;
-  padding: 0 6px;
+  /* 同じ行の入力欄(.import-control)と高さ・文字の大きさをそろえる */
+  min-height: 36px;
+  padding: 0 8px;
   min-width: 112px;
   font: inherit;
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-base);
 }
 
 .import-csv-imported {
