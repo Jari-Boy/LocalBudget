@@ -471,9 +471,9 @@ test.describe('明細取込画面', () => {
         '2026/07/22,謎の店舗,-1500,TX-NEW3\n',
     )
 
-    // 1行目: 取り込み済みの行は「重複」タブに分かれ、入力欄も選択も出ず、対象外と表示される(計画Issue #263)
+    // 1行目: 取り込み済みの行は「重複」タブに分かれ、入力欄も選択も出ず、取込済みの仕訳へのリンクだけが出る(計画Issue #263・#417)
     await page.getByRole('tab', { name: /^重複/ }).click()
-    await expect(rowOf(page, /ATM引出/)).toContainText('取り込み済みのため対象外です')
+    await expect(rowOf(page, /ATM引出/)).toContainText('ATM引出')
     await expect(rowOf(page, /ATM引出/).getByRole('checkbox')).toHaveCount(0)
     await page.getByRole('tab', { name: /^新規/ }).click()
     // 2行目: 取引先パターンに一致し、取引先の既定の科目が入る
@@ -610,8 +610,10 @@ test.describe('明細取込画面', () => {
     await expect(amountHeader).toHaveAttribute('aria-sort', 'descending')
     // 切り替えてもフォーカスは残り、Tabで次の並び替えのボタン(相手科目)へ移る
     await expect(amountSort).toBeFocused()
+    // 列幅のつまみ(キーボードで幅を変えられる)が間にあれば、その分だけ多くTabを押す
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('columnheader', { name: '相手科目' }).getByRole('button')).toBeFocused()
+    if ((await page.evaluate(() => document.activeElement?.getAttribute('role'))) === 'separator') await page.keyboard.press('Tab')
+    await expect(page.getByRole('columnheader', { name: /^相手科目/ }).getByRole('button')).toBeFocused()
 
     // タブ(計画Issue #263)は、選択中の1つだけがTabキーで止まり、押して選べる。行のあるタブは「新規」だけ
     const newTab = page.getByRole('tab', { name: /^新規/ })
