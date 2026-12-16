@@ -3014,19 +3014,17 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                                   const cross = reviewRecord.isCrossAccountDuplicate ? session.crossAccountRefs.get(reviewRecord.externalId) : undefined
                                   const ref = cross ?? session.existingRefs.get(reviewRecord.externalId)
                                   const entry = ref ? session.existingEntries.get(ref.journalEntryId) : undefined
-                                  /** 取込済みの仕訳の取込先の科目(同じ取込先の重複は、いまの取込先) */
-                                  const importedAccountName = (cross ? data?.accounts.find((a) => a.id === cross.accountId) : session.targetAccount)?.name ?? ''
                                   return (
                                     <>
                                       {entry && ref && (
-                                        // 取込済みの仕訳の日付・摘要・取込先の科目を、押すと詳細のダイアログを開くリンクにする(計画Issue #417)
+                                        // 取込済みの仕訳の日付・摘要・金額を、押すと詳細のダイアログを開くリンクにする(計画Issue #417)
                                         <button
                                           type="button"
                                           className="import-link import-dup-entry"
-                                          aria-label={t('viewEntryLinkLabel', { summary: `${entry.entryDate.replaceAll('-', '/')} ${entry.memo ?? ''} ${importedAccountName}` })}
+                                          aria-label={t('viewEntryLinkLabel', { summary: `${entry.entryDate.replaceAll('-', '/')} ${entry.memo ?? ''} ${signedYen(ref.amount)}` })}
                                           onClick={() => setViewEntry(entry)}
                                         >
-                                          {entry.entryDate.replaceAll('-', '/')} {entry.memo ?? ''} {importedAccountName}
+                                          {entry.entryDate.replaceAll('-', '/')} {entry.memo ?? ''} {signedYen(ref.amount)}
                                         </button>
                                       )}
                                     </>
@@ -3214,12 +3212,11 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                         {isSimilarRow ? (
                           <>
                             <td>
-                              {/* 近い1件の日付・摘要・取込先の科目をリンクにし、押すと候補の一覧(ダイアログ)を開く。複数あるときは「ほかN件」を添える */}
+                              {/* 近い1件の日付・摘要・金額をリンクにし、押すと候補の一覧(ダイアログ)を開く。複数あるときは「ほかN件」を添える */}
                               {(() => {
                                 const first = reviewRecord.approximateCandidates[0]
                                 const entry = session.existingEntries.get(first.journalEntryId)
-                                const accountId = session.otherAccountEntryIds.get(first.journalEntryId) ?? session.targetAccount.id
-                                const summary = `${first.entryDate.replaceAll('-', '/')} ${entry?.memo ?? ''} ${data.accounts.find((a) => a.id === accountId)?.name ?? ''}`
+                                const summary = `${first.entryDate.replaceAll('-', '/')} ${entry?.memo ?? ''} ${signedYen(first.amount)}`
                                 const more = reviewRecord.approximateCandidates.length - 1
                                 return (
                                   <button
