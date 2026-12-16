@@ -7,6 +7,8 @@
  * 重要フローに絞る。事前データは別Workerで作り、
  * flush()でIndexedDBへ永続化してからreloadして反映する(journal-entry.spec.tsと同じ方針)。
  * 日付は実行時の「今月」を基準に動的に決める(月の10日を使い、実行日に関わらず今月の範囲に収める)。
+ * 仕訳行のダイアログは、行が多くてスクロールしても「当期｜比較期」の切替と表の列見出しが上に残ること(計画Issue #409)を、
+ * 実ブラウザでレイアウトを測って検証する(CSSのstickyはコンポーネントテスト(jsdom)では確かめられないため)。
  */
 import { test, expect, type Page } from '@playwright/test'
 
@@ -15,11 +17,11 @@ function currentMonthDate(day: number): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
-async function setupData(page: Page) {
+async function setupData(page: Page, extraFoodEntries = 0) {
   await page.goto('/')
   await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
   await page.evaluate(
-    async ({ entryDate }) => {
+    async ({ entryDate, extraFoodEntries }) => {
       const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
       const client = await createDbClient()
       const [member] = await client.householdMember.findAll()
@@ -44,9 +46,21 @@ async function setupData(page: Page) {
           { householdMemberId: member.id, accountId: cash.id, side: 'credit', amount: 3000 },
         ],
       })
+      // 仕訳行のダイアログをスクロールさせるための、食費の仕訳(最初のスーパーと合わせて 1+N 行)
+      for (let i = 1; i <= extraFoodEntries; i++) {
+        await client.journalEntry.create({
+          entryDate,
+          memo: `分析用の食事${i}`,
+          householdMemberId: member.id,
+          lines: [
+            { householdMemberId: member.id, accountId: food.id, side: 'debit', amount: 100 + i },
+            { householdMemberId: member.id, accountId: cash.id, side: 'credit', amount: 100 + i },
+          ],
+        })
+      }
       await client.autoSave.flush()
     },
-    { entryDate: currentMonthDate(10) },
+    { entryDate: currentMonthDate(10), extraFoodEntries },
   )
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
@@ -58,6 +72,33 @@ async function openAnalysis(page: Page) {
 }
 
 test.describe('分析画面', () => {
+  test('仕訳行のダイアログは、スクロールしても「当期｜比較期」の切替と表の列見出しが上に残る(計画Issue #409)', async ({ page }) => {
+    await setupData(page, 30)
+    await openAnalysis(page)
+
+    await page.getByRole('region', { name: '損益計算書(PL)' }).getByRole('button', { name: '分析用食費' }).click()
+    const dialog = page.getByRole('dialog')
+    const body = dialog.locator('.modal-dialog__body')
+    const switchGroup = dialog.getByRole('group', { name: '表示する期間' })
+    const head = dialog.getByRole('columnheader', { name: '日付' })
+    await expect(switchGroup).toBeVisible()
+
+    // 本文を下までスクロールする(31行あり、本文より高い)
+    const scrolled = await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+      return el.scrollTop
+    })
+    expect(scrolled).toBeGreaterThan(200)
+
+    const bodyBox = (await body.boundingBox())!
+    const switchBox = (await switchGroup.boundingBox())!
+    const headBox = (await head.boundingBox())!
+    // 切替は本文の上端に残り、列見出しはその直下に残る
+    expect(Math.abs(switchBox.y - bodyBox.y)).toBeLessThanOrEqual(1)
+    expect(headBox.y).toBeGreaterThanOrEqual(switchBox.y + switchBox.height - 1)
+    expect(headBox.y).toBeLessThan(switchBox.y + switchBox.height + 16)
+  })
+
   test('財務諸表タブにPLとBSが並び、貸借の不一致の警告は出ない', async ({ page }) => {
     await setupData(page)
     await openAnalysis(page)

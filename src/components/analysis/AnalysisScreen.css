@@ -458,6 +458,30 @@
   font-size: var(--font-size-base);
 }
 
+/*
+ * ダイアログの表の列見出しは、本文をスクロールしても上に残す(計画Issue #409)。
+ * 表を包む枠(.entry-rows-table)は横スクロール用の overflow-x: auto を持ち、それが縦の固定の基準になって効かなくなるため、
+ * 分析のダイアログでは枠のスクロールをやめ、本文(.modal-dialog__body)のスクロールに任せる。
+ * 「当期｜比較期」の切替があるときは、その帯(40px + 8px)の下に固定する
+ */
+.modal-dialog__body:has(.period-lines-switch-bar) {
+  --lines-head-top: 48px;
+}
+
+.analysis-lines .entry-rows-table {
+  overflow: visible;
+}
+
+.analysis-lines .entry-rows-table__table th {
+  position: sticky;
+  top: var(--lines-head-top, 0px);
+  z-index: 2;
+  background: var(--color-surface);
+  /* 固定すると border-collapse の下線が本文と一緒に流れて消えるため、線は影で引く */
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--color-border);
+}
+
 /* ---- 費用の内訳 ---- */
 .analysis__breakdown-row {
   display: grid;

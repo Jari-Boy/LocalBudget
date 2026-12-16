@@ -17,6 +17,7 @@ export interface PeriodLinesSwitchProps {
  * 分析の仕訳行ダイアログの「当期｜比較期」の切替(計画Issue #409)。
  * 承認済みのモックアップどおり「当期」「比較期」の語は出さず、期間名だけのボタンを左(当期)・右(比較期)に並べる。
  * 選択中は濃い色で塗りつぶす。比較が無いときは、呼び出し側がこの部品自体を出さない。
+ * ダイアログの本文をスクロールしても上に残るよう、背景つきの帯(period-lines-switch-bar)で包んで固定する。
  */
 export function PeriodLinesSwitch({ currentLabel, compareLabel, value, onChange }: PeriodLinesSwitchProps) {
   const { t } = useTranslation('analysis')
@@ -25,18 +26,20 @@ export function PeriodLinesSwitch({ currentLabel, compareLabel, value, onChange 
     { side: 'compare', label: compareLabel },
   ]
   return (
-    <div className="period-lines-switch" role="group" aria-label={t('charts.lines.periodSwitch')}>
-      {options.map(({ side, label }) => (
-        <button
-          key={side}
-          type="button"
-          className="period-lines-switch__button"
-          aria-pressed={value === side}
-          onClick={() => onChange(side)}
-        >
-          {label}
-        </button>
-      ))}
+    <div className="period-lines-switch-bar">
+      <div className="period-lines-switch" role="group" aria-label={t('charts.lines.periodSwitch')}>
+        {options.map(({ side, label }) => (
+          <button
+            key={side}
+            type="button"
+            className="period-lines-switch__button"
+            aria-pressed={value === side}
+            onClick={() => onChange(side)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
