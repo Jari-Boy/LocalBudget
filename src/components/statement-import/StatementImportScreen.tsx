@@ -92,6 +92,7 @@ import {
   type RowTab,
 } from './importTabs'
 import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
+import { EntryImportSourcesContext, useEntryImportSources } from '../common/entry-detail/EntryImportSourcesContext'
 import { ImportTabBar, type ImportTabItem } from './ImportTabBar'
 import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
@@ -560,6 +561,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     extraAction: { label: t('draftSaveAndLeave'), run: () => saveDraft() },
   })
   const guarded = useGuardedAction()
+  const parentImportSources = useEntryImportSources()
 
   const categories = useMemo(() => {
     if (!data) return null
@@ -2142,6 +2144,14 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     >
       {unsavedDialog}
       {viewEntry !== null && data !== null && (
+        // 取込元の証憑へ移るときは、入力中の作業が消えるため確認を挟む(計画Issue #417)
+        <EntryImportSourcesContext.Provider
+          value={
+            parentImportSources === null
+              ? null
+              : { findSources: parentImportSources.findSources, openSource: (id) => guarded(() => parentImportSources.openSource(id)) }
+          }
+        >
         <EntryDetailDialog
           entry={viewEntry}
           accounts={data.accounts}
@@ -2151,6 +2161,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
           projects={data.projects}
           onClose={() => setViewEntry(null)}
         />
+        </EntryImportSourcesContext.Provider>
       )}
       {overwriteConfirm !== null &&
         createPortal(

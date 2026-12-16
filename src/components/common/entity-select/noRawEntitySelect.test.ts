@@ -32,7 +32,8 @@ const ALLOWED: Record<string, Exception> = {
   'components/master/AccountCreateForm.tsx': { count: 3, kind: FIXED, reason: '区分・外部明細の有無・残高情報の有無は固定の選択肢' },
   'components/master/RuleEditForm.tsx': { count: 1, kind: FIXED, reason: '汎用の固定の選択肢(頻度・曜日など)' },
   'components/settlement/SplitTab.tsx': { count: 1, kind: FIXED, reason: '按分の方法(割合・均等・金額)の固定の選択肢' },
-  'components/statement-import/StatementImportScreen.tsx': { count: 1, kind: FIXED, reason: '置き換え先(似た登録済み仕訳の候補)の選択で、マスタの実体ではない' },
+  'components/statement-import/StatementImportScreen.tsx': { count: 2, kind: FIXED, reason: '置き換え先(似た登録済み仕訳の候補)の選択と、重複行の扱い(取り込む/取り込まない)の固定の選択肢で、マスタの実体ではない' },
+  'components/evidence/EvidenceListScreen.tsx': { count: 1, kind: FIXED, reason: '取込先の絞り込み。取込時点の名前を残した取込バッチの候補で、いまのマスタの実体ではない(計画Issue #417)' },
 }
 
 /** ソースの中の生の `<select` の数 */

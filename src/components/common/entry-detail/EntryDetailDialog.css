@@ -94,3 +94,18 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* 取込元(計画Issue #417): ファイル名はリンク、下に取込日時 */
+.entry-detail__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.entry-detail__source-at {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

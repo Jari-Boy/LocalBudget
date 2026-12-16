@@ -48,6 +48,7 @@ import { MappingMasterTab } from '../components/master/MappingMasterTab'
 import { KeywordMasterTab } from '../components/master/KeywordMasterTab'
 import { RuleMasterTab } from '../components/master/RuleMasterTab'
 import { JournalTemplateTab } from '../components/journal-template/JournalTemplateTab'
+import { EntryImportSourcesContext, type EntryImportSourcesValue } from '../components/common/entry-detail/EntryImportSourcesContext'
 import { EvidenceDetailRoute } from '../components/evidence/EvidenceDetailRoute'
 import { EvidenceListScreen } from '../components/evidence/EvidenceListScreen'
 import { HistoryScreen } from '../components/history/HistoryScreen'
@@ -207,6 +208,20 @@ export function AppRoutes() {
 
   const location = useLocation()
   // お気に入りの読み書きだけを渡す(clientのプロキシは、メモ化済みのものを使う)
+  /** 仕訳の詳細ダイアログの「取込元」(計画Issue #417)。取込の証憑を開くと、証憑の詳細画面へ移る */
+  const entryImportSources = useMemo<EntryImportSourcesValue>(
+    () => ({
+      findSources: async (entryId) =>
+        (await Promise.resolve(statementImportBatchRepository.findByJournalEntryId(entryId))).map((b) => ({
+          batchId: b.id,
+          fileName: b.fileName,
+          importedAt: b.importedAt,
+        })),
+      openSource: (batchId) => navigate(`/evidence/${batchId}`),
+    }),
+    [statementImportBatchRepository, navigate],
+  )
+
   const favoriteRepositories = useMemo(
     () => ({ account: accountRepository, counterparty: counterpartyRepository, project: projectRepository }),
     [accountRepository, counterpartyRepository, projectRepository],
@@ -281,6 +296,7 @@ export function AppRoutes() {
       counterpartyGroupRepository={counterpartyGroupRepository}
       refreshKey={location.pathname}
     >
+    <EntryImportSourcesContext.Provider value={entryImportSources}>
     <Routes>
       {/* 中継(ハブ)画面とホーム画面は廃止した。旧URLは各領域の入口画面へリダイレクトする */}
       <Route path="/" element={<Navigate to="/journal/entries" replace />} />
@@ -592,6 +608,7 @@ export function AppRoutes() {
 
       <Route path="*" element={<Navigate to="/journal/entries" replace />} />
     </Routes>
+    </EntryImportSourcesContext.Provider>
     </SettlementBatchPartnersProvider>
     </SettlementBatchGroupsProvider>
     </FavoritesProvider>
