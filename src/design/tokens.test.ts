@@ -75,10 +75,12 @@ describe('デザイントークン', () => {
   })
 
   it.each([
+    ['--font-size-2xs', '11px'],
     ['--font-size-xs', '12px'],
     ['--font-size-sm', '13px'],
     ['--font-size-base', '14px'],
     ['--font-size-nav', '15px'],
+    ['--font-size-lg', '16px'],
     ['--font-size-brand', '17px'],
     ['--font-size-title', '22px'],
   ])('文字サイズトークン%sがモックアップの値%sと一致する', (name, value) => {
@@ -90,6 +92,8 @@ describe('デザイントークン', () => {
     ['--radius-sm', '5px'],
     ['--radius-md', '6px'],
     ['--radius-lg', '8px'],
+    ['--radius-xl', '10px'],
+    ['--radius-pill', '999px'],
   ])('角丸トークン%sがモックアップの値%sと一致する', (name, value) => {
     expect(tokens[name]).toBe(value)
   })
@@ -97,6 +101,21 @@ describe('デザイントークン', () => {
   it('ポップアップの影とフォントファミリがモックアップの値と一致する', () => {
     expect(tokens['--shadow-popup']).toBe('0 6px 18px rgba(23, 35, 31, 0.18)')
     expect(tokens['--font-sans']).toBe("'IBM Plex Sans JP', system-ui, sans-serif")
+  })
+
+  it.each([
+    ['--space-2', '2px'],
+    ['--space-4', '4px'],
+    ['--space-6', '6px'],
+    ['--space-8', '8px'],
+    ['--space-10', '10px'],
+    ['--space-12', '12px'],
+    ['--space-16', '16px'],
+    ['--space-20', '20px'],
+    ['--space-24', '24px'],
+    ['--space-32', '32px'],
+  ])('余白のスケール%sが決定した値%s(計画Issue #414)と一致する', (name, value) => {
+    expect(tokens[name]).toBe(value)
   })
 
   it('余白・コントロール高さ・サイドナビ幅のトークンを持つ', () => {

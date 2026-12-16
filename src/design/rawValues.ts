@@ -1,0 +1,201 @@
+/**
+ * CSS の生値の検出(計画Issue #414)。
+ * 色・余白・角丸・文字サイズを、tokens.css のトークンを通さず直接書いた「生値」を見つける。
+ * あわせて、旧トークン(index.css で定義した紫系の変数)と、どこにも定義が無い変数の使用も見つける。
+ * 検査は rawValues.test.ts が src 配下を走査して行い、既存の違反は rawValueBaseline.json に記録する。
+ *
+ * 検出の対象は、CSS の宣言の値だけ(コメント・セレクタは見ない)。次は判定しない(検出漏れを許す)。
+ * - font・border などの一括指定(font: 14px/1.5 …)の中の px。個別のプロパティ(font-size など)だけを見る
+ * - tsx の style 属性・インラインの値
+ */
+
+export type RawKind = 'color' | 'space' | 'radius' | 'font-size'
+export type ViolationKind = RawKind | 'legacy-var' | 'unknown-var'
+/** migrate: トークンと同じ値で、機械的に置き換えられる / review: トークンに無く、値の判断が要る / intentional: 意図した例外 */
+export type Reason = 'migrate' | 'review' | 'intentional'
+
+export interface Violation {
+  kind: ViolationKind
+  value: string
+}
+export interface Row {
+  file: string
+  kind: ViolationKind
+  value: string
+  count: number
+}
+export interface BaselineEntry extends Row {
+  reason: Reason
+}
+export interface Scale {
+  space: Set<string>
+  radius: Set<string>
+  fontSize: Set<string>
+  /** 色トークンの値(小文字・6桁の16進にそろえたもの) */
+  colors: Set<string>
+}
+
+/**
+ * 意図した例外。キーは「ファイル|種類|値」(ファイルは src からの相対パス)、値は理由。
+ * スケールに載せない値を、見た目の理由で残すときだけ足す。置き換え待ちのものはここへ足さず、許容リストに残す。
+ */
+export const INTENTIONAL_EXCEPTIONS: Readonly<Record<string, string>> = {}
+
+const SPACE_PROPERTY = /^(?:padding|margin|gap|row-gap|column-gap)(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?$/
+const RADIUS_PROPERTY = /^border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius$/
+
+/** 6桁の16進にそろえる(#fff → #ffffff)。4桁・8桁(透過)はそのまま小文字にする */
+function normalizeColor(value: string): string {
+  const lower = value.toLowerCase()
+  if (/^#[0-9a-f]{3}$/.test(lower)) return '#' + lower.slice(1).split('').map((c) => c + c).join('')
+  return lower
+}
+
+function stripComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '')
+}
+
+/** 値の中の var(...) を、代替値ごと(入れ子の括弧も対応させて)取り除く */
+function stripVars(value: string): string {
+  let out = ''
+  let i = 0
+  while (i < value.length) {
+    if (value.startsWith('var(', i)) {
+      let depth = 0
+      let j = i + 3
+      for (; j < value.length; j += 1) {
+        if (value[j] === '(') depth += 1
+        else if (value[j] === ')') {
+          depth -= 1
+          if (depth === 0) break
+        }
+      }
+      i = j + 1
+    } else {
+      out += value[i]
+      i += 1
+    }
+  }
+  return out
+}
+
+const COLOR_LITERAL = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b|(?:rgba?|hsla?)\([^)]*\)/g
+const PX_LITERAL = /-?\d*\.?\d+px/g
+const DECLARATION = /(?:^|[;{}\s])(-{0,2}[a-z][a-z0-9-]*)\s*:\s*([^;{}]+)/g
+
+/** tokens.css から、種類ごとのスケール(トークンが持つ値)を読む */
+export function parseScale(tokensCss: string): Scale {
+  const scale: Scale = { space: new Set(), radius: new Set(), fontSize: new Set(), colors: new Set() }
+  for (const match of stripComments(tokensCss).matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+    const [, name, raw] = match
+    const value = raw.trim()
+    if (/^--space-\d+$/.test(name)) scale.space.add(value)
+    else if (name.startsWith('--radius-')) scale.radius.add(value)
+    else if (name.startsWith('--font-size-')) scale.fontSize.add(value)
+    else if (name.startsWith('--color-') && /^#[0-9a-fA-F]{3,8}$/.test(value)) scale.colors.add(normalizeColor(value))
+  }
+  return scale
+}
+
+/** CSS から生値を、宣言の出てくる順に集める */
+export function findRawValues(css: string): Violation[] {
+  const found: Violation[] = []
+  for (const match of stripComments(css).matchAll(DECLARATION)) {
+    const [, property, value] = match
+    for (const color of value.matchAll(COLOR_LITERAL)) {
+      found.push({ kind: 'color', value: color[0].toLowerCase() })
+    }
+    const kind: RawKind | null = SPACE_PROPERTY.test(property)
+      ? 'space'
+      : RADIUS_PROPERTY.test(property)
+        ? 'radius'
+        : property === 'font-size'
+          ? 'font-size'
+          : null
+    if (kind === null) continue
+    for (const px of stripVars(value).matchAll(PX_LITERAL)) found.push({ kind, value: px[0] })
+  }
+  return found
+}
+
+/** 許容リストの項目の理由を決める。トークンと同じ値なら migrate、意図した例外なら intentional、それ以外は review */
+export function classifyReason(
+  row: { file: string; kind: ViolationKind; value: string },
+  scale: Scale,
+  exceptions: Readonly<Record<string, string>> = INTENTIONAL_EXCEPTIONS,
+): Reason {
+  if (`${row.file}|${row.kind}|${row.value}` in exceptions) return 'intentional'
+  const inScale =
+    (row.kind === 'space' && scale.space.has(row.value)) ||
+    (row.kind === 'radius' && scale.radius.has(row.value)) ||
+    (row.kind === 'font-size' && scale.fontSize.has(row.value)) ||
+    (row.kind === 'color' && scale.colors.has(normalizeColor(row.value)))
+  return inScale ? 'migrate' : 'review'
+}
+
+/** 変数の定義を、定義しているファイルの一覧つきで集める(CSS の --x: と、ts(x) の文字列 '--x') */
+export function collectDefinedVariables(files: { path: string; content: string }[]): Map<string, string[]> {
+  const defined = new Map<string, string[]>()
+  const add = (name: string, path: string) => {
+    const paths = defined.get(name) ?? []
+    if (!paths.includes(path)) paths.push(path)
+    defined.set(name, paths)
+  }
+  for (const { path, content } of files) {
+    const text = stripComments(content)
+    for (const m of text.matchAll(/(--[a-z0-9-]+)\s*:/g)) add(m[1], path)
+    for (const m of text.matchAll(/['"`](--[a-z0-9-]+)['"`]/g)) add(m[1], path)
+  }
+  return defined
+}
+
+const GLOBAL_LEGACY_FILE = /(?:^|\/)index\.css$/
+
+/**
+ * 旧トークン(index.css だけが定義する変数)と、どこにも定義が無い変数の使用を集める。
+ * コンポーネントのCSSが自分で定義して使う変数(--sticky-banner-h など)は対象にしない。
+ */
+export function findUnknownVariableUses(css: string, defined: Map<string, string[]>): Violation[] {
+  const found: Violation[] = []
+  for (const m of stripComments(css).matchAll(/var\(\s*(--[a-z0-9-]+)/g)) {
+    const paths = defined.get(m[1])
+    if (paths === undefined) found.push({ kind: 'unknown-var', value: m[1] })
+    else if (paths.every((p) => GLOBAL_LEGACY_FILE.test(p))) found.push({ kind: 'legacy-var', value: m[1] })
+  }
+  return found
+}
+
+/** 同じファイル・種類・値の違反を件数にまとめ、ファイル・種類・値の順に並べる */
+export function summarize(items: { file: string; kind: ViolationKind; value: string }[]): Row[] {
+  const rows = new Map<string, Row>()
+  for (const item of items) {
+    const key = `${item.file}|${item.kind}|${item.value}`
+    const row = rows.get(key)
+    if (row) row.count += 1
+    else rows.set(key, { file: item.file, kind: item.kind, value: item.value, count: 1 })
+  }
+  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+  return [...rows.values()].sort(
+    (a, b) => order(a.file, b.file) || order(a.kind, b.kind) || order(a.value, b.value),
+  )
+}
+
+/**
+ * 現在の違反と許容リストを突き合わせる。added は許容より増えたもの(新しい違反)、stale は許容より減ったもの
+ * (解消したのに許容リストに残っているもの)。どちらも空であれば、許容リストが現状と一致している。
+ */
+export function diffAgainstBaseline(
+  current: Row[],
+  baseline: Row[],
+): { added: string[]; stale: string[] } {
+  const key = (r: { file: string; kind: string; value: string }) => `${r.file}|${r.kind}|${r.value}`
+  const currentCount = new Map(current.map((r) => [key(r), r.count]))
+  const baselineCount = new Map(baseline.map((r) => [key(r), r.count]))
+  const added = current
+    .filter((r) => r.count > (baselineCount.get(key(r)) ?? 0))
+    .map((r) => `${key(r)} が ${r.count} 件(許容 ${baselineCount.get(key(r)) ?? 0} 件)`)
+  const stale = baseline
+    .filter((r) => (currentCount.get(key(r)) ?? 0) < r.count)
+    .map((r) => `${key(r)} は許容 ${r.count} 件に対し ${currentCount.get(key(r)) ?? 0} 件`)
+  return { added, stale }
+}

@@ -47,10 +47,12 @@
   --color-tag-yellow-text: #6b4a00;
 
   /* 文字サイズ */
+  --font-size-2xs: 11px;
   --font-size-xs: 12px;
   --font-size-sm: 13px;
   --font-size-base: 14px;
   --font-size-nav: 15px;
+  --font-size-lg: 16px;
   --font-size-brand: 17px;
   --font-size-title: 22px;
 
@@ -59,6 +61,20 @@
   --radius-sm: 5px;
   --radius-md: 6px;
   --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-pill: 999px;
+
+  /* 余白のスケール(計画Issue #414)。padding・margin・gap はこの段階から選ぶ。名前は px 値 */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
 
   /* 余白・寸法 */
   --space-main-y: 24px;
