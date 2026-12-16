@@ -35,6 +35,7 @@ import { SqlJsKeywordRuleRepository } from '../../infrastructure/db/SqlJsKeyword
 import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjectGroupRepository'
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
+import { SqlJsStatementImportBatchRepository } from '../../infrastructure/db/SqlJsStatementImportBatchRepository'
 import { SqlJsStatementImportDraftRepository } from '../../infrastructure/db/SqlJsStatementImportDraftRepository'
 import { SettlementBatchPartnersContext } from '../master/SettlementBatchPartnersContext'
 import { UnsavedGuardHarness } from '../master/UnsavedGuardHarness'
@@ -116,6 +117,7 @@ function renderScreen(
         accountGroupRepository={new SqlJsAccountGroupRepository(db)}
         importMappingDefinitionRepository={mappings}
         externalTransactionRefRepository={new SqlJsExternalTransactionRefRepository(db)}
+        statementImportBatchRepository={new SqlJsStatementImportBatchRepository(db)}
         journalEntryRepository={entries}
         counterpartyRepository={counterpartyRepository}
         keywordRuleRepository={keywordRuleRepository}
@@ -164,7 +166,22 @@ async function chooseCsv(content: string, waitLoaded = true) {
 }
 
 /** 補助行(確定版の確認・キーワード登録)にも同じ摘要の文字列が入るため、先頭の行(明細の行)を使う */
-const rowOf = (text: string | RegExp) => within(screen.getAllByRole('row', { name: text })[0])
+/** 「似た取引」タブを開く(似た取引の行は、新規とは別のタブに出る。計画Issue #417) */
+const showSimilarTab = async () => fireEvent.click(await screen.findByRole('tab', { name: /^似た取引/ }))
+/** 似た取引の行の「扱い」を選ぶ。add=別の取引なので追加する、replace=置き換える、skip=保存しない */
+const decide = async (value: 'add' | 'replace' | 'skip', nth = 0) => {
+  await showSimilarTab()
+  fireEvent.change((await screen.findAllByRole('combobox', { name: '扱い' }))[nth], { target: { value } })
+}
+/** 行を探す。いま開いているタブに無ければ、「似た取引」タブを開いて探す */
+const findRowEl = (text: string | RegExp) => {
+  if (screen.queryAllByRole('row', { name: text }).length === 0) {
+    const tab = screen.queryByRole('tab', { name: /^似た取引/ })
+    if (tab) fireEvent.click(tab)
+  }
+  return screen.getAllByRole('row', { name: text })[0]
+}
+const rowOf = (text: string | RegExp) => within(findRowEl(text))
 /** 一括編集のバー(計画Issue #300。2段目に6項目を常に出す)。選んだ項目は「N行に適用」を押すまで行に反映されない */
 const openBulkGroup = () => within(screen.getByRole('group', { name: '選択した明細への一括設定' }))
 /** 「N行に適用」を押して、選んだ項目を選択した行に反映する */
@@ -201,7 +218,7 @@ describe('StatementImportScreen', () => {
     expect(await screen.findByText(/statement\.csv を読み込み済み。新規 2 件、重複で除外 0 件、確認が必要 2 件/)).toBeInTheDocument()
     expect(row.getByText('2026/10/05')).toBeInTheDocument()
     expect(row.getByText('-¥3,000')).toBeInTheDocument()
-    expect(row.getByText('要確認')).toBeInTheDocument()
+    expect(row.getByText('未入力')).toBeInTheDocument()
   })
 
   it('一致する定義が無いときは、その旨を表示する', async () => {
@@ -224,7 +241,7 @@ describe('StatementImportScreen', () => {
     const row = rowOf(/セブンイレブン/)
     expect(await row.findByRole('button', { name: /^相手科目: 食費/ })).toBeInTheDocument()
     expect(row.getByRole('button', { name: /^取引先: セブン/ })).toBeInTheDocument()
-    expect(row.getByText('新規')).toBeInTheDocument()
+    expect(row.getByText('入力済み')).toBeInTheDocument()
   })
 
   it('摘要に複数のキーワードが別々の取引先で一致したら、自動では入れず、取引先欄の先頭に一致した候補を並べる(計画Issue #236)', async () => {
@@ -341,7 +358,7 @@ describe('StatementImportScreen', () => {
     const row = rowOf(/セブンイレブン/)
     expect(await row.findByRole('button', { name: /^取引先: セブン/ })).toBeInTheDocument()
     expect(row.queryByRole('button', { name: /^相手科目: 食費/ })).not.toBeInTheDocument()
-    expect(row.getByText('要確認')).toBeInTheDocument()
+    expect(row.getByText('未入力')).toBeInTheDocument()
   })
 
   it('取引先を手で選んでも、相手科目は自動で入らない(科目はキーワードに紐づくものだけ。計画Issue #219)', async () => {
@@ -369,18 +386,24 @@ describe('StatementImportScreen', () => {
     // 重複の行は「重複」タブにある(計画Issue #263)
     fireEvent.click(await screen.findByRole('tab', { name: /^重複/ }))
     const row = rowOf(/スーパー/)
-    expect(await row.findByText('取り込み済みのため対象外です')).toBeInTheDocument()
+    expect(await row.findByRole('combobox', { name: '扱い' })).toBeInTheDocument()
     expect(row.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(row.queryByLabelText('スーパーのコメント')).not.toBeInTheDocument()
-    expect(row.getByText('重複・除外')).toBeInTheDocument()
+    expect(row.getByRole('combobox', { name: '扱い' })).toHaveValue('exclude')
 
-    fireEvent.click(row.getByRole('button', { name: '取り込む' }))
+    fireEvent.change(row.getByRole('combobox', { name: '扱い' }), { target: { value: 'include' } })
 
     // 取り込むと、行は「新規」タブへ移り、そのタブが開いて行を見失わない
     expect(screen.getByRole('tab', { name: /^新規/ })).toHaveAttribute('aria-selected', 'true')
     expect(rowOf(/スーパー/).getByLabelText('スーパーのコメント')).toBeInTheDocument()
-    expect(rowOf(/スーパー/).getByText('要確認')).toBeInTheDocument()
+    // 新規タブに移っても、重複から取り込んだ行だと分かる区分が状態に出る(計画Issue #417)
+    expect(rowOf(/スーパー/).getByText('未入力(重複から)')).toBeInTheDocument()
+    expect(rowOf(/スーパー/).getByRole('combobox', { name: '扱い' })).toHaveDisplayValue('取り込む')
     expect(screen.queryByRole('tab', { name: /^重複/ })).not.toBeInTheDocument()
+
+    // 同じ「扱い」の選択で「取り込まない」に戻せて、行は重複タブに戻る
+    fireEvent.change(rowOf(/スーパー/).getByRole('combobox', { name: '扱い' }), { target: { value: 'exclude' } })
+    expect(await screen.findByRole('tab', { name: /^重複/ })).toBeInTheDocument()
   })
 
   it('一括編集のバー: 仕訳一覧と同じ骨格(2段構成)で、1段目に件数・選択解除・適用、2段目に6項目をラベル付きで出す。何も選んでいないときは適用できない', async () => {
@@ -1249,17 +1272,19 @@ describe('StatementImportScreen', () => {
       manual('2026-10-03', 490, '遠い方')
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n2026/10/05,コーヒー,-480,96520\n`)
       pick(rowOf(/コーヒー/), '相手科目', '食費')
-      fireEvent.click(await screen.findByRole('radio', { name: '同じ取引なので、登録済みを削除して置き換える' }))
+      await decide('replace')
+      // 削除する仕訳を選ばずにダイアログを閉じる
+      fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
       fireEvent.click(screen.getByRole('button', { name: /^\d+ \/ 1 件を「普通預金」に確定$/ }))
 
       await screen.findByText(/確定できなかった行が1件あります/)
-      expect(within(screen.getByRole('tab', { name: /^新規/ })).getByText('要対応 1')).toHaveClass('import-tab__state--error')
+      expect(within(screen.getByRole('tab', { name: /^似た取引/ })).getByText('要対応 1')).toHaveClass('import-tab__state--error')
 
       openTab('重複')
       expect(screen.queryByText(/削除する登録済みの仕訳が未選択です/)).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: '新規のタブへ' }))
+      fireEvent.click(screen.getByRole('button', { name: '該当の行へ' }))
 
-      expect(screen.getByRole('tab', { name: /^新規/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: /^似た取引/ })).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByText(/削除する登録済みの仕訳が未選択です/)).toBeInTheDocument()
     })
 
@@ -1289,8 +1314,6 @@ describe('StatementImportScreen', () => {
         ],
       })
     }
-    const radio = (name: string) => screen.findByRole('radio', { name })
-
     it('警告に、似た取引の出どころ・日付・摘要・金額を出し、既定は「別の取引なので追加する」で、確定すると登録済みを残して追加する', async () => {
       makeMapping()
       manualEntry('2026-10-04', 3000, 'スーパー(手入力)')
@@ -1299,13 +1322,14 @@ describe('StatementImportScreen', () => {
 `)
       pick(rowOf(/スーパー/), '相手科目', '食費')
 
-      const warning = within(await screen.findByRole('group', { name: 'スーパーの似た取引の確認' }))
-      expect(warning.getByText('似た取引が登録済みです。二重ではありませんか?')).toBeInTheDocument()
-      expect(warning.getByText('手入力')).toBeInTheDocument()
-      expect(warning.getByText('2026/10/04')).toBeInTheDocument()
-      expect(warning.getByText('スーパー(手入力)')).toBeInTheDocument()
-      expect(warning.getByText('-¥3,000')).toBeInTheDocument()
-      expect(await radio('別の取引なので追加する')).toBeChecked()
+      fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: /^仕訳を見る/ }))
+      const dialog = within(await screen.findByRole('dialog'))
+      expect(dialog.getByText('手入力')).toBeInTheDocument()
+      expect(dialog.getByText('2026/10/04')).toBeInTheDocument()
+      expect(dialog.getByText('スーパー(手入力)')).toBeInTheDocument()
+      expect(dialog.getByText('△3,000')).toBeInTheDocument()
+      fireEvent.click(dialog.getByRole('button', { name: '閉じる' }))
+      expect(screen.getByRole('combobox', { name: '扱い' })).toHaveValue('add')
 
       fireEvent.click(screen.getByRole('button', { name: /^\d+ \/ 1 件を「普通預金」に確定$/ }))
 
@@ -1320,7 +1344,7 @@ describe('StatementImportScreen', () => {
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
 `)
       pick(rowOf(/スーパー/), '相手科目', '食費')
-      fireEvent.click(await radio('同じ取引なので、登録済みを削除して置き換える'))
+      await decide('replace')
 
       fireEvent.click(screen.getByRole('button', { name: /^\d+ \/ 1 件を「普通預金」に確定$/ }))
 
@@ -1337,22 +1361,23 @@ describe('StatementImportScreen', () => {
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
 2026/10/06,ランチ,-800,96200
 `)
+      await showSimilarTab()
       const comment = () => screen.getByLabelText('スーパーのコメント')
       expect(comment()).toBeEnabled()
 
-      fireEvent.click(await radio('この取引を保存しない'))
+      await decide('skip')
 
       expect(comment()).toBeDisabled()
-      expect(rowOf(/スーパー/).getByText('保存しない')).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: '扱い' })).toHaveValue('skip')
       expect(screen.getByRole('button', { name: /^\d+ \/ 1 件を「普通預金」に確定$/ })).toBeInTheDocument()
 
-      fireEvent.click(await radio('別の取引なので追加する'))
+      await decide('add')
 
       expect(comment()).toBeEnabled()
       expect(screen.getByRole('button', { name: /^\d+ \/ 2 件を「普通預金」に確定$/ })).toBeInTheDocument()
     })
 
-    it('「新規」タブの一覧では、似た取引がある行を先頭に寄せて、同じ一覧の中に並べ、タブの札に似た取引の件数を出す(計画Issue #263)', async () => {
+    it('似た取引がある行は、「新規」とは別の「似た取引」タブに出て、タブの札に件数と未入力を出す(計画Issue #417)', async () => {
       makeMapping()
       manualEntry('2026-10-06', 800, 'ランチ')
       renderScreen()
@@ -1361,42 +1386,51 @@ describe('StatementImportScreen', () => {
 2026/10/06,ランチ,-800,96200
 `)
 
-      const lunch = (await screen.findAllByRole('row', { name: /ランチ/ }))[0]
-      const supermarket = screen.getAllByRole('row', { name: /スーパー/ })[0]
-      expect(lunch.compareDocumentPosition(supermarket) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      const tab = screen.getByRole('tab', { name: /^新規/ })
-      expect(within(tab).getByText('似た取引 1')).toBeInTheDocument()
-      expect(within(tab).getByText('未入力 2')).toBeInTheDocument()
-      expect(screen.getByText(/似た取引あり 1 件/)).toBeInTheDocument()
+      expect((await screen.findAllByRole('row', { name: /スーパー/ })).length).toBeGreaterThan(0)
+      expect(screen.queryAllByRole('row', { name: /ランチ/ })).toHaveLength(0)
+      const similarTab = screen.getByRole('tab', { name: /^似た取引/ })
+      expect(within(similarTab).getByText('1')).toBeInTheDocument()
+      expect(within(similarTab).getByText('未入力 1')).toBeInTheDocument()
+      expect(within(screen.getByRole('tab', { name: /^新規/ })).getByText('未入力 1')).toBeInTheDocument()
+      fireEvent.click(similarTab)
+      expect(screen.getAllByRole('row', { name: /ランチ/ }).length).toBeGreaterThan(0)
+      expect(screen.queryAllByRole('row', { name: /スーパー/ })).toHaveLength(0)
     })
 
-    it('似た取引が複数あるときは、近い1件だけを出して「ほか N 件を見る」で開き、置き換えるなら削除する1件を選ぶまで確定できない', async () => {
+    it('似た取引が複数あるときは「仕訳を見る」リンク(ほかN件)で全件を見られ、置き換えるなら削除する1件をダイアログで選ぶまで確定できない', async () => {
       makeMapping()
       const keep = manualEntry('2026-10-04', 3000, '近い方')
-      const other = manualEntry('2026-10-03', 3060, '遠い方')
+      manualEntry('2026-10-03', 3060, '遠い方')
       renderScreen()
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
 `)
       pick(rowOf(/スーパー/), '相手科目', '食費')
-      const warning = within(await screen.findByRole('group', { name: 'スーパーの似た取引の確認' }))
-      expect(warning.getByText('近い方')).toBeInTheDocument()
-      expect(warning.queryByText('遠い方')).not.toBeInTheDocument()
+      await showSimilarTab()
+      fireEvent.click(await screen.findByRole('button', { name: /^仕訳を見る.*ほか1件/ }))
+      const viewing = within(await screen.findByRole('dialog'))
+      expect(viewing.getByText('近い方')).toBeInTheDocument()
+      expect(viewing.getByText('遠い方')).toBeInTheDocument()
+      fireEvent.click(viewing.getByRole('button', { name: '閉じる' }))
 
-      fireEvent.click(warning.getByRole('button', { name: 'ほか 1 件を見る' }))
-
-      expect(warning.getByText('遠い方')).toBeInTheDocument()
-      fireEvent.click(await radio('同じ取引なので、登録済みを削除して置き換える'))
-      expect(rowOf(/スーパー/).getByText('要確認')).toBeInTheDocument()
+      // 置き換えるを選ぶと、削除する1件を選ぶダイアログが開く。選ばずに閉じると未選択のまま
+      await decide('replace')
+      const picking = within(await screen.findByRole('dialog'))
+      expect(picking.getByRole('button', { name: 'この仕訳を置き換える' })).toBeDisabled()
+      fireEvent.click(picking.getByRole('button', { name: '閉じる' }))
+      expect(screen.getByText('未選択(この行は確定できません)')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: /^\d+ \/ 1 件を「普通預金」に確定$/ }))
-      // エラーは最下部の一覧ではなく、その行の似た取引の確認の中に出る(計画Issue #263)
+      // エラーは最下部の一覧ではなく、その行の中に出る(計画Issue #263)
       const rowError = await screen.findByText(/削除する登録済みの仕訳が未選択です/)
-      expect(within(screen.getByRole('group', { name: 'スーパーの似た取引の確認' })).getByText(/削除する登録済みの仕訳が未選択です/)).toBe(rowError)
       expect(rowError.closest('[role="alert"]')).not.toBeNull()
-      expect(rowOf(/スーパー/).getByText('要確認').closest('tr')).toHaveClass('import-row--error')
+      expect(rowError.closest('tr')).toHaveClass('import-row--error')
       expect(userEntries()).toHaveLength(2)
 
-      fireEvent.change(screen.getByLabelText('削除する登録済みの仕訳'), { target: { value: String(other.id) } })
-      // 直すと、その行のエラーは消える
+      // 「仕訳を選ぶ」から遠い方を選ぶと、行にその仕訳が示され、エラーは消える
+      fireEvent.click(screen.getByRole('button', { name: '仕訳を選ぶ' }))
+      const choosing = within(await screen.findByRole('dialog'))
+      fireEvent.click(choosing.getByRole('radio', { name: '遠い方を選ぶ' }))
+      fireEvent.click(choosing.getByRole('button', { name: 'この仕訳を置き換える' }))
+      expect(screen.getByText(/削除する仕訳: .*遠い方/)).toBeInTheDocument()
       expect(screen.queryByText(/削除する登録済みの仕訳が未選択です/)).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: /^\d+ \/ 1 件を「普通預金」に確定$/ }))
 
@@ -1414,15 +1448,15 @@ describe('StatementImportScreen', () => {
 
       expect(await screen.findByText(/帳簿と明細の残高が合わない期間があります/)).toBeInTheDocument()
 
-      fireEvent.click(await radio('同じ取引なので、登録済みを削除して置き換える'))
+      await decide('replace')
 
       expect(await screen.findByText(/帳簿と明細の残高は一致しています/)).toBeInTheDocument()
     })
 
     it('候補が複数あるとき、残高照合の見込みから除くのは削除先に選んだ1件だけ(選んでいないほうは帳簿に残る)', async () => {
       makeMapping()
-      const keep = manualEntry('2026-10-04', 3000, '近い方')
-      const other = manualEntry('2026-10-03', 3060, '遠い方')
+      manualEntry('2026-10-04', 3000, '近い方')
+      manualEntry('2026-10-03', 3060, '遠い方')
       renderScreen()
       // 最初の基準点(10/02の100,000円)は元手になり、差異にならない。2つ目の基準点(10/05)で、帳簿とずれるかを見る。
       // 「遠い方」だけを除くと 100,000 - 3,000(近い方) - 3,000(この取引) = 94,000 で一致する。
@@ -1430,13 +1464,18 @@ describe('StatementImportScreen', () => {
       await chooseCsv(`${HEADER}2026/10/02,コンビニ,-100,100000
 2026/10/05,スーパー,-3000,94000
 `)
-      fireEvent.click(await radio('同じ取引なので、登録済みを削除して置き換える'))
+      await decide('replace')
+      fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
       expect(await screen.findByText(/帳簿と明細の残高が合わない期間があります/)).toBeInTheDocument()
 
-      fireEvent.change(screen.getByLabelText('削除する登録済みの仕訳'), { target: { value: String(keep.id) } })
+      fireEvent.click(screen.getByRole('button', { name: '仕訳を選ぶ' }))
+      fireEvent.click(screen.getByRole('radio', { name: '近い方を選ぶ' }))
+      fireEvent.click(screen.getByRole('button', { name: 'この仕訳を置き換える' }))
       expect(await screen.findByText(/帳簿と明細の残高が合わない期間があります/)).toBeInTheDocument()
 
-      fireEvent.change(screen.getByLabelText('削除する登録済みの仕訳'), { target: { value: String(other.id) } })
+      fireEvent.click(screen.getByRole('button', { name: '変更' }))
+      fireEvent.click(screen.getByRole('radio', { name: '遠い方を選ぶ' }))
+      fireEvent.click(screen.getByRole('button', { name: 'この仕訳を置き換える' }))
       expect(await screen.findByText(/帳簿と明細の残高は一致しています/)).toBeInTheDocument()
     })
 
@@ -1448,7 +1487,7 @@ describe('StatementImportScreen', () => {
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,-3000\n2026/10/06,ランチ,-800,-3800\n`)
       expect(await screen.findByText(/帳簿と明細の残高が合わない期間があります/)).toBeInTheDocument()
 
-      fireEvent.click(await radio('この取引を保存しない'))
+      await decide('skip')
 
       expect(await screen.findByText(/帳簿と明細の残高は一致しています/)).toBeInTheDocument()
     })
@@ -1462,9 +1501,11 @@ describe('StatementImportScreen', () => {
 2026/10/06,コーヒー,-480,100
 `)
 
-      await screen.findAllByText('似た取引が登録済みです。二重ではありませんか?')
+      await screen.findAllByRole('row', { name: /コーヒー/ })
 
-      expect(screen.getAllByText('似た取引が登録済みです。二重ではありませんか?')).toHaveLength(1)
+      // 似た取引の行は1行だけ(残りの2行は「新規」)
+      expect(within(screen.getByRole('tab', { name: /^似た取引/ })).getByText('1')).toBeInTheDocument()
+      expect(within(screen.getByRole('tab', { name: /^新規/ })).getByText('2')).toBeInTheDocument()
     })
   })
 
@@ -1573,7 +1614,7 @@ describe('StatementImportScreen', () => {
         await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
         openTab('重複')
 
-        expect(await rowOf(/スーパー/).findByText('取り込み済みのため対象外です')).toBeInTheDocument()
+        expect(await rowOf(/スーパー/).findByRole('combobox', { name: '扱い' })).toBeInTheDocument()
         expect(rowOf(/スーパー/).queryByRole('button', { name: /のキーワード$/ })).not.toBeInTheDocument()
       })
 
@@ -3053,13 +3094,14 @@ describe('StatementImportScreen', () => {
       await chooseCsv(CSV)
 
       expect(tab('新規')).toHaveAttribute('aria-selected', 'true')
-      expect(within(tab('新規')).getByText('3')).toBeInTheDocument()
-      expect(within(tab('新規')).getByText('似た取引 1')).toBeInTheDocument()
-      expect(within(tab('新規')).getByText('未入力 3')).toBeInTheDocument()
+      expect(within(tab('新規')).getByText('2')).toBeInTheDocument()
+      expect(within(tab('新規')).getByText('未入力 2')).toBeInTheDocument()
+      expect(within(tab('似た取引')).getByText('1')).toBeInTheDocument()
+      expect(within(tab('似た取引')).getByText('未入力 1')).toBeInTheDocument()
       expect(screen.queryByRole('tab', { name: /^重複/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('tab', { name: /^取り込まない行/ })).not.toBeInTheDocument()
       expect(screen.getAllByRole('row', { name: /スーパー/ }).length).toBeGreaterThan(0)
-      expect(screen.getAllByRole('row', { name: /ランチ/ }).length).toBeGreaterThan(0)
+      expect(screen.queryAllByRole('row', { name: /ランチ/ })).toHaveLength(0)
     })
 
     it('入力すると「未入力」の札の件数が減り、すべて入力すると札が消える', async () => {
@@ -3213,9 +3255,9 @@ describe('StatementImportScreen', () => {
 2026/10/06,ランチ,-800,96200
 2026/10/07,家賃,-50000,46200
 `
-    const rowEl = (text: RegExp) => screen.getAllByRole('row', { name: text })[0]
+    const rowEl = (text: RegExp) => findRowEl(text)
     const isBefore = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    const header = (name: string) => screen.getByRole('columnheader', { name })
+    const header = (name: string) => screen.getByRole('columnheader', { name: new RegExp(`^${name}`) })
     const sortButton = (name: string) => within(header(name)).getByRole('button')
     /** 一覧の行(明細の行)を上から並べた摘要 */
     const descriptions = () =>
@@ -3242,12 +3284,12 @@ describe('StatementImportScreen', () => {
         renderScreen()
         await chooseCsv(CSV3)
         expect(rowEl(/スーパー/)).not.toHaveClass('import-row--done')
-        expect(within(rowEl(/スーパー/)).getByText('要確認')).toBeInTheDocument()
+        expect(within(rowEl(/スーパー/)).getByText('未入力')).toBeInTheDocument()
 
         pick(rowOf(/スーパー/), '相手科目', '食費')
 
         expect(rowEl(/スーパー/)).toHaveClass('import-row--done')
-        expect(within(rowEl(/スーパー/)).getByText('新規')).toBeInTheDocument()
+        expect(within(rowEl(/スーパー/)).getByText('入力済み')).toBeInTheDocument()
         expect(rowEl(/家賃/)).not.toHaveClass('import-row--done')
       })
 
@@ -3262,20 +3304,17 @@ describe('StatementImportScreen', () => {
         expect(rowEl(/スーパー/).querySelector('.import-status svg')).toHaveAttribute('aria-hidden', 'true')
       })
 
-      it('「似た取引あり」の行も、相手科目を決めると入力済みの色になり、直下の確認の行も同じ色になる(未入力のときは従来の黄色)', async () => {
+      it('「似た取引あり」の行も、相手科目を決めると入力済みの色になる(未入力のときは従来の黄色)', async () => {
         makeMapping()
         manualLunch()
         renderScreen()
         await chooseCsv(CSV3)
-        const confirmRow = () => screen.getByRole('group', { name: 'ランチの似た取引の確認' }).closest('tr')!
         expect(rowEl(/ランチ/)).not.toHaveClass('import-row--done')
-        expect(confirmRow()).not.toHaveClass('import-sub--done')
 
         pick(rowOf(/ランチ/), '相手科目', '食費')
 
         expect(rowEl(/ランチ/)).toHaveClass('import-row--done')
         expect(rowEl(/ランチ/)).toHaveClass('import-row--similar')
-        expect(confirmRow()).toHaveClass('import-sub--done')
       })
 
       it('「この取引を保存しない」の行は、相手科目があっても入力済みの色にしない(従来のグレーのまま)', async () => {
@@ -3285,7 +3324,7 @@ describe('StatementImportScreen', () => {
         await chooseCsv(CSV3)
         pick(rowOf(/ランチ/), '相手科目', '食費')
 
-        fireEvent.click(await screen.findByRole('radio', { name: 'この取引を保存しない' }))
+        await decide('skip')
 
         expect(rowEl(/ランチ/)).not.toHaveClass('import-row--done')
         expect(rowEl(/ランチ/)).toHaveClass('import-row--skipped')
@@ -3298,7 +3337,7 @@ describe('StatementImportScreen', () => {
         await chooseCsv(CSV3)
         expect(findMemberButton('ランチの世帯メンバー', rowOf(/ランチ/))).toBeEnabled()
 
-        fireEvent.click(await screen.findByRole('radio', { name: 'この取引を保存しない' }))
+        await decide('skip')
 
         expect(findMemberButton('ランチの世帯メンバー', rowOf(/ランチ/))).toBeDisabled()
       })
@@ -3311,23 +3350,39 @@ describe('StatementImportScreen', () => {
         pick(rowOf(/ランチ/), '相手科目', '立替金')
         expect(findBatchButton('ランチの精算バッチ', rowOf(/ランチ/))).toBeEnabled()
 
-        fireEvent.click(await screen.findByRole('radio', { name: 'この取引を保存しない' }))
+        await decide('skip')
 
         expect(findBatchButton('ランチの精算バッチ', rowOf(/ランチ/))).toBeDisabled()
       })
     })
 
-    describe('並び替え', () => {
-      it('日付・摘要・金額・相手科目・取引先・状態のヘッダーはボタンで、チェック・プロジェクト・メンバー・コメントの列はボタンにしない', async () => {
+    describe('列幅の調整(計画Issue #417)', () => {
+      it('見出しのつまみをキーボードで動かすと列幅が変わり、保存され、ダブルクリックで初期の幅に戻る', async () => {
+        localStorage.removeItem('localbudget:import-column-widths')
         makeMapping()
         renderScreen()
         await chooseCsv(CSV3)
 
-        for (const name of ['日付', '摘要', '金額', '相手科目', '取引先・精算バッチ', '状態']) {
-          expect(within(header(name)).getByRole('button')).toBeInTheDocument()
-        }
-        for (const name of ['プロジェクト', 'メンバー', 'コメント']) {
-          expect(within(header(name)).queryByRole('button')).not.toBeInTheDocument()
+        const handle = () => screen.getAllByRole('separator', { name: '日付の列幅' })[0]
+        const before = Number(handle().getAttribute('aria-valuenow'))
+        fireEvent.keyDown(handle(), { key: 'ArrowRight' })
+
+        expect(Number(handle().getAttribute('aria-valuenow'))).toBe(before + 8)
+        expect(JSON.parse(localStorage.getItem('localbudget:import-column-widths') ?? '{}').date).toBe(before + 8)
+        fireEvent.doubleClick(handle())
+        expect(Number(handle().getAttribute('aria-valuenow'))).toBe(before)
+        localStorage.removeItem('localbudget:import-column-widths')
+      })
+    })
+
+    describe('並び替え', () => {
+      it('チェックの列以外の見出しは、並び替えのボタンになる', async () => {
+        makeMapping()
+        renderScreen()
+        await chooseCsv(CSV3)
+
+        for (const name of ['日付', '摘要', '金額', '相手科目', '取引先・精算バッチ', 'プロジェクト', 'メンバー', 'コメント', '状態']) {
+          expect(within(header(name)).getByRole('button', { name: new RegExp('^' + name) })).toBeInTheDocument()
         }
       })
 
@@ -3364,16 +3419,19 @@ describe('StatementImportScreen', () => {
         expect(descriptions()).toEqual(['スーパー', 'ランチ', '家賃'])
       })
 
-      it('「新規」タブでは、並び替えても似た取引がある行が先頭のままで、その後ろの行が並び替えの順になる(計画Issue #263)', async () => {
+      it('似た取引がある行は「似た取引」タブに分かれ、「新規」タブの行だけが並び替えの順になる(計画Issue #417)', async () => {
         makeMapping()
         manualLunch()
         renderScreen()
         await chooseCsv(CSV3)
 
-        // 金額の昇順では 家賃(-50,000) が先頭になるが、似た取引がある ランチ は先頭に寄ったまま動かない
+        // 金額の昇順では 家賃(-50,000) が先頭になる。ランチは別のタブにあるので、新規の並びに入らない
         fireEvent.click(sortButton('金額'))
 
-        expect(descriptions()).toEqual(['ランチ', '家賃', 'スーパー'])
+        expect(screen.queryAllByRole('row', { name: /ランチ/ })).toHaveLength(0)
+        expect(
+          [/スーパー/, /家賃/].map((d) => ({ d, el: screen.getAllByRole('row', { name: d })[0] })).sort((a, b) => (isBefore(a.el, b.el) ? -1 : 1)).map((x) => String(x.d)),
+        ).toEqual(['/家賃/', '/スーパー/'])
       })
 
       it('並び替えたあとに行へ入力しても、行は動かない(ヘッダーを押した時点の並びを保つ)', async () => {
@@ -3560,7 +3618,7 @@ describe('StatementImportScreen', () => {
       pick(rowOf(/ランチ/), '相手科目', '食費')
       expect(confirmOf(1, 3)).toBeInTheDocument()
 
-      fireEvent.click(await screen.findByRole('radio', { name: 'この取引を保存しない' }))
+      await decide('skip')
 
       expect(confirmOf(0, 2)).toBeInTheDocument()
     })
@@ -3568,17 +3626,20 @@ describe('StatementImportScreen', () => {
     it('「置き換える」を選んだのに削除する登録済みの仕訳が決まっていない行は、投入できる件数に数えない', async () => {
       makeMapping()
       manualEntry('2026-10-04', 3000, '近い方')
-      const other = manualEntry('2026-10-03', 3060, '遠い方')
+      manualEntry('2026-10-03', 3060, '遠い方')
       renderScreen()
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
 `)
       pick(rowOf(/スーパー/), '相手科目', '食費')
       expect(confirmOf(1, 1)).toBeInTheDocument()
 
-      fireEvent.click(await screen.findByRole('radio', { name: '同じ取引なので、登録済みを削除して置き換える' }))
+      await decide('replace')
+      fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
       expect(confirmOf(0, 1)).toBeInTheDocument()
 
-      fireEvent.change(screen.getByLabelText('削除する登録済みの仕訳'), { target: { value: String(other.id) } })
+      fireEvent.click(screen.getByRole('button', { name: '仕訳を選ぶ' }))
+      fireEvent.click(screen.getByRole('radio', { name: '遠い方を選ぶ' }))
+      fireEvent.click(screen.getByRole('button', { name: 'この仕訳を置き換える' }))
       expect(confirmOf(1, 1)).toBeInTheDocument()
     })
 

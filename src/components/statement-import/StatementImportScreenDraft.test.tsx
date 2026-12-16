@@ -31,6 +31,7 @@ import { SqlJsKeywordRuleRepository } from '../../infrastructure/db/SqlJsKeyword
 import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjectGroupRepository'
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
+import { SqlJsStatementImportBatchRepository } from '../../infrastructure/db/SqlJsStatementImportBatchRepository'
 import { SqlJsStatementImportDraftRepository } from '../../infrastructure/db/SqlJsStatementImportDraftRepository'
 import { UnsavedGuardHarness } from '../master/UnsavedGuardHarness'
 import { StatementImportScreen } from './StatementImportScreen'
@@ -91,6 +92,7 @@ function renderScreen() {
           accountGroupRepository={new SqlJsAccountGroupRepository(db)}
           importMappingDefinitionRepository={mappings}
           externalTransactionRefRepository={new SqlJsExternalTransactionRefRepository(db)}
+          statementImportBatchRepository={new SqlJsStatementImportBatchRepository(db)}
           journalEntryRepository={entries}
           counterpartyRepository={new SqlJsCounterpartyRepository(db)}
           keywordRuleRepository={new SqlJsKeywordRuleRepository(db)}
@@ -387,7 +389,7 @@ describe('再開', () => {
 
     // 取り込み済みの行は「重複」タブに分かれる(計画Issue #263)
     fireEvent.click(await screen.findByRole('tab', { name: /^重複/ }))
-    expect(rowOf(/スーパー/).getByText('取り込み済みのため対象外です')).toBeInTheDocument()
+    expect(rowOf(/スーパー/).getByRole('combobox', { name: '扱い' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^0 \/ 2 件を「普通預金」に確定$/ })).toBeInTheDocument()
   })
 

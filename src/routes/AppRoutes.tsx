@@ -19,6 +19,7 @@ import type { JournalTemplateGroupRepository } from '../domain/journal-template-
 import type { SettlementBatchRepository } from '../domain/settlement-batch/SettlementBatchRepository'
 import type { ImportMappingDefinitionRepository } from '../domain/statement-import/ImportMappingDefinitionRepository'
 import type { ExternalTransactionRefRepository } from '../domain/reconciliation/ExternalTransactionRefRepository'
+import type { StatementImportBatchRepository } from '../domain/statement-import/StatementImportBatchRepository'
 import type { StatementImportDraftRepository } from '../domain/statement-import/StatementImportDraftRepository'
 import type { ExpenseSplitDraftRepository } from '../domain/expense-splitting/ExpenseSplitDraftRepository'
 import type { HistoryRpcApi, JournalEntryDraftRpcApi } from '../infrastructure/rpc/createRepositoryRegistry'
@@ -47,6 +48,9 @@ import { MappingMasterTab } from '../components/master/MappingMasterTab'
 import { KeywordMasterTab } from '../components/master/KeywordMasterTab'
 import { RuleMasterTab } from '../components/master/RuleMasterTab'
 import { JournalTemplateTab } from '../components/journal-template/JournalTemplateTab'
+import { EntryImportSourcesContext, type EntryImportSourcesValue } from '../components/common/entry-detail/EntryImportSourcesContext'
+import { EvidenceDetailRoute } from '../components/evidence/EvidenceDetailRoute'
+import { EvidenceListScreen } from '../components/evidence/EvidenceListScreen'
 import { HistoryScreen } from '../components/history/HistoryScreen'
 import { GlossaryScreen } from '../components/help/GlossaryScreen'
 import { AboutScreen } from '../components/about/AboutScreen'
@@ -141,6 +145,7 @@ export function AppRoutes() {
     importMappingDefinitionRepository,
     externalTransactionRefRepository,
     statementImportDraftRepository,
+    statementImportBatchRepository,
     expenseSplitDraftRepository,
     budgetRepository,
     recurringTransactionRuleRepository,
@@ -180,6 +185,8 @@ export function AppRoutes() {
         client.externalTransactionRef as unknown as Comlink.Remote<ExternalTransactionRefRepository>,
       statementImportDraftRepository:
         client.statementImportDraft as unknown as Comlink.Remote<StatementImportDraftRepository>,
+      statementImportBatchRepository:
+        client.statementImportBatch as unknown as Comlink.Remote<StatementImportBatchRepository>,
       expenseSplitDraftRepository:
         client.expenseSplitDraft as unknown as Comlink.Remote<ExpenseSplitDraftRepository>,
       budgetRepository: client.budget as unknown as Comlink.Remote<BudgetRepository>,
@@ -201,6 +208,20 @@ export function AppRoutes() {
 
   const location = useLocation()
   // お気に入りの読み書きだけを渡す(clientのプロキシは、メモ化済みのものを使う)
+  /** 仕訳の詳細ダイアログの「取込元」(計画Issue #417)。取込の証憑を開くと、証憑の詳細画面へ移る */
+  const entryImportSources = useMemo<EntryImportSourcesValue>(
+    () => ({
+      findSources: async (entryId) =>
+        (await Promise.resolve(statementImportBatchRepository.findByJournalEntryId(entryId))).map((b) => ({
+          batchId: b.id,
+          fileName: b.fileName,
+          importedAt: b.importedAt,
+        })),
+      openSource: (batchId) => navigate(`/evidence/${batchId}`),
+    }),
+    [statementImportBatchRepository, navigate],
+  )
+
   const favoriteRepositories = useMemo(
     () => ({ account: accountRepository, counterparty: counterpartyRepository, project: projectRepository }),
     [accountRepository, counterpartyRepository, projectRepository],
@@ -275,6 +296,7 @@ export function AppRoutes() {
       counterpartyGroupRepository={counterpartyGroupRepository}
       refreshKey={location.pathname}
     >
+    <EntryImportSourcesContext.Provider value={entryImportSources}>
     <Routes>
       {/* 中継(ハブ)画面とホーム画面は廃止した。旧URLは各領域の入口画面へリダイレクトする */}
       <Route path="/" element={<Navigate to="/journal/entries" replace />} />
@@ -404,6 +426,7 @@ export function AppRoutes() {
             importMappingDefinitionRepository={importMappingDefinitionRepository}
             externalTransactionRefRepository={externalTransactionRefRepository}
             statementImportDraftRepository={statementImportDraftRepository}
+            statementImportBatchRepository={statementImportBatchRepository}
             journalEntryRepository={journalEntryRepository}
             counterpartyRepository={counterpartyRepository}
             keywordRuleRepository={keywordRuleRepository}
@@ -414,6 +437,7 @@ export function AppRoutes() {
             settlementBatchRepository={settlementBatchRepository}
             accountBalanceRecordRepository={accountBalanceRecordRepository}
             onEditMappings={() => navigate('/master/mappings')}
+            onOpenEvidence={(batchId) => navigate(`/evidence/${batchId}`)}
           />
         }
       />
@@ -540,6 +564,24 @@ export function AppRoutes() {
       {/* 操作履歴画面(計画Issue #202)。履歴はWorkerのメモリ上にだけあり、再読み込みで消える */}
       <Route path="/history" element={<HistoryScreen history={historyApi} />} />
 
+      {/* 証憑(計画Issue #417)。取り込んだCSVの原本と明細の記録。閲覧のみ */}
+      <Route
+        path="/evidence"
+        element={<EvidenceListScreen statementImportBatchRepository={statementImportBatchRepository} onOpenBatch={(id) => navigate(`/evidence/${id}`)} />}
+      />
+      <Route
+        path="/evidence/:batchId"
+        element={
+          <EvidenceDetailRoute
+            statementImportBatchRepository={statementImportBatchRepository}
+            journalEntryRepository={journalEntryRepository}
+            accountRepository={accountRepository}
+            onBack={() => navigate('/evidence')}
+            onOpenJournalEntry={(id) => navigate(journalEntryPath(id))}
+          />
+        }
+      />
+
       {/* 用語集(計画Issue #177)。LocalBudget特有の言葉の解説で、DBには依存しない */}
       <Route path="/glossary" element={<GlossaryScreen />} />
 
@@ -566,6 +608,7 @@ export function AppRoutes() {
 
       <Route path="*" element={<Navigate to="/journal/entries" replace />} />
     </Routes>
+    </EntryImportSourcesContext.Provider>
     </SettlementBatchPartnersProvider>
     </SettlementBatchGroupsProvider>
     </FavoritesProvider>

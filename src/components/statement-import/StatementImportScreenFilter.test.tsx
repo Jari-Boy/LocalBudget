@@ -30,6 +30,7 @@ import { SqlJsKeywordRuleRepository } from '../../infrastructure/db/SqlJsKeyword
 import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjectGroupRepository'
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
+import { SqlJsStatementImportBatchRepository } from '../../infrastructure/db/SqlJsStatementImportBatchRepository'
 import { SqlJsStatementImportDraftRepository } from '../../infrastructure/db/SqlJsStatementImportDraftRepository'
 import { UnsavedGuardHarness } from '../master/UnsavedGuardHarness'
 import { chooseMember } from '../master/memberSelectTestHelpers'
@@ -83,6 +84,7 @@ function renderScreen() {
           accountGroupRepository={new SqlJsAccountGroupRepository(db)}
           importMappingDefinitionRepository={mappings}
           externalTransactionRefRepository={new SqlJsExternalTransactionRefRepository(db)}
+          statementImportBatchRepository={new SqlJsStatementImportBatchRepository(db)}
           journalEntryRepository={entries}
           counterpartyRepository={new SqlJsCounterpartyRepository(db)}
           keywordRuleRepository={new SqlJsKeywordRuleRepository(db)}
@@ -561,7 +563,7 @@ describe('StatementImportScreen: 行の絞り込みパネル(計画Issue #258)',
       fireEvent.click(await screen.findByRole('tab', { name: /^重複/ }))
       typeDescriptionFilter('スーパー')
 
-      fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: '取り込む' }))
+      fireEvent.change(rowOf(/スーパー/).getByRole('combobox', { name: '扱い' }), { target: { value: 'include' } })
 
       expect(panel().getByRole('searchbox', { name: '摘要で検索' })).toHaveValue('')
       expect(screen.getByRole('tab', { name: /^新規/ })).toHaveAttribute('aria-selected', 'true')

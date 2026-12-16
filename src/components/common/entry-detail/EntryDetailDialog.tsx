@@ -8,6 +8,7 @@ import { SIDE_COLUMNS } from '../../journal-entry/journalLineTableColumns'
 import { useJournalLineTableColumns } from '../../journal-entry/useJournalLineTableColumns'
 import '../../journal-entry/JournalLineTable.css'
 import { pairLinesBySide } from '../../journal-entry/journalLineTableModel'
+import { ImportSourceField } from './ImportSourceField'
 import { ModalDialog } from '../modal-dialog/ModalDialog'
 import './EntryDetailDialog.css'
 
@@ -110,6 +111,7 @@ export function EntryDetailDialog({ entry, accounts, members, counterparties, ba
           <dt>{t('entryDetail.comment')}</dt>
           <dd className="entry-detail__comment">{comment}</dd>
         </div>
+        <ImportSourceField entryId={entry.id} />
       </dl>
       {/* 横に長いので、キーボードでもスクロールできるようにする */}
       <div className="entry-detail__scroll" tabIndex={0}>

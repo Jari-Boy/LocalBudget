@@ -45,12 +45,12 @@ describe('AppShell', () => {
     expect(within(nav()).getByRole('link', { name: '設定' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('サイドナビに仕訳・マスタ・割勘・精算・予算・分析・操作履歴・用語集・設定の順で並び、明細取込は並ばない(計画Issue #214、#339)', () => {
+  it('サイドナビに仕訳・マスタ・割勘・精算・予算・分析・操作履歴・証憑・用語集・設定の順で並び、明細取込は並ばない(計画Issue #214、#339)', () => {
     renderShell('/journal/entries')
     const labels = within(nav())
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(labels).toEqual(['仕訳', 'マスタ', '割勘・精算', '予算', '分析', '操作履歴', '用語集', '設定'])
+    expect(labels).toEqual(['仕訳', 'マスタ', '割勘・精算', '予算', '分析', '操作履歴', '証憑', '用語集', '設定'])
   })
 
   it('「予算」はクリックすると予算画面(/budget)へ移動して強調される(計画Issue #339)', () => {
@@ -257,11 +257,11 @@ describe('AppShell のサイドナビ折り畳み(計画Issue #416)', () => {
     expect(nav()).not.toHaveClass('app-shell__nav--collapsed')
   })
 
-  it('開いた状態でも折り畳んだ状態でも、8領域すべてのリンクにアイコン(読み上げ対象外)がある', () => {
+  it('開いた状態でも折り畳んだ状態でも、9領域すべてのリンクにアイコン(読み上げ対象外)がある', () => {
     renderShell('/journal/entries')
     const check = () => {
       const links = within(nav()).getAllByRole('link')
-      expect(links).toHaveLength(8)
+      expect(links).toHaveLength(9)
       for (const link of links) {
         const icon = link.querySelector('svg')
         expect(icon).not.toBeNull()

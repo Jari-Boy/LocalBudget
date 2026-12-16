@@ -30,6 +30,7 @@ import { SqlJsJournalEntryRepository } from '../../infrastructure/db/SqlJsJourna
 import { SqlJsProjectGroupRepository } from '../../infrastructure/db/SqlJsProjectGroupRepository'
 import { SqlJsProjectRepository } from '../../infrastructure/db/SqlJsProjectRepository'
 import { SqlJsSettlementBatchRepository } from '../../infrastructure/db/SqlJsSettlementBatchRepository'
+import { SqlJsStatementImportBatchRepository } from '../../infrastructure/db/SqlJsStatementImportBatchRepository'
 import { SqlJsStatementImportDraftRepository } from '../../infrastructure/db/SqlJsStatementImportDraftRepository'
 import { UnsavedGuardHarness } from '../master/UnsavedGuardHarness'
 import { chooseMember, findMemberButton } from '../master/memberSelectTestHelpers'
@@ -75,6 +76,7 @@ function renderScreen() {
           accountGroupRepository={new SqlJsAccountGroupRepository(db)}
           importMappingDefinitionRepository={new SqlJsImportMappingDefinitionRepository(db)}
           externalTransactionRefRepository={new SqlJsExternalTransactionRefRepository(db)}
+          statementImportBatchRepository={new SqlJsStatementImportBatchRepository(db)}
           journalEntryRepository={entries}
           counterpartyRepository={new SqlJsCounterpartyRepository(db)}
           keywordRuleRepository={new SqlJsKeywordRuleRepository(db)}
@@ -183,12 +185,13 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
 
     const original = rowOf(/Amazon/)
     expect(original.getByText('oct.csv')).toBeInTheDocument()
-    expect(original.queryByText('重複・除外')).not.toBeInTheDocument()
+    expect(original.queryByRole('combobox', { name: '扱い' })).not.toBeInTheDocument()
     openTab('重複')
     const duplicate = rowOf(/Amazon/)
     expect(duplicate.getByText('nov.csv')).toBeInTheDocument()
     expect(duplicate.getByText('ファイル「oct.csv」の同じ明細と重複のため対象外です')).toBeInTheDocument()
-    expect(duplicate.getByText('重複・除外')).toBeInTheDocument()
+    // 重複の行は、状態の代わりに「取り込む/取り込まない」の選択を持つ(計画Issue #417)
+    expect(duplicate.getByRole('combobox', { name: '扱い' })).toHaveValue('exclude')
     expect(duplicate.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
@@ -214,13 +217,13 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
     it('取り込むファイルのチェックを切り替えて一覧を作り直しても、並び替えの状態は保たれる', async () => {
       renderScreen()
       await chooseCsvs([OCT, NOV], /2ファイルを読み込み済み/)
-      fireEvent.click(within(screen.getByRole('columnheader', { name: '金額' })).getByRole('button'))
-      expect(screen.getByRole('columnheader', { name: '金額' })).toHaveAttribute('aria-sort', 'ascending')
+      fireEvent.click(within(screen.getByRole('columnheader', { name: /^金額/ })).getByRole('button'))
+      expect(screen.getByRole('columnheader', { name: /^金額/ })).toHaveAttribute('aria-sort', 'ascending')
 
       fireEvent.click(screen.getByRole('checkbox', { name: 'nov.csvを取り込む' }))
 
       await screen.findByText(/oct\.csv を読み込み済み/)
-      expect(screen.getByRole('columnheader', { name: '金額' })).toHaveAttribute('aria-sort', 'ascending')
+      expect(screen.getByRole('columnheader', { name: /^金額/ })).toHaveAttribute('aria-sort', 'ascending')
       // 金額の昇順: Amazon(-2,980) が コンビニ(-420) より先
       expect(rowsOf(/Amazon/)).toHaveLength(1)
       expect(
@@ -229,7 +232,7 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
       ).toBeTruthy()
     })
 
-    const header = (name: string) => screen.getByRole('columnheader', { name })
+    const header = (name: string) => screen.getByRole('columnheader', { name: new RegExp(`^${name}`) })
     const sortButton = (name: string) => within(header(name)).getByRole('button')
     const isBefore = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 
@@ -242,7 +245,7 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
       expect(duplicateRow()).not.toHaveClass('import-row--done')
       expect(duplicateRow()).toHaveClass('import-row--dup')
 
-      fireEvent.click(within(duplicateRow()).getByRole('button', { name: '取り込む' }))
+      fireEvent.change(within(duplicateRow()).getByRole('combobox', { name: '扱い' }), { target: { value: 'include' } })
       expect(duplicateRow()).not.toHaveClass('import-row--done')
 
       pick(within(duplicateRow()), '相手科目', '食費')
@@ -278,7 +281,7 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
     it('複数のファイルを取り込んでいるときは、「ファイル」列も並び替えられる', async () => {
       renderScreen()
       await chooseCsvs([OCT, NOV], /2ファイルを読み込み済み/)
-      expect(within(screen.getByRole('columnheader', { name: 'ファイル' })).getByRole('button')).toBeInTheDocument()
+      expect(within(screen.getByRole('columnheader', { name: /^ファイル/ })).getByRole('button')).toBeInTheDocument()
     })
   })
 
@@ -288,27 +291,26 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
 
     openTab('重複')
 
-    fireEvent.click(rowOf(/Amazon/).getByRole('button', { name: '取り込む' }))
+    fireEvent.change(rowOf(/Amazon/).getByRole('combobox', { name: '扱い' }), { target: { value: 'include' } })
 
     // 取り込むと、行は「新規」タブへ移り、重複していたnov.csvの行にも入力欄が出る
     const novRow = rowsOf(/Amazon/).find((r) => r.queryByText('nov.csv'))!
     expect(novRow.getByLabelText('Amazonのコメント')).toBeInTheDocument()
   })
 
-  it('「取り込む」を押した重複行は、「取り込まない」を押すと重複(対象外)の行に戻り、確定の件数からも外れる', async () => {
+  it('「取り込む」を選んだ重複行は、扱いを「取り込まない」に戻すと重複(対象外)の行に戻り、確定の件数からも外れる', async () => {
     renderScreen()
     await chooseCsvs([OCT, NOV], /2ファイルを読み込み済み/)
     openTab('重複')
-    fireEvent.click(rowOf(/Amazon/).getByRole('button', { name: '取り込む' }))
+    fireEvent.change(rowOf(/Amazon/).getByRole('combobox', { name: '扱い' }), { target: { value: 'include' } })
     expect(screen.getByRole('button', { name: /^\d+ \/ 4 件を「普通預金」に確定$/ })).toBeInTheDocument()
 
-    fireEvent.click(rowsOf(/Amazon/).find((r) => r.queryByText('nov.csv'))!.getByRole('button', { name: '取り込まない' }))
+    fireEvent.change(rowsOf(/Amazon/).find((r) => r.queryByText('nov.csv'))!.getByRole('combobox', { name: '扱い' }), { target: { value: 'exclude' } })
 
     openTab('重複')
     const duplicate = rowOf(/Amazon/)
     expect(duplicate.getByText('ファイル「oct.csv」の同じ明細と重複のため対象外です')).toBeInTheDocument()
-    expect(duplicate.queryByRole('button', { name: '取り込まない' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^\d+ \/ 3 件を「普通預金」に確定$/ })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /^\d+ \/ 3 件を「普通預金」に確定$/ })).toBeInTheDocument()
   })
 
   it('別の形式のファイルが混ざっていても、そのファイルだけを「取り込めなかったファイル」に理由つきで出し、残りを取り込める', async () => {
@@ -339,7 +341,7 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
     renderScreen()
     await chooseCsvs([OCT, NOV], /2ファイルを読み込み済み/)
     openTab('重複')
-    fireEvent.click(rowOf(/Amazon/).getByRole('button', { name: '取り込む' }))
+    fireEvent.change(rowOf(/Amazon/).getByRole('combobox', { name: '扱い' }), { target: { value: 'include' } })
     for (const text of [/コンビニ/, /書店/]) pick(rowOf(text), '相手科目', '食費')
     pick(rowsOf(/Amazon/)[0], '相手科目', '食費')
     pick(rowsOf(/Amazon/)[1], '相手科目', '食費')
@@ -350,7 +352,7 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
     expect(entries.findAll().filter((e) => e.sourceType === 'external_import')).toHaveLength(4)
   })
 
-  it('取込済みの行には「取り込み済みの仕訳を見る」が出て、画面を離れずに既存の仕訳の内容を確認できる', async () => {
+  it('取込済みの行には「仕訳を見る」が出て、画面を離れずに既存の仕訳の詳細ダイアログで内容を確認できる', async () => {
     renderScreen()
     await chooseCsvs([SEP], /sep\.csv を読み込み済み/)
     pick(rowOf(/Spotify/), '相手科目', '食費')
@@ -361,9 +363,11 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
 
     openTab('重複')
     const row = rowOf(/Spotify/)
-    expect(row.getByText('取り込み済みのため対象外です')).toBeInTheDocument()
-    fireEvent.click(row.getByText('取り込み済みの仕訳を見る'))
-    expect(await row.findByText(/仕訳 #\d+ ・ 2025\/09\/05 ・ Spotify ・ -¥980/)).toBeInTheDocument()
+    expect(row.getByRole('combobox', { name: '扱い' })).toBeInTheDocument()
+    fireEvent.click(row.getByRole('button', { name: /^仕訳を見る/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: '仕訳の詳細' }))
+    expect(dialog.getByText('Spotify')).toBeInTheDocument()
+    expect(dialog.getByText('2025/09/05')).toBeInTheDocument()
   })
 
   it('「取り込まない行」には、どのファイルの何行目かが出る', async () => {

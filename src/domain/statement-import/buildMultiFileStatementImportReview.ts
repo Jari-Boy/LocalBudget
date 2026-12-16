@@ -21,6 +21,12 @@ export interface BuildMultiFileStatementImportReviewParams {
   definition: ImportMappingDefinition
   /** 対象科目の既存外部取引ID集合(取込済みとの完全一致判定、1.6手順2-3) */
   existingExternalIds: ReadonlySet<string>
+  /**
+   * 別の取込先の科目に取込済みの外部取引ID(計画Issue #417)。一致する行は「別の科目で取込済み」として、既定では取り込まない
+   * (取り込むと選べる)。外部取引IDは科目を含まないため、別のカードの同日・同額・同摘要の明細も一致しうるので、完全には止めない。
+   * 省略時は判定しない。同じ科目にも取込済みの行は、同じ科目での取込済みを優先する
+   */
+  crossAccountExternalIds?: ReadonlySet<string>
   existingTransactions: readonly ExistingTransactionSummary[]
   approximateDuplicateOptions: ApproximateDuplicateSearchOptions
 }
@@ -35,6 +41,8 @@ export interface MultiFileReviewRecord extends StatementImportReviewRecord {
    * 重複行は`isExactDuplicate`もtrueになり、取込済みと同じく既定では取り込まない
    */
   crossFileDuplicateOf: number | null
+  /** 別の取込先の科目に取込済み(計画Issue #417)。trueの行は isExactDuplicate もtrueで、同じ科目での取込済みとは別に表示する */
+  isCrossAccountDuplicate: boolean
 }
 
 export interface MultiFileSummary {
@@ -58,6 +66,7 @@ interface PendingRecord {
   sourceRowNumber: number
   externalId: string
   isExactDuplicate: boolean
+  isCrossAccountDuplicate: boolean
   /** 重複元の仮ID(連結前の通し番号) */
   duplicateOfTempId: number | null
   tempId: number
@@ -80,7 +89,7 @@ interface PendingRecord {
 export function buildMultiFileStatementImportReview(
   params: BuildMultiFileStatementImportReviewParams,
 ): MultiFileStatementImportReviewResult {
-  const { files, definition, existingExternalIds, existingTransactions, approximateDuplicateOptions } = params
+  const { files, definition, existingExternalIds, crossAccountExternalIds, existingTransactions, approximateDuplicateOptions } = params
 
   const parsed = files.map((file, order) => {
     const preview = previewMappingRows(file.rows, definition)
@@ -116,7 +125,9 @@ export function buildMultiFileStatementImportReview(
       const id = ids[i]
       const tempId = pending.length
       const first = firstById.get(id)
-      const isExactDuplicate = existingExternalIds.has(id)
+      const isSameAccountDuplicate = existingExternalIds.has(id)
+      const isCrossAccountDuplicate = !isSameAccountDuplicate && (crossAccountExternalIds?.has(id) ?? false)
+      const isExactDuplicate = isSameAccountDuplicate || isCrossAccountDuplicate
       if (first === undefined) {
         firstById.set(id, tempId)
         pending.push({
@@ -125,6 +136,7 @@ export function buildMultiFileStatementImportReview(
           sourceRowNumber: item.rowNumber,
           externalId: id,
           isExactDuplicate,
+          isCrossAccountDuplicate,
           duplicateOfTempId: null,
           tempId,
         })
@@ -138,6 +150,7 @@ export function buildMultiFileStatementImportReview(
         sourceRowNumber: item.rowNumber,
         externalId: `${id}#file-dup-${count}`,
         isExactDuplicate: true,
+        isCrossAccountDuplicate: false,
         duplicateOfTempId: first,
         tempId,
       })
@@ -157,6 +170,7 @@ export function buildMultiFileStatementImportReview(
     record: p.record,
     externalId: p.externalId,
     isExactDuplicate: p.isExactDuplicate,
+    isCrossAccountDuplicate: p.isCrossAccountDuplicate,
     approximateCandidates: candidates[index],
     fileName: p.fileName,
     sourceRowNumber: p.sourceRowNumber,

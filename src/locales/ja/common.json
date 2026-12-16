@@ -22,6 +22,9 @@
     "bookkeeper": "起票者",
     "comment": "コメント",
     "none": "(なし)",
+    "importSource": "取込元",
+    "importedAt": "{{at}} に取込",
+    "importSourceMore": "ほか{{count}}件",
     "noMemo": "(摘要なし)",
     "side": {
       "debit": "借方",
@@ -64,6 +67,7 @@
     "budget": "予算",
     "analysis": "分析",
     "history": "操作履歴",
+    "evidence": "証憑",
     "glossary": "用語集",
     "settings": "設定",
     "pendingProposals": "確認待ち{{count}}件",

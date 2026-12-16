@@ -28,6 +28,8 @@ export interface BuildConfirmedJournalEntryInputParams {
   importedAt?: string
   /** 取込に使ったマッピング定義の金融機関名(format_group_id、計画Issue #289)。取込の記録に残す。不明ならnull */
   financialInstitutionName?: string | null
+  /** 取込の証憑(取込バッチ)のid(計画Issue #417)。渡すと、仕訳と同じトランザクションで、取込した明細を証憑に記録する */
+  importBatchId?: number | null
   /** 起票者(CreateJournalEntryInput.householdMemberId、計画Issue #88)。解決は呼び出し側の責務 */
   entryHouseholdMemberId: number
   /**
@@ -89,6 +91,7 @@ export function buildConfirmedJournalEntryInput(
       ...(params.importedAt === undefined ? {} : { importedAt: params.importedAt }),
       isSettled: record.isSettled,
       financialInstitutionName: params.financialInstitutionName ?? null,
+      ...(params.importBatchId == null ? {} : { importBatchId: params.importBatchId }),
     },
   }
 }

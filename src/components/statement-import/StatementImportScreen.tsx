@@ -69,7 +69,6 @@ import {
   rowGroup,
   rowStatus,
   withCounterAccount,
-  type ApproximateDecision,
   type ImportRowState,
 } from './importRowModel'
 import {
@@ -89,8 +88,24 @@ import {
   importTabPanelId,
   summarizeTabs,
   type ImportTabKey,
+  tabOfRow,
   type RowTab,
 } from './importTabs'
+import { JournalLineTableResizeHandle } from '../journal-entry/JournalLineTableResizeHandle'
+import '../journal-entry/JournalLineTable.css'
+import {
+  DEFAULT_IMPORT_COLUMN_WIDTHS,
+  DUPLICATE_TAB_DESCRIPTION_WIDTH,
+  FALLBACK_IMPORT_COLUMN_WIDTH,
+  IMPORT_COLUMN_WIDTHS_STORAGE_KEY,
+  clampImportColumnWidth,
+  loadImportColumnWidths,
+  saveImportColumnWidths,
+  type ImportColumnWidths,
+} from './importColumnWidths'
+import { SimilarEntriesDialog, type SimilarCandidateRow } from './SimilarEntriesDialog'
+import { EntryDetailDialog } from '../common/entry-detail/EntryDetailDialog'
+import { EntryImportSourcesContext, useEntryImportSources } from '../common/entry-detail/EntryImportSourcesContext'
 import { ImportTabBar, type ImportTabItem } from './ImportTabBar'
 import { ListPager } from '../common/list-paging/ListPager'
 import { pageRange } from '../common/list-paging/pageRange'
@@ -121,6 +136,9 @@ import type {
   StatementImportDraftSummary,
 } from '../../domain/statement-import/StatementImportDraft'
 import type { StatementImportDraftRepository } from '../../domain/statement-import/StatementImportDraftRepository'
+import type { StatementImportBatch } from '../../domain/statement-import/StatementImportBatch'
+import type { StatementImportBatchRepository } from '../../domain/statement-import/StatementImportBatchRepository'
+import { sha256Hex } from '../../domain/statement-import/sha256Hex'
 import { applyDraftRowInput, collectDraftRowInputs } from './draftRowInputs'
 import { formatDraftSavedAt } from './draftDisplay'
 import { isCounterpartyEligibleCategory } from '../journal-entry/journalEntryFormLine'
@@ -157,7 +175,15 @@ export interface StatementImportScreenProps {
   importMappingDefinitionRepository: MaybeAsync<
     Pick<ImportMappingDefinitionRepository, 'findAll' | 'create' | 'linkAccount'>
   >
-  externalTransactionRefRepository: { findByAccount(accountId: number): ExternalTransactionRef[] | Promise<ExternalTransactionRef[]> }
+  externalTransactionRefRepository: {
+    findByAccount(accountId: number): ExternalTransactionRef[] | Promise<ExternalTransactionRef[]>
+    /** 別の科目に取込済みの明細の検知に使う(計画Issue #417) */
+    findByExternalIds(externalIds: readonly string[]): ExternalTransactionRef[] | Promise<ExternalTransactionRef[]>
+    /** 別の科目に取り込んだ明細を、似た取引の候補にするために使う(計画Issue #417) */
+    findByOtherAccounts(accountId: number): ExternalTransactionRef[] | Promise<ExternalTransactionRef[]>
+  }
+  /** 取込の証憑(取込バッチ・原本・取込した明細。計画Issue #417)。確定で記録し、同じCSVの取込済みの検知に使う */
+  statementImportBatchRepository: MaybeAsync<Pick<StatementImportBatchRepository, 'create' | 'findBySha256' | 'findById'>>
   journalEntryRepository: MaybeAsync<Pick<JournalEntryRepository, 'findAll' | 'create' | 'delete'>>
   /** 科目の登録フォームで最初の残高を記録する先(計画Issue #205)。省略時は最初の残高の欄を出さない */
   accountBalanceRecordRepository?: MaybeAsync<Pick<AccountBalanceRecordRepository, 'create'>>
@@ -180,6 +206,8 @@ export interface StatementImportScreenProps {
   >
   /** 「マッピングを編集」を押したときの移動(マスタの明細マッピングタブへ) */
   onEditMappings: () => void
+  /** 証憑(取込バッチ)の画面へ移る(計画Issue #417)。入力中は未保存の確認を通してから呼ぶ。渡さなければ「証憑を見る」は出さない */
+  onOpenEvidence?: (batchId: number) => void
   /** テスト用に近似重複判定の閾値を注入できる */
   approximateDuplicateOptions?: ApproximateDuplicateSearchOptions
 }
@@ -204,6 +232,14 @@ interface ImportSession {
   review: MultiFileStatementImportReviewResult
   /** 取込済み(突合マスタ)の外部取引ID → 仕訳。「取り込み済みの仕訳を見る」に使う */
   existingRefs: Map<string, { journalEntryId: number; importedAt: string; entryDate: string; amount: number }>
+  /** 別の取込先の科目に取込済みの外部取引ID → その取込の記録(計画Issue #417)。取込先の科目の名前も持つ */
+  /** 別の科目に取り込んだ仕訳のid。似た取引の「でどころ」を外部明細にするために持つ(計画Issue #417) */
+  otherAccountEntryIds: ReadonlyMap<number, number>
+  crossAccountRefs: Map<string, { journalEntryId: number; accountId: number; importedAt: string; entryDate: string; amount: number }>
+  /** 同じCSV(SHA-256が一致)を、別の取込先に取り込んだバッチ(計画Issue #417)。新しい取込から順 */
+  sameCsvBatches: StatementImportBatch[]
+  /** ファイル名 → 原本のSHA-256(確定で証憑に記録する) */
+  fileHashes: Map<string, string>
   /** 取込先の既存の仕訳(内容の表示用) */
   existingEntries: Map<number, JournalEntry>
   rows: ImportRowState[]
@@ -286,6 +322,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     accountGroupRepository,
     importMappingDefinitionRepository,
     externalTransactionRefRepository,
+    statementImportBatchRepository,
     journalEntryRepository,
     accountBalanceRecordRepository,
     counterpartyRepository,
@@ -297,6 +334,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     settlementBatchRepository,
     statementImportDraftRepository,
     onEditMappings,
+    onOpenEvidence,
     approximateDuplicateOptions,
   } = props
   const { t } = useTranslation('statementImport')
@@ -306,9 +344,17 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   const { t: tMaster } = useTranslation('master')
 
   const [data, setData] = useState<LoadedData | null>(null)
-  /** 似た取引の「もっと見る」を開いている行 */
-  const [openMore, setOpenMore] = useState<ReadonlySet<number>>(new Set())
+  /** 一覧の列幅(つまみで調整し、localStorageに保存する。計画Issue #417) */
+  const [colWidths, setColWidths] = useState<ImportColumnWidths>(() => loadImportColumnWidths(localStorage))
+  const colWidthsRef = useRef(colWidths)
+  colWidthsRef.current = colWidths
+  /** 似た取引の候補を見るダイアログを開いている行(計画Issue #417) */
+  const [similarView, setSimilarView] = useState<number | null>(null)
+  /** 「置き換える」で、削除する仕訳を選ぶダイアログを開いている行(計画Issue #417) */
+  const [similarPick, setSimilarPick] = useState<number | null>(null)
   const [csv, setCsv] = useState<LoadedCsv | null>(null)
+  /** 重複の行の「仕訳を見る」で開いている仕訳の詳細(計画Issue #417) */
+  const [viewEntry, setViewEntry] = useState<JournalEntry | null>(null)
   /** 実パースが通った定義の候補(2件以上のときだけ表示名で選ばせる) */
   const [candidates, setCandidates] = useState<MultiFileMappingMatch[]>([])
   /** 複数のマッピング定義に一致したときの選択欄の候補。参照を安定させるため、候補が変わったときだけ作り直す */
@@ -316,6 +362,8 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   const [match, setMatch] = useState<MultiFileMappingMatch | null>(null)
   /** 選んだすべてのCSV(定義に合わないものも含む)。定義の新規作成のサンプルと、読み直しに使う */
   const [csvs, setCsvs] = useState<LoadedCsv[]>([])
+  /** 選んだCSVの生バイト(ファイル名で引く)。確定で原本を証憑に記録するのと、同じCSVの検知のハッシュに使う。stateは反映が遅れるので、同期で引けるrefに持つ(計画Issue #417) */
+  const csvBytesRef = useRef<Map<string, Uint8Array>>(new Map())
   /** 取り込むファイルのチェック(ファイル名)。外したファイルは最初から選ばなかったものとして扱う(計画Issue #214) */
   const [checkedFiles, setCheckedFiles] = useState<Set<string>>(new Set())
   /** 定義で読めたファイルの期間・件数(チェックの有無によらず、期間の早い順) */
@@ -328,7 +376,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
    */
   /** 開いているタブと、行のあるタブごとのページ(計画Issue #263)。新しい取込では最初に戻す */
   const [activeTab, setActiveTab] = useState<ImportTabKey>('new')
-  const [pages, setPages] = useState<Record<RowTab, number>>({ new: 1, duplicate: 1 })
+  const [pages, setPages] = useState<Record<RowTab, number>>({ new: 1, similar: 1, duplicate: 1 })
   /**
    * ヘッダーでの並び替え(計画Issue #231 フェーズ2)。グループの中だけを並べ、ヘッダーを押した時点の値で並びを決めて入力では動かさない。
    * 折りたたみと同じく、ファイルのチェックの切り替えによる作り直しでは保ち、CSVの選び直し・取込先の変更では解除する。
@@ -536,6 +584,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     extraAction: { label: t('draftSaveAndLeave'), run: () => saveDraft() },
   })
   const guarded = useGuardedAction()
+  const parentImportSources = useEntryImportSources()
 
   const categories = useMemo(() => {
     if (!data) return null
@@ -1054,7 +1103,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     // ファイルのチェックの切り替えによる作り直し(restoreRows)では、開いているタブとページを保つ。それ以外は新しい取込なので初期化する
     if (!restoreRows) {
       setActiveTab('new')
-      setPages({ new: 1, duplicate: 1 })
+      setPages({ new: 1, similar: 1, duplicate: 1 })
       setSort(null)
       setRowFilterInput(EMPTY_FILTER_INPUT)
     }
@@ -1065,6 +1114,11 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     const existingRefs = await Promise.resolve(externalTransactionRefRepository.findByAccount(account.id))
     // 手入力・定期仕訳生成など突合マスタを持たない仕訳も確定版候補に含める(計画Issue #145)
     const all = await Promise.resolve(journalEntryRepository.findAll())
+    // 別の科目に取り込んだ明細も、似た取引の候補にする。同じ明細を別の科目で取り込み直す二重取込を防ぐため(計画Issue #417)
+    const ownEntryIds = new Set(existingRefs.map((ref) => ref.journalEntryId))
+    const otherAccountRefs = (await Promise.resolve(externalTransactionRefRepository.findByOtherAccounts(account.id))).filter(
+      (ref) => !ownEntryIds.has(ref.journalEntryId),
+    )
     const existingTransactions = [
       ...existingRefs.map((ref) => ({
         journalEntryId: ref.journalEntryId,
@@ -1073,15 +1127,41 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         isSettled: ref.isSettled,
       })),
       ...collectUnreferencedTransactions(all, account, new Set(existingRefs.map((ref) => ref.journalEntryId))),
+      ...otherAccountRefs.map((ref) => ({
+        journalEntryId: ref.journalEntryId,
+        entryDate: ref.entryDate,
+        amount: ref.amount,
+        isSettled: ref.isSettled,
+      })),
     ]
     // 期間が重なる複数ファイルの重複は、ファイル単位のハッシュで判定する(計画Issue #214、docs/domain/statement-import.md 1.6)
-    const review = buildMultiFileStatementImportReview({
+    const reviewParams = {
       files,
       definition: next.definition,
       existingExternalIds: new Set(existingRefs.map((ref) => ref.externalId)),
       existingTransactions,
       approximateDuplicateOptions: approximateDuplicateOptions ?? DEFAULT_APPROXIMATE_DUPLICATE_OPTIONS,
-    })
+    }
+    // 別の科目に取込済みの明細の検知(計画Issue #417)。外部取引IDは読み込んだ行から決まるので、一度読んで、IDで他の科目の記録を探し、判定をつけて読み直す
+    const probe = buildMultiFileStatementImportReview(reviewParams)
+    const otherRefs = (await Promise.resolve(externalTransactionRefRepository.findByExternalIds(probe.records.map((r) => r.externalId)))).filter(
+      (ref) => ref.accountId !== account.id,
+    )
+    const crossAccountRefs = new Map<string, { journalEntryId: number; accountId: number; importedAt: string; entryDate: string; amount: number }>()
+    for (const ref of otherRefs) {
+      if (!crossAccountRefs.has(ref.externalId)) {
+        crossAccountRefs.set(ref.externalId, { journalEntryId: ref.journalEntryId, accountId: ref.accountId, importedAt: ref.importedAt, entryDate: ref.entryDate, amount: ref.amount })
+      }
+    }
+    const review = buildMultiFileStatementImportReview({ ...reviewParams, crossAccountExternalIds: new Set(crossAccountRefs.keys()) })
+    // 同じCSV(中身が同じ)を別の取込先に取り込んでいないか。ファイルのバイト列のSHA-256で探す(計画Issue #417)
+    const fileHashes = new Map(files.flatMap((f) => { const bytes = csvBytesRef.current.get(f.fileName); return bytes === undefined ? [] : [[f.fileName, sha256Hex(bytes)] as const] }))
+    const sameCsvBatches = (
+      await Promise.all([...new Set(fileHashes.values())].map((hash) => Promise.resolve(statementImportBatchRepository.findBySha256(hash))))
+    )
+      .flat()
+      .filter((batch) => batch.targetAccountId !== account.id)
+      .sort((a, b) => (a.importedAt < b.importedAt ? 1 : -1))
     const computedRows = await computeInitialRows(review, data!.accounts)
     // ファイルのチェックを切り替えた作り直しでは、入力済みの内容を外部取引IDで引き継ぐ
     const remembered = (i: number) => (restoreRows ? rowMemory.current.get(review.records[i].externalId) : undefined)
@@ -1117,6 +1197,10 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
           { journalEntryId: ref.journalEntryId, importedAt: ref.importedAt, entryDate: ref.entryDate, amount: ref.amount },
         ]),
       ),
+      otherAccountEntryIds: new Map(otherAccountRefs.map((ref) => [ref.journalEntryId, ref.accountId] as const)),
+      crossAccountRefs,
+      sameCsvBatches,
+      fileHashes,
       existingEntries: new Map(all.map((entry) => [entry.id, entry])),
       rows,
       initialRows,
@@ -1255,6 +1339,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     try {
       const loaded: LoadedCsv[] = draft.files.map((f) => ({ fileName: f.fileName, bytes: f.bytes }))
       setCsvs(loaded)
+      csvBytesRef.current = new Map(loaded.map((c) => [c.fileName, c.bytes]))
       setCsv(loaded[0])
       const definitions = await Promise.resolve(importMappingDefinitionRepository.findAll())
       setInstitutionNames(collectFinancialInstitutionNames(definitions.map((d) => d.formatGroupId)))
@@ -1295,6 +1380,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     setSession(null)
     setCsv(null)
     setCsvs([])
+    csvBytesRef.current = new Map()
     setMatch(null)
     setCandidates([])
     setNoMatch(false)
@@ -1350,6 +1436,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         loaded.push({ fileName: count === 1 ? file.name : `${file.name} (${count})`, bytes: new Uint8Array(await file.arrayBuffer()) })
       }
       setCsvs(loaded)
+      csvBytesRef.current = new Map(loaded.map((c) => [c.fileName, c.bytes]))
       setCsv(loaded[0])
       // 取込先は定義から決まるので、まず全定義に実際のパースを試して絞り込む。複数ファイルは共通で読める定義を選ぶ
       const definitions = await Promise.resolve(importMappingDefinitionRepository.findAll())
@@ -1451,8 +1538,8 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   // いなければ取り込んだ順のまま、並び替えていればヘッダーを押した時点の値の順(計画Issue #231 フェーズ2)。保存時の並び(rowOrder)は、どちらでも元の順を使う
   const compareRows = (a: number, b: number) => compareBySort(sort, records[a], records[b]) || a - b
   const remainingIndices = session ? records.map((_, i) => i).filter((i) => !session.done.has(i)) : []
-  const tabIndices = session ? buildTabIndices(remainingIndices, records, session.rows, compareRows) : { new: [], duplicate: [] }
-  const visibleIndices = [...tabIndices.new, ...tabIndices.duplicate]
+  const tabIndices = session ? buildTabIndices(remainingIndices, records, session.rows, compareRows) : { new: [], similar: [], duplicate: [] }
+  const visibleIndices = [...tabIndices.new, ...tabIndices.similar, ...tabIndices.duplicate]
   const statusOf = (i: number) => rowStatus(records[i], session!.rows[i])
   /** 絞り込みパネルの入力(選択欄の値)を、判定に使う条件(グループは配下の項目のidに展開)にしたもの(計画Issue #258) */
   const filterCategories = {
@@ -1493,25 +1580,32 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   /** タブ見出しの件数と状態の札。ほかのタブの行は見えないので、確認の漏れに気づけるよう見出しに出す(計画Issue #263) */
   const tabSummary = session
     ? summarizeTabs(remainingIndices, records, session.rows)
-    : { newCount: 0, duplicateCount: 0, similarCount: 0, uncheckedCount: 0 }
+    : { newCount: 0, similarTabCount: 0, duplicateCount: 0, similarCount: 0, uncheckedCount: 0, similarUncheckedCount: 0 }
   const showFileColumn = (session?.review.files.length ?? 0) >= 2
   const unreadableCount = session?.review.unreadableRows.length ?? 0
   /** 読めない行の方が取り込める行より多い(マッピングの取り違えの疑い)。タブの札と、タブの中の先頭の警告に出す */
   const unreadableMajority = session !== null && unreadableCount > records.length
   const rowErrorCount = Object.keys(rowErrors).length
+  /** 確定できなかった行のうち、「似た取引」タブにある行の数(置き換え先が未選択の行) */
+  const similarRowErrorCount = Object.keys(rowErrors).filter((k) => session !== null && tabOfRow(records[Number(k)], session.rows[Number(k)]) === 'similar').length
   /** いま開いているタブ。行が無くなったタブ(最後の重複を「取り込む」にしたなど)を開いたままにはしない */
   const shownTab: ImportTabKey =
-    (activeTab === 'duplicate' && tabSummary.duplicateCount === 0) || (activeTab === 'unreadable' && unreadableCount === 0)
+    (activeTab === 'duplicate' && tabSummary.duplicateCount === 0) ||
+    (activeTab === 'similar' && tabSummary.similarTabCount === 0) ||
+    (activeTab === 'unreadable' && unreadableCount === 0)
       ? 'new'
       : visibleIndices.length === 0 && unreadableCount > 0
         ? 'unreadable'
-        : activeTab
-  const shownRowTab: RowTab = shownTab === 'duplicate' ? 'duplicate' : 'new'
+        : activeTab === 'new' && tabSummary.newCount === 0 && tabSummary.similarTabCount > 0
+          ? 'similar'
+          : activeTab
+  const shownRowTab: RowTab = shownTab === 'duplicate' ? 'duplicate' : shownTab === 'similar' ? 'similar' : 'new'
   /** 開いているタブの、絞り込みに合う行(並びは絞り込み前のまま)。条件が無いときはタブの全行 */
   const shownTabIndices = rowFilterActive ? tabIndices[shownRowTab].filter(matchesFilter) : tabIndices[shownRowTab]
   /** 絞り込み中の各タブの、表示中の件数。タブ見出しに「表示中 / 全体」で出す */
   const filteredTabCounts = {
     new: rowFilterActive ? tabIndices.new.filter(matchesFilter).length : tabSummary.newCount,
+    similar: rowFilterActive ? tabIndices.similar.filter(matchesFilter).length : tabSummary.similarTabCount,
     duplicate: rowFilterActive ? tabIndices.duplicate.filter(matchesFilter).length : tabSummary.duplicateCount,
   }
   // 入力で行が条件に合わなくなる(「未設定」で絞って科目を入れたなど)と、その行は見えなくなる。見えない行のチェックは外す
@@ -1521,6 +1615,8 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   const shownPage = pageRange({ total: shownTabIndices.length, page: pages[shownRowTab], pageSize: IMPORT_PAGE_SIZE })
   /** 表に描く行。いま開いているタブの、いまのページの分だけ(描画だけを区切り、状態と確定の対象は全件のまま) */
   const pageIndices = shownTab === 'unreadable' ? [] : shownTabIndices.slice(shownPage.start, shownPage.end)
+  /** 重複のうち、別の科目で取込済みの行の数(計画Issue #417) */
+  const crossAccountCount = tabIndices.duplicate.filter((i) => records[i].isCrossAccountDuplicate).length
   const tabItems: ImportTabItem[] = [
     {
       key: 'new',
@@ -1528,16 +1624,33 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
       count: filteredTabCounts.new,
       totalCount: rowFilterActive ? tabSummary.newCount : undefined,
       states: [
-        ...(rowErrorCount > 0
-          ? [{ tone: 'error' as const, text: t('tabStateError', { count: rowErrorCount }) }]
-          : tabSummary.similarCount > 0
-            ? [{ tone: 'todo' as const, text: t('tabStateSimilar', { count: tabSummary.similarCount }) }]
-            : []),
+        ...(rowErrorCount - similarRowErrorCount > 0
+          ? [{ tone: 'error' as const, text: t('tabStateError', { count: rowErrorCount - similarRowErrorCount }) }]
+          : []),
         ...(tabSummary.uncheckedCount > 0
           ? [{ tone: 'todo' as const, text: t('tabStateUnchecked', { count: tabSummary.uncheckedCount }) }]
           : []),
       ],
     },
+    // 似た取引(計画Issue #417で独立したタブにした)。二重の取り込みを防ぐため、新規の次に置く
+    ...(tabSummary.similarTabCount > 0
+      ? [
+          {
+            key: 'similar' as const,
+            label: t('tabSimilar'),
+            count: filteredTabCounts.similar,
+            totalCount: rowFilterActive ? tabSummary.similarTabCount : undefined,
+            states: [
+              ...(similarRowErrorCount > 0
+                ? [{ tone: 'error' as const, text: t('tabStateError', { count: similarRowErrorCount }) }]
+                : []),
+              ...(tabSummary.similarUncheckedCount > 0
+                ? [{ tone: 'todo' as const, text: t('tabStateUnchecked', { count: tabSummary.similarUncheckedCount }) }]
+                : []),
+            ],
+          },
+        ]
+      : []),
     ...(tabSummary.duplicateCount > 0
       ? [{
             key: 'duplicate' as const,
@@ -1545,6 +1658,8 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
             count: filteredTabCounts.duplicate,
             totalCount: rowFilterActive ? tabSummary.duplicateCount : undefined,
             muted: true,
+            states:
+              crossAccountCount > 0 ? [{ tone: 'warning' as const, text: t('tabStateCrossAccount', { count: crossAccountCount }) }] : [],
           }]
       : []),
     ...(unreadableCount > 0
@@ -1598,13 +1713,32 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     rangeAnchor.anchorRef.current = null
   }
   /** 取込済み(突合マスタ)の仕訳のid。似た取引の出どころ(外部明細)の判定に使う */
-  const externalEntryIds = new Set([...(session?.existingRefs.values() ?? [])].map((ref) => ref.journalEntryId))
+  const externalEntryIds = new Set([...(session?.existingRefs.values() ?? [])].map((ref) => ref.journalEntryId).concat([...(session?.otherAccountEntryIds.keys() ?? [])]))
   const sourceLabelOf = (journalEntryId: number) =>
     externalEntryIds.has(journalEntryId)
       ? t('sourceExternal')
       : session?.existingEntries.get(journalEntryId)?.sourceType === 'recurring_generated'
         ? t('sourceRecurring')
         : t('sourceManual')
+  /** 置き換える仕訳の、一行の説明(「日付 摘要 金額」)。選んだ仕訳を行の下に示す */
+  const similarSummaryOf = (index: number, journalEntryId: number) => {
+    const row = similarRowsOf(index).find((r) => r.journalEntryId === journalEntryId)
+    return row === undefined ? String(journalEntryId) : `${row.entryDate.replaceAll('-', '/')} ${row.memo} ${signedYen(row.amount)}`
+  }
+  /** 似た取引の候補を、ダイアログの表の行にする(計画Issue #417) */
+  const similarRowsOf = (index: number): SimilarCandidateRow[] =>
+    records[index].approximateCandidates.map((candidate) => {
+      const entry = session?.existingEntries.get(candidate.journalEntryId)
+      return {
+        journalEntryId: candidate.journalEntryId,
+        entryDate: candidate.entryDate,
+        source: sourceLabelOf(candidate.journalEntryId),
+        bookkeeper: data?.members.find((m) => m.id === entry?.householdMemberId)?.name ?? '',
+        memo: entry?.memo ?? '',
+        comment: entry?.comment ?? '',
+        amount: candidate.amount,
+      }
+    })
   const crossFileDupCount = visibleIndices.filter(
     (i) => statusOf(i) === 'duplicate' && records[i].crossFileDuplicateOf !== null,
   ).length
@@ -1625,17 +1759,59 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         amount: records[i].record.amount,
         counterAccountName: accountList.find((a) => a.id === state.counterAccountId)?.name ?? '',
         counterpartyName: data.counterparties.find((c) => c.id === state.counterpartyId)?.name ?? '',
+        projectName: data.projects.find((pr) => pr.id === state.projectId)?.name ?? '',
+        // 画面に出しているメンバー: 科目に既定のメンバーがあればそのメンバー、無ければ行で選んだメンバー
+        memberName: data.members.find((m) => m.id === (defaultMemberIdOf(state.counterAccountId, accountList) ?? state.householdMemberId))?.name ?? '',
+        comment: state.comment,
         status: statusOf(i),
+        fromDuplicate: records[i].isExactDuplicate && session!.rows[i].includeDuplicate,
       }
     })
   /** 並び替えできる列の見出し。ボタンで 昇順→降順→解除 を切り替え、aria-sort で今の状態を伝える */
+  /** 列幅のつまみ。ドラッグ・キーボード・ダブルクリック(初期の幅に戻す)で調整できる */
+  const columnResizer = (key: string, label: string) => (
+    <JournalLineTableResizeHandle
+      label={t('columnWidthLabel', { column: label })}
+      value={colWidths[key] ?? defaultColumnWidth(key) ?? FALLBACK_IMPORT_COLUMN_WIDTH}
+      getScale={() => 1}
+      onResize={(w) => {
+        // キーボードでは、変更と保存が同じイベントで続くので、保存に使う値(ref)も先に更新する
+        const next = { ...colWidthsRef.current, [key]: clampImportColumnWidth(w) }
+        colWidthsRef.current = next
+        setColWidths(next)
+      }}
+      onCommit={() => saveImportColumnWidths(localStorage, IMPORT_COLUMN_WIDTHS_STORAGE_KEY, colWidthsRef.current)}
+      onReset={() => {
+        const { [key]: _removed, ...rest } = colWidthsRef.current
+        setColWidths(rest)
+        saveImportColumnWidths(localStorage, IMPORT_COLUMN_WIDTHS_STORAGE_KEY, rest)
+      }}
+    />
+  )
+  /** 初期の列幅。重複タブは入力欄が無く横に余裕があるので、摘要を広めにする */
+  const defaultColumnWidth = (key: string) =>
+    key === 'description' && shownRowTab === 'duplicate' ? DUPLICATE_TAB_DESCRIPTION_WIDTH : DEFAULT_IMPORT_COLUMN_WIDTHS[key]
+  const columnStyle = (key: string) => {
+    const w = colWidths[key] ?? defaultColumnWidth(key)
+    return w === undefined ? undefined : { width: w, minWidth: w }
+  }
+  /** 並び替えない列の見出し(列幅のつまみつき) */
+  const plainHeader = (key: string, label: string, colSpan?: number) => (
+    <th style={columnStyle(key)} colSpan={colSpan}>
+      {label}
+      {columnResizer(key, label)}
+    </th>
+  )
   const sortHeader = (key: SortKey, label: string, className?: string) => (
     <SortableHeaderCell
       label={label}
+      style={columnStyle(key)}
       className={className}
       direction={sort?.key === key ? sort.direction : null}
       onSort={() => setSort((prev) => cycleSort(prev, key, toSortableRows()))}
-    />
+    >
+      {columnResizer(key, label)}
+    </SortableHeaderCell>
   )
   /**
    * 行へ移る。行のあるタブとページを先に開いて描画してから、スクロールして強調する(計画Issue #263)。
@@ -1646,7 +1822,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     // 行き先が絞り込みで隠れていると見失うので、移る前に絞り込みを解除する(計画Issue #258)
     if (rowFilterActive) setRowFilterInput(EMPTY_FILTER_INPUT)
     const tabs = buildTabIndices(remainingIndices, records, rows, compareRows)
-    const tab: RowTab = tabs.duplicate.includes(index) ? 'duplicate' : 'new'
+    const tab: RowTab = tabs.duplicate.includes(index) ? 'duplicate' : tabs.similar.includes(index) ? 'similar' : 'new'
     const page = Math.floor(tabs[tab].indexOf(index) / IMPORT_PAGE_SIZE) + 1
     if (tab !== shownTab || page !== shownPage.page) {
       flushSync(() => {
@@ -1659,9 +1835,9 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     setFlashIndex(index)
     window.setTimeout(() => setFlashIndex((current) => (current === index ? null : current)), 2200)
   }
-  /** 確定できなかった行のうち、一覧の先頭に近い行へ移る(エラーの行は、いつも「新規」タブにある) */
+  /** 確定できなかった行のうち、一覧の先頭に近い行へ移る(エラーの行は、「新規」か「似た取引」のタブにある) */
   const goToFirstErrorRow = () => {
-    const first = tabIndices.new.find((i) => rowErrors[i] !== undefined)
+    const first = [...tabIndices.new, ...tabIndices.similar].find((i) => rowErrors[i] !== undefined)
     if (first !== undefined) jumpToRow(first)
   }
   const formatPeriod = (start: string, end: string) => {
@@ -1686,7 +1862,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   /** 絞り込みの入力を変える。条件が変わると1ページ目に戻り、見えなくなる行のチェックは外す(外した件数を一括設定の案内に出す) */
   const changeRowFilterInput = (next: ImportFilterInput) => {
     setRowFilterInput(next)
-    setPages({ new: 1, duplicate: 1 })
+    setPages({ new: 1, similar: 1, duplicate: 1 })
     const nextFilter = resolveFilterInput(next, filterCategories)
     const firstPage = new Set(
       tabIndices[shownRowTab]
@@ -1836,6 +2012,38 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     const succeeded = new Set<number>()
     // 同じ取込の行は同じ取込日時にそろえる(残高の基準点の並び順を取込単位で判定するため、計画Issue #205)
     const importedAt = new Date().toISOString().slice(0, 19).replace('T', ' ')
+    /**
+     * ファイルごとの取込バッチ(取込の証憑、計画Issue #417)のid。そのファイルの最初の行を確定するときに作り、同じ取込の残りの行で使い回す。
+     * 同じCSV・同じ取込先のバッチがすでにあれば(一時保存の再開など)、それを使う
+     */
+    const batchIdByFile = new Map<string, number>()
+    const ensureBatch = async (fileName: string): Promise<number | null> => {
+      const cached = batchIdByFile.get(fileName)
+      if (cached !== undefined) return cached
+      const bytes = csvBytesRef.current.get(fileName)
+      const hash = session.fileHashes.get(fileName)
+      if (bytes === undefined || hash === undefined) return null
+      const existing = (await Promise.resolve(statementImportBatchRepository.findBySha256(hash))).find((b) => b.targetAccountId === account.id)
+      const batch =
+        existing ??
+        (await Promise.resolve(
+          statementImportBatchRepository.create({
+            targetAccountId: account.id,
+            targetAccountName: account.name,
+            mappingLabel: session.definition.label,
+            ownerMemberName: data?.members.find((m) => m.id === statementOwnerId)?.name ?? null,
+            fileName,
+            fileSize: bytes.length,
+            encoding: session.definition.encoding,
+            fileSha256: hash,
+            csvRowCount: records.filter((r) => r.fileName === fileName).length,
+            content: bytes,
+            importedAt,
+          }),
+        ))
+      batchIdByFile.set(fileName, batch.id)
+      return batch.id
+    }
 
     for (const index of confirmTargets) {
       const { record, externalId } = records[index]
@@ -1858,11 +2066,13 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
         }
         // 起票者: 「誰の明細か」(科目の名義、無ければ利用者が選んだ人。計画Issue #193)
         const entryHouseholdMemberId = statementOwnerId
+        const importBatchId = await ensureBatch(records[index].fileName)
         await Promise.resolve(
           journalEntryRepository.create(
             buildConfirmedJournalEntryInput({
               record,
               externalId,
+              importBatchId,
               targetAccountId: account.id,
               targetAccountCategory: account.category,
               counterAccountId: state.counterAccountId,
@@ -1990,14 +2200,57 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
       {sortHeader('amount', t('colAmount'), 'import-num')}
       {sortHeader('counterAccount', t('colCounterAccount'))}
       {sortHeader('counterparty', t('colCounterpartyBatch'))}
-      {/* プロジェクト・メンバー・コメントは入力欄の列なので、並び替えの対象にしない */}
-      <th>{t('colProject')}</th>
-      <th>{t('colMember')}</th>
-      <th>{t('colComment')}</th>
+      {sortHeader('project', t('colProject'))}
+      {sortHeader('member', t('colMember'))}
+      {sortHeader('comment', t('colComment'))}
       {sortHeader('status', t('colStatus'))}
     </tr>
   </thead>
   )
+
+  /** 「重複」タブの見出し。入力欄が無いので、日付・摘要・金額のあとの5列を「取込済みの仕訳」にまとめ、最後の列は「取り込む/取り込まない」の選択(計画Issue #417) */
+  const duplicateHead = (
+    <thead>
+      <tr>
+        {showFileColumn && sortHeader('file', t('colFile'))}
+        <th style={{ width: 24 }} />
+        {sortHeader('date', t('colDate'))}
+        {sortHeader('description', t('colDescription'))}
+        {sortHeader('amount', t('colAmount'), 'import-num')}
+        {plainHeader('existing', t('colExistingEntry'), 6)}
+      </tr>
+    </thead>
+  )
+  /** 「似た取引」タブの見出し。入力の列は新規と同じで、状態の代わりに「取込済みの仕訳」と「扱い」を置く(計画Issue #417) */
+  const similarHead = (
+    <thead>
+      <tr>
+        {showFileColumn && sortHeader('file', t('colFile'))}
+        <th style={{ width: 24 }}>
+          <input
+            type="checkbox"
+            aria-label={t('selectAll')}
+            checked={allSelected}
+            onChange={() => {
+              setBulkMessage('')
+              setSelected(allSelected ? new Set() : new Set(selectableOrder))
+            }}
+          />
+        </th>
+        {sortHeader('date', t('colDate'))}
+        {sortHeader('description', t('colDescription'))}
+        {sortHeader('amount', t('colAmount'), 'import-num')}
+        {sortHeader('counterAccount', t('colCounterAccount'))}
+        {sortHeader('counterparty', t('colCounterpartyBatch'))}
+        {sortHeader('project', t('colProject'))}
+        {sortHeader('member', t('colMember'))}
+        {sortHeader('comment', t('colComment'))}
+        {plainHeader('existing', t('colExistingEntry'))}
+        {plainHeader('similarAction', t('dupActionLabel'))}
+      </tr>
+    </thead>
+  )
+  const tableHead = shownRowTab === 'duplicate' ? duplicateHead : shownRowTab === 'similar' ? similarHead : importHead
 
   /** 一括設定のバナーを出しているか(行を選んでいて、表示できる行がある) */
   const bulkBarShown = visibleIndices.length > 0 && selected.size > 0
@@ -2037,6 +2290,42 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
       style={{ '--sticky-head-h': `calc(${stickyHeight}px + var(--sticky-banner-h, 0px))` } as CSSProperties}
     >
       {unsavedDialog}
+      {session && similarView !== null && (
+        <SimilarEntriesDialog mode="view" candidates={similarRowsOf(similarView)} onClose={() => setSimilarView(null)} />
+      )}
+      {session && similarPick !== null && (
+        <SimilarEntriesDialog
+          mode="pick"
+          candidates={similarRowsOf(similarPick)}
+          chosenId={replacementTargetOf(records[similarPick], session.rows[similarPick])}
+          onChoose={(id) => {
+            const index = similarPick
+            updateRow(index, (s) => ({ ...s, approximateDecision: 'confirmed_replacement', replacementTargetId: id }))
+            setSimilarPick(null)
+          }}
+          onClose={() => setSimilarPick(null)}
+        />
+      )}
+      {viewEntry !== null && data !== null && (
+        // 取込元の証憑へ移るときは、入力中の作業が消えるため確認を挟む(計画Issue #417)
+        <EntryImportSourcesContext.Provider
+          value={
+            parentImportSources === null
+              ? null
+              : { findSources: parentImportSources.findSources, openSource: (id) => guarded(() => parentImportSources.openSource(id)) }
+          }
+        >
+        <EntryDetailDialog
+          entry={viewEntry}
+          accounts={data.accounts}
+          members={data.members}
+          counterparties={data.counterparties}
+          batches={data.batches}
+          projects={data.projects}
+          onClose={() => setViewEntry(null)}
+        />
+        </EntryImportSourcesContext.Provider>
+      )}
       {overwriteConfirm !== null &&
         createPortal(
           // キーワードのポップアップ(z-index 30)より前に出すため、body直下に出し、背面を31にする(import-overwrite-confirm。計画Issue #291)
@@ -2372,6 +2661,28 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
             {skippedCount > 0 && t('summarySkipped', { count: skippedCount })}
           </p>
 
+          {session.sameCsvBatches.length > 0 &&
+            (() => {
+              // 同じCSVを別の取込先に取り込み済み(計画Issue #417)。取り違えの気づきのために、取込先と日付を伝え、証憑へ移れるようにする
+              const batch = session.sameCsvBatches[0]
+              return (
+                <div role="status" aria-label={t('csvAlreadyImportedTitle')} className="import-notice import-notice--warn import-csv-imported">
+                  <div>
+                    <strong>{t('csvAlreadyImportedLead')}</strong>
+                    <br />
+                    {t('csvAlreadyImportedBody', { date: batch.importedAt.slice(0, 10), account: batch.targetAccountName, fileName: batch.fileName })}
+                    <br />
+                    {t('csvAlreadyImportedAsk')}
+                  </div>
+                  {onOpenEvidence && (
+                    <button type="button" className="import-btn" onClick={() => guarded(() => onOpenEvidence(batch.id))}>
+                      {t('viewEvidence')}
+                    </button>
+                  )}
+                </div>
+              )
+            })()}
+
           {confirmResult && (
             // 確定のあとの案内。未入力の行はエラーではなく、確定していないだけなので黄色の注意として1行で伝える(計画Issue #263)
             <p role="status" className="import-remaining">
@@ -2587,7 +2898,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
           <>
           {/* 見出しの複製。ページのスクロールで、本物の見出しが画面の上部より上へ出たときだけ固定して見せる(計画Issue #266) */}
           <FloatingTableHeader scroller={importRegion} table={importTable} syncColumnWidths tableClassName="import-table">
-            {importHead}
+            {tableHead}
           </FloatingTableHeader>
           <div className="import-table-wrap" ref={setImportRegion}>
             {/* 上側のページ送り。固定せず、表と一緒にスクロールで流れる(計画Issue #318) */}
@@ -2599,7 +2910,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
               onPage={goToPage}
             />
             <table className="import-table" aria-label={t('tableLabel')} ref={setImportTable}>
-              {importHead}
+              {tableHead}
               <tbody>
                 {rowFilterActive && pageIndices.length === 0 && (
                   <tr>
@@ -2616,6 +2927,8 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                   const isDup = status === 'duplicate'
                   const isSkipped = status === 'skipped'
                   const group = rowGroup(reviewRecord)
+                  /** 「似た取引」タブの行(状態の代わりに、取込済みの仕訳と扱いの列を持つ) */
+                  const isSimilarRow = group === 'similar' && !isDup
                   const account = accountList.find((a) => a.id === state.counterAccountId)
                   const showCounterparty = account === undefined || isCounterpartyEligibleCategory(account.category)
                   const defaultMemberId = defaultMemberIdOf(state.counterAccountId, accountList)
@@ -2641,8 +2954,16 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                   const counterpartyName = data.counterparties.find((c) => c.id === state.counterpartyId)?.name ?? ''
                   const setCounterAccount = (id: number | null) =>
                     updateRow(index, (s) => withCounterAccount(s, id, accountList))
-                  const statusText =
+                  /** 重複から「取り込む」を選んだ行(新規タブに移る)。他の行と状態の文言を分け、状態の並び替えでもまとまるようにする(計画Issue #417) */
+                  const fromDuplicate = reviewRecord.isExactDuplicate && state.includeDuplicate
+                  const baseStatusText =
                     status === 'new' ? t('statusNew') : status === 'duplicate' ? t('statusDuplicate') : status === 'skipped' ? t('statusSkipped') : t('statusCheck')
+                  const statusText = fromDuplicate
+                    ? t('statusWithOrigin', {
+                        state: baseStatusText,
+                        origin: reviewRecord.isCrossAccountDuplicate ? t('originCrossAccount') : t('originDuplicate'),
+                      })
+                    : baseStatusText
 
                   return (
                     <Fragment key={reviewRecord.externalId + index}>
@@ -2691,56 +3012,56 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                         </td>
                         <td className="import-num">{signedYen(reviewRecord.record.amount)}</td>
                         {isDup ? (
-                          <td colSpan={5} className="import-dup-note">
-                            {reviewRecord.crossFileDuplicateOf !== null ? (
-                              <>
-                                {t('crossFileDuplicate', { fileName: records[reviewRecord.crossFileDuplicateOf].fileName })}
-                                <button
-                                  type="button"
-                                  className="import-link import-jump"
-                                  onClick={() => jumpToRow(reviewRecord.crossFileDuplicateOf!)}
-                                >
-                                  {t('jumpToOriginal')}
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                {t('duplicateExcluded')}
-                                {(() => {
-                                  const ref = session.existingRefs.get(reviewRecord.externalId)
+                          <td colSpan={6} className="import-dup-note">
+                            <div className="import-dup-note__line">
+                              {reviewRecord.crossFileDuplicateOf !== null ? (
+                                <>
+                                  <span>{t('crossFileDuplicate', { fileName: records[reviewRecord.crossFileDuplicateOf].fileName })}</span>
+                                  <button
+                                    type="button"
+                                    className="import-link import-jump"
+                                    onClick={() => jumpToRow(reviewRecord.crossFileDuplicateOf!)}
+                                  >
+                                    {t('jumpToOriginal')}
+                                  </button>
+                                </>
+                              ) : (
+                                (() => {
+                                  const cross = reviewRecord.isCrossAccountDuplicate ? session.crossAccountRefs.get(reviewRecord.externalId) : undefined
+                                  const ref = cross ?? session.existingRefs.get(reviewRecord.externalId)
                                   const entry = ref ? session.existingEntries.get(ref.journalEntryId) : undefined
-                                  return ref && entry ? (
-                                    <details className="import-detail">
-                                      <summary className="import-link">{t('viewExistingEntry')}</summary>
-                                      <div className="import-detail__body">
-                                        <span>
-                                          {t('existingEntrySummary', {
-                                            id: entry.id,
-                                            date: ref.entryDate.replaceAll('-', '/'),
-                                            memo: entry.memo ?? '',
-                                            amount: signedYen(ref.amount),
-                                          })}
-                                        </span>
-                                        <span className="import-note">
-                                          {t('existingEntryImportedAt', { date: ref.importedAt.slice(0, 10).replaceAll('-', '/') })}
-                                        </span>
-                                      </div>
-                                    </details>
-                                  ) : null
-                                })()}
-                              </>
-                            )}
-                            <button
-                              type="button"
-                              className="import-link"
-                              onClick={() => {
-                                // 「取り込む」を選ぶと、行は「新規」タブへ移る。見失わないよう、移った先を開いて強調する(計画Issue #263)
-                                updateRow(index, (s) => ({ ...s, includeDuplicate: true }))
-                                jumpToRow(index, session.rows.map((s, i) => (i === index ? { ...s, includeDuplicate: true } : s)))
-                              }}
-                            >
-                              {t('importAnyway')}
-                            </button>
+                                  return (
+                                    <>
+                                      {entry && ref && (
+                                        // 取込済みの仕訳の日付・摘要・金額を、押すと詳細のダイアログを開くリンクにする(計画Issue #417)
+                                        <button
+                                          type="button"
+                                          className="import-link import-dup-entry"
+                                          aria-label={t('viewEntryLinkLabel', { summary: `${entry.entryDate.replaceAll('-', '/')} ${entry.memo ?? ''} ${signedYen(ref.amount)}` })}
+                                          onClick={() => setViewEntry(entry)}
+                                        >
+                                          {entry.entryDate.replaceAll('-', '/')} {entry.memo ?? ''} {signedYen(ref.amount)}
+                                        </button>
+                                      )}
+                                    </>
+                                  )
+                                })()
+                              )}
+                              <select
+                                className="import-control import-control--compact"
+                                aria-label={t('dupActionLabel')}
+                                value="exclude"
+                                onChange={(e) => {
+                                  if (e.target.value !== 'include') return
+                                  // 「取り込む」を選ぶと、行は「新規」タブへ移る。見失わないよう、移った先を開いて強調する(計画Issue #263)
+                                  updateRow(index, (s) => ({ ...s, includeDuplicate: true }))
+                                  jumpToRow(index, session.rows.map((s, i) => (i === index ? { ...s, includeDuplicate: true } : s)))
+                                }}
+                              >
+                                <option value="exclude">{t('excludeAgain')}</option>
+                                <option value="include">{t('importAnyway')}</option>
+                              </select>
+                            </div>
                           </td>
                         ) : (
                           <>
@@ -2904,152 +3225,122 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                             </td>
                           </>
                         )}
-                        <td className={`import-status import-status--${status}`}>
-                          {/* 色だけに頼らないよう、入力済み(新規)には✓、未入力(要確認)には破線の丸を添える。読み上げは文字のまま */}
-                          {status === 'new' && (
-                            <svg className="import-status__mark import-status__mark--done" viewBox="0 0 14 14" aria-hidden="true">
-                              <path d="M2.5 7.5l3 3 6-6.5" />
-                            </svg>
-                          )}
-                          {status === 'check' && (
-                            <svg className="import-status__mark import-status__mark--todo" viewBox="0 0 14 14" aria-hidden="true">
-                              <circle cx="7" cy="7" r="4.5" />
-                            </svg>
-                          )}
-                          {statusText}
-                          {reviewRecord.isExactDuplicate && state.includeDuplicate && (
-                            <>
-                              <br />
-                              <button
-                                type="button"
-                                className="import-link"
-                                onClick={() => updateRow(index, (s) => ({ ...s, includeDuplicate: false }))}
+                        {isSimilarRow ? (
+                          <>
+                            <td>
+                              {/* 近い1件の日付・摘要・金額をリンクにし、押すと候補の一覧(ダイアログ)を開く。複数あるときは「ほかN件」を添える */}
+                              {(() => {
+                                const first = reviewRecord.approximateCandidates[0]
+                                const entry = session.existingEntries.get(first.journalEntryId)
+                                const summary = `${first.entryDate.replaceAll('-', '/')} ${entry?.memo ?? ''} ${signedYen(first.amount)}`
+                                const more = reviewRecord.approximateCandidates.length - 1
+                                return (
+                                  <button
+                                    type="button"
+                                    className="import-link import-dup-entry"
+                                    aria-label={t('viewEntryLinkLabel', { summary: more > 0 ? t('similarLinkWithMore', { summary, count: more }) : summary })}
+                                    onClick={() => setSimilarView(index)}
+                                  >
+                                    {summary}
+                                    {more > 0 && ` ${t('similarMoreCount', { count: more })}`}
+                                  </button>
+                                )
+                              })()}
+                            </td>
+                            <td>
+                              <select
+                                className="import-control import-control--compact"
+                                aria-label={t('dupActionLabel')}
+                                value={
+                                  state.approximateDecision === 'confirmed_replacement'
+                                    ? 'replace'
+                                    : state.approximateDecision === 'skip'
+                                      ? 'skip'
+                                      : 'add'
+                                }
+                                onChange={(e) => {
+                                  const v = e.target.value
+                                  updateRow(index, (s) => ({
+                                    ...s,
+                                    approximateDecision: v === 'replace' ? 'confirmed_replacement' : v === 'skip' ? 'skip' : 'different_transaction',
+                                  }))
+                                  // 置き換える先が複数あるときは、削除する1件を選ぶダイアログを開く
+                                  if (v === 'replace' && reviewRecord.approximateCandidates.length > 1) setSimilarPick(index)
+                                }}
                               >
-                                {t('excludeAgain')}
-                              </button>
-                            </>
-                          )}
-                          {firstDuplicateOf.has(index) && (
-                            <>
-                              <br />
-                              <button type="button" className="import-link import-jump" onClick={() => jumpToRow(firstDuplicateOf.get(index)!)}>
-                                {t('jumpToDuplicate')}
-                              </button>
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                      {!isDup && reviewRecord.approximateCandidates.length > 0 && (
-                        <tr
-                          className={`import-sub import-sub--similar${status === 'new' ? ' import-sub--done' : ''}${
-                            rowErrors[index] === 'replacement' ? ' import-sub--error' : ''
-                          }`}
-                        >
-                          <td />
-                          <td colSpan={showFileColumn ? 10 : 9}>
-                            <div role="group" aria-label={t('similarGroupLabel', { desc })} className="import-similar">
+                                <option value="add">{t('similarAdd')}</option>
+                                <option value="replace">{t('similarReplace')}</option>
+                                <option value="skip">{t('similarSkip')}</option>
+                              </select>
+                              {state.approximateDecision === 'confirmed_replacement' && reviewRecord.approximateCandidates.length > 1 && (
+                                <div className="import-dup-note__line">
+                                  {replacementTargetOf(reviewRecord, state) === null ? (
+                                    <>
+                                      <span className="import-error">{t('replacementTargetUnselected')}</span>{' '}
+                                      <button type="button" className="import-link" onClick={() => setSimilarPick(index)}>
+                                        {t('replacementPickButton')}
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      {t('replacementTargetSummary', { summary: similarSummaryOf(index, replacementTargetOf(reviewRecord, state)!) })}{' '}
+                                      <button type="button" className="import-link" onClick={() => setSimilarPick(index)}>
+                                        {t('replacementChange')}
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              )}
                               {rowErrors[index] === 'replacement' && (
                                 <div role="alert" className="import-rowerror">
                                   <RowErrorIcon />
                                   {t('replacementTargetRequiredError')}
                                 </div>
                               )}
-                              <div className="import-similar__line">
-                                <span className="import-similar__title">
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                    <path d="M12 3l10 18H2z" />
-                                    <path d="M12 10v5M12 18.5v.01" />
-                                  </svg>
-                                  {t('similarTitle')}
-                                </span>
-                                {reviewRecord.approximateCandidates.length > 1 && (
-                                  <button
-                                    type="button"
-                                    className="import-link"
-                                    onClick={() =>
-                                      setOpenMore((prev) => {
-                                        const next = new Set(prev)
-                                        if (next.has(index)) next.delete(index)
-                                        else next.add(index)
-                                        return next
-                                      })
-                                    }
-                                  >
-                                    {openMore.has(index) ? t('similarMoreClose') : t('similarMore', { count: reviewRecord.approximateCandidates.length - 1 })}
-                                  </button>
-                                )}
-                              </div>
-                              <div role="list" className="import-similar__list">
-                                {(openMore.has(index) ? reviewRecord.approximateCandidates : reviewRecord.approximateCandidates.slice(0, 1)).map((candidate) => {
-                                  const entry = session.existingEntries.get(candidate.journalEntryId)
-                                  return (
-                                    <div role="listitem" key={candidate.journalEntryId} className="import-similar__item">
-                                      <span className="import-tag import-tag--registered">{sourceLabelOf(candidate.journalEntryId)}</span>
-                                      <span className="import-nowrap">{candidate.entryDate.replaceAll('-', '/')}</span>
-                                      <span className="import-similar__memo">{entry?.memo ?? ''}</span>
-                                      <span className="import-similar__amount">{signedYen(candidate.amount)}</span>
-                                      <details className="import-detail import-similar__open">
-                                        <summary className="import-link">{t('openEntry')}</summary>
-                                        <div className="import-detail__body">
-                                          <span>
-                                            {t('existingEntrySummary', {
-                                              id: candidate.journalEntryId,
-                                              date: candidate.entryDate.replaceAll('-', '/'),
-                                              memo: entry?.memo ?? '',
-                                              amount: signedYen(candidate.amount),
-                                            })}
-                                          </span>
-                                        </div>
-                                      </details>
-                                    </div>
-                                  )
-                                })}
-                              </div>
-                              <div role="radiogroup" aria-label={t('similarChoiceLabel', { desc })} className="import-similar__choices">
-                                {(
-                                  [
-                                    ['different_transaction', 'similarAdd'],
-                                    ['confirmed_replacement', 'similarReplace'],
-                                    ['skip', 'similarSkip'],
-                                  ] as [ApproximateDecision, string][]
-                                ).map(([value, key]) => (
-                                  <Fragment key={value}>
-                                    <label className={`import-check${state.approximateDecision === value ? ' import-check--on' : ''}`}>
-                                      <input
-                                        type="radio"
-                                        name={`approximate-${index}`}
-                                        checked={state.approximateDecision === value}
-                                        onChange={() => updateRow(index, (s) => ({ ...s, approximateDecision: value }))}
-                                      />
-                                      {t(key)}
-                                    </label>
-                                    {value === 'confirmed_replacement' &&
-                                      state.approximateDecision === 'confirmed_replacement' &&
-                                      reviewRecord.approximateCandidates.length > 1 && (
-                                        <select
-                                          className="import-control import-control--tiny"
-                                          aria-label={t('replacementTargetLabel')}
-                                          value={state.replacementTargetId ?? ''}
-                                          onChange={(e) => updateRow(index, (s) => ({ ...s, replacementTargetId: toId(e.target.value) }))}
-                                        >
-                                          <option value="">{t('replacementTargetPlaceholder')}</option>
-                                          {reviewRecord.approximateCandidates.map((candidate) => (
-                                            <option key={candidate.journalEntryId} value={candidate.journalEntryId}>
-                                              {`[${sourceLabelOf(candidate.journalEntryId)}]  ${candidate.entryDate.replaceAll('-', '/')}  ${
-                                                session.existingEntries.get(candidate.journalEntryId)?.memo ?? ''
-                                              }  ${signedYen(candidate.amount)}`}
-                                            </option>
-                                          ))}
-                                        </select>
-                                      )}
-                                  </Fragment>
-                                ))}
-                              </div>
-                            </div>
+                            </td>
+                          </>
+                        ) : isDup ? null : (
+                          <td className={`import-status import-status--${status}`}>
+                            {/* 色だけに頼らないよう、入力済み(新規)には✓、未入力(要確認)には破線の丸を添える。読み上げは文字のまま */}
+                            {status === 'new' && (
+                              <svg className="import-status__mark import-status__mark--done" viewBox="0 0 14 14" aria-hidden="true">
+                                <path d="M2.5 7.5l3 3 6-6.5" />
+                              </svg>
+                            )}
+                            {status === 'check' && (
+                              <svg className="import-status__mark import-status__mark--todo" viewBox="0 0 14 14" aria-hidden="true">
+                                <circle cx="7" cy="7" r="4.5" />
+                              </svg>
+                            )}
+                            {statusText}
+                            {reviewRecord.isExactDuplicate && state.includeDuplicate && (
+                              <>
+                                <br />
+                                {/* 重複から「取り込む」を選んだ行は、新規タブに移っても由来と、取り込まない操作ができることが分かるよう、状態に「扱い」の選択を出す(計画Issue #417) */}
+                                <select
+                                  className="import-control import-control--compact import-control--included"
+                                  aria-label={t('dupActionLabel')}
+                                  value="include"
+                                  onChange={(e) => {
+                                    if (e.target.value === 'exclude') updateRow(index, (s) => ({ ...s, includeDuplicate: false }))
+                                  }}
+                                >
+                                  <option value="include">{t('importAnyway')}</option>
+                                  <option value="exclude">{t('excludeAgain')}</option>
+                                </select>
+                              </>
+                            )}
+                            {firstDuplicateOf.has(index) && (
+                              <>
+                                <br />
+                                <button type="button" className="import-link import-jump" onClick={() => jumpToRow(firstDuplicateOf.get(index)!)}>
+                                  {t('jumpToDuplicate')}
+                                </button>
+                              </>
+                            )}
                           </td>
-                          <td />
-                        </tr>
-                      )}
+                        )}
+                      </tr>
                       {rowErrors[index] === 'confirm' && (
                         <tr className="import-sub import-sub--error">
                           <td />

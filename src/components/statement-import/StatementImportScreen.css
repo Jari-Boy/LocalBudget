@@ -1222,3 +1222,77 @@
 .import-overwrite-confirm .confirm-dialog__backdrop {
   z-index: 31;
 }
+
+/* 取込の証憑(計画Issue #417): 重複の行の「仕訳を見る」・扱いの選択と、同じCSVの取込済みの帯 */
+.import-btn--compact {
+  /* 同じ行の入力欄(.import-control)と高さをそろえる */
+  min-height: 36px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.import-dup-note__line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.import-control--compact {
+  /* 同じ行の入力欄(.import-control)と高さ・文字の大きさをそろえる */
+  min-height: 36px;
+  padding: 0 8px;
+  min-width: 112px;
+  font: inherit;
+  font-size: var(--font-size-base);
+}
+
+.import-csv-imported {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 重複の行の「取込済みの仕訳」は、注記と「仕訳を見る」を1行に並べる(折り返さない) */
+.import-dup-note .import-dup-note__line {
+  flex-wrap: nowrap;
+}
+.import-dup-note .import-btn--compact {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+
+/* 摘要が複数行になって行が高くなっても、各列の値と入力欄は行の縦の中央にそろえる */
+.import-table td {
+  vertical-align: middle;
+}
+
+/* 列幅のつまみ(計画Issue #417): 見出しの右端に置くため、見出しを基準にする。摘要の列幅は見出しで決める(列のつまみで調整できる) */
+.import-table th {
+  position: relative;
+}
+
+/* 重複の行: 取込済みの仕訳の要約(リンク)は文字を折り返さず、「取り込む/取り込まない」の選択は枠の右端に寄せる */
+.import-dup-note .import-dup-entry {
+  text-align: left;
+}
+.import-dup-note .import-control--compact {
+  margin-left: auto;
+}
+
+/* 重複から取り込んだ行の「扱い」: 他の行と見分けがつくよう枠を強調し、長い区分名も切れない幅にする */
+.import-control--included {
+  min-width: 0;
+  max-width: 100%;
+  border-color: var(--color-accent);
+  color: var(--color-accent-hover);
+}
+
+/* 横にスクロールしたとき、ページ送りが表の見えている幅だけ残って罫線が途中で切れないよう、左端に貼り付けて見える幅を保つ */
+.import-table-wrap > .list-pager {
+  position: sticky;
+  left: 0;
+}

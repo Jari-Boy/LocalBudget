@@ -185,7 +185,7 @@ async function chooseOwner(page: Page) {
 /** 行の中の選択ツリーを開き、検索して項目を選ぶ */
 async function pickTree(page: Page, scope: Locator, label: string, item: string) {
   await scope.getByRole('button', { name: new RegExp(`^${label}`) }).click()
-  const dialog = page.getByRole('dialog', { name: label })
+  const dialog = page.getByRole('dialog', { name: label.replace(/:.*/, '') })
   await dialog.getByRole('searchbox').fill(item)
   await dialog.getByRole('button', { name: item, exact: true }).click()
 }
@@ -209,6 +209,17 @@ test.describe('明細取込画面', () => {
 
     await expect(page.getByText('確定しました。続けて明細を選択してください。')).toBeVisible()
     await expect(page.getByRole('row', { name: /スーパー/ })).toHaveCount(0)
+
+    // 取込の証憑(計画Issue #417): サイドナビの「証憑」に取り込んだCSVが記録され、原本をZIPでダウンロードできる
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '証憑', exact: true }).click()
+    await expect(page.getByRole('row', { name: /statement\.csv/ })).toBeVisible()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: /絞り込み中の1件をZIPでダウンロード/ }).click()
+    expect((await download).suggestedFilename()).toMatch(/^証憑_\d{8}\.zip$/)
+    await page.getByRole('button', { name: '開く' }).click()
+    await expect(page.getByRole('heading', { name: 'statement.csv' })).toBeVisible()
+    await expect(page.getByText('ハッシュ一致')).toBeVisible()
+    await expect(page.getByRole('row', { name: /スーパー/ })).toContainText('取込時のまま')
   })
 
   test('摘要の虫眼鏡は、初めて押すと「摘要を Google に送ります」の確認を出し、同意するとその摘要の検索を新しいタブで開く。2回目からは確認なしで開く(計画Issue #334 項目4)', async ({ page }) => {
@@ -340,6 +351,138 @@ test.describe('明細取込画面', () => {
     await expect(rowOf(page, /スーパー/)).toBeVisible()
   })
 
+  test('取込後に仕訳を編集・削除しても、証憑の取込時の内容は変わらず、状態が「取込後に仕訳を編集」「仕訳は削除済み」と出る(計画Issue #417)', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    await setupAccountsAndMapping(page, BANK_AND_EXPENSE, BANK_MAPPING)
+
+    await startImport(page, '普通預金', '日付,摘要,金額,残高\n2026/07/20,スーパー,-3000,97000\n2026/07/21,コンビニ,-500,96500\n')
+    await pickTree(page, rowOf(page, /スーパー/), '相手科目', 'テスト費目')
+    await pickTree(page, rowOf(page, /コンビニ/), '相手科目', 'テスト費目')
+    await page.getByRole('button', { name: /^2 \/ 2 件を「普通預金」に確定$/ }).click()
+    await expect(page.getByText('確定しました。続けて明細を選択してください。')).toBeVisible()
+
+    // 保存は少し遅れて反映されるので、2件の取込仕訳が見えるまで待つ
+    await expect.poll(() => page.evaluate(async () => {
+      const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
+      const entries = await (await createDbClient()).journalEntry.findAll()
+      return entries.filter((e) => e.memo === 'スーパー' || e.memo === 'コンビニ').length
+    }), { timeout: 10000 }).toBe(2)
+    // 取込でできた仕訳のうち、スーパーは金額と摘要を変え、コンビニは削除する(証憑は追記専用なので、どちらも証憑側は変わらない)
+    await page.evaluate(async () => {
+      const { createDbClient } = await import('/src/infrastructure/rpc/createDbClient.ts')
+      const client = await createDbClient()
+      const entries = await client.journalEntry.findAll()
+      const supermarket = entries.find((e) => e.memo === 'スーパー')!
+      const convenience = entries.find((e) => e.memo === 'コンビニ')!
+      await client.journalEntry.update(supermarket.id, {
+        entryDate: supermarket.entryDate,
+        memo: 'スーパー(編集後)',
+        lines: supermarket.lines.map((l) => ({
+          id: l.id,
+          householdMemberId: l.householdMemberId,
+          accountId: l.accountId,
+          side: l.side,
+          amount: l.amount + 100,
+        })),
+      })
+      await client.journalEntry.delete(convenience.id)
+      await client.autoSave.flush()
+    })
+    await page.reload()
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+
+    await page.getByRole('navigation', { name: 'メインメニュー' }).getByRole('link', { name: '証憑', exact: true }).click()
+    await page.getByRole('button', { name: '開く' }).click()
+    await expect(page.getByRole('heading', { name: 'statement.csv' })).toBeVisible()
+    // 取込時の摘要・金額はそのまま、状態だけが変わる
+    const edited = page.getByRole('row', { name: /スーパー/ })
+    await expect(edited).toContainText('△3,000')
+    await expect(edited).not.toContainText('編集後')
+    await expect(edited).toContainText('取込後に仕訳を編集')
+    const deleted = page.getByRole('row', { name: /コンビニ/ })
+    await expect(deleted).toContainText('△500')
+    await expect(deleted).toContainText('仕訳は削除済み')
+    await expect(page.getByText('ハッシュ一致')).toBeVisible()
+  })
+
+  test('別の科目に取込済みの明細は重複タブに出て、「取り込む」で新規に戻して確定できる(計画Issue #417)', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    await setupAccountsAndMapping(
+      page,
+      [...BANK_AND_EXPENSE, { category: 'asset', name: '貯蓄預金', isReconcilable: true }],
+      { ...BANK_MAPPING, balanceColumn: undefined, externalIdColumn: '取引ID' },
+      [
+        {
+          entryDate: '2026-07-15',
+          memo: 'ATM引出',
+          sourceType: 'external_import',
+          lines: [
+            { accountIndex: 2, side: 'credit', amount: 5000 },
+            { accountIndex: 1, side: 'debit', amount: 5000 },
+          ],
+          externalTransactionRef: {
+            accountIndex: 2,
+            externalId: 'TX-OTHER',
+            entryDate: '2026-07-15',
+            description: 'ATM引出',
+            amount: -5000,
+          },
+        },
+      ],
+    )
+
+    await startImport(page, '普通預金', '日付,摘要,金額,取引ID\n2026/07/15,ATM引出,-5000,TX-OTHER\n')
+
+    // 取込先が違っても、同じ明細は重複タブに分かれ、既定では取り込まない
+    await page.getByRole('tab', { name: /^重複/ }).click()
+    const dup = rowOf(page, /ATM引出/)
+    await expect(dup.getByRole('combobox', { name: '扱い' })).toHaveValue('exclude')
+    await expect(dup.getByRole('checkbox')).toHaveCount(0)
+
+    // 「取り込む」を選ぶと新規タブへ移り、状態に重複から取り込んだ旨が出て、相手科目を入れて確定できる
+    await dup.getByRole('combobox', { name: '扱い' }).selectOption('include')
+    await expect(page.getByRole('tab', { name: /^新規/ })).toHaveAttribute('aria-selected', 'true')
+    const included = rowOf(page, /ATM引出/)
+    await expect(included).toContainText('別の科目から')
+    await pickTree(page, included, '相手科目', 'テスト費目')
+    await page.getByRole('button', { name: /^1 \/ 1 件を「普通預金」に確定$/ }).click()
+    await expect(page.getByText('確定しました。続けて明細を選択してください。')).toBeVisible()
+  })
+
+  test('重複の「取込済みの仕訳」リンクから開いた仕訳の詳細の「取込元」で、未保存の編集があれば確認を出し、破棄して移ると証憑が開く(計画Issue #417)', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    await setupAccountsAndMapping(page, BANK_AND_EXPENSE, BANK_MAPPING)
+
+    await startImport(page, '普通預金', '日付,摘要,金額,残高\n2026/07/20,スーパー,-3000,97000\n')
+    await pickTree(page, rowOf(page, /スーパー/), '相手科目', 'テスト費目')
+    await page.getByRole('button', { name: /^1 \/ 1 件を「普通預金」に確定$/ }).click()
+    await expect(page.getByText('確定しました。続けて明細を選択してください。')).toBeVisible()
+
+    // 同じ明細に新しい明細を足して取り込み直す。新しい行を編集して、未保存の変更がある状態にする
+    await page.getByLabel('CSVを選択', { exact: true }).setInputFiles(
+      csvFile('日付,摘要,金額,残高\n2026/07/20,スーパー,-3000,97000\n2026/07/22,書店,-1200,95800\n'),
+    )
+    await pickTree(page, rowOf(page, /書店/), '相手科目', 'テスト費目')
+    await page.getByRole('tab', { name: /^重複/ }).click()
+    await rowOf(page, /スーパー/).getByRole('button', { name: /^仕訳を見る/ }).click()
+    const detail = page.getByRole('dialog', { name: '仕訳の詳細' })
+    await detail.getByRole('button', { name: 'statement.csv' }).click()
+
+    // 取り込み途中の入力を失うので、確認が出る。キャンセルすると画面に残る
+    const guard = page.getByRole('dialog', { name: '未保存の変更があります' })
+    await expect(guard).toBeVisible()
+    await guard.getByRole('button', { name: 'キャンセル' }).click()
+    await expect(page.getByRole('heading', { name: 'statement.csv' })).toHaveCount(0)
+
+    await detail.getByRole('button', { name: 'statement.csv' }).click()
+    await page.getByRole('dialog', { name: '未保存の変更があります' }).getByRole('button', { name: '破棄して移動' }).click()
+    await expect(page.getByRole('heading', { name: 'statement.csv' })).toBeVisible()
+    await expect(page.getByText('ハッシュ一致')).toBeVisible()
+  })
+
   test('似た取引がある行で「同じ取引なので、登録済みを削除して置き換える」を選ぶと、旧仕訳を残高照合から除外して二重計上しない', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
@@ -365,8 +508,9 @@ test.describe('明細取込画面', () => {
 
     await startImport(page, '普通預金', '日付,摘要,金額,残高\n2026/07/20,スーパー,-3000,-3000\n')
 
-    await expect(page.getByText('似た取引が登録済みです。二重ではありませんか?')).toBeVisible()
-    await page.getByLabel('同じ取引なので、登録済みを削除して置き換える').check()
+    // 似た取引の行は、新規とは別の「似た取引」タブに出る(計画Issue #417)
+    await expect(page.getByRole('tab', { name: /^似た取引/ })).toBeVisible()
+    await page.getByRole('combobox', { name: '扱い' }).selectOption('replace')
     await expect(page.getByRole('status').filter({ hasText: '一致しています' })).toBeVisible()
   })
 
@@ -421,6 +565,78 @@ test.describe('明細取込画面', () => {
     await expect(counterpartyDialog.getByRole('button', { name: /^キーワード1の科目: 新聞図書費/ })).toBeVisible()
   })
 
+  test('似た取引の候補が複数あるとき、「置き換える」を選ぶと候補の選択ダイアログが開き、選ぶまで確定できず、選ぶと削除する仕訳が行に出る(計画Issue #417)', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    const provisional = (memo: string, externalId: string) => ({
+      entryDate: '2026-07-20',
+      memo,
+      sourceType: 'external_import',
+      lines: [
+        { accountIndex: 0, side: 'credit', amount: 3000 },
+        { accountIndex: 1, side: 'debit', amount: 3000 },
+      ],
+      externalTransactionRef: {
+        accountIndex: 0,
+        externalId,
+        entryDate: '2026-07-20',
+        description: memo,
+        amount: -3000,
+        isSettled: false,
+      },
+    })
+    await setupAccountsAndMapping(
+      page,
+      BANK_AND_EXPENSE,
+      { ...BANK_MAPPING, balanceColumn: undefined },
+      [provisional('スーパー速報A', 'TX-PROV-A'), provisional('スーパー速報B', 'TX-PROV-B')],
+    )
+
+    await startImport(page, '普通預金', '日付,摘要,金額\n2026/07/20,スーパー,-3000\n')
+
+    // 候補が2件あるので、「置き換える」を選ぶと候補の選択ダイアログが開く。選ぶまで「この仕訳を置き換える」は押せない
+    await page.getByRole('combobox', { name: '扱い' }).selectOption('replace')
+    const pick = page.getByRole('dialog', { name: '置き換える登録済みの仕訳を選ぶ' })
+    await expect(pick).toBeVisible()
+    await expect(pick.getByRole('button', { name: 'この仕訳を置き換える' })).toBeDisabled()
+
+    // 選ばずに閉じると、行は「未選択」で、「仕訳を選ぶ」から開き直せる
+    await pick.getByRole('button', { name: '閉じる' }).click()
+    await expect(pick).toHaveCount(0)
+    const row = rowOf(page, /スーパー/)
+    await expect(row).toContainText('未選択')
+    await row.getByRole('button', { name: '仕訳を選ぶ' }).click()
+
+    // 1件選ぶと押せるようになり、確定すると行に「削除する仕訳: …」と「変更」が出る
+    await pick.getByRole('radio').nth(1).check()
+    await expect(pick.getByRole('button', { name: 'この仕訳を置き換える' })).toBeEnabled()
+    await pick.getByRole('button', { name: 'この仕訳を置き換える' }).click()
+    await expect(pick).toHaveCount(0)
+    await expect(row).toContainText('削除する仕訳:')
+    await expect(row.getByRole('button', { name: '変更' })).toBeVisible()
+  })
+
+  test('同じCSVを別の取込先へ取り込もうとすると「このCSVは取込済みです」の帯が出て、「証憑を見る」で取込の証憑を開ける(計画Issue #417)', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
+    await setupAccountsAndMapping(page, [...BANK_AND_EXPENSE, { category: 'asset', name: '貯蓄預金', isReconcilable: true }], BANK_MAPPING)
+    const csv = '日付,摘要,金額,残高\n2026/07/20,スーパー,-3000,97000\n'
+
+    await startImport(page, '普通預金', csv)
+    await pickTree(page, rowOf(page, /スーパー/), '相手科目', 'テスト費目')
+    await page.getByRole('button', { name: /^1 \/ 1 件を「普通預金」に確定$/ }).click()
+    await expect(page.getByText('確定しました。続けて明細を選択してください。')).toBeVisible()
+
+    await page.getByLabel('CSVを選択', { exact: true }).setInputFiles(csvFile(csv))
+    // 取込先を別の科目(貯蓄預金)に変えると、同じ内容のCSVを別の科目へ取り込もうとしていることを帯で伝える
+    await pickTree(page, page.locator('body'), '科目: 普通預金', '貯蓄預金')
+    const banner = page.getByRole('status', { name: 'このCSVは取込済みです' })
+    await expect(banner).toContainText('「普通預金」へ取り込んでいます')
+    await banner.getByRole('button', { name: '証憑を見る' }).click()
+    await expect(page.getByRole('heading', { name: 'statement.csv' })).toBeVisible()
+    await expect(page.getByText('ハッシュ一致')).toBeVisible()
+  })
+
   test('取引先の推定・重複の行・一括設定を経て確定するまでの一連のフローが完結する', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('navigation', { name: 'メインメニュー' })).toBeVisible()
@@ -459,9 +675,9 @@ test.describe('明細取込画面', () => {
         '2026/07/22,謎の店舗,-1500,TX-NEW3\n',
     )
 
-    // 1行目: 取り込み済みの行は「重複」タブに分かれ、入力欄も選択も出ず、対象外と表示される(計画Issue #263)
+    // 1行目: 取り込み済みの行は「重複」タブに分かれ、入力欄も選択も出ず、取込済みの仕訳へのリンクだけが出る(計画Issue #263・#417)
     await page.getByRole('tab', { name: /^重複/ }).click()
-    await expect(rowOf(page, /ATM引出/)).toContainText('取り込み済みのため対象外です')
+    await expect(rowOf(page, /ATM引出/)).toContainText('ATM引出')
     await expect(rowOf(page, /ATM引出/).getByRole('checkbox')).toHaveCount(0)
     await page.getByRole('tab', { name: /^新規/ }).click()
     // 2行目: 取引先パターンに一致し、取引先の既定の科目が入る
@@ -598,8 +814,10 @@ test.describe('明細取込画面', () => {
     await expect(amountHeader).toHaveAttribute('aria-sort', 'descending')
     // 切り替えてもフォーカスは残り、Tabで次の並び替えのボタン(相手科目)へ移る
     await expect(amountSort).toBeFocused()
+    // 列幅のつまみ(キーボードで幅を変えられる)が間にあれば、その分だけ多くTabを押す
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('columnheader', { name: '相手科目' }).getByRole('button')).toBeFocused()
+    if ((await page.evaluate(() => document.activeElement?.getAttribute('role'))) === 'separator') await page.keyboard.press('Tab')
+    await expect(page.getByRole('columnheader', { name: /^相手科目/ }).getByRole('button')).toBeFocused()
 
     // タブ(計画Issue #263)は、選択中の1つだけがTabキーで止まり、押して選べる。行のあるタブは「新規」だけ
     const newTab = page.getByRole('tab', { name: /^新規/ })
