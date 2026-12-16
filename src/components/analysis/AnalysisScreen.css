@@ -472,6 +472,8 @@
  */
 .modal-dialog__body:has(.period-lines-switch-bar) {
   --lines-head-top: 48px;
+  /* 本文の子の間隔(12px)は、固定したあとは効かず、スクロール前後で列見出しが12pxずれる。間隔は帯の余白(8px)だけにそろえる */
+  gap: 0;
 }
 
 .analysis-lines .entry-rows-table {

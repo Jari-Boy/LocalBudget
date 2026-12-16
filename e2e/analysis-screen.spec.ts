@@ -83,6 +83,10 @@ test.describe('分析画面', () => {
     const head = dialog.getByRole('columnheader', { name: '日付' })
     await expect(switchGroup).toBeVisible()
 
+    // スクロール前の切替と列見出しの位置(固定したあとと、ずれないこと)
+    const switchBefore = (await switchGroup.boundingBox())!
+    const headBefore = (await head.boundingBox())!
+
     // 本文を下までスクロールする(31行あり、本文より高い)
     const scrolled = await body.evaluate((el) => {
       el.scrollTop = el.scrollHeight
@@ -97,6 +101,9 @@ test.describe('分析画面', () => {
     expect(Math.abs(switchBox.y - bodyBox.y)).toBeLessThanOrEqual(1)
     expect(headBox.y).toBeGreaterThanOrEqual(switchBox.y + switchBox.height - 1)
     expect(headBox.y).toBeLessThan(switchBox.y + switchBox.height + 16)
+    // スクロールの前後で、切替と列見出しの位置も、その間隔も変わらない
+    expect(Math.abs(switchBox.y - switchBefore.y)).toBeLessThanOrEqual(1)
+    expect(Math.abs(headBox.y - headBefore.y)).toBeLessThanOrEqual(1)
 
     // 最初の区画の上に区切り線は引かず、列見出しは本文(白)と区別できる背景色にする
     const sectionBorder = await dialog.locator('.analysis-lines__section').first().evaluate((el) => getComputedStyle(el).borderTopWidth)
