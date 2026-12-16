@@ -199,7 +199,7 @@ describe('同じCSV・別の科目への取込の検知', () => {
     const row = within(screen.getAllByRole('row', { name: /コンビニ/ })[0])
     expect(row.getByText('別の科目「普通預金」で取込済みです')).toBeInTheDocument()
     // 取込済みの仕訳は、その場で詳細ダイアログを開いて確かめられる(画面を離れない)
-    fireEvent.click(row.getByRole('button', { name: '仕訳を見る' }))
+    fireEvent.click(row.getByRole('button', { name: /^仕訳を見る/ }))
     expect(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByText('コンビニ')).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('dialog', { name: '仕訳の詳細' })).getByRole('button', { name: '閉じる' }))
 

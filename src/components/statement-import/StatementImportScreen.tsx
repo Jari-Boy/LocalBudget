@@ -2998,16 +2998,22 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                                   const cross = reviewRecord.isCrossAccountDuplicate ? session.crossAccountRefs.get(reviewRecord.externalId) : undefined
                                   const ref = cross ?? session.existingRefs.get(reviewRecord.externalId)
                                   const entry = ref ? session.existingEntries.get(ref.journalEntryId) : undefined
+                                  /** 取込済みの仕訳の取込先の科目(同じ取込先の重複は、いまの取込先) */
+                                  const importedAccountName = (cross ? data?.accounts.find((a) => a.id === cross.accountId) : session.targetAccount)?.name ?? ''
                                   return (
                                     <>
-                                      <span>
-                                        {cross
-                                          ? t('crossAccountNote', { account: data?.accounts.find((a) => a.id === cross.accountId)?.name ?? '' })
-                                          : t('duplicateExcluded')}
-                                      </span>
-                                      {entry && (
-                                        <button type="button" className="import-btn import-btn--compact" onClick={() => setViewEntry(entry)}>
-                                          {t('viewEntryButton')}
+                                      {cross && (
+                                        <span>{t('crossAccountNote', { account: importedAccountName })}</span>
+                                      )}
+                                      {entry && ref && (
+                                        // 取込済みの仕訳の日付・摘要・取込先の科目を、押すと詳細のダイアログを開くリンクにする(計画Issue #417)
+                                        <button
+                                          type="button"
+                                          className="import-link import-dup-entry"
+                                          aria-label={t('viewEntryLinkLabel', { summary: `${entry.entryDate.replaceAll('-', '/')} ${entry.memo ?? ''} ${importedAccountName}` })}
+                                          onClick={() => setViewEntry(entry)}
+                                        >
+                                          {entry.entryDate.replaceAll('-', '/')} {entry.memo ?? ''} {importedAccountName}
                                         </button>
                                       )}
                                     </>

@@ -386,7 +386,7 @@ describe('StatementImportScreen', () => {
     // 重複の行は「重複」タブにある(計画Issue #263)
     fireEvent.click(await screen.findByRole('tab', { name: /^重複/ }))
     const row = rowOf(/スーパー/)
-    expect(await row.findByText('取り込み済みのため対象外です')).toBeInTheDocument()
+    expect(await row.findByRole('combobox', { name: '扱い' })).toBeInTheDocument()
     expect(row.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(row.queryByLabelText('スーパーのコメント')).not.toBeInTheDocument()
     expect(row.getByRole('combobox', { name: '扱い' })).toHaveValue('exclude')
@@ -1610,7 +1610,7 @@ describe('StatementImportScreen', () => {
         await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
         openTab('重複')
 
-        expect(await rowOf(/スーパー/).findByText('取り込み済みのため対象外です')).toBeInTheDocument()
+        expect(await rowOf(/スーパー/).findByRole('combobox', { name: '扱い' })).toBeInTheDocument()
         expect(rowOf(/スーパー/).queryByRole('button', { name: /のキーワード$/ })).not.toBeInTheDocument()
       })
 

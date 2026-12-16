@@ -364,8 +364,8 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
 
     openTab('重複')
     const row = rowOf(/Spotify/)
-    expect(row.getByText('取り込み済みのため対象外です')).toBeInTheDocument()
-    fireEvent.click(row.getByRole('button', { name: '仕訳を見る' }))
+    expect(row.getByRole('combobox', { name: '扱い' })).toBeInTheDocument()
+    fireEvent.click(row.getByRole('button', { name: /^仕訳を見る/ }))
     const dialog = within(await screen.findByRole('dialog', { name: '仕訳の詳細' }))
     expect(dialog.getByText('Spotify')).toBeInTheDocument()
     expect(dialog.getByText('2025/09/05')).toBeInTheDocument()

@@ -1272,3 +1272,11 @@
 .import-table th {
   position: relative;
 }
+
+/* 重複の行: 取込済みの仕訳の要約(リンク)は文字を折り返さず、「取り込む/取り込まない」の選択は枠の右端に寄せる */
+.import-dup-note .import-dup-entry {
+  text-align: left;
+}
+.import-dup-note .import-control--compact {
+  margin-left: auto;
+}

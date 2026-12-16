@@ -160,7 +160,7 @@ describe('StatementImportScreen 摘要のウェブ検索ボタン(計画Issue #2
     await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
 
     fireEvent.click(await screen.findByRole('tab', { name: /^重複/ }))
-    expect(await rowOf(/スーパー/).findByText('取り込み済みのため対象外です')).toBeInTheDocument()
+    expect(await rowOf(/スーパー/).findByRole('combobox', { name: '扱い' })).toBeInTheDocument()
     expect(rowOf(/スーパー/).getByRole('button', { name: '「スーパー」をGoogleで検索(摘要を Google に送ります)' })).toBeInTheDocument()
   })
 
