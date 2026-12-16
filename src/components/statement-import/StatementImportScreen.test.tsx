@@ -1322,7 +1322,7 @@ describe('StatementImportScreen', () => {
 `)
       pick(rowOf(/スーパー/), '相手科目', '食費')
 
-      fireEvent.click(within(rowOf(/スーパー/).getByRole('button', { name: '仕訳を見る' }).closest('tr')!).getByRole('button', { name: '仕訳を見る' }))
+      fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: /^仕訳を見る/ }))
       const dialog = within(await screen.findByRole('dialog'))
       expect(dialog.getByText('手入力')).toBeInTheDocument()
       expect(dialog.getByText('2026/10/04')).toBeInTheDocument()
@@ -1397,7 +1397,7 @@ describe('StatementImportScreen', () => {
       expect(screen.queryAllByRole('row', { name: /スーパー/ })).toHaveLength(0)
     })
 
-    it('似た取引が複数あるときは「仕訳を見る(N件)」で全件を見られ、置き換えるなら削除する1件をダイアログで選ぶまで確定できない', async () => {
+    it('似た取引が複数あるときは「仕訳を見る」リンク(ほかN件)で全件を見られ、置き換えるなら削除する1件をダイアログで選ぶまで確定できない', async () => {
       makeMapping()
       const keep = manualEntry('2026-10-04', 3000, '近い方')
       manualEntry('2026-10-03', 3060, '遠い方')
@@ -1406,7 +1406,7 @@ describe('StatementImportScreen', () => {
 `)
       pick(rowOf(/スーパー/), '相手科目', '食費')
       await showSimilarTab()
-      fireEvent.click(await screen.findByRole('button', { name: '仕訳を見る(2件)' }))
+      fireEvent.click(await screen.findByRole('button', { name: /^仕訳を見る.*ほか1件/ }))
       const viewing = within(await screen.findByRole('dialog'))
       expect(viewing.getByText('近い方')).toBeInTheDocument()
       expect(viewing.getByText('遠い方')).toBeInTheDocument()

@@ -233,7 +233,7 @@ interface ImportSession {
   existingRefs: Map<string, { journalEntryId: number; importedAt: string; entryDate: string; amount: number }>
   /** 別の取込先の科目に取込済みの外部取引ID → その取込の記録(計画Issue #417)。取込先の科目の名前も持つ */
   /** 別の科目に取り込んだ仕訳のid。似た取引の「でどころ」を外部明細にするために持つ(計画Issue #417) */
-  otherAccountEntryIds: ReadonlySet<number>
+  otherAccountEntryIds: ReadonlyMap<number, number>
   crossAccountRefs: Map<string, { journalEntryId: number; accountId: number; importedAt: string; entryDate: string; amount: number }>
   /** 同じCSV(SHA-256が一致)を、別の取込先に取り込んだバッチ(計画Issue #417)。新しい取込から順 */
   sameCsvBatches: StatementImportBatch[]
@@ -1196,7 +1196,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
           { journalEntryId: ref.journalEntryId, importedAt: ref.importedAt, entryDate: ref.entryDate, amount: ref.amount },
         ]),
       ),
-      otherAccountEntryIds: new Set(otherAccountRefs.map((ref) => ref.journalEntryId)),
+      otherAccountEntryIds: new Map(otherAccountRefs.map((ref) => [ref.journalEntryId, ref.accountId] as const)),
       crossAccountRefs,
       sameCsvBatches,
       fileHashes,
@@ -1712,7 +1712,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
     rangeAnchor.anchorRef.current = null
   }
   /** 取込済み(突合マスタ)の仕訳のid。似た取引の出どころ(外部明細)の判定に使う */
-  const externalEntryIds = new Set([...(session?.existingRefs.values() ?? [])].map((ref) => ref.journalEntryId).concat([...(session?.otherAccountEntryIds ?? [])]))
+  const externalEntryIds = new Set([...(session?.existingRefs.values() ?? [])].map((ref) => ref.journalEntryId).concat([...(session?.otherAccountEntryIds.keys() ?? [])]))
   const sourceLabelOf = (journalEntryId: number) =>
     externalEntryIds.has(journalEntryId)
       ? t('sourceExternal')
@@ -3214,11 +3214,25 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
                         {isSimilarRow ? (
                           <>
                             <td>
-                              <button type="button" className="import-btn import-btn--compact" onClick={() => setSimilarView(index)}>
-                                {reviewRecord.approximateCandidates.length > 1
-                                  ? t('viewEntryButtonMany', { count: reviewRecord.approximateCandidates.length })
-                                  : t('viewEntryButton')}
-                              </button>
+                              {/* 近い1件の日付・摘要・取込先の科目をリンクにし、押すと候補の一覧(ダイアログ)を開く。複数あるときは「ほかN件」を添える */}
+                              {(() => {
+                                const first = reviewRecord.approximateCandidates[0]
+                                const entry = session.existingEntries.get(first.journalEntryId)
+                                const accountId = session.otherAccountEntryIds.get(first.journalEntryId) ?? session.targetAccount.id
+                                const summary = `${first.entryDate.replaceAll('-', '/')} ${entry?.memo ?? ''} ${data.accounts.find((a) => a.id === accountId)?.name ?? ''}`
+                                const more = reviewRecord.approximateCandidates.length - 1
+                                return (
+                                  <button
+                                    type="button"
+                                    className="import-link import-dup-entry"
+                                    aria-label={t('viewEntryLinkLabel', { summary: more > 0 ? t('similarLinkWithMore', { summary, count: more }) : summary })}
+                                    onClick={() => setSimilarView(index)}
+                                  >
+                                    {summary}
+                                    {more > 0 && ` ${t('similarMoreCount', { count: more })}`}
+                                  </button>
+                                )
+                              })()}
                             </td>
                             <td>
                               <select
