@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: var(--space-16);
   background: rgba(23, 35, 31, 0.4);
 }
 
@@ -14,12 +14,12 @@
   width: 440px;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 20px;
+  padding: var(--space-20);
   background: var(--color-surface);
   border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 /* 3択(alternativeあり)は、3つのボタンが1行に収まる幅にする */
@@ -29,7 +29,7 @@
 
 .confirm-dialog__title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
@@ -42,7 +42,7 @@
 .confirm-dialog__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   justify-content: flex-end;
 }
 
@@ -62,7 +62,7 @@
 .confirm-dialog__button--primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .confirm-dialog__button:disabled {

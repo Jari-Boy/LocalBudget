@@ -6,6 +6,8 @@
   /* 面・文字 */
   --color-bg: #f4f6f4;
   --color-surface: #ffffff;
+  /* アクセント色などの濃い面に載せる文字 */
+  --color-on-accent: #ffffff;
   --color-text: #1c2622;
   --color-text-muted: #55635d;
 

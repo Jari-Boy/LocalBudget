@@ -1,9 +1,9 @@
 .journal-filter {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
   box-sizing: border-box;
-  padding: 10px 12px;
+  padding: var(--space-10) var(--space-12);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -14,7 +14,7 @@
 .journal-filter__row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: var(--space-8) 14px;
   align-items: center;
 }
 
@@ -46,7 +46,7 @@
   font-size: var(--font-size-base);
   min-height: var(--control-height);
   box-sizing: border-box;
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -55,7 +55,7 @@
 
 .journal-filter__range {
   display: flex;
-  gap: 4px;
+  gap: var(--space-4);
   align-items: center;
 }
 
@@ -77,19 +77,19 @@
 .journal-filter__fields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 6px 10px;
+  gap: var(--space-6) var(--space-10);
 }
 
 .journal-filter__field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .journal-filter__footer {
   display: flex;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: center;
   justify-content: flex-end;
 }
@@ -98,9 +98,9 @@
 .journal-filter__clear {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   min-height: var(--control-height-sm);
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -133,8 +133,8 @@
 .journal-filter__axes {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px 10px 10px;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-10) var(--space-10);
   border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -147,15 +147,15 @@
 .journal-filter__sides {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(760px, 1fr));
-  gap: 6px 10px;
+  gap: var(--space-6) var(--space-10);
 }
 
 /* 借方・貸方に分けたときの、側ごとのまとまり */
 .journal-filter__side {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px 10px;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-10) var(--space-10);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
   background: var(--color-field-subtle);
@@ -176,7 +176,7 @@
 .journal-filter__check {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
   min-height: var(--control-height);
   font-size: var(--font-size-sm);
 }

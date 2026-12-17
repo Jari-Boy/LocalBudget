@@ -272,3 +272,15 @@ describe('src 配下の CSS の生値(許容リストとの突き合わせ)', ()
     }
   })
 })
+
+describe('トークンへの置き換えが済んだ領域(計画Issue #427 以降)', () => {
+  const appliedDirs = ['components/common/', 'components/layout/']
+
+  it.each(appliedDirs)('%s の許容リストに、機械的に置き換えられる生値(migrate)が残っていない', (dir) => {
+    const baseline: BaselineEntry[] = JSON.parse(readFileSync(baselinePath, 'utf-8'))
+    const rest = baseline
+      .filter((e) => e.file.startsWith(dir) && e.reason === 'migrate')
+      .map((e) => `${e.file}|${e.kind}|${e.value}`)
+    expect(rest).toEqual([])
+  })
+})

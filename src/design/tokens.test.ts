@@ -37,6 +37,7 @@ describe('デザイントークン', () => {
   it.each([
     ['--color-bg', '#F4F6F4'],
     ['--color-surface', '#FFFFFF'],
+    ['--color-on-accent', '#FFFFFF'],
     ['--color-text', '#1C2622'],
     ['--color-text-muted', '#55635D'],
     ['--color-border', '#D5DBD7'],

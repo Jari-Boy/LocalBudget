@@ -7,7 +7,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 24px 16px;
+  padding: var(--space-24) var(--space-16);
   overflow-y: auto;
   background: rgba(23, 35, 31, 0.4);
 }
@@ -17,8 +17,8 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 20px;
+  gap: var(--space-12);
+  padding: var(--space-20);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-popup);
@@ -27,7 +27,7 @@
 
 .entry-edit__title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
@@ -35,7 +35,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .entry-edit__note {

@@ -2,9 +2,9 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-10);
   min-width: 0;
-  padding: 16px;
+  padding: var(--space-16);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -15,7 +15,7 @@
 .chart__head {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: var(--space-6) 14px;
   align-items: baseline;
   justify-content: space-between;
 }
@@ -30,7 +30,7 @@
 .chart__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-4) var(--space-12);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -114,11 +114,11 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
   box-sizing: border-box;
   width: 290px;
   max-width: 80vw;
-  padding: 8px 10px;
+  padding: var(--space-8) var(--space-10);
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -134,7 +134,7 @@
 .chart__tooltip-row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .chart__num {
@@ -151,7 +151,7 @@
 
 .chart__table-scroll {
   overflow-x: auto;
-  margin-top: 8px;
+  margin-top: var(--space-8);
 }
 
 .chart__table table {
@@ -162,7 +162,7 @@
 
 .chart__table th,
 .chart__table td {
-  padding: 6px 10px;
+  padding: var(--space-6) var(--space-10);
   border-bottom: 1px solid var(--color-border-soft);
   text-align: left;
   font-weight: 400;
@@ -189,10 +189,10 @@
 .chart__hbar-row {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr) 86px 44px;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   min-height: 26px;
-  padding: 0 4px;
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-xs);
   background: none;
@@ -217,7 +217,7 @@
   display: block;
   height: 14px;
   min-width: 2px;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
 }
 
 .chart__share {

@@ -9,7 +9,7 @@
   flex: 1 1 auto;
   min-width: 0;
   /* ×ボタンと文字が重ならないよう、右に余白を空ける */
-  padding-right: 32px;
+  padding-right: var(--space-32);
 }
 
 .tree-search__clear {

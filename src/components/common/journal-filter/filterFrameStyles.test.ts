@@ -31,7 +31,7 @@ describe('絞り込み欄の枠線は共通パネルだけが持つ(計画Issue 
 
     expect(body).toMatch(/border:\s*1px solid var\(--color-border\)/)
     expect(body).toMatch(/border-radius:\s*var\(--radius-lg\)/)
-    expect(body).toMatch(/padding:\s*10px 12px/)
+    expect(body).toMatch(/padding:\s*var\(--space-10\) var\(--space-12\)/)
     expect(body).toMatch(/background:\s*var\(--color-surface\)/)
   })
 
@@ -55,6 +55,6 @@ describe('絞り込み欄の枠線は共通パネルだけが持つ(計画Issue 
 
     expect(body).not.toMatch(/border/)
     expect(body).toMatch(/background:\s*var\(--color-bg\)/)
-    expect(body).toMatch(/padding-bottom:\s*8px/)
+    expect(body).toMatch(/padding-bottom:\s*var\(--space-8\)/)
   })
 })
