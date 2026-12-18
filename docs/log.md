@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-18
 
+* **Add**: [decisions/2026-12-18-02.md](./decisions/2026-12-18-02.md)(共通部品と全体の枠のデザイン統一。ボタンの仕様と、14px・18pxの寄せ方、計画Issue #427)を追加した。[architecture.md](./architecture.md)に実装状況を追記した。
 * **Add**: [decisions/2026-12-18-01.md](./decisions/2026-12-18-01.md)(分析画面の財務諸表タブに純資産変動計算書をサブタブとして足す、計画Issue #435)を追加した。[domain/financial-statements.md](./domain/financial-statements.md)に実装状況を追記済み。
 
 ## 2026-12-16
