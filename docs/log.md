@@ -2,6 +2,10 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-12-18
+
+* **Add**: [decisions/2026-12-18-01.md](./decisions/2026-12-18-01.md)(分析画面の財務諸表タブに純資産変動計算書をサブタブとして足す、計画Issue #435)を追加した。[domain/financial-statements.md](./domain/financial-statements.md)に実装状況を追記済み。
+
 ## 2026-12-16
 
 * **Add**: [decisions/2026-12-16-10.md](./decisions/2026-12-16-10.md)(選択欄のポップアップの z-index を 65 にし、ModalDialog の背面に隠れて関連仕訳の追加ダイアログで選べなかった不具合を直す、計画Issue #425)を追加した。[domain/statement-import.md](./domain/statement-import.md)の「N行を上書き」の確認の背面を 66 に直した。

@@ -1,0 +1,38 @@
+/*
+ * 分析画面の「財務諸表」タブの中のサブタブ「損益・貸借」「純資産変動」(計画Issue #435)。
+ * 上のタブ(.analysis__tab)より控えめな、丸い角の切替ボタン。選択中は濃い色で塗りつぶす(承認済みのモックアップ)。
+ */
+.financial-statements {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.financial-statements__switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.financial-statements__button {
+  min-height: 30px;
+  padding: 0 var(--space-16);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.financial-statements__button[aria-pressed='true'] {
+  color: var(--color-surface);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* 純資産変動計算書は列が少ないので、広い画面でも横に伸ばしすぎない */
+.analysis__card--equity {
+  flex: 0 1 720px;
+}
