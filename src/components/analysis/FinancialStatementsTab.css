@@ -27,7 +27,7 @@
 }
 
 .financial-statements__button[aria-pressed='true'] {
-  color: var(--color-on-accent);
+  color: var(--color-surface);
   background: var(--color-accent);
   border-color: var(--color-accent);
 }
