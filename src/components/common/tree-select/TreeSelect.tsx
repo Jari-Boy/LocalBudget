@@ -30,7 +30,7 @@ interface TreeSelectBaseProps {
     selectedLabel?: string
     /** labelの後ろに、小さく控えめに添える補足(作ろうとしているものの名前など) */
     detail?: string
-    /** trueなら、「+ 新規追加」と同じ操作の行の見た目(緑の太字・下に区切り線)で出す */
+    /** trueなら、「+ 追加」と同じ操作の行の見た目(緑の太字・下に区切り線)で出す */
     action?: boolean
   }[]
   /**
@@ -50,9 +50,9 @@ interface TreeSelectBaseProps {
   pinnedLabel?: string
   /** 未選択のときにボタンへ出す文言 */
   placeholder?: string
-  /** 渡すと、一覧の末尾に「+ 新規追加」を出す。押すと閉じてから呼ぶ(追加の画面は呼び出し側が開く) */
+  /** 渡すと、一覧の末尾に「+ 追加」を出す。押すと閉じてから呼ぶ(追加の画面は呼び出し側が開く) */
   onCreate?: () => void
-  /** 新規追加ボタンの文言(「+ 」は自動で付く)。省略時は「新規追加」 */
+  /** 追加ボタンの文言(「+ 」は自動で付く)。省略時は「新規追加」 */
   createLabel?: string
   /** trueのとき、現在の値は表示したまま押せなくする(読み取り専用の表示、計画Issue #164) */
   disabled?: boolean
@@ -149,7 +149,7 @@ export function TreeSelect(props: TreeSelectProps) {
     pinnedLabel,
     placeholder = '指定なし',
     onCreate,
-    createLabel = '新規追加',
+    createLabel = '追加',
     disabled = false,
     favoriteKind,
   } = props

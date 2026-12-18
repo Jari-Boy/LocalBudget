@@ -1714,7 +1714,7 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
       setupEditable(makeData())
       fireEvent.click(editButton('ランチ'))
       fireEvent.click(inEditor().getAllByRole('button', { name: /^科目/ })[0])
-      expect(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ })).toBeInTheDocument()
+      expect(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /^\+ .*追加$/ })).toBeInTheDocument()
     })
 
     it('取引先の「+ 新規追加」で作ると、Repositoryで作成して読み直し、作った取引先が行に選ばれる(編集中の内容は消えない)', async () => {
@@ -1723,7 +1723,7 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
       fireEvent.change(screen.getByDisplayValue('ランチ'), { target: { value: '夕食' } })
 
       fireEvent.click(inEditor().getAllByRole('button', { name: /^取引先/ })[0])
-      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /^\+ .*追加$/ }))
       fireEvent.change(dialogNamed('取引先を追加').getByLabelText('取引先名'), { target: { value: '新しい店' } })
       fireEvent.click(dialogNamed('取引先を追加').getByRole('button', { name: '追加' }))
 
@@ -1738,7 +1738,7 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
       fireEvent.click(editButton('ランチ'))
 
       fireEvent.click(inEditor().getAllByRole('button', { name: /^プロジェクト/ })[0])
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /^\+ .*追加$/ }))
       fireEvent.change(dialogNamed('プロジェクトを追加').getByLabelText('プロジェクト名'), { target: { value: '夏の旅行' } })
       fireEvent.click(dialogNamed('プロジェクトを追加').getByRole('button', { name: '追加' }))
 
@@ -1750,7 +1750,7 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
       setupEditable(makeData())
       fireEvent.click(editButton('ランチ'))
       fireEvent.click(inEditor().getAllByRole('button', { name: /^取引先/ })[0])
-      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /^\+ .*追加$/ }))
       expect(screen.getByRole('dialog', { name: '取引先を追加' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
     })
 
@@ -1758,7 +1758,7 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
       setupEditable(makeData())
       fireEvent.click(editButton('ランチ'))
       fireEvent.click(inEditor().getAllByRole('button', { name: /^科目/ })[0])
-      fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /^\+ .*追加$/ }))
       expect(screen.getByRole('dialog', { name: '科目を登録' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
     })
 

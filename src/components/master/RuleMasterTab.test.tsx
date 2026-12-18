@@ -491,7 +491,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     const form = panel('定期仕訳の追加')
 
     fireEvent.click(column(form, '借方').getByRole('button', { name: /^プロジェクト/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /^\+ .*追加$/ }))
     const dialog = within(screen.getByRole('dialog', { name: 'プロジェクトを追加' }))
     fireEvent.change(dialog.getByLabelText('プロジェクト名'), { target: { value: '沖縄旅行' } })
     fireEvent.click(dialog.getByRole('button', { name: '追加' }))
@@ -507,7 +507,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     pick(column(form, '借方'), '科目', '家賃')
 
     fireEvent.click(column(form, '借方').getByRole('button', { name: /^取引先/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /^\+ .*追加$/ }))
     const dialog = within(screen.getByRole('dialog', { name: '取引先を追加' }))
     fireEvent.change(dialog.getByLabelText('取引先名'), { target: { value: '不動産会社' } })
     fireEvent.click(dialog.getByRole('button', { name: '追加' }))
@@ -523,7 +523,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     const form = panel('定期仕訳の追加')
 
     fireEvent.click(column(form, '借方').getByRole('button', { name: /^プロジェクト/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /^\+ .*追加$/ }))
     const dialog = within(screen.getByRole('dialog', { name: 'プロジェクトを追加' }))
     expect(dialog.getByRole('button', { name: /^プロジェクトグループ: 未分類/ })).toBeInTheDocument()
     fireEvent.change(dialog.getByLabelText('プロジェクト名'), { target: { value: '沖縄旅行' } })
@@ -542,7 +542,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     pick(column(form, '借方'), '科目', '家賃')
 
     fireEvent.click(column(form, '借方').getByRole('button', { name: /^取引先/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /^\+ .*追加$/ }))
     const dialog = () => within(screen.getByRole('dialog', { name: '取引先を追加' }))
     fireEvent.click(dialog().getByRole('button', { name: /^取引先グループ/ }))
     fireEvent.click(within(screen.getByRole('dialog', { name: '取引先グループ' })).getByRole('button', { name: '+ グループを新規追加' }))
@@ -565,7 +565,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     const form = panel('定期仕訳の追加')
 
     fireEvent.click(column(form, '借方').getByRole('button', { name: /^科目/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /^\+ .*追加$/ }))
     const dialog = within(screen.getByRole('dialog', { name: '科目を登録' }))
     fireEvent.change(dialog.getByLabelText('区分'), { target: { value: 'expense' } })
     fireEvent.change(dialog.getByLabelText('名称'), { target: { value: '光熱費' } })
@@ -594,7 +594,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     const form = panel('定期仕訳の追加')
 
     fireEvent.click(column(form, '借方').getByRole('button', { name: /^科目/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /^\+ .*追加$/ }))
 
     const options = within(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).getAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual(['資産', '負債', '収益', '費用', '資本'])

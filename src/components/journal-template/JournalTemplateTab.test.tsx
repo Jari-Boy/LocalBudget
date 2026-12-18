@@ -360,7 +360,7 @@ describe('JournalTemplateTab: 未保存の編集の警告(計画Issue #190)', ()
 describe('JournalTemplateTab: 選択欄からその場で追加', () => {
   const openCreate = (selectName: RegExp, popupName: string) => {
     fireEvent.click(panel().getAllByRole('button', { name: selectName })[0])
-    fireEvent.click(within(screen.getByRole('dialog', { name: popupName })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: popupName })).getByRole('button', { name: /^\+ .*追加$/ }))
   }
 
   it('行の取引先の「+ 新規追加」で取引先を作ると、その行に選ばれる(テンプレートの編集は保たれる)', async () => {

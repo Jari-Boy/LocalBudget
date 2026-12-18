@@ -220,6 +220,14 @@ describe('TreeSelect', () => {
     expect(create.previousElementSibling).toBe(within(popup()).getByRole('searchbox'))
   })
 
+  it('createLabelを渡さなければ、用語集どおり「+ 追加」を出す(「新規追加」とは書かない。計画Issue #427)', () => {
+    renderSelect({ onCreate: vi.fn() })
+    fireEvent.click(trigger())
+
+    expect(within(popup()).getByRole('button', { name: '+ 追加' })).toBeInTheDocument()
+    expect(within(popup()).queryByRole('button', { name: /新規追加/ })).not.toBeInTheDocument()
+  })
+
   it('onCreateを渡すと新規追加のボタンが出て、押すと閉じてonCreateが呼ばれる(計画Issue #151)', () => {
     const onCreate = vi.fn()
     renderSelect({ onCreate, createLabel: '科目を新規追加' })
