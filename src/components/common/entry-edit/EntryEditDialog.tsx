@@ -13,7 +13,7 @@ import '../../settlement/SplitSettleScreen.css'
 /** 注記の末尾に必ず付ける、削除の案内(削除は含めない。決定 2026-12-12-02) */
 const DELETE_NOTE = '仕訳の削除は仕訳画面で行います。'
 
-/** 選択欄の「+ 新規追加」(仕訳画面の詳細パネルと同じ。計画Issue #378)。渡したものだけ出す */
+/** 選択欄の「+ 〜を追加」(仕訳画面の詳細パネルと同じ。計画Issue #378)。渡したものだけ出す */
 export type EntryEditCreation = Pick<
   JournalEntryEditorProps,
   'onCreateBatch' | 'onRequestCreateCounterparty' | 'onRequestCreateProject' | 'onRequestCreateAccount'

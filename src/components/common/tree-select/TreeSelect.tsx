@@ -52,7 +52,7 @@ interface TreeSelectBaseProps {
   placeholder?: string
   /** 渡すと、一覧の末尾に「+ 追加」を出す。押すと閉じてから呼ぶ(追加の画面は呼び出し側が開く) */
   onCreate?: () => void
-  /** 追加ボタンの文言(「+ 」は自動で付く)。省略時は「新規追加」 */
+  /** 追加ボタンの文言(「+ 」は自動で付く)。省略時は「追加」(対象が複数並ぶ画面では、呼び出し側が「科目を追加」のように対象を書く) */
   createLabel?: string
   /** trueのとき、現在の値は表示したまま押せなくする(読み取り専用の表示、計画Issue #164) */
   disabled?: boolean

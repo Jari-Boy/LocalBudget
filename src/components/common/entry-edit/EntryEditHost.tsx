@@ -23,7 +23,7 @@ import type { MaybeAsync } from '../../master/maybeAsync'
 import { buildEditorCategories } from './buildEditorCategories'
 import { EntryEditDialog, type EntryEditCreation } from './EntryEditDialog'
 
-/** 仕訳の編集と、選択欄の「+ 新規追加」に必要なRepository。同期の実装とWeb Worker越しの非同期の実装のどちらも受け取れる(計画Issue #382) */
+/** 仕訳の編集と、選択欄の「+ 〜を追加」に必要なRepository。同期の実装とWeb Worker越しの非同期の実装のどちらも受け取れる(計画Issue #382) */
 export interface EntryEditRepositories {
   journalEntryRepository: MaybeAsync<Pick<JournalEntryRepository, 'update'>>
   accountRepository: MaybeAsync<Pick<AccountRepository, 'create'>>
@@ -64,7 +64,7 @@ export interface EntryEditHostProps<R> {
 
 /**
  * 「仕訳を編集」の共通の受け口(計画Issue #382)。仕訳画面へ移らずに、画面のその場で仕訳を編集できるようにする。
- * 編集ダイアログ(EntryEditDialog)と、保存(Repositoryの update → 画面のデータの読み直し)、選択欄の「+ 新規追加」
+ * 編集ダイアログ(EntryEditDialog)と、保存(Repositoryの update → 画面のデータの読み直し)、選択欄の「+ 〜を追加」
  * (科目・取引先・プロジェクト・精算バッチ。作成ダイアログは編集ダイアログの上に重なるため入れ子用のz-index 26)を持つ。
  * 割勘タブ(計画Issue #378で作り、ここへ載せ替えた)・分析・予算・割勘履歴・精算が共用する。削除は含めない。
  * 呼び出し側は、開いている仕訳を持ち、閉じる(onClose)とき・保存のあと(onSaved)に、自分の画面の状態を整える。
