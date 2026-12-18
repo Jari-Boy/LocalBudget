@@ -73,7 +73,7 @@ export interface AccountCreationScope {
   initialCategory?: CreatableAccountCategory
 }
 
-/** 選択欄の「+ 新規追加」へつなぐ要求。作ったもののidを適用する関数を受け取り、作成ダイアログを開く。Repositoryが揃わない種類は undefined */
+/** 選択欄の「+ 〜を追加」へつなぐ要求。作ったもののidを適用する関数を受け取り、作成ダイアログを開く。Repositoryが揃わない種類は undefined */
 export interface EntityCreationRequests {
   onRequestCreateAccount?: (apply: (id: number, created?: Account) => void, scope?: AccountCreationScope) => void
   onRequestCreateProject?: (apply: (id: number) => void) => void
@@ -84,7 +84,7 @@ type Applier<T> = { apply: (id: number, created?: T) => void }
 type AccountApplier = Applier<Account> & { scope?: AccountCreationScope }
 
 /**
- * 科目・取引先・プロジェクトを、選択欄の「+ 新規追加」からその場で作る導線の共通部品。
+ * 科目・取引先・プロジェクトを、選択欄の「+ 〜を追加」からその場で作る導線の共通部品。
  * 画面は、requests を JournalLinesEditor などの onRequestCreate* に渡し、dialogs を画面のどこかに描く。
  * 以前は仕訳画面・定期仕訳・仕訳の編集ダイアログがそれぞれ同じ組み立てを持っていた。
  */

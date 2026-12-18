@@ -277,6 +277,7 @@ export function JournalLinesEditor({
                               placeholder="未選択"
                               disabled={locked}
                               onChange={(v) => changeAccount(key, v === '' ? null : Number(v))}
+                              createLabel="科目を追加"
                               onCreate={
                                 onRequestCreateAccount === undefined
                                   ? undefined
@@ -319,6 +320,7 @@ export function JournalLinesEditor({
                               placeholder={account !== undefined && isCounterpartyEligibleCategory(account.category) ? '取引先なし' : '対象外の科目'}
                               disabled={readOnlyLines || account === undefined || !isCounterpartyEligibleCategory(account.category)}
                               onChange={(v) => updateLine(key, (l) => ({ ...l, counterpartyId: v === '' ? null : Number(v) }))}
+                              createLabel="取引先を追加"
                               onCreate={
                                 onRequestCreateCounterparty === undefined
                                   ? undefined
@@ -340,6 +342,7 @@ export function JournalLinesEditor({
                             placeholder="プロジェクトなし"
                             disabled={readOnlyLines}
                             onChange={(v) => updateLine(key, (l) => ({ ...l, projectId: v === '' ? null : Number(v) }))}
+                            createLabel="プロジェクトを追加"
                             onCreate={
                               onRequestCreateProject === undefined
                                 ? undefined

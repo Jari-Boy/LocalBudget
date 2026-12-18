@@ -409,7 +409,7 @@ describe('JournalLineTable(インライン編集): 新規追加で作った項�
     (onValue.mock.calls.at(-1)![0] as JournalEditorValue).lines.find((l) => l.line.side === 'debit')!.line
   const openCreate = (name: string) => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^借方の${name}`) }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: `借方の${name}` })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: `借方の${name}` })).getByRole('button', { name: /^\+ .*追加$/ }))
   }
 
   it('科目を新規追加したとき、取引先・プロジェクト・世帯メンバーが外れない(費用の科目)', () => {

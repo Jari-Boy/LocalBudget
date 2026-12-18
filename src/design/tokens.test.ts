@@ -37,6 +37,7 @@ describe('デザイントークン', () => {
   it.each([
     ['--color-bg', '#F4F6F4'],
     ['--color-surface', '#FFFFFF'],
+    ['--color-on-accent', '#FFFFFF'],
     ['--color-text', '#1C2622'],
     ['--color-text-muted', '#55635D'],
     ['--color-border', '#D5DBD7'],
@@ -96,6 +97,17 @@ describe('デザイントークン', () => {
     ['--radius-pill', '999px'],
   ])('角丸トークン%sがモックアップの値%sと一致する', (name, value) => {
     expect(tokens[name]).toBe(value)
+  })
+
+  it.each([
+    ['--color-overlay', 'rgba(23, 35, 31, 0.4)'],
+    ['--color-star', '#A8620B'],
+    ['--shadow-thumb', '0 1px 3px rgba(23, 35, 31, 0.25)'],
+    ['--shadow-tooltip', '0 4px 12px rgba(23, 35, 31, 0.16)'],
+    ['--shadow-segment', '0 1px 2px rgba(23, 35, 31, 0.18)'],
+    ['--shadow-header', '0 2px 4px rgba(23, 35, 31, 0.12)'],
+  ])('共通部品が使う暗幕・星・影のトークン%sが値%sで定義されている(計画Issue #427)', (name, value) => {
+    expect(tokens[name]?.replace(/#[0-9a-f]{6}/i, (c) => c.toUpperCase())).toBe(value)
   })
 
   it('ポップアップの影とフォントファミリがモックアップの値と一致する', () => {

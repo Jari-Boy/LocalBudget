@@ -306,7 +306,7 @@ describe('KeywordMasterTab', () => {
     /** 選択欄を開き、検索欄の直下の「+ 新規追加」を押す */
     const pressCreate = (label: RegExp, scope: { getByRole: typeof screen.getByRole } = screen) => {
       fireEvent.click(scope.getByRole('button', { name: label }))
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /新規追加/ }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^\+ .*追加$/ }))
     }
 
     it('編集パネルの取引先の「+ 新規追加」で取引先を作ると、その取引先が選ばれる(入力中のキーワードは保たれる)', async () => {

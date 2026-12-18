@@ -7,6 +7,6 @@
   position: sticky;
   top: var(--sticky-head-h, 0px);
   z-index: 15;
-  padding-bottom: 8px;
+  padding-bottom: var(--space-8);
   background: var(--color-bg);
 }

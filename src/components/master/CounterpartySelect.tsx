@@ -22,9 +22,9 @@ export interface CounterpartySelectProps {
   leadingOptions?: readonly { value: string; label: string }[]
   placeholder?: string
   disabled?: boolean
-  /** 渡すと、検索欄の直下に「+ 新規追加」を出す(押すと呼ぶ。作るダイアログは呼び出し側が持つ) */
+  /** 渡すと、検索欄の直下に「+ 取引先を追加」を出す(押すと呼ぶ。作るダイアログは呼び出し側が持つ) */
   onCreate?: () => void
-  /** 「+ 新規追加」の文言。省略時は「新規追加」 */
+  /** 「+ 取引先を追加」の文言。省略時は「取引先を追加」 */
   createLabel?: string
 }
 
@@ -45,7 +45,7 @@ export function CounterpartySelect({
   placeholder,
   disabled,
   onCreate,
-  createLabel,
+  createLabel = '取引先を追加',
 }: CounterpartySelectProps) {
   const categories = useMemo(() => {
     const candidates = filter === undefined ? counterparties : counterparties.filter((c) => filter(c) || String(c.id) === value)

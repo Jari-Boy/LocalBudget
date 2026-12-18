@@ -660,7 +660,7 @@ describe('MappingMasterTab 詳細パネルのキャンセル(計画Issue #237)',
       renderTab()
       await openMapping('楽天カード')
       fireEvent.click(panel().getByRole('button', { name: /^対応する科目/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: '対応する科目' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '対応する科目' })).getByRole('button', { name: /^\+ .*追加$/ }))
     }
 
     it('「+ 新規追加」で「科目を登録」が開き、区分は資産・負債だけ(選択欄に出るのは資産・負債だけのため)で、資産で始まる', async () => {

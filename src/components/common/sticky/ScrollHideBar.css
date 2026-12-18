@@ -10,5 +10,5 @@
   position: sticky;
   z-index: 15;
   background: var(--color-bg);
-  padding-bottom: 8px;
+  padding-bottom: var(--space-8);
 }

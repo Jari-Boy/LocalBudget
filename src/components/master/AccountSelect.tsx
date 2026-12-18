@@ -23,9 +23,9 @@ export interface AccountSelectProps {
   leadingOptions?: readonly { value: string; label: string }[]
   placeholder?: string
   disabled?: boolean
-  /** 渡すと、検索欄の直下に「+ 新規追加」を出す(押すと呼ぶ。作るダイアログは呼び出し側が持つ) */
+  /** 渡すと、検索欄の直下に「+ 科目を追加」を出す(押すと呼ぶ。作るダイアログは呼び出し側が持つ) */
   onCreate?: () => void
-  /** 「+ 新規追加」の文言。省略時は「新規追加」 */
+  /** 「+ 科目を追加」の文言。省略時は「科目を追加」 */
   createLabel?: string
   /**
    * 該当する科目を、階層ではなく先頭の見出し(name)の下にまとめて出す(取込先の「このマッピングに紐づく科目」など)。
@@ -51,7 +51,7 @@ export function AccountSelect({
   placeholder,
   disabled,
   onCreate,
-  createLabel,
+  createLabel = '科目を追加',
   pinned,
 }: AccountSelectProps) {
   const categories = useMemo(() => {

@@ -478,6 +478,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
           value={line.accountId === null ? '' : String(line.accountId)}
           placeholder="未選択"
           onChange={(v) => changeAccount(key, v === '' ? null : Number(v))}
+          createLabel="科目を追加"
           onCreate={
             editing.onRequestCreateAccount === undefined
               ? undefined
@@ -496,6 +497,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
           emptyLabel="取引先なし"
           placeholder="取引先なし"
           onChange={(v) => updateLine(key, (l) => ({ ...l, counterpartyId: v === '' ? null : Number(v) }))}
+          createLabel="取引先を追加"
           onCreate={
             editing.onRequestCreateCounterparty === undefined
               ? undefined
@@ -522,6 +524,7 @@ export function JournalLineTable({ entries, lookup, selectedId, onSelect, editin
         emptyLabel="プロジェクトなし"
         placeholder="なし"
         onChange={(v) => updateLine(key, (l) => ({ ...l, projectId: v === '' ? null : Number(v) }))}
+        createLabel="プロジェクトを追加"
         onCreate={
           editing.onRequestCreateProject === undefined
             ? undefined

@@ -8,11 +8,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   width: 100%;
   min-height: var(--control-height);
   box-sizing: border-box;
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -40,7 +40,7 @@
 }
 
 .tree-select__caret {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: var(--color-text-muted);
 }
 
@@ -52,10 +52,10 @@
   width: 300px;
   max-width: 80vw;
   box-sizing: border-box;
-  padding: 8px;
+  padding: var(--space-8);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-6);
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
@@ -67,7 +67,7 @@
   font-size: var(--font-size-base);
   min-height: var(--control-height);
   box-sizing: border-box;
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -83,7 +83,7 @@
 }
 
 .tree-select__category {
-  padding: 8px 8px 3px;
+  padding: var(--space-8) var(--space-8) 3px;
   font-size: var(--font-size-xs);
   font-weight: 700;
   color: var(--color-accent);
@@ -93,14 +93,14 @@
 .tree-select__group-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 .tree-select__item,
 .tree-select__group {
   width: 100%;
   min-height: var(--control-height);
-  padding-right: 10px;
+  padding-right: var(--space-10);
   border: 0;
   border-radius: var(--radius-xs);
   background: none;
@@ -135,7 +135,7 @@
 .tree-select__select-all {
   flex: 0 0 auto;
   min-height: 26px;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -152,7 +152,7 @@
 
 .tree-select__empty {
   margin: 0;
-  padding: 8px;
+  padding: var(--space-8);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
@@ -166,7 +166,7 @@
 
 /* 操作の行(先頭の特別な項目)の補足。作ろうとしているものの名前などを、小さく控えめに添える */
 .tree-select__item-detail {
-  margin-left: 6px;
+  margin-left: var(--space-6);
   font-size: var(--font-size-sm);
   font-weight: 400;
   color: var(--color-text-muted);
@@ -177,7 +177,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .tree-select__check {
@@ -205,7 +205,7 @@
 .tree-select__item-row {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-2);
 }
 
 .tree-select__item-row > .tree-select__item {
@@ -275,7 +275,7 @@
 }
 
 .tree-select__star--on {
-  color: var(--color-star, #a8620b);
+  color: var(--color-star);
 }
 
 .tree-select__star--on svg {
@@ -287,7 +287,7 @@
   min-height: 28px;
   display: flex;
   align-items: center;
-  padding-right: 10px;
+  padding-right: var(--space-10);
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-muted);
@@ -296,9 +296,9 @@
 /* 項目の名前の横に出す、色付きの小さな印(クローズ済みの精算バッチの「Close」など、計画Issue #249) */
 .tree-select__badge {
   flex: none;
-  margin-left: 8px;
+  margin-left: var(--space-8);
   padding: 0 7px;
-  border-radius: 10px;
+  border-radius: var(--radius-xl);
   font-size: var(--font-size-xs);
   font-weight: 600;
   line-height: 18px;
@@ -308,7 +308,7 @@
 
 /* ボタンの中で、印を文字の前(左)に出すとき。文字は印の直後から左に詰め、右の▾との間を空ける */
 .tree-select__badge--first {
-  margin: 0 8px 0 0;
+  margin: 0 var(--space-8) 0 0;
 }
 
 .tree-select__badge--first + .tree-select__trigger-text {

@@ -5,25 +5,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  background: rgba(23, 35, 31, 0.4);
+  padding: var(--space-16);
+  background: var(--color-overlay);
 }
 
 .unsaved-dialog {
   width: 440px;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 20px;
+  padding: var(--space-20);
   background: var(--color-surface);
   border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .unsaved-dialog__title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
@@ -36,7 +36,7 @@
 .unsaved-dialog__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   justify-content: flex-end;
 }
 
@@ -45,8 +45,8 @@
   font-size: var(--font-size-base);
   font-weight: 500;
   min-height: var(--control-height);
-  padding: 0 14px;
-  border: 1px solid var(--color-border);
+  padding: 0 var(--space-16);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
@@ -61,15 +61,15 @@
 .unsaved-dialog__button--primary {
   border-color: var(--color-accent);
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 /* 選択肢の行(科目の既定メンバー変更の確認、DefaultMemberChangeDialogで共用) */
 .unsaved-dialog__choice {
   display: flex;
-  gap: 10px;
+  gap: var(--space-10);
   align-items: flex-start;
-  padding: 12px;
+  padding: var(--space-12);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   font-size: var(--font-size-base);

@@ -183,6 +183,7 @@ export function JournalLineBulkBar({
             emptyLabel={KEEP_LABEL}
             placeholder={KEEP_LABEL}
             onChange={(v) => change({ accountId: v === '' ? null : Number(v) })}
+            createLabel="科目を追加"
             onCreate={createRequester(onRequestCreateAccount, (id) => ({ accountId: id }))}
           />
         </BulkBarField>
@@ -196,6 +197,7 @@ export function JournalLineBulkBar({
             placeholder={KEEP_LABEL}
             disabled={!rules.counterpartyAllowed}
             onChange={(v) => change({ counterparty: valueToChange(v) })}
+            createLabel="取引先を追加"
             onCreate={createRequester(onRequestCreateCounterparty, (id) => ({ counterparty: { kind: 'set', value: id } }))}
           />
         </BulkBarField>
@@ -220,6 +222,7 @@ export function JournalLineBulkBar({
             emptyLabel={KEEP_LABEL}
             placeholder={KEEP_LABEL}
             onChange={(v) => change({ project: valueToChange(v) })}
+            createLabel="プロジェクトを追加"
             onCreate={createRequester(onRequestCreateProject, (id) => ({ project: { kind: 'set', value: id } }))}
           />
         </BulkBarField>

@@ -3,13 +3,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: var(--space-4) var(--space-12);
   box-sizing: border-box;
   max-width: 640px;
   flex: 1 1 560px;
   /* 右は広めにとる: スライダー右端の目盛り「上限なし」が、中央を右端に合わせて置かれ、半分ほど枠の外へ出るため。
      上は0: 見出し(金額)を枠の上端に置き、期間欄の見出しと同じ高さにそろえる(計画Issue #403) */
-  padding: 0 36px 4px 12px;
+  padding: 0 36px var(--space-4) var(--space-12);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
   background: var(--color-field-subtle);
@@ -19,7 +19,7 @@
 .amount-range__field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
 }
 
 .amount-slider {
@@ -68,7 +68,7 @@
   border-radius: 50%;
   background: var(--color-surface);
   border: 2px solid var(--color-accent);
-  box-shadow: 0 1px 3px rgba(23, 35, 31, 0.25);
+  box-shadow: var(--shadow-thumb);
   cursor: grab;
 }
 
@@ -88,7 +88,7 @@
 .amount-slider__tick {
   position: absolute;
   transform: translateX(-50%);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   line-height: 16px;
   color: var(--color-text-muted);
   white-space: nowrap;

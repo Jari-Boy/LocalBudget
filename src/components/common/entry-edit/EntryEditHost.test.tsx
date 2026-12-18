@@ -108,7 +108,7 @@ describe('EntryEditHost', () => {
     const { repositories, onChanged } = setup()
     fireEvent.change(screen.getByDisplayValue('ランチ'), { target: { value: '夕食' } })
     fireEvent.click(inEditor().getAllByRole('button', { name: /^取引先/ })[0])
-    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /^\+ .*追加$/ }))
     expect(screen.getByRole('dialog', { name: '取引先を追加' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
     fireEvent.change(dialogNamed('取引先を追加').getByLabelText('取引先名'), { target: { value: '新しい店' } })
     fireEvent.click(dialogNamed('取引先を追加').getByRole('button', { name: '追加' }))
@@ -121,7 +121,7 @@ describe('EntryEditHost', () => {
   it('プロジェクトの「+ 新規追加」で、Repositoryでプロジェクトを作成する', async () => {
     const { repositories } = setup()
     fireEvent.click(inEditor().getAllByRole('button', { name: /^プロジェクト/ })[0])
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /^\+ .*追加$/ }))
     fireEvent.change(dialogNamed('プロジェクトを追加').getByLabelText('プロジェクト名'), { target: { value: '夏の旅行' } })
     fireEvent.click(dialogNamed('プロジェクトを追加').getByRole('button', { name: '追加' }))
     await waitFor(() => expect(repositories.projectRepository.create).toHaveBeenCalledWith({ name: '夏の旅行', projectGroupId: null }))
@@ -130,7 +130,7 @@ describe('EntryEditHost', () => {
   it('科目の「+ 新規追加」を押すと、編集ダイアログより前面に「科目を登録」のダイアログが開く', () => {
     setup()
     fireEvent.click(inEditor().getAllByRole('button', { name: /^科目/ })[0])
-    fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /^\+ .*追加$/ }))
     expect(screen.getByRole('dialog', { name: '科目を登録' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
   })
 

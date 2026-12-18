@@ -985,7 +985,7 @@ describe('JournalScreen', () => {
       const props = await openEditorWithExpense({ projectGroups: [groupOf(3, '旅行系')] })
 
       fireEvent.click(within(detail()).getAllByRole('button', { name: /^プロジェクト/ })[0])
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /^\+ .*追加$/ }))
       expect(dialog('プロジェクトを追加').getByRole('button', { name: /^プロジェクトグループ: 未分類/ })).toBeInTheDocument()
       fireEvent.change(dialog('プロジェクトを追加').getByLabelText('プロジェクト名'), { target: { value: '夏の旅行' } })
       fireEvent.click(dialog('プロジェクトを追加').getByRole('button', { name: /^プロジェクトグループ/ }))
@@ -999,7 +999,7 @@ describe('JournalScreen', () => {
       const props = await openEditorWithExpense()
 
       fireEvent.click(within(detail()).getAllByRole('button', { name: /^取引先/ })[0])
-      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /^\+ .*追加$/ }))
       fireEvent.click(dialog('取引先を追加').getByRole('button', { name: /^取引先グループ/ }))
       fireEvent.click(within(screen.getByRole('dialog', { name: '取引先グループ' })).getByRole('button', { name: '+ グループを新規追加' }))
       fireEvent.change(dialog('取引先グループを追加').getByLabelText('グループ名'), { target: { value: '取り消す系' } })
@@ -2051,7 +2051,7 @@ describe('JournalScreen(明細行単位)', () => {
     describe('バーからのマスタの追加(計画Issue #280)', () => {
       const openProjectCreate = () => {
         fireEvent.click(within(bulkBar()).getByRole('button', { name: '一括編集のプロジェクト: 変更しない' }))
-        fireEvent.click(within(screen.getByRole('dialog', { name: '一括編集のプロジェクト' })).getByRole('button', { name: /新規追加/ }))
+        fireEvent.click(within(screen.getByRole('dialog', { name: '一括編集のプロジェクト' })).getByRole('button', { name: /^\+ .*追加$/ }))
       }
       const createDialog = () => within(screen.getByRole('dialog', { name: 'プロジェクトを追加' }))
 

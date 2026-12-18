@@ -3,8 +3,8 @@
 .tree-card-list__category {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
   background: var(--color-field-subtle);
   border-bottom: 1px solid var(--color-border-soft);
   font-size: var(--font-size-sm);
@@ -21,7 +21,7 @@
 .journal-result-list__row.tree-card-list__group {
   flex-direction: row;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   background: var(--color-field-subtle);
 }
 

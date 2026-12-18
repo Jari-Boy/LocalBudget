@@ -25,7 +25,7 @@ export interface EntitySelectProps<G extends EntityGroup = EntityGroup> {
   /** 渡すと、先頭に未選択の項目(値はnull)を出す */
   emptyLabel?: string
   placeholder?: string
-  /** 渡すと、検索欄の直下に「+ 新規追加」を出す */
+  /** 渡すと、検索欄の直下に「+ 追加」を出す */
   onCreate?: () => void
   createLabel?: string
   disabled?: boolean
@@ -34,7 +34,7 @@ export interface EntitySelectProps<G extends EntityGroup = EntityGroup> {
 /**
  * マスタの実体(いまはグループ)を1つ選ぶ共通の選択欄(計画Issue #233)。画面ごとに候補を組み立てず、
  * グループ(groups)と絞り込み条件(filter)だけを渡す。階層のインデント・検索(ひらがな/カタカナ等を区別しない)・矢印キー・
- * 検索1件でのEnter確定・「+ 新規追加」・非アクティブの扱い(現在の値は残す)は、部品(TreeSelect)の中で行う。
+ * 検索1件でのEnter確定・「+ 追加」・非アクティブの扱い(現在の値は残す)は、部品(TreeSelect)の中で行う。
  */
 export function EntitySelect<G extends EntityGroup>({
   label,

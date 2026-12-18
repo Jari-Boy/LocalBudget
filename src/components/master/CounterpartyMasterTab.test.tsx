@@ -370,7 +370,7 @@ describe('CounterpartyMasterTab', () => {
       renderTab()
       await open('イオン')
       fireEvent.click(panel('取引先の編集').getByRole('button', { name: /^イオンの科目/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'イオンの科目' })).getByRole('button', { name: /新規追加/ }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'イオンの科目' })).getByRole('button', { name: /^\+ .*追加$/ }))
       return rule
     }
 

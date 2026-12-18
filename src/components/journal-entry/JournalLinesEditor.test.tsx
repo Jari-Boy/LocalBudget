@@ -197,7 +197,7 @@ describe('JournalLinesEditor', () => {
     render(<Harness initial={[line(1, 'debit', 1, '1200'), line(2, 'credit', 2, '1200')]} onRequestCreateProject={onRequestCreateProject} />)
 
     fireEvent.click(within(screen.getByRole('group', { name: '借方' })).getByRole('button', { name: /^プロジェクト/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /^\+ .*追加$/ }))
 
     expect(onRequestCreateProject).toHaveBeenCalledTimes(1)
   })
@@ -207,7 +207,7 @@ describe('JournalLinesEditor', () => {
 
     fireEvent.click(within(screen.getByRole('group', { name: '借方' })).getByRole('button', { name: /^プロジェクト/ }))
 
-    expect(within(screen.getByRole('dialog', { name: 'プロジェクト' })).queryByRole('button', { name: /新規追加/ })).toBeNull()
+    expect(within(screen.getByRole('dialog', { name: 'プロジェクト' })).queryByRole('button', { name: /^\+ .*追加$/ })).toBeNull()
   })
 
   it('onCreateBatch を渡すと、精算バッチの選択肢に「+ 新しいバッチ」が出る', () => {
@@ -312,7 +312,7 @@ describe('JournalLinesEditor: 新規追加で作った項目を選んだとき�
     (onLinesChange.mock.calls.at(-1)![0] as JournalEditorLine[]).find((l) => l.line.side === 'debit')!.line
   const openCreate = (column: string, name: string) => {
     fireEvent.click(within(screen.getByRole('group', { name: column })).getByRole('button', { name: new RegExp(`^${name}`) }))
-    fireEvent.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: /^\+ .*追加$/ }))
   }
 
   it('科目を新規追加したとき、取引先とプロジェクトと世帯メンバーが外れない(費用の科目)', () => {

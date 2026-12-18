@@ -21,8 +21,8 @@
   }
 
   .sticky-banners > [role='alert'] {
-    padding: 8px 12px;
-    gap: 6px 12px;
+    padding: var(--space-8) var(--space-12);
+    gap: var(--space-6) var(--space-12);
     font-size: var(--font-size-sm);
     line-height: 1.5;
   }

@@ -172,11 +172,19 @@ describe('AccountSelect', () => {
     expect(onCreate).toHaveBeenCalledTimes(1)
   })
 
+  it('createLabel を渡さなければ、対象を書いた「+ 科目を追加」を出す(計画Issue #427)', () => {
+    render(<AccountSelect label="科目" accounts={accounts} accountGroups={groups} value="" onChange={() => {}} onCreate={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /^科目/ }))
+
+    expect(screen.getByRole('button', { name: '+ 科目を追加' })).toBeInTheDocument()
+  })
+
   it('onCreate を渡さなければ、「+ 新規追加」は出ない', () => {
     render(<AccountSelect label="科目" accounts={accounts} accountGroups={groups} value="" onChange={() => {}} />)
 
     fireEvent.click(screen.getByRole('button', { name: /^科目/ }))
 
-    expect(screen.queryByRole('button', { name: /新規追加/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^\+ .*追加$/ })).not.toBeInTheDocument()
   })
 })

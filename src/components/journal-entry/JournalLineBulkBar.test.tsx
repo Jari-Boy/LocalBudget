@@ -409,17 +409,22 @@ describe('JournalLineBulkBar', () => {
 })
 
 describe('JournalLineBulkBar: マスタのその場追加(計画Issue #280)', () => {
-  const createButton = (label: string) => within(screen.getByRole('dialog', { name: label })).queryByRole('button', { name: '+ 新規追加' })
+  const createLabels: Record<string, string> = {
+    一括編集の科目: '+ 科目を追加',
+    一括編集のプロジェクト: '+ プロジェクトを追加',
+    一括編集の取引先: '+ 取引先を追加',
+  }
+  const createButton = (label: string) => within(screen.getByRole('dialog', { name: label })).queryByRole('button', { name: createLabels[label] })
   const open = (label: string, current = '変更しない') => fireEvent.click(screen.getByRole('button', { name: `${label}: ${current}` }))
 
-  it('科目・プロジェクト・取引先の選択欄の末尾に「+ 新規追加」が出る(世帯メンバーには出ない)', () => {
+  it('科目・プロジェクト・取引先の選択欄の末尾に「+ 科目を追加」などが出る(世帯メンバーには出ない。計画Issue #427)', () => {
     render(<Harness selected={[sel(e1, 11)]} onRequestCreateAccount={vi.fn()} onRequestCreateProject={vi.fn()} onRequestCreateCounterparty={vi.fn()} />)
     for (const label of ['一括編集の科目', '一括編集のプロジェクト', '一括編集の取引先']) {
       open(label)
       expect(createButton(label)).toBeInTheDocument()
       fireEvent.keyDown(screen.getByRole('dialog', { name: label }), { key: 'Escape' })
     }
-    expect(screen.queryByRole('button', { name: '+ 新規追加' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^\+ .*追加$/ })).not.toBeInTheDocument()
   })
 
   it('追加の依頼先が渡されていない項目には、「+ 新規追加」を出さない', () => {

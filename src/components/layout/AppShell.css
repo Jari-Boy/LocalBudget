@@ -12,12 +12,12 @@
   flex: 1 1 var(--nav-width);
   max-width: 100%;
   box-sizing: border-box;
-  padding: 20px 12px;
+  padding: var(--space-20) var(--space-12);
   background: var(--color-nav-bg);
   color: var(--color-nav-text);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 /*
@@ -41,13 +41,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 16px;
+  padding-bottom: var(--space-16);
 }
 
 .app-shell__brand {
   font-size: var(--font-size-brand);
   font-weight: 700;
-  padding: 0 12px;
+  padding: 0 var(--space-12);
 }
 
 /* 開閉ボタンは、折り畳みが効く幅(768px以上)でだけ出す。狭い画面ではサイドナビが積まれるため出さない */
@@ -80,11 +80,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
   box-sizing: border-box;
   width: 100%;
   min-height: var(--nav-item-height);
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   border-radius: var(--radius-md);
   font-size: var(--font-size-nav);
   color: var(--color-nav-text);
@@ -101,7 +101,7 @@
 .app-shell__nav-label {
   flex: 1;
   /* 日本語フォントのグリフは行の中心より約1.7px上に描かれ、アイコンと縦位置がずれるため、上の余白で見た目の中心をそろえる(実測) */
-  padding-top: 4px;
+  padding-top: var(--space-4);
 }
 
 .app-shell__nav-item:hover {
@@ -117,9 +117,9 @@
 /* 設定の前の区切り。上の余白を伸ばして、設定をサイドナビの一番下へ寄せる */
 .app-shell__nav-separator {
   margin-top: auto;
-  padding-top: 16px;
+  padding-top: var(--space-16);
   border-bottom: 1px solid var(--color-nav-active);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-4);
 }
 
 .app-shell__badge {
@@ -144,8 +144,8 @@
 
   .app-shell__nav--collapsed {
     flex: 0 0 var(--nav-rail-width);
-    padding-left: 8px;
-    padding-right: 8px;
+    padding-left: var(--space-8);
+    padding-right: var(--space-8);
   }
 
   .app-shell__nav--collapsed .app-shell__nav-head {
@@ -183,11 +183,11 @@
     box-sizing: border-box;
     min-width: 16px;
     height: 16px;
-    padding: 0 4px;
-    border-radius: 8px;
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-lg);
     background: var(--color-nav-muted);
     color: var(--color-nav-bg);
-    font-size: 11px;
+    font-size: var(--font-size-2xs);
     font-weight: 700;
     line-height: 16px;
     text-align: center;
@@ -198,7 +198,7 @@
     position: fixed;
     z-index: 25;
     transform: translateY(-50%);
-    padding: 6px 10px;
+    padding: var(--space-6) var(--space-10);
     border: 1px solid var(--color-nav-active);
     border-radius: var(--radius-md);
     background: var(--color-nav-bg);
@@ -216,7 +216,7 @@
   padding: var(--space-main-y) var(--space-main-x) 40px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-16);
 }
 
 .app-shell__title {
@@ -235,13 +235,13 @@
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-4);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
 }
 
 .app-shell__tab {
-  padding: 8px 14px;
+  padding: var(--space-8) var(--space-16);
   font-size: var(--font-size-base);
   color: var(--color-text-muted);
   text-decoration: none;

@@ -13,18 +13,18 @@ body[data-entry-edit-open] .modal-dialog__backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  background: rgba(23, 35, 31, 0.4);
+  padding: var(--space-16);
+  background: var(--color-overlay);
 }
 
 .modal-dialog {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   box-sizing: border-box;
   max-width: 100%;
   max-height: 90vh;
-  padding: 20px;
+  padding: var(--space-20);
   color: var(--color-text);
   text-align: left;
   background: var(--color-surface);
@@ -41,7 +41,7 @@ body[data-entry-edit-open] .modal-dialog__backdrop {
 
 .modal-dialog__title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
@@ -49,20 +49,20 @@ body[data-entry-edit-open] .modal-dialog__backdrop {
 .modal-dialog__body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   min-height: 0;
   overflow-y: auto;
 }
 
 .modal-dialog__actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
   justify-content: flex-end;
 }
 
 .modal-dialog__button {
   min-height: var(--control-height);
-  padding: 0 14px;
+  padding: 0 var(--space-16);
   font: inherit;
   font-size: var(--font-size-base);
   font-weight: 500;

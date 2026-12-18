@@ -209,11 +209,11 @@ describe('SettleEntryDialog', () => {
 
     const debit = screen.getByRole('group', { name: '借方' })
     fireEvent.click(within(debit).getAllByRole('button', { name: /^取引先/ })[0])
-    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /^\+ .*追加$/ }))
     expect(onRequestCreateCounterparty).toHaveBeenCalledTimes(1)
 
     fireEvent.click(within(debit).getAllByRole('button', { name: /^プロジェクト/ })[0])
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /新規追加/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: /^\+ .*追加$/ }))
     expect(onRequestCreateProject).toHaveBeenCalledTimes(1)
   })
 
@@ -222,7 +222,7 @@ describe('SettleEntryDialog', () => {
 
     const debit = screen.getByRole('group', { name: '借方' })
     fireEvent.click(within(debit).getAllByRole('button', { name: /^取引先/ })[0])
-    expect(within(screen.getByRole('dialog', { name: '取引先' })).queryByRole('button', { name: /新規追加/ })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: '取引先' })).queryByRole('button', { name: /^\+ .*追加$/ })).not.toBeInTheDocument()
   })
   it('Ctrl+Enter で、入力欄の中からでも起票できる(計画Issue #411)。起票中は何もしない。ボタンには、キーのガイドが付く', () => {
     const { onSubmit } = renderDialog({ initialValue: withCounterAccount() })
