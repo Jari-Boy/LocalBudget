@@ -216,7 +216,7 @@
   padding: var(--space-main-y) var(--space-main-x) 40px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-16);
 }
 
 .app-shell__title {
@@ -241,7 +241,7 @@
 }
 
 .app-shell__tab {
-  padding: var(--space-8) 14px;
+  padding: var(--space-8) var(--space-16);
   font-size: var(--font-size-base);
   color: var(--color-text-muted);
   text-decoration: none;

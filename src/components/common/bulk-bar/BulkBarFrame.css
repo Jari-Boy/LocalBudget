@@ -38,7 +38,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 14px;
+  column-gap: var(--space-12);
   row-gap: 0;
   overflow: hidden;
 }
@@ -93,7 +93,7 @@
 .bulk-bar__fields--auto .bulk-bar__field {
   box-sizing: border-box;
   gap: var(--space-6);
-  padding: var(--space-10) 14px;
+  padding: var(--space-10) var(--space-16);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -143,14 +143,15 @@
 
 .bulk-bar__button {
   flex: 0 0 auto;
-  min-height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-12);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -166,7 +167,6 @@
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-on-accent);
-  font-weight: 700;
 }
 
 .bulk-bar__button:disabled {

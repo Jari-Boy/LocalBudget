@@ -35,11 +35,57 @@ export interface Scale {
   colors: Set<string>
 }
 
+/** 同じ理由の例外を、ディレクトリ・種類・理由・(ファイル, 値)の組からキー「ファイル|種類|値」に展開する */
+function exceptionsFor(
+  dir: string,
+  kind: RawKind,
+  reason: string,
+  items: [file: string, value: string][],
+): Record<string, string> {
+  return Object.fromEntries(items.map(([file, value]) => [`${dir}${file}|${kind}|${value}`, reason]))
+}
+
 /**
  * 意図した例外。キーは「ファイル|種類|値」(ファイルは src からの相対パス)、値は理由。
  * スケールに載せない値を、見た目の理由で残すときだけ足す。置き換え待ちのものはここへ足さず、許容リストに残す。
  */
-export const INTENTIONAL_EXCEPTIONS: Readonly<Record<string, string>> = {}
+export const INTENTIONAL_EXCEPTIONS: Readonly<Record<string, string>> = {
+  ...exceptionsFor('components/common/', 'radius', '小さな図形(スライダーの溝・グラフの棒)の角丸。ボタンや枠の角丸の段階とは別', [
+    ['amount-range/AmountRange.css', '2px'],
+    ['chart/Chart.css', '3px'],
+  ]),
+  ...exceptionsFor('components/common/', 'font-size', '小さな記号(絞り込みの件数バッジ・並べ替えの矢印)の文字。本文の文字サイズの段階には載せない', [
+    ['filter-toggle/FilterToggleButton.css', '10px'],
+    ['tree-table/TreeTable.css', '8px'],
+  ]),
+  ...exceptionsFor('components/common/', 'space', '隣の要素や枠線との位置合わせ(負の余白・1px)。スケールの余白とは別', [
+    ['amount-range/AmountRange.css', '-9px'],
+    ['amount-range/AmountRange.css', '36px'],
+    ['journal-filter/JournalFilterPanel.css', '-1px'],
+    ['journal-result/JournalResultList.css', '1px'],
+    ['table-sort/SortableHeaderCell.css', '-2px'],
+    ['table-sort/SortableHeaderCell.css', '-4px'],
+    ['tree-select/TreeSelect.css', '1px'],
+  ]),
+  ...exceptionsFor('components/common/', 'space', '行・バッジ・ヒントの高さの微調整(3・5・7・9px)。スケールへ寄せると全画面の表・一覧の行の高さが動くため、そろえない', [
+    ['chart/Chart.css', '5px'],
+    ['command-keys/commandTip.css', '5px'],
+    ['command-keys/commandTip.css', '9px'],
+    ['entry-detail/EntryDetailDialog.css', '7px'],
+    ['journal-result/JournalResultList.css', '3px'],
+    ['journal-result/JournalResultList.css', '7px'],
+    ['journal-result/JournalResultList.css', '9px'],
+    ['table-sort/SortableHeaderCell.css', '3px'],
+    ['tree-select/TreeSelect.css', '3px'],
+    ['tree-select/TreeSelect.css', '7px'],
+    ['tree-table/TreeContextMenu.css', '5px'],
+    ['tree-table/TreeContextMenu.css', '7px'],
+    ['tree-table/TreeTable.css', '3px'],
+    ['tree-table/TreeTable.css', '7px'],
+    ['tree-table/TreeTable.css', '9px'],
+  ]),
+  'components/layout/AppShell.css|space|40px': '本文の下端の余白。固定の帯や一括操作バーが末尾の行を隠さないよう、左右・上の余白より広く取る',
+}
 
 const SPACE_PROPERTY = /^(?:padding|margin|gap|row-gap|column-gap)(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?$/
 const RADIUS_PROPERTY = /^border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius$/

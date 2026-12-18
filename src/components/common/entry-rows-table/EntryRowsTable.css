@@ -118,7 +118,7 @@
 /* 選択(計画Issue #371): 先頭のチェック列。幅を詰め、選択中の行は薄いアクセント色にする */
 .entry-rows-table__table th.entry-rows-table__check-head,
 .entry-rows-table__table td.entry-rows-table__check-cell {
-  padding: 0 0 0 14px;
+  padding: 0 0 0 var(--space-12);
   overflow: visible;
 }
 

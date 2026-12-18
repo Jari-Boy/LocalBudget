@@ -14,7 +14,7 @@ body[data-entry-edit-open] .modal-dialog__backdrop {
   align-items: center;
   justify-content: center;
   padding: var(--space-16);
-  background: rgba(23, 35, 31, 0.4);
+  background: var(--color-overlay);
 }
 
 .modal-dialog {
@@ -62,7 +62,7 @@ body[data-entry-edit-open] .modal-dialog__backdrop {
 
 .modal-dialog__button {
   min-height: var(--control-height);
-  padding: 0 14px;
+  padding: 0 var(--space-16);
   font: inherit;
   font-size: var(--font-size-base);
   font-weight: 500;

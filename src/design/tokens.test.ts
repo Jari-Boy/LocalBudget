@@ -99,6 +99,17 @@ describe('デザイントークン', () => {
     expect(tokens[name]).toBe(value)
   })
 
+  it.each([
+    ['--color-overlay', 'rgba(23, 35, 31, 0.4)'],
+    ['--color-star', '#A8620B'],
+    ['--shadow-thumb', '0 1px 3px rgba(23, 35, 31, 0.25)'],
+    ['--shadow-tooltip', '0 4px 12px rgba(23, 35, 31, 0.16)'],
+    ['--shadow-segment', '0 1px 2px rgba(23, 35, 31, 0.18)'],
+    ['--shadow-header', '0 2px 4px rgba(23, 35, 31, 0.12)'],
+  ])('共通部品が使う暗幕・星・影のトークン%sが値%sで定義されている(計画Issue #427)', (name, value) => {
+    expect(tokens[name]?.replace(/#[0-9a-f]{6}/i, (c) => c.toUpperCase())).toBe(value)
+  })
+
   it('ポップアップの影とフォントファミリがモックアップの値と一致する', () => {
     expect(tokens['--shadow-popup']).toBe('0 6px 18px rgba(23, 35, 31, 0.18)')
     expect(tokens['--font-sans']).toBe("'IBM Plex Sans JP', system-ui, sans-serif")

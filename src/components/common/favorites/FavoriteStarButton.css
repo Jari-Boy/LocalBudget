@@ -33,7 +33,7 @@
 }
 
 .favorite-star--on {
-  color: var(--color-star, #a8620b);
+  color: var(--color-star);
 }
 
 .favorite-star--on svg {

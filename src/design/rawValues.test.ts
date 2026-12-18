@@ -283,4 +283,12 @@ describe('トークンへの置き換えが済んだ領域(計画Issue #427 以�
       .map((e) => `${e.file}|${e.kind}|${e.value}`)
     expect(rest).toEqual([])
   })
+
+  it.each(appliedDirs)('%s の許容リストに残るのは、理由つきの意図的な例外(intentional)だけで、値の判断待ち(review)は無い', (dir) => {
+    const baseline: BaselineEntry[] = JSON.parse(readFileSync(baselinePath, 'utf-8'))
+    const rest = baseline
+      .filter((e) => e.file.startsWith(dir) && e.reason !== 'intentional')
+      .map((e) => `${e.file}|${e.kind}|${e.value}`)
+    expect(rest).toEqual([])
+  })
 })

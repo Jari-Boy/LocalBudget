@@ -8,6 +8,9 @@
   --color-surface: #ffffff;
   /* アクセント色などの濃い面に載せる文字 */
   --color-on-accent: #ffffff;
+  /* ダイアログの背面の暗幕・お気に入りの星 */
+  --color-overlay: rgba(23, 35, 31, 0.4);
+  --color-star: #a8620b;
   --color-text: #1c2622;
   --color-text-muted: #55635d;
 
@@ -89,5 +92,9 @@
 
   /* 影・フォント */
   --shadow-popup: 0 6px 18px rgba(23, 35, 31, 0.18);
+  --shadow-thumb: 0 1px 3px rgba(23, 35, 31, 0.25);
+  --shadow-tooltip: 0 4px 12px rgba(23, 35, 31, 0.16);
+  --shadow-segment: 0 1px 2px rgba(23, 35, 31, 0.18);
+  --shadow-header: 0 2px 4px rgba(23, 35, 31, 0.12);
   --font-sans: 'IBM Plex Sans JP', system-ui, sans-serif;
 }
