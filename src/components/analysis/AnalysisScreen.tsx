@@ -23,7 +23,7 @@ import { buildTreeSelectCategories } from '../master/buildTreeSelectCategories'
 import { buildCounterpartyTree, buildProjectTree } from '../master/masterTreeNodes'
 import { AnalysisConditionBar, type AnalysisPeriodInput } from './AnalysisConditionBar'
 import { ChartsTab } from './ChartsTab'
-import { StatementsTab } from './StatementsTab'
+import { FinancialStatementsTab } from './FinancialStatementsTab'
 import type { AnalysisLine } from '../../domain/analysis/listAnalysisLines'
 import { loadAnalysisData, type AnalysisData, type AnalysisRepositories } from './analysisData'
 import { toStatementFilter, type AnalysisConditionValues } from './analysisConditionsModel'
@@ -133,7 +133,7 @@ const memberCategories = (members: readonly { id: number; name: string; isActive
 
 /**
  * 分析画面(計画Issue #155)。サイドナビの「分析」に置き、財務諸表・グラフ分析の2つのタブを
- * 持つ(予算は計画Issue #339 フェーズCで、予算の領域の「予算設定」「予実比較」に移した)。条件(期間の単位と前後移動・期間の指定、比較、世帯メンバー・プロジェクト・取引先・精算バッチ)は上に置き、
+ * 持つ(「財務諸表」の中は、サブタブ「損益・貸借」「純資産変動」で切り替える、計画Issue #435。予算は計画Issue #339 フェーズCで、予算の領域の「予算設定」「予実比較」に移した)。条件(期間の単位と前後移動・期間の指定、比較、世帯メンバー・プロジェクト・取引先・精算バッチ)は上に置き、
  * 全タブで共通にする。BSの基準は期間の終了日。財務諸表の科目・グラフ・内訳は、仕訳行をダイアログに出して
  * 仕訳の詳細を確認する。旧の財務諸表画面(FinancialStatementScreen)を置き換えた。
  */
@@ -335,7 +335,7 @@ export function AnalysisScreen({ repositories, today, entryEdit, onOpenJournalEn
       </div>
 
       {tab === 'statements' && (
-        <StatementsTab
+        <FinancialStatementsTab
           data={data}
           period={period}
           comparisonPeriod={comparisonPeriod}
