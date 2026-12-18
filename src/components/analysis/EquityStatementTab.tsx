@@ -33,19 +33,17 @@ interface DisplayRow {
   difference: number | null
   /** 期首・期末の行(緑の背景に白い文字) */
   isSummary?: boolean
-  /** 符号つきで表示する(当期純利益・元手の増減) */
+  /** 符号つきで表示する(当期純利益・資本科目の増減) */
   signed?: boolean
-  /** 元手の増減の小計の行(グループの行と同じ薄い緑) */
-  isSubtotal?: boolean
   row?: StatementRow
 }
 
 /**
  * 「純資産変動」サブタブ(純資産変動計算書、計画Issue #435)。財務諸表タブの中に置き、PL・BSと同じ列構成
- * (当期・比較・差額)の縦型の表にする。行は 期首の純資産 → 当期純利益 → 元手の増減(資本科目ごと)→ 期末の純資産
- * の時系列順で、「合計を先頭に出す」規則(計画Issue #404)は当てない。
- * 元手の増減は、マスタの科目グループの階層で字下げし、増減が0の科目は出さない。増減のある科目が1つも無い期間は
- * 「元手の増減」の行ごと出さない(期首 + 当期純利益 = 期末の3行になる)。
+ * (当期・比較・差額)の縦型の表にする。行は 期首の純資産 → 当期純利益 → 資本科目(期間中に動いたもの)→ 期末の純資産
+ * の時系列順で、「合計を先頭に出す」規則(計画Issue #404)は当てない。「元手の増減」の小計の行は設けない
+ * (資本科目をまとめたいときは、利用者がマスタで科目グループを作る)。資本科目はマスタの科目グループの階層で
+ * 字下げし、増減が0の科目は出さない。増減のある科目が無い期間は、期首 + 当期純利益 = 期末の3行になる。
  * 資本科目の名前を押すと、選んだ期間(比較があれば当期・比較期の切替つき)のその科目の仕訳行をダイアログに出す。
  */
 export function EquityStatementTab({
@@ -95,7 +93,7 @@ export function EquityStatementTab({
   }).map((row) => ({
     key: `${row.kind}:${row.groupId ?? row.accountId}`,
     name: row.name,
-    depth: row.depth + 1,
+    depth: row.depth,
     current: row.current,
     compare: row.compare,
     difference: row.difference,
@@ -106,19 +104,7 @@ export function EquityStatementTab({
   const rows: DisplayRow[] = [
     { key: 'opening', name: t('statements.equity.opening'), depth: 0, isSummary: true, ...cells(current.openingEquity, compare?.openingEquity) },
     { key: 'net-income', name: t('statements.netIncome'), depth: 0, signed: true, ...cells(current.netIncome, compare?.netIncome) },
-    ...(capitalRows.length === 0
-      ? []
-      : [
-          {
-            key: 'capital-change',
-            name: t('statements.equity.capitalChange'),
-            depth: 0,
-            signed: true,
-            isSubtotal: true,
-            ...cells(current.totalCapitalChange, compare?.totalCapitalChange),
-          },
-          ...capitalRows,
-        ]),
+    ...capitalRows,
     { key: 'closing', name: t('statements.equity.closing'), depth: 0, isSummary: true, ...cells(current.closingEquity, compare?.closingEquity) },
   ]
   const hasComparison = comparisonPeriod !== null
@@ -126,9 +112,8 @@ export function EquityStatementTab({
   /** 行の見た目: 期首・期末(緑の背景に白い文字)、小計とグループ(薄い緑。入れ子はさらに薄く) */
   const rowClassName = (r: DisplayRow): string | undefined => {
     if (r.isSummary) return 'analysis__row--summary analysis__row--total'
-    if (r.isSubtotal) return 'analysis__row--group'
     if (r.row?.kind !== 'group') return undefined
-    return r.depth > 1 ? 'analysis__row--group analysis__row--nested' : 'analysis__row--group'
+    return r.depth > 0 ? 'analysis__row--group analysis__row--nested' : 'analysis__row--group'
   }
 
   const money = (r: DisplayRow, value: number) => (r.signed ? signedYen(value) : yen(value))
@@ -165,7 +150,7 @@ export function EquityStatementTab({
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} className={rowClassName(r)}>
-                <td className={r.row?.kind === 'group' || r.isSubtotal ? 'analysis__cell--group' : undefined}>
+                <td className={r.row?.kind === 'group' ? 'analysis__cell--group' : undefined}>
                   <div className="analysis__name" style={{ paddingLeft: r.depth * 16 }}>
                     {r.row?.kind === 'group' && (
                       <button

@@ -3,9 +3,9 @@
  * 分析画面の「財務諸表」タブの中のサブタブ「純資産変動」(純資産変動計算書、計画Issue #435)の
  * コンポーネントテスト。承認済みモックアップ(サブタブ「損益・貸借」「純資産変動」、縦型の表)に沿って次を検証する。
  * - サブタブの初期表示は今までどおりの「損益・貸借」(PL・BS)で、「純資産変動」を押すと純資産変動計算書に切り替わる
- * - 行は 期首の純資産 → 当期純利益 → 元手の増減 → (資本科目) → 期末の純資産 の順で、金額はBS・PLと一致する
+ * - 行は 期首の純資産 → 当期純利益 → 資本科目 → 期末の純資産 の順で(「元手の増減」の小計の行は出さない)、金額はBS・PLと一致する
  * - 比較(前月)の列と差額の列が出る。条件バー(期間の移動)は既存のタブと共通
- * - 元手の増減が無い期間は「元手の増減」の行ごと出さず、3行(期首・当期純利益・期末)になる
+ * - 資本科目の増減が無い期間は、3行(期首・当期純利益・期末)になる
  * - 資本科目の名前を押すと、選んだ期間のその科目の仕訳行をダイアログに出し、比較があれば「当期｜比較期」の切替が付く
  * sql.jsのNode実装(createTestDatabase)を使う統合的なレンダリングテスト。外部依存: sql.js のみ。
  */
@@ -123,11 +123,11 @@ describe('AnalysisScreen(財務諸表タブのサブタブ「純資産変動」�
     expect(screen.queryByRole('region', { name: '純資産変動計算書' })).toBeNull()
   })
 
-  it('行は 期首の純資産 → 当期純利益 → 元手の増減 → 資本科目 → 期末の純資産 の順に出る', async () => {
+  it('行は 期首の純資産 → 当期純利益 → 資本科目 → 期末の純資産 の順に出て、「元手の増減」の小計の行は出さない', async () => {
     renderScreen()
     await openEquity()
 
-    expect(rowNames(equitySection())).toEqual(['期首の純資産', '当期純利益', '元手の増減', '贈与', '期末の純資産'])
+    expect(rowNames(equitySection())).toEqual(['期首の純資産', '当期純利益', '贈与', '期末の純資産'])
   })
 
   it('金額は、期首が前月末の純資産、当期純利益がPL、期末がBSの純資産合計と一致し、増減は「+」で出す', async () => {
@@ -139,7 +139,6 @@ describe('AnalysisScreen(財務諸表タブのサブタブ「純資産変動」�
     // 期首: 初期残高100,000 − 6月の食費4,000。当期純利益: 給与250,000 − 食費6,000
     expect(within(rowOf(section, '期首の純資産')).getByText('96,000')).toBeInTheDocument()
     expect(within(rowOf(section, '当期純利益')).getByText('+244,000')).toBeInTheDocument()
-    expect(within(rowOf(section, '元手の増減')).getByText('+50,000')).toBeInTheDocument()
     expect(within(rowOf(section, '贈与')).getByText('+50,000')).toBeInTheDocument()
     expect(within(rowOf(section, '期末の純資産')).getByText('390,000')).toBeInTheDocument()
 
@@ -165,7 +164,7 @@ describe('AnalysisScreen(財務諸表タブのサブタブ「純資産変動」�
     expect(within(closing).getByText('+294,000')).toBeInTheDocument()
   })
 
-  it('元手の増減が無い期間(前月)は、「元手の増減」の行ごと出さず、期首・当期純利益・期末の3行になる', async () => {
+  it('資本科目の増減が無い期間(前月)は、期首・当期純利益・期末の3行になる', async () => {
     renderScreen()
     await openEquity()
     fireEvent.change(screen.getByLabelText('比較'), { target: { value: 'none' } })
