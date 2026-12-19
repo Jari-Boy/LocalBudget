@@ -283,6 +283,7 @@ describe('トークンへの置き換えが済んだ領域(計画Issue #427 以�
     'components/journal-template/',
     'components/statement-import/',
     'components/evidence/',
+    'components/settlement/',
     'components/IosInstallPrompt.css',
   ]
 

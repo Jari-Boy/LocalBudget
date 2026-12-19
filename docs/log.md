@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-19
 
+* **Add**: [decisions/2026-12-19-05.md](./decisions/2026-12-19-05.md)(割勘・精算へのデザイン統一の適用、計画Issue #431)を追加した。[architecture.md](./architecture.md)に実装状況を追記した。
 * **Add**: [decisions/2026-12-19-04.md](./decisions/2026-12-19-04.md)(絞り込みの選択欄で無効な項目も出す、計画Issue #439)を追加した。[decisions/2026-08-13-04.md](./decisions/2026-08-13-04.md)に一部置き換えの関係を足した。[architecture.md](./architecture.md)に実装状況を追記した。
 * **Add**: [decisions/2026-12-19-03.md](./decisions/2026-12-19-03.md)(明細取込・証憑へのデザイン統一の適用、計画Issue #430)を追加した。[architecture.md](./architecture.md)に実装状況を追記した。
 * **Add**: [decisions/2026-12-19-02.md](./decisions/2026-12-19-02.md)(仕訳の領域へのデザイン統一の適用、計画Issue #429)を追加した。[architecture.md](./architecture.md)に実装状況を追記した。

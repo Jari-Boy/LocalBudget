@@ -1706,18 +1706,18 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
     expect(screen.getAllByRole('columnheader', { name: /^摘要/ })[0]).toHaveAttribute('aria-sort', 'ascending')
   })
 
-  describe('「+ 新規追加」(仕訳画面と同じ扱い)', () => {
+  describe('「+ 〜を追加」(仕訳画面と同じ扱い)', () => {
     const inEditor = () => within(screen.getByRole('dialog', { name: '仕訳を編集' }))
     const dialogNamed = (name: string) => within(screen.getByRole('dialog', { name }))
 
-    it('科目の選択欄に「+ 新規追加」が出る', () => {
+    it('科目の選択欄に「+ 〜を追加」が出る', () => {
       setupEditable(makeData())
       fireEvent.click(editButton('ランチ'))
       fireEvent.click(inEditor().getAllByRole('button', { name: /^科目/ })[0])
       expect(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: /^\+ .*追加$/ })).toBeInTheDocument()
     })
 
-    it('取引先の「+ 新規追加」で作ると、Repositoryで作成して読み直し、作った取引先が行に選ばれる(編集中の内容は消えない)', async () => {
+    it('取引先の「+ 〜を追加」で作ると、Repositoryで作成して読み直し、作った取引先が行に選ばれる(編集中の内容は消えない)', async () => {
       const { repositories, onChanged } = setupEditable(makeData())
       fireEvent.click(editButton('ランチ'))
       fireEvent.change(screen.getByDisplayValue('ランチ'), { target: { value: '夕食' } })
@@ -1733,7 +1733,7 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
       expect(screen.getByDisplayValue('夕食')).toBeInTheDocument()
     })
 
-    it('プロジェクトの「+ 新規追加」で作ると、Repositoryで作成して読み直し、作ったプロジェクトが行に選ばれる', async () => {
+    it('プロジェクトの「+ 〜を追加」で作ると、Repositoryで作成して読み直し、作ったプロジェクトが行に選ばれる', async () => {
       const { repositories } = setupEditable(makeData())
       fireEvent.click(editButton('ランチ'))
 
@@ -1754,7 +1754,7 @@ describe('SplitTab: 候補表からの仕訳の編集(計画Issue #378)', () => 
       expect(screen.getByRole('dialog', { name: '取引先を追加' }).parentElement).toHaveClass('import-dialog__backdrop--nested')
     })
 
-    it('科目の「+ 新規追加」を押すと、編集ダイアログより前面に「科目を登録」のダイアログが開く', () => {
+    it('科目の「+ 〜を追加」を押すと、編集ダイアログより前面に「科目を登録」のダイアログが開く', () => {
       setupEditable(makeData())
       fireEvent.click(editButton('ランチ'))
       fireEvent.click(inEditor().getAllByRole('button', { name: /^科目/ })[0])

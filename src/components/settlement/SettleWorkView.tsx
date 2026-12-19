@@ -122,7 +122,7 @@ export function SettleWorkView({
   onReopen,
 }: SettleWorkViewProps) {
   const batch = summary.batch
-  // 起票ダイアログの選択欄の「+ 新規追加」。作成ダイアログは起票ダイアログの上に重なる(入れ子)。作ったものは、画面のデータの読み直しで選択肢に出す
+  // 起票ダイアログの選択欄の「+ 〜を追加」。作成ダイアログは起票ダイアログの上に重なる(入れ子)。作ったものは、画面のデータの読み直しで選択肢に出す
   const reloadMaster = async () => {
     await onChanged()
   }

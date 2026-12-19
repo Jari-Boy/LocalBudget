@@ -202,7 +202,7 @@ describe('SettleEntryDialog', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
-  it('作成の導線(creation)を渡すと、取引先・プロジェクトの選択欄に「+ 新規追加」が出て、押すと要求を呼ぶ', () => {
+  it('作成の導線(creation)を渡すと、取引先・プロジェクトの選択欄に「+ 〜を追加」が出て、押すと要求を呼ぶ', () => {
     const onRequestCreateCounterparty = vi.fn()
     const onRequestCreateProject = vi.fn()
     renderDialog({ ...withExpenseDebit(), creation: { onRequestCreateCounterparty, onRequestCreateProject } })
@@ -217,7 +217,7 @@ describe('SettleEntryDialog', () => {
     expect(onRequestCreateProject).toHaveBeenCalledTimes(1)
   })
 
-  it('作成の導線を渡さなければ、選択欄に「+ 新規追加」を出さない', () => {
+  it('作成の導線を渡さなければ、選択欄に「+ 〜を追加」を出さない', () => {
     renderDialog(withExpenseDebit())
 
     const debit = screen.getByRole('group', { name: '借方' })

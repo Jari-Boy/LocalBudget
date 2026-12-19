@@ -124,6 +124,25 @@ export const INTENTIONAL_EXCEPTIONS: Readonly<Record<string, string>> = {
   ...exceptionsFor('components/evidence/', 'space', 'バッジの高さの微調整(1px)。スケールの余白とは別', [
     ['EvidenceScreen.css', '1px'],
   ]),
+  ...exceptionsFor('components/settlement/', 'color', '右端に固定した列の左の影(スクロールで隠れる列との境目)。面の色ではなく、影の濃さ', [
+    ['SplitSettleScreen.css', 'rgba(0, 0, 0, 0.25)'],
+  ]),
+  ...exceptionsFor('components/settlement/', 'font-size', '精算の向きの金額の強調(20px)。本文の文字サイズの段階には載せない', [
+    ['SplitSettleScreen.css', '20px'],
+  ]),
+  ...exceptionsFor('components/settlement/', 'space', '隣の要素や枠線との位置合わせ(負の余白・コメント欄の右の余白)。スケールの余白とは別', [
+    ['SplitSettleScreen.css', '-16px'],
+    ['SplitSettleScreen.css', '-2px'],
+    ['SplitSettleScreen.css', '-6px'],
+    ['SplitSettleScreen.css', '-8px'],
+    ['SplitSettleScreen.css', '36px'],
+  ]),
+  ...exceptionsFor('components/settlement/', 'space', '行・バッジ・入力欄の高さの微調整(5・7・9・11px)。スケールへ寄せると精算の表・一覧の行の高さが動くため、そろえない', [
+    ['SplitSettleScreen.css', '11px'],
+    ['SplitSettleScreen.css', '5px'],
+    ['SplitSettleScreen.css', '7px'],
+    ['SplitSettleScreen.css', '9px'],
+  ]),
   'components/layout/AppShell.css|space|40px': '本文の下端の余白。固定の帯や一括操作バーが末尾の行を隠さないよう、左右・上の余白より広く取る',
 }
 
