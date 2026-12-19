@@ -42,7 +42,7 @@ export interface SplitSettleRepositories {
   journalEntryLinkGroupRepository: MaybeAsync<
     Pick<JournalEntryLinkGroupRepository, 'findAllMemberships' | 'joinOrCreateGroups' | 'linkAllAnchors'>
   >
-  /** 仕訳の編集ダイアログの「+ 新規追加」(科目・グループ)に create を使う(計画Issue #378) */
+  /** 仕訳の編集ダイアログの「+ 〜を追加」(科目・グループ)に create を使う(計画Issue #378) */
   accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll' | 'create'>>
   accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll' | 'create'>>
   /** 科目を作るときの最初の残高の記録の保存先(計画Issue #378)。渡さなければ、その欄を出さない */

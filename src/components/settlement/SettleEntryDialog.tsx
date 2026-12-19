@@ -21,7 +21,7 @@ export interface SettleEntryDialogProps {
   /** 入力欄の初期値(buildSettleEntryInitialValue) */
   initialValue: JournalEditorValue
   master: JournalEditorMaster
-  /** 選択欄の「+ 新規追加」(科目・取引先・プロジェクト・精算バッチ)。渡したものだけ出す。作るダイアログは呼び出し側が持つ */
+  /** 選択欄の「+ 〜を追加」(科目・取引先・プロジェクト・精算バッチ)。渡したものだけ出す。作るダイアログは呼び出し側が持つ */
   creation?: Pick<JournalEntryEditorProps, 'onRequestCreateAccount' | 'onRequestCreateCounterparty' | 'onRequestCreateProject' | 'onCreateBatch'>
   /** 起票時に精算バッチの行を固定値へ戻すための値 */
   buildParams: SettleEntryBuildParams
