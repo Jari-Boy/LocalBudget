@@ -171,12 +171,12 @@ function setup(
     rulesPanel: ReactNode
     /** 見出しとタブの間に出す案内(はじめのチェックリスト、計画Issue #177) */
     banner: ReactNode
-    /** 渡すと「テンプレートから起票」が使える(計画Issue #201) */
+    /** 渡すと「テンプレートから」のボタンが使える(計画Issue #201・#446) */
     templates: JournalTemplate[]
     templateGroups: JournalTemplateGroup[]
     templatesPanel: ReactNode
     onOpenAccountReconciliation: (accountId: number) => void
-    /** 渡すと「明細から起票」が使える。押すと明細取込画面へ移る(計画Issue #214・#231) */
+    /** 渡すと「明細(CSV)から」のボタンが使える。押すと明細取込画面へ移る(計画Issue #214・#231・#446) */
     onStartStatementImport: () => void
     /** 取引先・プロジェクトの追加ダイアログのグループ欄に出す、すでにあるグループ(計画Issue #207) */
     counterpartyGroups: ReturnType<typeof groupOf>[]

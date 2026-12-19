@@ -9,7 +9,7 @@
 import { test, expect } from '@playwright/test'
 
 test.describe('仕訳テンプレート', () => {
-  test('テンプレートを追加し、「テンプレートから起票」で選んで金額を入れて保存すると、仕訳が作られる', async ({ page }) => {
+  test('テンプレートを追加し、「テンプレートから」で開いたダイアログで選んで金額を入れて保存すると、仕訳が作られる', async ({ page }) => {
     // 開発用のダミーサンプルデータはE2Eでは投入されない(VITE_DISABLE_DEV_SEED)ため、口座(資産の科目)は
     // テストで作る。画面のアプリのDBに入れるため、マスタ画面のフォームから登録する(createDbClientは別のWorkerのDB)。
     // 仕訳画面は開いた時点で科目を読み込むため、仕訳画面を開く前に登録しておく
@@ -41,7 +41,7 @@ test.describe('仕訳テンプレート', () => {
     await editor.getByRole('button', { name: '保存' }).click()
     await expect(page.getByRole('button', { name: 'E2Eコンビニ', exact: true })).toBeVisible()
 
-    // 「テンプレートから起票」のダイアログで選ぶ
+    // 「テンプレートから」のボタンを押して開く、題名「テンプレートから起票」のダイアログで選ぶ
     await page.getByRole('button', { name: 'テンプレートから', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'テンプレートから起票' })
     await expect(dialog.getByRole('searchbox', { name: 'テンプレートを検索' })).toBeFocused()
