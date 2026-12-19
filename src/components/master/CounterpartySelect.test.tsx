@@ -123,7 +123,7 @@ describe('CounterpartySelect', () => {
     expect(screen.getByRole('button', { name: '取引先: ダイソー' })).toBeDisabled()
   })
 
-  it('onCreate を渡すと、検索欄の直下に「+ 新規追加」(createLabel)が出て、押すと onCreate を呼ぶ', () => {
+  it('onCreate を渡すと、検索欄の直下に「+ 追加」(createLabel)が出て、押すと onCreate を呼ぶ', () => {
     const onCreate = vi.fn()
     render(
       <CounterpartySelect label="取引先" counterparties={counterparties} counterpartyGroups={groups} value="" onChange={() => {}} onCreate={onCreate} createLabel="取引先を追加" />,
@@ -143,7 +143,7 @@ describe('CounterpartySelect', () => {
     expect(screen.getByRole('button', { name: '+ 取引先を追加' })).toBeInTheDocument()
   })
 
-  it('onCreate を渡さなければ、「+ 新規追加」は出ない', () => {
+  it('onCreate を渡さなければ、「+ 追加」は出ない', () => {
     render(<CounterpartySelect label="取引先" counterparties={counterparties} counterpartyGroups={groups} value="" onChange={() => {}} />)
 
     fireEvent.click(screen.getByRole('button', { name: /^取引先/ }))

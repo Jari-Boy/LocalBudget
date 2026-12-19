@@ -69,7 +69,7 @@ export interface RuleMasterTabProps {
   householdMemberRepository: MaybeAsync<Pick<HouseholdMemberRepository, 'findAll'>>
   /**
    * 科目をその場で新規登録するときの初期残高の仕訳の作成に使う(計画Issue #180)。省略時は、行の科目の選択ツリーに
-   * 「+ 新規追加」を出さない
+   * 「+ 追加」を出さない
    */
   journalEntryRepository?: MaybeAsync<Pick<JournalEntryRepository, 'create'>>
   /** 科目の登録フォームで最初の残高を記録する先(計画Issue #205)。省略時は最初の残高の欄を出さない */
@@ -157,7 +157,7 @@ export function RuleMasterTab(props: RuleMasterTabProps) {
     settlementBatchRepository,
   } = props
   const today = props.today ?? localToday()
-  /** 行の科目・取引先・プロジェクトをその場で追加する導線(選択ツリーの「+ 新規追加」、計画Issue #180) */
+  /** 行の科目・取引先・プロジェクトをその場で追加する導線(選択ツリーの「+ 追加」、計画Issue #180) */
   const { requests: creationRequests, dialogs: creationDialogs } = useEntityCreation({
     repositories: props,
     data: { accountGroups: data?.accountGroups ?? [], members: data?.members ?? [], counterpartyGroups: data?.counterpartyGroups ?? [], projectGroups: data?.projectGroups ?? [] },

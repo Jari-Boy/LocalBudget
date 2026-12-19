@@ -21,7 +21,7 @@ export interface KeywordBulkPanelProps {
   accountGroups: readonly AccountGroup[]
   busy: boolean
   error: string
-  /** 渡すと、取引先・科目の選択欄に「+ 新規追加」を出す。作ったもののidを受け取る関数を渡して呼ぶ */
+  /** 渡すと、取引先・科目の選択欄に「+ 追加」を出す。作ったもののidを受け取る関数を渡して呼ぶ */
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
   onRequestCreateAccount?: (apply: (id: number) => void) => void
   onApply: (change: { counterparty: BulkChoice; account: BulkChoice }) => void

@@ -374,7 +374,7 @@ describe('CounterpartyMasterTab', () => {
       return rule
     }
 
-    it('「+ 新規追加」で「科目を登録」が開き、区分は費用・収益だけ(取引先を持てる科目だけが選択欄に出るため)で、費用で始まる', async () => {
+    it('「+ 追加」で「科目を登録」が開き、区分は費用・収益だけ(取引先を持てる科目だけが選択欄に出るため)で、費用で始まる', async () => {
       await pressCreate()
 
       const select = within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分') as HTMLSelectElement

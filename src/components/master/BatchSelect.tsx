@@ -27,9 +27,9 @@ export interface BatchSelectProps {
   /** 実体ではない特別な項目(「なし(外す)」「新しいバッチを作成」など)。先頭に固定し、検索中も消えない。値はバッチのidと重ならない文字列にする。安定した参照にする */
   leadingOptions?: readonly { value: string; label: string; selectedLabel?: string; detail?: string; action?: boolean }[]
   placeholder?: string
-  /** 渡すと、検索欄の直下に「+ 新規追加」の操作を出す。押すと選択欄を閉じてこれを呼ぶ(値は変えない) */
+  /** 渡すと、検索欄の直下に「+ 追加」の操作を出す。押すと選択欄を閉じてこれを呼ぶ(値は変えない) */
   onCreate?: () => void
-  /** 「+ 」の後ろに出す文言。既定は「新規追加」 */
+  /** 「+ 」の後ろに出す文言。既定は「追加」 */
   createLabel?: string
   disabled?: boolean
   /**
@@ -48,7 +48,7 @@ export interface BatchSelectProps {
 /**
  * 精算バッチを1つ選ぶ共通の選択欄(計画Issue #234。MemberSelect・CounterpartySelectのバッチ版)。
  * 画面ごとに候補を組み立てず、バッチと絞り込み条件(filter)だけを渡す。groups(精算バッチグループ、計画Issue #275)を渡すと
- * グループの階層で並べ、渡さなければ元の並び順のままフラットに並べる。クローズ済みのバッチは候補に出さず、現在の値のときだけ「Close」バッジ付きで残す(計画Issue #249)。検索(ひらがな/カタカナ等を区別しない)・矢印キー・1件に絞れたときのEnter確定・「+ 新規追加」は、
+ * グループの階層で並べ、渡さなければ元の並び順のままフラットに並べる。クローズ済みのバッチは候補に出さず、現在の値のときだけ「Close」バッジ付きで残す(計画Issue #249)。検索(ひらがな/カタカナ等を区別しない)・矢印キー・1件に絞れたときのEnter確定・「+ 追加」は、
  * 部品(TreeSelect)の中で行う。現在の値のバッチは、filterに合わなくても候補に残す。
  */
 export function BatchSelect({

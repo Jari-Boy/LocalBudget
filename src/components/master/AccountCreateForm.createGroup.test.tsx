@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * AccountCreateForm の「所属グループ」欄からその場で科目グループを作る機能(計画Issue #290)のコンポーネントテスト。
- * onCreateGroupを渡したときだけ「+ グループを新規追加」を出すこと、親グループ(既定は最上位)を選んで作れること、
+ * onCreateGroupを渡したときだけ「+ グループを追加」を出すこと、親グループ(既定は最上位)を選んで作れること、
  * 親の候補は登録中の区分のグループだけ(区分をまたげない)こと、作ったグループがそのまま所属グループに選ばれることを確認する。
  * 外部依存: sql.js(ネットワークなし)。
  */
@@ -61,16 +61,16 @@ function Host({ onCreateGroup, withCreate = true }: { onCreateGroup: (input: Cre
 const dialog = (name: string) => within(screen.getByRole('dialog', { name }))
 const openCreate = () => {
   fireEvent.click(screen.getByRole('button', { name: /^所属グループ/ }))
-  fireEvent.click(within(screen.getByRole('dialog', { name: '所属グループ' })).getByRole('button', { name: '+ グループを新規追加' }))
+  fireEvent.click(within(screen.getByRole('dialog', { name: '所属グループ' })).getByRole('button', { name: '+ グループを追加' }))
 }
 
-describe('AccountCreateForm: グループの新規追加', () => {
-  it('onCreateGroupを渡さなければ「+ グループを新規追加」を出さない', () => {
+describe('AccountCreateForm: グループの追加', () => {
+  it('onCreateGroupを渡さなければ「+ グループを追加」を出さない', () => {
     render(<Host onCreateGroup={vi.fn()} withCreate={false} />)
 
     fireEvent.click(screen.getByRole('button', { name: /^所属グループ/ }))
 
-    expect(within(screen.getByRole('dialog', { name: '所属グループ' })).queryByRole('button', { name: '+ グループを新規追加' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: '所属グループ' })).queryByRole('button', { name: '+ グループを追加' })).not.toBeInTheDocument()
   })
 
   it('親グループを選ばずに追加すると最上位(parentGroupId=null)で作られ、そのまま所属グループに選ばれる', async () => {

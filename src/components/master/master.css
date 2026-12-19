@@ -4,10 +4,10 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: 16px;
+  padding: var(--space-16);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   min-width: 0;
   text-align: left;
   color: var(--color-text);
@@ -15,14 +15,14 @@
 
 .master-panel__title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
 .master-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -52,7 +52,7 @@
    * 行間を固定して、高さをmin-heightだけで決める */
   line-height: 1.3;
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   box-sizing: border-box;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -86,13 +86,13 @@
 .master-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
 }
 
 /* 一括操作パネルの「選択を解除」など、直前の操作欄と区切って押し間違いを防ぐ */
 .master-actions--divided {
-  padding-top: 12px;
+  padding-top: var(--space-12);
   border-top: 1px solid var(--color-border);
 }
 
@@ -102,7 +102,7 @@
   /* 入力欄・<select>と同じ高さにそろえるため、画面全体の行間を引き継がず固定する(.master-field__controlと同じ理由) */
   line-height: 1.3;
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0 var(--space-16);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -130,7 +130,7 @@ label.master-btn {
 .master-btn--primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 .master-btn--primary:hover:not(:disabled) {
@@ -144,7 +144,7 @@ label.master-btn {
 .master-split {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-16);
   align-items: flex-start;
 }
 
@@ -155,7 +155,7 @@ label.master-btn {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .master-split > .master-panel {
@@ -169,7 +169,7 @@ label.master-btn {
 
 .master-btn--small {
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   font-size: var(--font-size-xs);
 }
 
@@ -181,8 +181,8 @@ label.master-btn {
 .master-subsection {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
+  gap: var(--space-8);
+  padding-top: var(--space-12);
   border-top: 1px solid var(--color-border);
 }
 
@@ -196,14 +196,14 @@ label.master-btn {
 .master-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 32px;
+  gap: var(--space-8) var(--space-32);
   margin: 0;
 }
 
 .master-facts__item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
 }
 
 .master-facts__label {
@@ -224,13 +224,13 @@ label.master-btn {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .master-list__item {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-6);
   align-items: center;
 }
 
@@ -282,13 +282,13 @@ label.master-btn {
   font-weight: 500;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
 .master-table td {
-  padding: 9px 12px;
+  padding: 9px var(--space-12);
   border-bottom: 1px solid var(--color-border-soft);
 }
 
@@ -312,13 +312,13 @@ label.master-btn {
   border: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-6);
 }
 
 .master-check {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   font-size: var(--font-size-base);
 }
 
@@ -329,9 +329,9 @@ label.master-btn {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
   align-items: flex-start;
-  padding: 9px 12px;
+  padding: 9px var(--space-12);
   border: 0;
   border-bottom: 1px solid var(--color-border-soft);
   background: var(--color-surface);
@@ -347,10 +347,10 @@ label.master-btn {
 .master-chip {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 1px 2px 1px 10px;
+  gap: var(--space-2);
+  padding: 1px var(--space-2) 1px var(--space-10);
   border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--font-size-base);
 }
 
@@ -377,15 +377,15 @@ label.master-btn {
 .master-panel__heading {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   min-width: 0;
 }
 
 .master-tag {
   flex: 0 0 auto;
   padding: 1px 7px;
-  border-radius: 10px;
-  font-size: 11px;
+  border-radius: var(--radius-xl);
+  font-size: var(--font-size-2xs);
   font-weight: 600;
   background: var(--color-tag-purple-bg);
   color: var(--color-tag-purple-text);
@@ -394,8 +394,8 @@ label.master-btn {
 .master-status {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
+  gap: var(--space-4);
+  padding: var(--space-10) var(--space-12);
   border-radius: var(--radius-md);
   background: var(--color-field-subtle);
   font-size: var(--font-size-base);
@@ -403,8 +403,8 @@ label.master-btn {
 
 .master-state--ended {
   display: inline-block;
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 1px var(--space-8);
+  border-radius: var(--radius-pill);
   background: var(--color-tag-neutral-bg);
   color: var(--color-tag-neutral-text);
   font-size: var(--font-size-xs);
@@ -413,9 +413,9 @@ label.master-btn {
 .master-resume {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-10);
   margin: 0;
-  padding: 12px;
+  padding: var(--space-12);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-lg);
   background: var(--color-accent-soft);
@@ -434,8 +434,8 @@ label.master-btn {
 .master-schedule__body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 10px;
-  padding: 10px 12px;
+  gap: var(--space-10);
+  padding: var(--space-10) var(--space-12);
 }
 
 .master-schedule__wide {
@@ -445,7 +445,7 @@ label.master-btn {
 .master-interval {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
 }
 
 .master-interval > .master-field__control {
@@ -464,7 +464,7 @@ label.master-btn {
 }
 
 .master-preview {
-  padding: 8px 10px;
+  padding: var(--space-8) var(--space-10);
   border-radius: var(--radius-md);
   background: var(--color-field-subtle);
   font-size: var(--font-size-xs);
@@ -474,13 +474,13 @@ label.master-btn {
 .master-radio-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 20px;
+  gap: var(--space-6) var(--space-20);
 }
 
 .master-radio {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   font-size: var(--font-size-base);
 }
 
@@ -497,7 +497,7 @@ label.master-btn {
 .master-list--chips {
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
 }
 
@@ -505,10 +505,10 @@ label.master-btn {
 .master-checklist {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
   min-width: 0;
   margin: 0;
-  padding: 12px 0 0;
+  padding: var(--space-12) 0 0;
   border: 0;
   border-top: 1px solid var(--color-border);
 }
@@ -521,8 +521,8 @@ label.master-btn {
   box-sizing: border-box;
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 0 0 4px;
+  gap: var(--space-8);
+  padding: 0 0 var(--space-4);
   font-size: var(--font-size-base);
   font-weight: 600;
 }
@@ -530,7 +530,7 @@ label.master-btn {
 /* 明細マッピングタブの一覧を金融機関名でグループ化した見出しと、グループ内の行(計画Issue #183) */
 .master-list__group-title {
   margin: 0;
-  padding: 7px 12px;
+  padding: 7px var(--space-12);
   font-size: var(--font-size-base);
   font-weight: 700;
   color: var(--color-text);
@@ -544,7 +544,7 @@ label.master-btn {
 }
 
 .master-list__button--grouped {
-  padding-left: 24px;
+  padding-left: var(--space-24);
   border-left: 1px solid var(--color-border);
   border-right: 1px solid var(--color-border);
 }
@@ -553,7 +553,7 @@ label.master-btn {
 .master-check {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   font-size: var(--font-size-base);
 }
 
@@ -561,7 +561,7 @@ label.master-btn {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 8px 12px;
+  gap: var(--space-8) var(--space-12);
 }
 
 .master-reconcile__table {
@@ -572,7 +572,7 @@ label.master-btn {
 
 .master-reconcile__table th,
 .master-reconcile__table td {
-  padding: 6px 8px;
+  padding: var(--space-6) var(--space-8);
   border-bottom: 1px solid var(--color-border);
   text-align: right;
   white-space: nowrap;
@@ -601,18 +601,18 @@ label.master-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .master-reconcile__table .master-reconcile__fold td {
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   text-align: left;
 }
 
 .master-reconcile__fold-btn {
   width: 100%;
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-field-subtle);
@@ -633,7 +633,7 @@ label.master-btn {
 
 .master-reconcile__actions {
   display: flex;
-  gap: 4px;
+  gap: var(--space-4);
   justify-content: flex-end;
 }
 
@@ -656,7 +656,7 @@ label.master-btn {
   z-index: 10;
   width: max-content;
   max-width: min(420px, 90vw);
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -683,7 +683,7 @@ label.master-btn {
 .master-btn--with-icon {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
 }
 
 /* 無効の世帯メンバーの行は、全体を薄くする(計画Issue #322) */

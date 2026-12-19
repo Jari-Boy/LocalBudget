@@ -46,7 +46,7 @@ export interface MappingMasterTabProps {
   >
   accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll' | 'create'>>
   accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll' | 'create'>>
-  /** 科目の登録フォームの名義の選択肢(世帯メンバー)。選択欄の「+ 新規追加」で科目を作るときに使う */
+  /** 科目の登録フォームの名義の選択肢(世帯メンバー)。選択欄の「+ 追加」で科目を作るときに使う */
   householdMemberRepository: MaybeAsync<Pick<HouseholdMemberRepository, 'findAll'>>
   /** 科目を作るときの最初の残高の記録の保存先。渡さなければ、その欄を出さない */
   accountBalanceRecordRepository?: MaybeAsync<Pick<AccountBalanceRecordRepository, 'create'>>
@@ -124,7 +124,7 @@ export function MappingMasterTab(props: MappingMasterTabProps) {
     void load()
   }, [load])
 
-  /** 対応する科目の選択欄の「+ 新規追加」。作った科目は、読み込み済みのデータに足す */
+  /** 対応する科目の選択欄の「+ 追加」。作った科目は、読み込み済みのデータに足す */
   const { requests: creation, dialogs: creationDialogs } = useEntityCreation({
     repositories: { accountRepository, accountGroupRepository, accountBalanceRecordRepository: props.accountBalanceRecordRepository },
     data: { accountGroups: data?.groups ?? [], members: data?.members ?? [], counterpartyGroups: [], projectGroups: [] },
@@ -338,7 +338,7 @@ interface MappingPanelProps {
   accountNameById: ReadonlyMap<number, string>
   /** 科目IDから科目の種別を引く(プレビューする科目の種類の既定を、紐づけ済みの先頭の科目から決める) */
   accountCategoryById: ReadonlyMap<number, AccountCategory>
-  /** 渡すと、科目の選択欄に「+ 新規追加」を出す。作った科目のidを受け取る関数を渡して呼ぶ */
+  /** 渡すと、科目の選択欄に「+ 追加」を出す。作った科目のidを受け取る関数を渡して呼ぶ */
   onRequestCreateAccount?: (apply: (id: number) => void) => void
   /** 金融機関名の選択候補(既存の定義にある金融機関名) */
   institutionNames: readonly string[]

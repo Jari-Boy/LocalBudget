@@ -485,7 +485,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     expect(rules.findAll()[0].bookkeeperHouseholdMemberId).toBeNull()
   })
 
-  it('行のプロジェクトを、選択ツリーの「+ 新規追加」からその場で作って選べる(計画Issue #180)', async () => {
+  it('行のプロジェクトを、選択ツリーの「+ 追加」からその場で作って選べる(計画Issue #180)', async () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
     const form = panel('定期仕訳の追加')
@@ -500,7 +500,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     expect(await column(form, '借方').findByRole('button', { name: /^プロジェクト.*沖縄旅行/ })).toBeInTheDocument()
   })
 
-  it('費用・収益の行の取引先を、選択ツリーの「+ 新規追加」からその場で作って選べる(計画Issue #180)', async () => {
+  it('費用・収益の行の取引先を、選択ツリーの「+ 追加」からその場で作って選べる(計画Issue #180)', async () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
     const form = panel('定期仕訳の追加')
@@ -559,7 +559,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     expect(new SqlJsCounterpartyRepository(db).findAll().find((c) => c.name === '不動産会社')!.counterpartyGroupId).toBe(groupId)
   })
 
-  it('行の科目を、選択ツリーの「+ 新規追加」からその場で登録して選べる(計画Issue #180)', async () => {
+  it('行の科目を、選択ツリーの「+ 追加」からその場で登録して選べる(計画Issue #180)', async () => {
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: '定期仕訳を追加' }))
     const form = panel('定期仕訳の追加')

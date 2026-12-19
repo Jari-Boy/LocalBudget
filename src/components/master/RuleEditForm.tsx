@@ -38,11 +38,11 @@ export interface RuleEditFormProps {
   initial: RuleForm
   /** 渡すと、行の精算バッチの選択肢に「+ 新しいバッチ」を出す(計画Issue #180) */
   onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
-  /** 渡すと、行の取引先の選択ツリーに「+ 新規追加」を出す */
+  /** 渡すと、行の取引先の選択ツリーに「+ 追加」を出す */
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
-  /** 渡すと、行のプロジェクトの選択ツリーに「+ 新規追加」を出す */
+  /** 渡すと、行のプロジェクトの選択ツリーに「+ 追加」を出す */
   onRequestCreateProject?: (apply: (id: number) => void) => void
-  /** 渡すと、行の科目の選択ツリーに「+ 新規追加」を出す */
+  /** 渡すと、行の科目の選択ツリーに「+ 追加」を出す */
   onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void
   isCreate: boolean
   /** 保存済みのルールの状態。作成フォームでは常にactive(状態の案内は出さない) */

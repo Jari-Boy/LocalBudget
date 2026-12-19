@@ -2,7 +2,7 @@
 .settings {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-16);
 }
 
 .settings__title {
@@ -14,25 +14,25 @@
 .settings__card {
   max-width: 760px;
   box-sizing: border-box;
-  padding: 20px;
+  padding: var(--space-20);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .settings__card-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
 .settings__storage {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: var(--space-8) var(--space-24);
   align-items: baseline;
 }
 
@@ -83,10 +83,10 @@
 .settings__row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
+  gap: var(--space-12) var(--space-24);
   align-items: center;
   justify-content: space-between;
-  padding-top: 16px;
+  padding-top: var(--space-16);
   border-top: 1px solid var(--color-border-soft);
 }
 
@@ -95,7 +95,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 /* 書き出し・読み込み・保存先の各行のボタンは、幅をそろえる */
@@ -103,7 +103,7 @@
   flex: none;
   width: 184px;
   box-sizing: border-box;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
 }
 
 .settings__button {
@@ -111,7 +111,7 @@
   font-size: var(--font-size-base);
   font-weight: 500;
   min-height: var(--control-height);
-  padding: 0 16px;
+  padding: 0 var(--space-16);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -126,7 +126,7 @@
 .settings__button--primary {
   border-color: var(--color-accent);
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .settings__button--primary:hover {
@@ -136,7 +136,7 @@
 .settings__button--small {
   font-size: var(--font-size-sm);
   min-height: var(--control-height-sm);
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   color: var(--color-accent);
 }
 
@@ -144,7 +144,7 @@
 .settings__button--danger {
   border-color: var(--color-danger);
   background: var(--color-danger);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 /* 読み込み後のお知らせ */
@@ -153,10 +153,10 @@
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--space-8) var(--space-16);
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
   background: var(--color-accent-soft);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-lg);
@@ -167,7 +167,7 @@
   flex: 1 1 400px;
   min-width: 0;
   display: flex;
-  gap: 10px;
+  gap: var(--space-10);
   align-items: center;
   overflow-wrap: anywhere;
 }
@@ -181,7 +181,7 @@
   font: inherit;
   font-size: var(--font-size-sm);
   min-height: var(--control-height-sm);
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
@@ -192,12 +192,12 @@
 /* 確認ダイアログの中身 */
 .settings__file-info {
   margin: 0;
-  padding: 12px;
+  padding: var(--space-12);
   background: var(--color-field-subtle);
   border-radius: var(--radius-md);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 16px;
+  gap: var(--space-6) var(--space-16);
   font-size: var(--font-size-sm);
 }
 
@@ -210,7 +210,7 @@
 }
 
 .settings__file-box {
-  padding: 10px 12px;
+  padding: var(--space-10) var(--space-12);
   background: var(--color-field-subtle);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
@@ -220,10 +220,10 @@
 .settings__export-first {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: var(--space-8) var(--space-12);
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: var(--space-10) var(--space-12);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
 }
@@ -234,7 +234,7 @@
 
 .settings__progress {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-pill);
   background: var(--color-accent-soft);
   overflow: hidden;
 }
@@ -243,7 +243,7 @@
 .settings__progress-bar {
   width: 40%;
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--radius-pill);
   background: var(--color-accent);
   animation: settings-progress 1.2s ease-in-out infinite alternate;
 }
@@ -267,7 +267,7 @@
 .settings__reconnect {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 24px;
+  padding: var(--space-24);
   background: var(--color-bg);
   display: flex;
   align-items: center;
@@ -277,8 +277,8 @@
 .settings__reconnect-card {
   width: 520px;
   max-width: 100%;
-  padding: 28px;
-  gap: 14px;
+  padding: var(--space-24);
+  gap: var(--space-12);
 }
 
 .settings__reconnect-title {
@@ -296,7 +296,7 @@
 .settings__reconnect-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .settings__button--large {
@@ -305,9 +305,9 @@
 
 /* データの保存先欄(計画Issue #174) */
 .settings__badge {
-  margin-left: 6px;
-  padding: 2px 8px;
-  border-radius: 10px;
+  margin-left: var(--space-6);
+  padding: var(--space-2) var(--space-8);
+  border-radius: var(--radius-xl);
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font-size: var(--font-size-xs);
@@ -315,7 +315,7 @@
 }
 
 .settings__warning-box {
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
   background: var(--color-tag-yellow-bg);
   border: 1px solid var(--color-warning-text);
   border-radius: var(--radius-lg);
@@ -333,10 +333,10 @@
 .settings__read-only {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
+  gap: var(--space-12) var(--space-24);
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
   background: var(--color-tag-yellow-bg);
   border-bottom: 1px solid var(--color-warning-text);
   font-size: var(--font-size-base);
@@ -348,11 +348,11 @@
 .settings__external-change {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
+  gap: var(--space-12) var(--space-24);
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  background: var(--color-danger-soft, #fde8e8);
+  padding: var(--space-12) var(--space-16);
+  background: var(--color-danger-soft);
   border-bottom: 1px solid var(--color-danger);
   font-size: var(--font-size-base);
   line-height: 1.7;
@@ -367,7 +367,7 @@
 .settings__external-change-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .settings__external-change-actions .settings__button {
@@ -377,7 +377,7 @@
 /* 同期フォルダを使うときの注意書き(計画Issue #175、承認済みモックアップ1) */
 .settings__sync-note {
   margin: 0;
-  padding: 14px 16px;
+  padding: var(--space-12) var(--space-16);
   background: var(--color-tag-yellow-bg);
   border: 1px solid var(--color-warning-text);
   border-radius: var(--radius-lg);
@@ -387,14 +387,14 @@
 }
 
 .settings__sync-note-title {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-4);
   font-size: var(--font-size-base);
   font-weight: 700;
 }
 
 .settings__sync-note ul {
   margin: 0;
-  padding-left: 20px;
+  padding-left: var(--space-20);
 }
 
 /* 未保存の変更の警告の設定(計画Issue #190) */
