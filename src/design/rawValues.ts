@@ -183,6 +183,15 @@ export const INTENTIONAL_EXCEPTIONS: Readonly<Record<string, string>> = {
     ['HistoryScreen.css', '7px'],
     ['HistoryScreen.css', '11px'],
   ]),
+  ...exceptionsFor('components/onboarding/', 'color', '淡い緑の面(追加の印・OK の注意書き)の縁取り。面の色より少し濃い緑で、枠線の色の段階には載せない', [
+    ['onboarding.css', '#bcd6cf'],
+  ]),
+  ...exceptionsFor('components/help/', 'color', '淡い緑の面(OK の注意書き)の縁取り。面の色より少し濃い緑で、枠線の色の段階には載せない', [
+    ['GlossaryScreen.css', '#bcd6cf'],
+  ]),
+  ...exceptionsFor('components/help/', 'space', '用語表の行の高さの微調整(7px)。スケールへ寄せると表の行の高さが動くため、そろえない', [
+    ['GlossaryScreen.css', '7px'],
+  ]),
   'components/layout/AppShell.css|space|40px': '本文の下端の余白。固定の帯や一括操作バーが末尾の行を隠さないよう、左右・上の余白より広く取る',
 }
 

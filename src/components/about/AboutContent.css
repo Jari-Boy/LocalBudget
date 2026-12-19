@@ -2,18 +2,18 @@
 .about {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-16);
 }
 
 /* カード内の1項目。見出し(strong)と本文(hint)を縦に並べる */
 .about__item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 .about__sub {
-  margin-top: 8px;
+  margin-top: var(--space-8);
 }
 
 /* 初回のウェルカムから開く画面は、カードの幅を枠いっぱいにする */
