@@ -16,6 +16,8 @@
  * 確認画面の他のページ分の注記、表示中の最後の仕訳を削除したときの次の選択も検証する。
  * 絞り込み欄の開閉(計画Issue #266)として、初期状態が閉じていること、アイコンのボタンでの開閉、閉じても条件が保たれ件数バッジが出ること、
  * ボタンがタブと同じ行にあることも検証する(既存テストは memoSearch で開いてから検索欄を使う)。
+ * 起票の入口(計画Issue #446)として、ヘッダー右上の「仕訳を起票する:」のラベルと、「明細(CSV)から」(緑の主ボタン)「テンプレートから」「手入力で」の
+ * 3つの独立ボタンの並び・見た目・省略時の挙動、ダイアログの題名が「テンプレートから起票」のままであることも検証する。
  * 外部依存はインメモリの偽Repository(vi.fn)で置き換える。
  */
 import '@testing-library/jest-dom/vitest'
@@ -169,12 +171,12 @@ function setup(
     rulesPanel: ReactNode
     /** 見出しとタブの間に出す案内(はじめのチェックリスト、計画Issue #177) */
     banner: ReactNode
-    /** 渡すと「テンプレートから起票」が使える(計画Issue #201) */
+    /** 渡すと「テンプレートから」のボタンが使える(計画Issue #201・#446) */
     templates: JournalTemplate[]
     templateGroups: JournalTemplateGroup[]
     templatesPanel: ReactNode
     onOpenAccountReconciliation: (accountId: number) => void
-    /** 渡すと「明細から起票」が使える。押すと明細取込画面へ移る(計画Issue #214・#231) */
+    /** 渡すと「明細(CSV)から」のボタンが使える。押すと明細取込画面へ移る(計画Issue #214・#231・#446) */
     onStartStatementImport: () => void
     /** 取引先・プロジェクトの追加ダイアログのグループ欄に出す、すでにあるグループ(計画Issue #207) */
     counterpartyGroups: ReturnType<typeof groupOf>[]
@@ -961,7 +963,7 @@ describe('JournalScreen', () => {
   it('新規仕訳で保存して続けて入力すると、作成して空の新しい仕訳が開く', async () => {
     const props = setup()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+    fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
     expect(within(detail()).getByLabelText('摘要(任意)')).toHaveValue('')
     expect(within(detail()).getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
     // 科目を選ばずに保存しようとしても作成されない
@@ -974,7 +976,7 @@ describe('JournalScreen', () => {
     async function openEditorWithExpense(overrides: Parameters<typeof setup>[0] = {}) {
       const props = setup(overrides)
       await ready()
-      fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+      fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
       fireEvent.click(within(detail()).getAllByRole('button', { name: /^科目/ })[0])
       fireEvent.click(within(screen.getByRole('dialog', { name: '科目' })).getByRole('button', { name: '食費' }))
       return props
@@ -1024,7 +1026,7 @@ describe('JournalScreen', () => {
     await ready()
     expect(within(detail()).queryByRole('button', { name: '保存して続けて入力' })).not.toBeInTheDocument()
     expect(within(detail()).getByRole('button', { name: '保存' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+    fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
     expect(within(detail()).getByRole('button', { name: '保存して続けて入力' })).toBeInTheDocument()
   })
 
@@ -1052,7 +1054,7 @@ describe('JournalScreen', () => {
     it('新規仕訳では、明細行の世帯メンバーの既定値は起票者(有効な最初のメンバー)になる', async () => {
       setup()
       await ready()
-      fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+      fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
 
       expectMembers('世帯メンバー', ['夫', '夫'], within(detail()))
     })
@@ -1133,11 +1135,11 @@ describe('JournalScreen', () => {
       expect(screen.getByRole('tab', { name: /下書き/ })).toHaveAttribute('aria-selected', 'true')
     })
 
-    it('編集してから「手入力で起票」を押すときも確認する', async () => {
+    it('編集してから「手入力で」を押すときも確認する', async () => {
       setup()
       await ready()
       editMemo('ランチ(修正中)')
-      fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+      fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
       expect(leaveDialog()).toBeInTheDocument()
       expect(memoInput()).toHaveValue('ランチ(修正中)')
     })
@@ -1321,7 +1323,7 @@ describe('JournalScreen', () => {
     async function saveNewAsDraft(prepare: () => void = () => {}) {
       const props = setup()
       await ready()
-      fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+      fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
       prepare()
       fireEvent.click(within(detail()).getByRole('button', { name: '下書きに保存' }))
       return props
@@ -1354,7 +1356,7 @@ describe('JournalScreen', () => {
   it('未入力が多い新規仕訳を編集して移動するときは、「保存して移動」で下書きとして保存し、検証エラーで移動が止まらない(計画Issue #183)', async () => {
     const props = setup()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+    fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
     editMemo('書きかけの新規')
     fireEvent.click(screen.getByRole('tab', { name: '下書き 1' }))
     fireEvent.click(screen.getByRole('button', { name: '保存して移動' }))
@@ -1685,7 +1687,7 @@ describe('JournalScreen: 詳細パネルのキャンセルとEsc(計画Issue #23
   it('新規入力は、「キャンセル」で入力を破棄して空の新規入力に戻る', async () => {
     setup()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+    fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
     editMemo('入力中')
 
     fireEvent.click(cancelButton())
@@ -1876,9 +1878,9 @@ describe('JournalScreen(明細行単位)', () => {
       expect(memoInput()).toHaveValue('家賃')
     })
 
-    it('「手入力で起票」を押すと、入力欄のある仕訳単位の画面で開く。保存した表示方式は変わらない', async () => {
+    it('「手入力で」を押すと、入力欄のある仕訳単位の画面で開く。保存した表示方式は変わらない', async () => {
       await setupLineView()
-      fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+      fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
       expect(screen.getByRole('heading', { name: '新しい仕訳' })).toBeInTheDocument()
       expect(screen.queryByRole('table', { name: '仕訳の明細行' })).not.toBeInTheDocument()
       expect(localStorage.getItem(VIEW_KEY)).toBe('line')
@@ -2443,7 +2445,7 @@ describe('JournalScreen: テンプレートから起票(計画Issue #201)', () =
     updatedAt: '',
     ...overrides,
   })
-  const pickerButton = () => screen.getByRole('button', { name: 'テンプレートから起票' })
+  const pickerButton = () => screen.getByRole('button', { name: 'テンプレートから' })
   /** ボタンを押してダイアログを開く(開く直前にテンプレートを読み直すため、表示を待つ) */
   const openPicker = async () => {
     fireEvent.click(pickerButton())
@@ -2459,7 +2461,7 @@ describe('JournalScreen: テンプレートから起票(計画Issue #201)', () =
     setup()
     await ready()
 
-    expect(screen.queryByRole('button', { name: 'テンプレートから起票' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'テンプレートから' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'テンプレート' })).not.toBeInTheDocument()
   })
 
@@ -2472,7 +2474,7 @@ describe('JournalScreen: テンプレートから起票(計画Issue #201)', () =
     expect(await screen.findByText('テンプレート管理の中身')).toBeInTheDocument()
   })
 
-  it('「テンプレートから起票」を押すとダイアログが開き、有効なテンプレートが一覧に出る', async () => {
+  it('「テンプレートから」を押すと、題名「テンプレートから起票」のダイアログが開き、有効なテンプレートが一覧に出る', async () => {
     setup({ templates: [template(), template({ id: 2, name: '無効なもの', isActive: false })] })
     await ready()
 
@@ -2579,7 +2581,7 @@ describe('JournalScreen: テンプレートから起票(計画Issue #201)', () =
   it('入力途中の内容があるときは、ボタンを押すと未保存の確認が出て、破棄するとダイアログが開く', async () => {
     setup({ templates: [template()] })
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+    fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
     editMemo('入力途中')
 
     fireEvent.click(pickerButton())
@@ -2629,7 +2631,7 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
   it('新規仕訳・下書きの詳細にはメニューを出さない', async () => {
     setup()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: '手入力で起票' }))
+    fireEvent.click(screen.getByRole('button', { name: '手入力で' }))
 
     expect(within(detail()).queryByRole('button', { name: 'この仕訳から起票' })).not.toBeInTheDocument()
   })
@@ -2917,19 +2919,19 @@ describe('JournalScreen: この仕訳から起票(計画Issue #385)', () => {
   })
 })
 
-describe('JournalScreen: 明細から起票(計画Issue #214・#231)', () => {
-  it('呼び出し側が明細取込への遷移を渡さないときは、「明細から起票」を出さない', async () => {
+describe('JournalScreen: 明細(CSV)から起票(計画Issue #214・#231・#446)', () => {
+  it('呼び出し側が明細取込への遷移を渡さないときは、「明細(CSV)から」を出さない', async () => {
     setup()
     await ready()
 
-    expect(screen.queryByRole('button', { name: '明細から起票' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '明細(CSV)から' })).not.toBeInTheDocument()
   })
 
-  it('右側の起票のボタンの並びに「明細から起票」が出る。ここではCSVを選ばず(ファイル選択の入力欄は持たない)、明細取込画面で選ぶ', async () => {
+  it('右側の起票のボタンの並びに「明細(CSV)から」が出る。ここではCSVを選ばず(ファイル選択の入力欄は持たない)、明細取込画面で選ぶ', async () => {
     setup({ onStartStatementImport: vi.fn() })
     await ready()
 
-    expect(screen.getByRole('button', { name: '明細から起票' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '明細(CSV)から' })).toBeInTheDocument()
     expect(screen.queryByLabelText('明細のCSVを選択')).not.toBeInTheDocument()
     expect(document.querySelector('input[type="file"]')).toBeNull()
   })
@@ -2939,7 +2941,7 @@ describe('JournalScreen: 明細から起票(計画Issue #214・#231)', () => {
     setup({ onStartStatementImport: onStart })
     await ready()
 
-    fireEvent.click(screen.getByRole('button', { name: '明細から起票' }))
+    fireEvent.click(screen.getByRole('button', { name: '明細(CSV)から' }))
 
     expect(onStart).toHaveBeenCalledTimes(1)
     expect(leaveDialog()).not.toBeInTheDocument()
@@ -2951,7 +2953,7 @@ describe('JournalScreen: 明細から起票(計画Issue #214・#231)', () => {
     await ready()
     editMemo('ランチ(修正中)')
 
-    fireEvent.click(screen.getByRole('button', { name: '明細から起票' }))
+    fireEvent.click(screen.getByRole('button', { name: '明細(CSV)から' }))
     expect(leaveDialog()).toBeInTheDocument()
     expect(onStart).not.toHaveBeenCalled()
 
@@ -2966,25 +2968,58 @@ describe('JournalScreen: 明細から起票(計画Issue #214・#231)', () => {
     await ready()
     editMemo('ランチ(修正中)')
 
-    fireEvent.click(screen.getByRole('button', { name: '明細から起票' }))
+    fireEvent.click(screen.getByRole('button', { name: '明細(CSV)から' }))
     fireEvent.click(screen.getByRole('button', { name: '破棄して移動' }))
 
     expect(onStart).toHaveBeenCalledTimes(1)
   })
 })
 
-describe('JournalScreen: 起票の入口のボタン(計画Issue #214)', () => {
-  it('「明細から起票」「テンプレートから起票」「手入力で起票」は、同じ見た目(強調なし)で並ぶ', async () => {
+describe('JournalScreen: 起票の入口のボタン(計画Issue #214・#446)', () => {
+  const names = ['明細(CSV)から', 'テンプレートから', '手入力で']
+
+  it('「仕訳を起票する:」のラベルの右に、「明細(CSV)から」「テンプレートから」「手入力で」の3つの独立ボタンがこの順で並ぶ', async () => {
     setup({ onStartStatementImport: vi.fn(), templates: [] })
     await ready()
 
-    const names = ['明細から起票', 'テンプレートから起票', '手入力で起票']
     const buttons = names.map((name) => screen.getByRole('button', { name }))
+    const group = buttons[0].parentElement as HTMLElement
 
-    expect(buttons.map((b) => b.className)).toEqual(Array(3).fill('journal-screen__button'))
-    // 同じ枠の中に、この順で並ぶ
+    // 同じ枠の中に、ラベル → 3つのボタンの順で並ぶ(メニューや分割ボタンにはしない)
     expect(new Set(buttons.map((b) => b.parentElement)).size).toBe(1)
-    expect(Array.from(buttons[0].parentElement!.querySelectorAll('button')).map((b) => b.textContent)).toEqual(names)
+    expect(Array.from(group.children).map((c) => c.textContent)).toEqual(['仕訳を起票する:', ...names])
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(buttons.some((b) => b.getAttribute('aria-haspopup') === 'menu')).toBe(false)
+  })
+
+  it('「明細(CSV)から」だけが緑の主ボタンで、ほかの2つは強調なしの見た目になる', async () => {
+    setup({ onStartStatementImport: vi.fn(), templates: [] })
+    await ready()
+
+    const [csv, template, manual] = names.map((name) => screen.getByRole('button', { name }))
+
+    expect(csv).toHaveClass('journal-screen__button', 'journal-screen__button--primary')
+    expect(template.className).toBe('journal-screen__button')
+    expect(manual.className).toBe('journal-screen__button')
+  })
+
+  it('明細取込・テンプレートの機能を渡さないときは、その2つのボタンだけが出ない。ラベルと「手入力で」は残る', async () => {
+    setup()
+    await ready()
+
+    expect(screen.queryByRole('button', { name: '明細(CSV)から' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'テンプレートから' })).not.toBeInTheDocument()
+    expect(screen.getByText('仕訳を起票する:')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '手入力で' })).toBeInTheDocument()
+  })
+
+  it('ボタン名から「起票」を外しても、テンプレートのダイアログの題名は「テンプレートから起票」のままになる', async () => {
+    setup({ templates: [] })
+    await ready()
+
+    fireEvent.click(screen.getByRole('button', { name: 'テンプレートから' }))
+
+    expect(await screen.findByRole('dialog', { name: 'テンプレートから起票' })).toBeInTheDocument()
   })
 })
 

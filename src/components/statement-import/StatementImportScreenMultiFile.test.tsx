@@ -395,7 +395,7 @@ describe('StatementImportScreen: 複数CSVの一括取込', () => {
 })
 
 describe('StatementImportScreen: 開いた直後の開始状態(計画Issue #214・#231)', () => {
-  it('仕訳画面の「明細から起票」から開いた直後は、CSVを読み込まず、「CSVを選択」の開始状態を出す(CSVはこの画面で選ぶ)', async () => {
+  it('仕訳画面の「明細(CSV)から」から開いた直後は、CSVを読み込まず、「CSVを選択」の開始状態を出す(CSVはこの画面で選ぶ)', async () => {
     renderScreen()
 
     expect(await screen.findByRole('region', { name: 'CSVの選択' })).toBeInTheDocument()

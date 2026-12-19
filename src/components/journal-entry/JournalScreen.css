@@ -253,6 +253,14 @@
   align-items: center;
 }
 
+/* 起票の入口のラベル「仕訳を起票する:」(計画Issue #446)。ボタンではないので、弱い文字色で添える */
+.journal-screen__actions-label {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-text-muted);
+  margin-right: var(--space-2);
+}
+
 /* 自動調整仕訳の詳細(計画Issue #383)。通常の詳細と同じ並び(説明の囲み → 日付・摘要・借方・貸方の表 → 導線)にする */
 .journal-screen__auto {
   display: flex;
