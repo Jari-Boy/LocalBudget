@@ -124,7 +124,7 @@ test.describe('警告バナーの狭い画面・ダイアログとの前後関�
   test('ダイアログは、警告より手前に出る(警告の位置を覆う)', async ({ page, context }) => {
     const second = await openReadOnlyTab(page, context)
     await second.getByRole('link', { name: '仕訳', exact: true }).click()
-    await second.getByRole('button', { name: 'テンプレートから起票' }).click()
+    await second.getByRole('button', { name: 'テンプレートから', exact: true }).click()
     await expect(second.getByRole('dialog', { name: 'テンプレートから起票' })).toBeVisible()
 
     // 警告の中央にあるいちばん手前の要素は、警告ではなくダイアログの背面(ダイアログ側)

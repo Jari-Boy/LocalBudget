@@ -168,9 +168,9 @@ export interface JournalScreenProps {
   recurringTransactionProposalApi: MaybeAsync<Pick<RecurringTransactionProposalRpcApi, 'listPending' | 'confirm' | 'confirmMany' | 'skip'>>
   recurringTransactionRuleRepository: MaybeAsync<Pick<RecurringTransactionRuleRepository, 'findAll' | 'create'>>
   /**
-   * 「明細から起票」を押したとき、明細取込画面へ移る(計画Issue #214・#231)。未保存の警告を通してから呼ぶ。
+   * 「明細(CSV)から」を押したとき、明細取込画面へ移る(計画Issue #214・#231・#446)。未保存の警告を通してから呼ぶ。
    * CSVはここでは選ばず、明細取込画面の開始状態で選ぶ(そこには、一時保存の再開の一覧もある)。
-   * 省略時は「明細から起票」を出さない
+   * 省略時は「明細(CSV)から」を出さない
    */
   onStartStatementImport?: () => void
   /** 自動調整仕訳の詳細から、対象科目の「残高の照合」欄を開く(計画Issue #205)。省略時は導線を出さない */
@@ -191,7 +191,7 @@ export interface JournalScreenProps {
    */
   templatesPanel?: React.ReactNode
   /**
-   * 「テンプレートから起票」(計画Issue #201)に使う。両方渡したときだけ、画面上部の「テンプレートから起票」を出す。
+   * 「テンプレートから起票」(計画Issue #201)に使う。両方渡したときだけ、画面上部の「テンプレートから」のボタンを出す(押すと題名「テンプレートから起票」のダイアログが開く)。
    * 選んだテンプレートの内容は、下書きを作らず「新規仕訳」のフォームへ展開する
    */
   journalTemplateRepository?: MaybeAsync<Pick<JournalTemplateRepository, 'findAll'>>
@@ -1541,10 +1541,17 @@ export function JournalScreen(props: JournalScreenProps) {
     >
       <div className="journal-screen__head">
         <h1 className="journal-screen__title">仕訳</h1>
+        {/* 起票の入口(計画Issue #446)。ラベルを1回だけ出し、ボタンは方法だけを書く。緑の主ボタンは「明細(CSV)から」。
+            押した先のダイアログの題名(「テンプレートから起票」など)は変えない */}
         <div className="journal-screen__actions">
+          <span className="journal-screen__actions-label">仕訳を起票する:</span>
           {props.onStartStatementImport !== undefined && (
-            <button type="button" className="journal-screen__button" onClick={() => guarded(() => props.onStartStatementImport?.())}>
-              明細から起票
+            <button
+              type="button"
+              className="journal-screen__button journal-screen__button--primary"
+              onClick={() => guarded(() => props.onStartStatementImport?.())}
+            >
+              明細(CSV)から
             </button>
           )}
           {props.journalTemplateRepository !== undefined && props.journalTemplateGroupRepository !== undefined && (
@@ -1554,7 +1561,7 @@ export function JournalScreen(props: JournalScreenProps) {
               aria-haspopup="dialog"
               onClick={() => guarded(() => void openTemplatePicker())}
             >
-              テンプレートから起票
+              テンプレートから
             </button>
           )}
           <button
@@ -1567,7 +1574,7 @@ export function JournalScreen(props: JournalScreenProps) {
               })
             }
           >
-            手入力で起票
+            手入力で
           </button>
         </div>
       </div>
@@ -1810,7 +1817,7 @@ export function JournalScreen(props: JournalScreenProps) {
           }}
         >
           {editor === null || selection === null ? (
-            <p className="journal-screen__note">仕訳を選ぶか、「手入力で起票」を押してください</p>
+            <p className="journal-screen__note">仕訳を選ぶか、「手入力で」を押してください</p>
           ) : (
             <>
               <div className="journal-screen__detail-head">

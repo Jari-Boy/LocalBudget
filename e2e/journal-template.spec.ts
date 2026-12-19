@@ -42,7 +42,7 @@ test.describe('仕訳テンプレート', () => {
     await expect(page.getByRole('button', { name: 'E2Eコンビニ', exact: true })).toBeVisible()
 
     // 「テンプレートから起票」のダイアログで選ぶ
-    await page.getByRole('button', { name: 'テンプレートから起票' }).click()
+    await page.getByRole('button', { name: 'テンプレートから', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'テンプレートから起票' })
     await expect(dialog.getByRole('searchbox', { name: 'テンプレートを検索' })).toBeFocused()
     await dialog.getByRole('searchbox', { name: 'テンプレートを検索' }).fill('E2E')

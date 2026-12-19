@@ -155,7 +155,7 @@ function csvFile(content: string) {
 /** 仕訳画面の「明細から起票」を押して、明細取込画面(開始状態)を開く(計画Issue #231。CSVは明細取込画面で選ぶ) */
 async function openImportScreen(page: Page) {
   await page.getByRole('link', { name: /^仕訳/ }).click()
-  await page.getByRole('button', { name: '明細から起票' }).click()
+  await page.getByRole('button', { name: '明細(CSV)から', exact: true }).click()
   await expect(page.getByRole('region', { name: 'CSVの選択' })).toBeVisible()
 }
 
