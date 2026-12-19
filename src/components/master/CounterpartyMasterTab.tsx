@@ -55,7 +55,7 @@ export interface CounterpartyMasterTabProps {
   accountRepository: MaybeAsync<Pick<AccountRepository, 'findAll' | 'create'>>
   /** キーワードの科目の選択欄で、科目をグループの階層で見せるための科目グループ */
   accountGroupRepository: MaybeAsync<Pick<AccountGroupRepository, 'findAll' | 'create'>>
-  /** 科目の登録フォームの名義の選択肢(世帯メンバー)。選択欄の「+ 新規追加」で科目を作るときに使う */
+  /** 科目の登録フォームの名義の選択肢(世帯メンバー)。選択欄の「+ 追加」で科目を作るときに使う */
   householdMemberRepository: MaybeAsync<Pick<HouseholdMemberRepository, 'findAll'>>
   /** 科目を作るときの最初の残高の記録の保存先。渡さなければ、その欄を出さない */
   accountBalanceRecordRepository?: MaybeAsync<Pick<AccountBalanceRecordRepository, 'create'>>
@@ -141,7 +141,7 @@ export function CounterpartyMasterTab(props: CounterpartyMasterTabProps) {
     void load()
   }, [load])
 
-  /** キーワードの科目の選択欄の「+ 新規追加」。作ったものは、読み込み済みのデータに足す */
+  /** キーワードの科目の選択欄の「+ 追加」。作ったものは、読み込み済みのデータに足す */
   const { requests: creation, dialogs: creationDialogs } = useEntityCreation({
     repositories: { accountRepository, accountGroupRepository, accountBalanceRecordRepository: props.accountBalanceRecordRepository },
     data: { accountGroups: data?.accountGroups ?? [], members: data?.members ?? [], counterpartyGroups: [], projectGroups: [] },
@@ -286,7 +286,7 @@ interface CounterpartyExtraProps {
   repository: CounterpartyMasterTabProps['keywordRuleRepository']
   reload: () => Promise<void>
   busy: boolean
-  /** 渡すと、科目の選択欄に「+ 新規追加」を出す。作った科目のidを受け取る関数を渡して呼ぶ */
+  /** 渡すと、科目の選択欄に「+ 追加」を出す。作った科目のidを受け取る関数を渡して呼ぶ */
   onRequestCreateAccount?: (apply: (id: number) => void) => void
 }
 

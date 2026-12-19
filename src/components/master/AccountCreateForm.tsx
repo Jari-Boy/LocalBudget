@@ -55,7 +55,7 @@ export interface AccountCreateFormProps {
   today?: string
   mappingLinking?: AccountMappingLinking
   /**
-   * 渡すと、所属グループの選択欄に「+ グループを新規追加」を出す(計画Issue #290)。名前・登録中の区分・親グループ(null=最上位)で
+   * 渡すと、所属グループの選択欄に「+ グループを追加」を出す(計画Issue #290)。名前・登録中の区分・親グループ(null=最上位)で
    * 科目グループを作って返す。呼び出し側は作ったグループを groups に加えて渡し直す。作ったグループはそのまま選ばれる
    */
   onCreateGroup?: (input: CreateAccountGroupInput) => Promise<AccountGroup>

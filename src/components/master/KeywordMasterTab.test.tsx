@@ -303,13 +303,13 @@ describe('KeywordMasterTab', () => {
   })
 
   describe('選択欄からその場で追加', () => {
-    /** 選択欄を開き、検索欄の直下の「+ 新規追加」を押す */
+    /** 選択欄を開き、検索欄の直下の「+ 追加」を押す */
     const pressCreate = (label: RegExp, scope: { getByRole: typeof screen.getByRole } = screen) => {
       fireEvent.click(scope.getByRole('button', { name: label }))
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^\+ .*追加$/ }))
     }
 
-    it('編集パネルの取引先の「+ 新規追加」で取引先を作ると、その取引先が選ばれる(入力中のキーワードは保たれる)', async () => {
+    it('編集パネルの取引先の「+ 追加」で取引先を作ると、その取引先が選ばれる(入力中のキーワードは保たれる)', async () => {
       renderTab()
       fireEvent.click(await screen.findByRole('button', { name: 'キーワードを追加' }))
       fireEvent.change(screen.getByLabelText(/^キーワード\(摘要/), { target: { value: 'スタバ' } })
@@ -324,7 +324,7 @@ describe('KeywordMasterTab', () => {
       expect(screen.getByLabelText(/^キーワード\(摘要/)).toHaveValue('スタバ')
     })
 
-    it('編集パネルの科目の「+ 新規追加」で「科目を登録」が開き、区分は全区分から選べて、費用で始まる', async () => {
+    it('編集パネルの科目の「+ 追加」で「科目を登録」が開き、区分は全区分から選べて、費用で始まる', async () => {
       renderTab()
       fireEvent.click(await screen.findByRole('button', { name: 'キーワードを追加' }))
 
@@ -335,7 +335,7 @@ describe('KeywordMasterTab', () => {
       expect(select.value).toBe('expense')
     })
 
-    it('一括操作パネルの取引先の「+ 新規追加」で取引先を作ると、その取引先が選ばれる', async () => {
+    it('一括操作パネルの取引先の「+ 追加」で取引先を作ると、その取引先が選ばれる', async () => {
       rules.create({ pattern: 'ATM', accountId: foodId })
       rules.create({ pattern: 'VISA', accountId: foodId })
       renderTab()

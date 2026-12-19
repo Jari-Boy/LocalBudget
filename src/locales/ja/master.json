@@ -149,7 +149,7 @@
     "name": "名称",
     "group": "所属グループ",
     "groupNone": "グループなし",
-    "groupCreate": "グループを新規追加",
+    "groupCreate": "グループを追加",
     "groupCreateTitle": "科目グループを追加",
     "groupCreateName": "グループ名",
     "groupParent": "親グループ",
