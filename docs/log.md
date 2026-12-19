@@ -2,6 +2,10 @@
 
 OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日付ごとに新しい順で記録する。個々の設計判断は [decisions/](./decisions/index.md) に書く。
 
+## 2026-12-20
+
+* **Add**: [decisions/2026-12-20-01.md](./decisions/2026-12-20-01.md)(オンボーディング・ヘルプ・about へのデザイン統一の適用、計画Issue #434)を追加した。[architecture.md](./architecture.md)に実装状況を追記し、[decisions/2026-12-19-07.md](./decisions/2026-12-19-07.md)の7項目目(「勘定科目」が未対応との記述)を誤りだった旨の訂正に書き換えた。
+
 ## 2026-12-19
 
 * **Add**: [decisions/2026-12-19-07.md](./decisions/2026-12-19-07.md)(分析・予算・履歴へのデザイン統一の適用、計画Issue #433)を追加した。[architecture.md](./architecture.md)に実装状況を追記した。
