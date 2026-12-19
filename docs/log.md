@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-19
 
+* **Add**: [decisions/2026-12-19-02.md](./decisions/2026-12-19-02.md)(仕訳の領域へのデザイン統一の適用、計画Issue #429)を追加した。[architecture.md](./architecture.md)に実装状況を追記した。
 * **Add**: [decisions/2026-12-19-01.md](./decisions/2026-12-19-01.md)(旧テーマの撤去と、更新バナー・iOS 案内のトークン化、計画Issue #428)を追加した。[architecture.md](./architecture.md)に実装状況を追記した。
 
 ## 2026-12-18
