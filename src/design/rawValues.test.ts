@@ -274,7 +274,13 @@ describe('src 配下の CSS の生値(許容リストとの突き合わせ)', ()
 })
 
 describe('トークンへの置き換えが済んだ領域(計画Issue #427 以降)', () => {
-  const appliedDirs = ['components/common/', 'components/layout/']
+  const appliedDirs = [
+    'components/common/',
+    'components/layout/',
+    'index.css',
+    'components/UpdateBanner.css',
+    'components/IosInstallPrompt.css',
+  ]
 
   it.each(appliedDirs)('%s の許容リストに、機械的に置き換えられる生値(migrate)が残っていない', (dir) => {
     const baseline: BaselineEntry[] = JSON.parse(readFileSync(baselinePath, 'utf-8'))
