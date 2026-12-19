@@ -4,6 +4,7 @@ OKF v0.2 の `log.md`。docs 配下の追加・構造変更・方針変更を日
 
 ## 2026-12-20
 
+* **Add**: [decisions/2026-12-20-02.md](./decisions/2026-12-20-02.md)(仕訳画面ヘッダーの起票の入口をラベル+3ボタンにする、計画Issue #446)を追加した。[decisions/2026-11-16-04.md](./decisions/2026-11-16-04.md)に一部置き換えの関係を足し、[architecture.md](./architecture.md)・[domain.md](./domain.md)・[domain/journal-templates.md](./domain/journal-templates.md)・[domain/statement-import.md](./domain/statement-import.md)・[guides/patterns.md](./guides/patterns.md)のボタン名を直した。
 * **Add**: [decisions/2026-12-20-01.md](./decisions/2026-12-20-01.md)(オンボーディング・ヘルプ・about へのデザイン統一の適用、計画Issue #434)を追加した。[architecture.md](./architecture.md)に実装状況を追記し、[decisions/2026-12-19-07.md](./decisions/2026-12-19-07.md)の7項目目(「勘定科目」が未対応との記述)を誤りだった旨の訂正に書き換えた。
 
 ## 2026-12-19
