@@ -92,21 +92,21 @@ describe('QuickCreateDialog', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('夏', 3))
   })
 
-  it('onCreateを渡さなければ、グループ欄に「+ グループを新規追加」を出さない', () => {
+  it('onCreateを渡さなければ、グループ欄に「+ グループを追加」を出さない', () => {
     renderDialog({ groupField: { label: 'プロジェクトグループ', groups: GROUPS } })
 
     fireEvent.click(screen.getByRole('button', { name: /^プロジェクトグループ/ }))
 
-    expect(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).queryByRole('button', { name: '+ グループを新規追加' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).queryByRole('button', { name: '+ グループを追加' })).not.toBeInTheDocument()
   })
 
-  it('「+ グループを新規追加」で名前だけを入力してグループを作ると、作ったグループがそのまま選ばれ、そのidで作成できる', async () => {
+  it('「+ グループを追加」で名前だけを入力してグループを作ると、作ったグループがそのまま選ばれ、そのidで作成できる', async () => {
     const onCreateGroup = vi.fn(async () => 9)
     const { onSubmit } = renderDialog({ groupField: { label: 'プロジェクトグループ', groups: GROUPS, onCreate: onCreateGroup } })
     fireEvent.change(screen.getByLabelText('プロジェクト名'), { target: { value: '夏' } })
 
     fireEvent.click(screen.getByRole('button', { name: /^プロジェクトグループ/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを新規追加' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを追加' }))
     fireEvent.change(dialog('プロジェクトグループを追加').getByLabelText('グループ名'), { target: { value: '新しい系' } })
     fireEvent.click(dialog('プロジェクトグループを追加').getByRole('button', { name: '追加' }))
 
@@ -121,7 +121,7 @@ describe('QuickCreateDialog', () => {
     renderDialog({ groupField: { label: 'プロジェクトグループ', groups: GROUPS, onCreate: onCreateGroup } })
 
     fireEvent.click(screen.getByRole('button', { name: /^プロジェクトグループ/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを新規追加' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを追加' }))
     expect(dialog('プロジェクトグループを追加').getByRole('button', { name: /^親グループ: 最上位/ })).toBeInTheDocument()
     fireEvent.change(dialog('プロジェクトグループを追加').getByLabelText('グループ名'), { target: { value: '国内' } })
     fireEvent.click(dialog('プロジェクトグループを追加').getByRole('button', { name: /^親グループ/ }))
@@ -131,14 +131,14 @@ describe('QuickCreateDialog', () => {
     await waitFor(() => expect(onCreateGroup).toHaveBeenCalledWith('国内', 3))
   })
 
-  it('グループの追加の「親グループ」欄には、「+ グループを新規追加」を出さない(入れ子にしない)', () => {
+  it('グループの追加の「親グループ」欄には、「+ グループを追加」を出さない(入れ子にしない)', () => {
     renderDialog({ groupField: { label: 'プロジェクトグループ', groups: GROUPS, onCreate: vi.fn(async () => 9) } })
 
     fireEvent.click(screen.getByRole('button', { name: /^プロジェクトグループ/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを新規追加' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを追加' }))
     fireEvent.click(dialog('プロジェクトグループを追加').getByRole('button', { name: /^親グループ/ }))
 
-    expect(within(screen.getByRole('dialog', { name: '親グループ' })).queryByRole('button', { name: '+ グループを新規追加' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: '親グループ' })).queryByRole('button', { name: '+ グループを追加' })).not.toBeInTheDocument()
   })
 
   it('グループの追加をキャンセルすると、グループを作らず、選択も変わらない', () => {
@@ -146,7 +146,7 @@ describe('QuickCreateDialog', () => {
     renderDialog({ groupField: { label: 'プロジェクトグループ', groups: GROUPS, onCreate: onCreateGroup } })
 
     fireEvent.click(screen.getByRole('button', { name: /^プロジェクトグループ/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを新規追加' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを追加' }))
     fireEvent.change(dialog('プロジェクトグループを追加').getByLabelText('グループ名'), { target: { value: '取り消す系' } })
     fireEvent.click(dialog('プロジェクトグループを追加').getByRole('button', { name: 'キャンセル' }))
 

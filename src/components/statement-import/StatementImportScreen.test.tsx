@@ -548,7 +548,7 @@ describe('StatementImportScreen', () => {
   })
 
   /**
-   * 一括編集のバーのその場追加(計画Issue #300): 相手科目・プロジェクト・取引先の選択欄の末尾の「+ 新規追加」から作ると、
+   * 一括編集のバーのその場追加(計画Issue #300): 相手科目・プロジェクト・取引先の選択欄の末尾の「+ 〜を追加」から作ると、
    * 作ったものが「選んだ項目」になる(行にはまだ反映されず、「N行に適用」で反映される)。キャンセルしても選択は残る。
    */
   describe('一括編集のバーのその場追加(計画Issue #300)', () => {
@@ -559,13 +559,13 @@ describe('StatementImportScreen', () => {
       fireEvent.click(within(screen.getByRole('dialog', { name: label })).getByRole('button', { name: createLabel }))
     }
 
-    it('科目を新規追加すると、一括編集の相手科目として選ばれ、「適用」を押すまで行には反映されない', async () => {
+    it('科目を追加すると、一括編集の相手科目として選ばれ、「適用」を押すまで行には反映されない', async () => {
       makeMapping()
       renderScreen()
       await chooseCsv(ONE_ROW)
       fireEvent.click(screen.getByLabelText('スーパーを選択'))
 
-      openCreate('一括の相手科目', '+ 科目を新規追加')
+      openCreate('一括の相手科目', '+ 科目を追加')
       const form = dialogOf('科目を登録')
       fireEvent.change(form.getByLabelText('名称'), { target: { value: '新聞図書費' } })
       fireEvent.click(form.getByRole('button', { name: '登録' }))
@@ -578,13 +578,13 @@ describe('StatementImportScreen', () => {
       expect(rowOf(/スーパー/).getByRole('button', { name: /^相手科目/ })).toHaveTextContent('新聞図書費')
     })
 
-    it('プロジェクトを新規追加すると、一括編集のプロジェクトとして選ばれる', async () => {
+    it('プロジェクトを追加すると、一括編集のプロジェクトとして選ばれる', async () => {
       makeMapping()
       renderScreen()
       await chooseCsv(ONE_ROW)
       fireEvent.click(screen.getByLabelText('スーパーを選択'))
 
-      openCreate('一括のプロジェクト', '+ プロジェクトを新規追加')
+      openCreate('一括のプロジェクト', '+ プロジェクトを追加')
       fireEvent.change(dialogOf('プロジェクトを追加').getByLabelText('プロジェクト名'), { target: { value: '夏の旅行' } })
       fireEvent.click(dialogOf('プロジェクトを追加').getByRole('button', { name: '追加' }))
 
@@ -592,25 +592,25 @@ describe('StatementImportScreen', () => {
       expect(openBulkGroup().getByRole('button', { name: '1行に適用' })).toBeEnabled()
     })
 
-    it('取引先を新規追加すると、一括編集の取引先として選ばれる(キャンセルした場合は何も選ばれない)', async () => {
+    it('取引先を追加すると、一括編集の取引先として選ばれる(キャンセルした場合は何も選ばれない)', async () => {
       makeMapping()
       renderScreen()
       await chooseCsv(ONE_ROW)
       pick(rowOf(/スーパー/), '相手科目', '食費')
       fireEvent.click(screen.getByLabelText('スーパーを選択'))
 
-      openCreate('一括の取引先', '+ 取引先を新規追加')
+      openCreate('一括の取引先', '+ 取引先を追加')
       fireEvent.click(dialogOf('取引先を追加').getByRole('button', { name: 'キャンセル' }))
       expect(openBulkGroup().getByRole('button', { name: /^一括の取引先: 変更しない/ })).toBeInTheDocument()
 
-      openCreate('一括の取引先', '+ 取引先を新規追加')
+      openCreate('一括の取引先', '+ 取引先を追加')
       fireEvent.change(dialogOf('取引先を追加').getByLabelText('取引先名'), { target: { value: '新しい店' } })
       fireEvent.click(dialogOf('取引先を追加').getByRole('button', { name: '追加' }))
 
       expect(await openBulkGroup().findByRole('button', { name: /^一括の取引先: 新しい店/ })).toBeInTheDocument()
     })
 
-    it('世帯メンバーの欄には「+ 新規追加」を出さない(追加の画面がどこにも無いため)', async () => {
+    it('世帯メンバーの欄には「+ 〜を追加」を出さない(追加の画面がどこにも無いため)', async () => {
       makeMapping()
       renderScreen()
       await chooseCsv(ONE_ROW)
@@ -2309,12 +2309,12 @@ describe('StatementImportScreen', () => {
   describe('取引先の追加ダイアログの改善(計画Issue #218)', () => {
     const openCounterpartyDialog = (desc: RegExp) => {
       fireEvent.click(rowOf(desc).getByRole('button', { name: /^取引先/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: '+ 取引先を新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: '+ 取引先を追加' }))
     }
     const dialog = () => within(screen.getByRole('dialog', { name: '取引先を追加' }))
     const openCreateAccount = (button: RegExp, listLabel: string) => {
       fireEvent.click(dialog().getByRole('button', { name: button }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: listLabel })).getByRole('button', { name: '+ 科目を新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: listLabel })).getByRole('button', { name: '+ 科目を追加' }))
     }
 
     /** 「ニチケイ」を含む2行のうち、3月の行から取引先「新しい店」(キーワード「ニチケイ」)を追加するところまで進める */
@@ -2354,7 +2354,7 @@ describe('StatementImportScreen', () => {
       expect(rowOf(/ニチケイ 2月/).queryByRole('button', { name: /^取引先: 新しい店/ })).not.toBeInTheDocument()
     })
 
-    it('科目の選択肢の末尾の「+ 科目を新規追加」から科目を登録でき、登録した科目がそのまま選ばれる', async () => {
+    it('科目の選択肢の末尾の「+ 科目を追加」から科目を登録でき、登録した科目がそのまま選ばれる', async () => {
       await fillCounterpartyDialog()
 
       openCreateAccount(/^キーワード1の科目/, 'キーワード1の科目')
@@ -2408,13 +2408,13 @@ describe('StatementImportScreen', () => {
       expect(rowOf(/スーパー/).getByRole('button', { name: /^相手科目: 元入金/ })).toBeInTheDocument()
     })
 
-    it('表の相手科目の「+ 科目を新規追加」でも、区分の既定は「費用」である', async () => {
+    it('表の相手科目の「+ 科目を追加」でも、区分の既定は「費用」である', async () => {
       makeMapping()
       renderScreen()
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
 
       fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: /^相手科目/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '+ 科目を新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '+ 科目を追加' }))
 
       expect(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).toHaveValue('expense')
     })
@@ -2424,21 +2424,21 @@ describe('StatementImportScreen', () => {
       renderScreen()
       await chooseCsv(`${HEADER}2026/10/05,ニチケイ 3月,-1000,97000\n`)
       fireEvent.click(rowOf(/ニチケイ 3月/).getByRole('button', { name: /^相手科目/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '+ 科目を新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '+ 科目を追加' }))
 
       const backdrop = screen.getByRole('dialog', { name: '科目を登録' }).parentElement!
       expect(backdrop.parentElement).toBe(document.body)
       expect(backdrop).not.toHaveClass('import-dialog__backdrop--nested')
     })
 
-    it('取込先の「+ 科目を新規追加」の登録フォームでは、区分に「資本」を出さない(計画Issue #316。取込先は資産・負債だけ)', async () => {
+    it('取込先の「+ 科目を追加」の登録フォームでは、区分に「資本」を出さない(計画Issue #316。取込先は資産・負債だけ)', async () => {
       makeMapping({ accountIds: [] })
       renderScreen()
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
 `, false)
       await findTargetAccountButton()
 
-      fireEvent.click(screen.getByRole('button', { name: '+ 科目を新規追加' }))
+      fireEvent.click(screen.getByRole('button', { name: '+ 科目を追加' }))
 
       const options = within(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).getAllByRole('option')
       expect(options.map((o) => o.textContent)).not.toContain('資本')
@@ -2453,26 +2453,26 @@ describe('StatementImportScreen', () => {
       expect(options.map((o) => o.textContent)).toContain('資本')
     })
 
-    it('表の相手科目の「+ 科目を新規追加」から開く科目の登録フォームでは、区分に「資本」を選べる(計画Issue #376)', async () => {
+    it('表の相手科目の「+ 科目を追加」から開く科目の登録フォームでは、区分に「資本」を選べる(計画Issue #376)', async () => {
       makeMapping()
       renderScreen()
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000
 `)
 
       fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: /^相手科目/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '+ 科目を新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '相手科目' })).getByRole('button', { name: '+ 科目を追加' }))
 
       const options = within(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).getAllByRole('option')
       expect(options.map((o) => o.textContent)).toEqual(['資産', '負債', '収益', '費用', '資本'])
     })
 
-    it('取込先の「+ 科目を新規追加」では、区分の既定は従来どおり「資産」のままである', async () => {
+    it('取込先の「+ 科目を追加」では、区分の既定は従来どおり「資産」のままである', async () => {
       makeMapping({ accountIds: [] })
       renderScreen()
       await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`, false)
       await findTargetAccountButton()
 
-      fireEvent.click(screen.getByRole('button', { name: '+ 科目を新規追加' }))
+      fireEvent.click(screen.getByRole('button', { name: '+ 科目を追加' }))
 
       expect(within(screen.getByRole('dialog', { name: '科目を登録' })).getByLabelText('区分')).toHaveValue('asset')
     })
@@ -2481,7 +2481,7 @@ describe('StatementImportScreen', () => {
   describe('取引先・プロジェクトの追加ダイアログ(計画Issue #207)', () => {
     const openCounterpartyDialog = (desc: RegExp) => {
       fireEvent.click(rowOf(desc).getByRole('button', { name: /^取引先/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: '+ 取引先を新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: '+ 取引先を追加' }))
     }
     const dialog = (name: string) => within(screen.getByRole('dialog', { name }))
 
@@ -2625,7 +2625,7 @@ describe('StatementImportScreen', () => {
       pick(rowOf(/スーパー 新宿店/), '相手科目', '食費')
 
       fireEvent.click(rowOf(/スーパー 新宿店/).getByRole('button', { name: /^プロジェクト/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: '+ プロジェクトを新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: '+ プロジェクトを追加' }))
       expect(dialog('プロジェクトを追加').getByLabelText('プロジェクト名')).toHaveClass('import-control')
       fireEvent.change(dialog('プロジェクトを追加').getByLabelText('プロジェクト名'), { target: { value: '夏の旅行' } })
       fireEvent.click(dialog('プロジェクトを追加').getByRole('button', { name: /^プロジェクトグループ/ }))
@@ -2636,7 +2636,7 @@ describe('StatementImportScreen', () => {
       expect(projects.findAll()[0].projectGroupId).toBe(group.id)
     })
 
-    it('取引先グループの選択欄の「+ グループを新規追加」から名前だけでグループを作り、そのまま選んで取引先を追加できる', async () => {
+    it('取引先グループの選択欄の「+ グループを追加」から名前だけでグループを作り、そのまま選んで取引先を追加できる', async () => {
       makeMapping()
       renderScreen()
       await chooseCsv(`${HEADER}2026/10/05,スーパー 新宿店,-3000,97000
@@ -2645,7 +2645,7 @@ describe('StatementImportScreen', () => {
       openCounterpartyDialog(/スーパー 新宿店/)
 
       fireEvent.click(dialog('取引先を追加').getByRole('button', { name: /^取引先グループ/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先グループ' })).getByRole('button', { name: '+ グループを新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: '取引先グループ' })).getByRole('button', { name: '+ グループを追加' }))
       fireEvent.change(dialog('取引先グループを追加').getByLabelText('グループ名'), { target: { value: '新しい系' } })
       fireEvent.click(dialog('取引先グループを追加').getByRole('button', { name: '追加' }))
 
@@ -2669,17 +2669,17 @@ describe('StatementImportScreen', () => {
 `)
       pick(rowOf(/スーパー 新宿店/), '相手科目', '食費')
       fireEvent.click(rowOf(/スーパー 新宿店/).getByRole('button', { name: /^プロジェクト/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: '+ プロジェクトを新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: '+ プロジェクトを追加' }))
 
       fireEvent.click(dialog('プロジェクトを追加').getByRole('button', { name: /^プロジェクトグループ/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを追加' }))
       fireEvent.change(dialog('プロジェクトグループを追加').getByLabelText('グループ名'), { target: { value: '取り消す系' } })
       fireEvent.click(dialog('プロジェクトグループを追加').getByRole('button', { name: 'キャンセル' }))
       expect(new SqlJsProjectGroupRepository(db).findAll()).toEqual([])
       expect(dialog('プロジェクトを追加').getByRole('button', { name: /^プロジェクトグループ: 未分類/ })).toBeInTheDocument()
 
       fireEvent.click(dialog('プロジェクトを追加').getByRole('button', { name: /^プロジェクトグループ/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクトグループ' })).getByRole('button', { name: '+ グループを追加' }))
       fireEvent.change(dialog('プロジェクトグループを追加').getByLabelText('グループ名'), { target: { value: '旅行系' } })
       fireEvent.click(dialog('プロジェクトグループを追加').getByRole('button', { name: '追加' }))
       await waitFor(() => expect(new SqlJsProjectGroupRepository(db).findAll().map((g) => g.name)).toEqual(['旅行系']))
@@ -2718,7 +2718,7 @@ describe('StatementImportScreen', () => {
       await chooseCsv(`${HEADER}2026/10/05,スーパー 新宿店,-3000,97000\n`)
       pick(rowOf(/スーパー 新宿店/), '相手科目', '食費')
       fireEvent.click(rowOf(/スーパー 新宿店/).getByRole('button', { name: /^プロジェクト/ }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: '+ プロジェクトを新規追加' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'プロジェクト' })).getByRole('button', { name: '+ プロジェクトを追加' }))
 
       fireEvent.change(dialog('プロジェクトを追加').getByLabelText('プロジェクト名'), { target: { value: '夏の旅行' } })
       fireEvent.click(dialog('プロジェクトを追加').getByRole('button', { name: '追加' }))
@@ -2728,14 +2728,14 @@ describe('StatementImportScreen', () => {
     })
   })
 
-  it('「+ 新規追加」から取引先をその場で作って、その行に選べる', async () => {
+  it('「+ 〜を追加」から取引先をその場で作って、その行に選べる', async () => {
     makeMapping()
     renderScreen()
     await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`)
     pick(rowOf(/スーパー/), '相手科目', '食費')
 
     fireEvent.click(rowOf(/スーパー/).getByRole('button', { name: /^取引先/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: '+ 取引先を新規追加' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: '+ 取引先を追加' }))
     fireEvent.change(screen.getByLabelText('取引先名'), { target: { value: '新しい店' } })
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
 
@@ -2827,7 +2827,7 @@ describe('StatementImportScreen', () => {
     expect(await screen.findByText(/このマッピングは、まだどの科目にも紐づいていません/)).toBeInTheDocument()
   })
 
-  it('取込先の「+ 科目を新規追加」では、いま取り込んでいる定義が最初から選ばれ、登録すると紐づく(計画Issue #189)', async () => {
+  it('取込先の「+ 科目を追加」では、いま取り込んでいる定義が最初から選ばれ、登録すると紐づく(計画Issue #189)', async () => {
     const current = makeMapping({ accountIds: [] })
     // CSVには一致しない定義(取込先の選択は current だけで決まる)
     const other = makeMapping({ formatGroupId: '別の銀行', label: '別の定義', dateColumn: '存在しない列', accountIds: [] })
@@ -2835,7 +2835,7 @@ describe('StatementImportScreen', () => {
     await chooseCsv(`${HEADER}2026/10/05,スーパー,-3000,97000\n`, false)
     await findTargetAccountButton()
 
-    fireEvent.click(screen.getByRole('button', { name: '+ 科目を新規追加' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ 科目を追加' }))
 
     const dialog = within(screen.getByRole('dialog', { name: '科目を登録' }))
     // いま取り込んでいる定義は、最初から選ばれた状態(チップ)で出る。ほかの定義はチップに出ない

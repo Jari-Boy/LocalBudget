@@ -4,7 +4,7 @@
   overflow-anchor: none;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
   min-width: 0;
   text-align: left;
   color: var(--color-text);
@@ -13,28 +13,28 @@
 .import-screen__head {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: flex-end;
   justify-content: space-between;
 }
 
 .import-screen__title {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--font-size-title);
   font-weight: 700;
 }
 
 .import-screen__controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-10);
   align-items: flex-end;
 }
 
 .import-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 .import-field__label {
@@ -47,7 +47,7 @@
   font: inherit;
   font-size: var(--font-size-base);
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   box-sizing: border-box;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -64,8 +64,8 @@
 .import-btn {
   font: inherit;
   font-size: var(--font-size-base);
-  min-height: 36px;
-  padding: 0 14px;
+  min-height: var(--control-height);
+  padding: 0 var(--space-16);
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--color-border-strong);
@@ -83,18 +83,18 @@
 .import-btn--primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .import-btn--small {
   min-height: 30px;
-  padding: 0 10px;
-  font-size: 13px;
+  padding: 0 var(--space-10);
+  font-size: var(--font-size-sm);
 }
 
 .import-link {
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   padding: 0;
   border: 0;
   background: none;
@@ -112,7 +112,7 @@
 .import-warning {
   margin: 0;
   width: fit-content;
-  padding: 2px 8px;
+  padding: var(--space-2) var(--space-8);
   border-radius: var(--radius-md);
   background: var(--color-tag-yellow-bg);
   color: var(--color-tag-yellow-text);
@@ -129,8 +129,8 @@
   z-index: 20;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 8px;
+  gap: var(--space-8);
+  padding-bottom: var(--space-8);
   background: var(--color-bg);
 }
 
@@ -149,7 +149,7 @@
    * バーと表の見出しの複製との間(.import-screen の gap、16px)にも背景を敷く。敷かないと、固定中は
    * その隙間から、スクロールで通り過ぎる表の行が透けて見える。余白を足した分は、負のマージンで相殺して、並びは変えない。
    */
-  padding-bottom: 16px;
+  padding-bottom: var(--space-16);
   margin-bottom: -16px;
 }
 
@@ -193,11 +193,11 @@
 .import-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .import-table th {
-  padding: 8px 6px;
+  padding: var(--space-8) var(--space-6);
   font-size: var(--font-size-xs);
   font-weight: 500;
   text-align: left;
@@ -207,7 +207,7 @@
 }
 
 .import-table td {
-  padding: 6px;
+  padding: var(--space-6);
   vertical-align: top;
   border-bottom: 1px solid var(--color-border);
 }
@@ -260,12 +260,12 @@
 .import-stack {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
   min-width: 110px;
 }
 
 .import-note {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -283,7 +283,7 @@
 }
 
 .import-dup-note {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
@@ -301,7 +301,7 @@
 }
 
 .import-status--check {
-  color: #8a4b00;
+  color: var(--color-warning-text);
 }
 
 .import-sub td {
@@ -312,9 +312,9 @@
 .import-sub__body {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-4) var(--space-12);
   align-items: center;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -327,7 +327,7 @@
 /* 似た取引がある行と、その下の確認(警告)の行は、まとめて薄い黄色にして、どの行の確認かを分かるようにする */
 .import-row--similar td,
 .import-sub--similar td {
-  background: #fffaf0;
+  background: var(--color-warning-soft);
 }
 
 .import-row--similar td {
@@ -341,7 +341,7 @@
  */
 .import-row--done td,
 .import-sub--done td {
-  background: #eaf5ef;
+  background: var(--color-accent-soft);
 }
 
 /* 状態の文字に添えるマーク。色だけに頼らず、入力済みは✓、未入力は破線の丸 */
@@ -373,8 +373,8 @@
 .import-similar {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 0 0 4px;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-4);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
@@ -382,7 +382,7 @@
 .import-similar__line {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 14px;
+  gap: var(--space-2) var(--space-12);
   align-items: center;
 }
 
@@ -398,14 +398,14 @@
 .import-similar__list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 2px 0 4px 19px;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-4) 19px;
 }
 
 .import-similar__item {
   display: grid;
   grid-template-columns: 64px 80px 170px 72px auto;
-  column-gap: 12px;
+  column-gap: var(--space-12);
   align-items: center;
   justify-content: start;
 }
@@ -434,7 +434,7 @@
 .import-similar__choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 16px;
+  gap: var(--space-2) var(--space-16);
   align-items: center;
 }
 
@@ -449,7 +449,7 @@
 
 .import-control--tiny {
   min-height: 26px;
-  padding: 0 6px;
+  padding: 0 var(--space-6);
   font-size: var(--font-size-xs);
 }
 
@@ -462,7 +462,7 @@
 .import-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: center;
   justify-content: flex-end;
 }
@@ -476,8 +476,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  background: rgba(23, 35, 31, 0.4);
+  padding: var(--space-16);
+  background: var(--color-overlay);
 }
 
 /* 取引先の追加ダイアログ(25)から開く科目の登録ダイアログ。DOM順に頼らず、数値で前面にする(計画Issue #287)。
@@ -492,12 +492,12 @@
   max-height: 90vh;
   overflow-y: auto;
   box-sizing: border-box;
-  padding: 20px;
+  padding: var(--space-20);
   background: var(--color-surface);
   border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .import-dialog--wide {
@@ -506,14 +506,14 @@
 
 .import-dialog__title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
 .import-dialog__field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
@@ -521,7 +521,7 @@
 .import-dialog__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   justify-content: flex-end;
 }
 
@@ -530,16 +530,16 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: 14px 16px;
+  padding: var(--space-12) var(--space-16);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .import-panel__row {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: var(--space-24);
   /* ラベルを上でそろえる。文字だけの値は下の入力欄と同じ高さにする(計画Issue #218) */
   align-items: flex-start;
 }
@@ -571,12 +571,12 @@
 .import-panel__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-10);
 }
 
 .import-empty {
   margin: 0;
-  padding: 28px 0;
+  padding: var(--space-24) 0;
   text-align: center;
   font-size: var(--font-size-base);
   color: var(--color-text-muted);
@@ -598,7 +598,7 @@
 .import-dialog__row {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-10);
 }
 
 .import-dialog__cell {
@@ -607,7 +607,7 @@
 }
 
 .import-dialog__subtitle {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   font-size: var(--font-size-base);
   font-weight: 600;
 }
@@ -635,14 +635,14 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
+  gap: var(--space-4);
+  font-size: var(--font-size-sm);
 }
 
 .import-unreadable li {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-4) var(--space-12);
 }
 
 .import-unreadable__cells {
@@ -658,8 +658,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 32px;
+  gap: var(--space-12);
+  padding: var(--space-32);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -667,20 +667,20 @@
 
 .import-btn--large {
   min-height: 48px;
-  padding: 0 28px;
-  font-size: 16px;
+  padding: 0 var(--space-32);
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
 /* 取引先の設定ポップアップ(計画Issue #207)。TreeSelectのポップアップ(.tree-select__popup)に重ねて使う */
 .import-marker {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   align-self: flex-start;
 }
 
 .import-settings {
-  gap: 10px;
-  padding: 12px;
+  gap: var(--space-10);
+  padding: var(--space-12);
   font-size: var(--font-size-sm);
   overflow-y: auto;
 }
@@ -694,7 +694,7 @@
 .import-settings__pattern {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
 }
 
 /*
@@ -705,7 +705,7 @@
 .import-settings__row {
   display: grid;
   grid-template-columns: 60px minmax(0, 1fr) var(--kw-account,) var(--kw-matched,) 44px var(--kw-apply,) 28px;
-  column-gap: 8px;
+  column-gap: var(--space-8);
   align-items: center;
 }
 
@@ -736,7 +736,7 @@
 }
 
 .import-settings__head-cell {
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   color: var(--color-text-muted);
   text-align: center;
   white-space: nowrap;
@@ -752,14 +752,14 @@
 /* 「適用」「上書き」のアイコンボタン。アイコンの横に件数を出す。幅は固定(列の幅と同じ) */
 .import-kw-btn {
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   width: 52px;
   height: 30px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--space-4);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -797,13 +797,13 @@
 }
 
 .import-settings__section {
-  padding-top: 10px;
+  padding-top: var(--space-10);
   border-top: 1px solid var(--color-border-soft);
 }
 
 .import-settings__actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   justify-content: flex-end;
 }
@@ -813,11 +813,11 @@
 .import-tag {
   flex: none;
   width: 60px;
-  padding: 0 6px;
+  padding: 0 var(--space-6);
   box-sizing: border-box;
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   text-align: center;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .import-tag--new {
@@ -840,9 +840,9 @@
   display: grid;
   grid-template-columns: auto auto auto auto auto;
   justify-content: start;
-  gap: 4px 16px;
+  gap: var(--space-4) var(--space-16);
   align-items: center;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .import-files li {
@@ -873,7 +873,7 @@
 }
 
 .import-file-col {
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
@@ -889,8 +889,8 @@
 }
 
 .import-dup-note .import-link {
-  margin-left: 14px;
-  padding: 4px 8px;
+  margin-left: var(--space-12);
+  padding: var(--space-4) var(--space-8);
   border-radius: var(--radius-md);
 }
 
@@ -901,7 +901,7 @@
 .import-detail {
   display: inline-block;
   vertical-align: baseline;
-  margin-left: 14px;
+  margin-left: var(--space-12);
 }
 
 /* 開いたときは、中身が下に伸びて基準線がずれないよう、上にそろえる */
@@ -912,21 +912,21 @@
 .import-detail summary {
   display: inline;
   margin: 0;
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   cursor: pointer;
 }
 
 .import-detail__body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
-  padding: 6px 10px;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-6) var(--space-10);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   color: var(--color-text);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 /* 一時保存(計画Issue #231 フェーズ3): 開始状態の一覧。通知の帯は共通部品 InlineMessage(計画Issue #421) */
@@ -939,11 +939,11 @@
 .import-drafts__item {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr) 100px 140px auto;
-  gap: 12px;
+  gap: var(--space-12);
   align-items: center;
-  padding: 10px 0;
+  padding: var(--space-10) 0;
   border-top: 1px solid var(--color-border);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .import-drafts__account {
@@ -960,19 +960,19 @@
 
 .import-drafts__actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
 }
 
 .import-link--danger {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   color: var(--color-danger);
 }
 
 /* キーワードのポップアップ(計画Issue #259): 入口のアイコン・一致した行の強調・行ごとの適用・ゴミ箱アイコン */
 .import-with-icon {
   display: flex;
-  gap: 4px;
+  gap: var(--space-4);
   align-items: center;
 }
 
@@ -1027,12 +1027,12 @@
 
 /* 一致した行だけ余白が変わると入力欄がずれるので、余白は全行そろえ、一致した行は背景だけ変える */
 .import-settings__pattern {
-  padding: 4px 6px;
+  padding: var(--space-4) var(--space-6);
   border-radius: var(--radius-md);
 }
 
 .import-settings__add {
-  padding: 0 6px;
+  padding: 0 var(--space-6);
 }
 
 .import-settings__pattern--matched {
@@ -1060,9 +1060,9 @@
 
 .import-rowerror {
   display: flex;
-  gap: 6px;
+  gap: var(--space-6);
   align-items: center;
-  padding: 0 0 4px;
+  padding: 0 0 var(--space-4);
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-danger);
@@ -1075,10 +1075,10 @@
 .import-remaining {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: var(--space-6) var(--space-12);
   align-items: center;
   margin: 0;
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   border: 1px solid var(--color-warning-line);
   border-radius: var(--radius-lg);
   background: var(--color-warning-soft);
@@ -1090,7 +1090,7 @@
 .import-tabarea {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   min-width: 0;
 }
 
@@ -1098,7 +1098,7 @@
 .import-tabrow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -1108,16 +1108,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
-  gap: 0 4px;
+  gap: 0 var(--space-4);
 }
 
 .import-tab {
   position: relative;
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   margin-bottom: -1px;
-  padding: 12px 10px 11px;
+  padding: var(--space-12) var(--space-10) 11px;
   font: inherit;
   font-size: var(--font-size-base);
   color: var(--color-text);
@@ -1167,14 +1167,14 @@
 
 .import-tab__state {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--space-6);
   align-items: center;
   padding: 1px 9px 1px 7px;
   font-size: var(--font-size-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-xl);
 }
 
 .import-tab__state::before {
@@ -1211,21 +1211,21 @@
 .import-btn--compact {
   /* 同じ行の入力欄(.import-control)と高さをそろえる */
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   white-space: nowrap;
 }
 
 .import-dup-note__line {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-4) var(--space-12);
   align-items: center;
 }
 
 .import-control--compact {
   /* 同じ行の入力欄(.import-control)と高さ・文字の大きさをそろえる */
   min-height: 36px;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   min-width: 112px;
   font: inherit;
   font-size: var(--font-size-base);
@@ -1234,7 +1234,7 @@
 .import-csv-imported {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--space-8) var(--space-16);
   align-items: center;
   justify-content: space-between;
 }

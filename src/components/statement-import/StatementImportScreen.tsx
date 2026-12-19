@@ -416,7 +416,7 @@ export function StatementImportScreen(props: StatementImportScreenProps) {
   const [noMatch, setNoMatch] = useState(false)
   const [showMappingDialog, setShowMappingDialog] = useState(false)
   const [institutionNames, setInstitutionNames] = useState<string[]>([])
-  /** 科目の新規追加フォームで紐づけ先に選べる、全マッピング定義(計画Issue #189) */
+  /** 科目の追加フォームで紐づけ先に選べる、全マッピング定義(計画Issue #189) */
   const [allDefinitions, setAllDefinitions] = useState<ImportMappingDefinition[]>([])
   const [targetAccountId, setTargetAccountId] = useState<number | null>(null)
   const [session, setSession] = useState<ImportSession | null>(null)
