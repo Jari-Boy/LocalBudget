@@ -17,7 +17,7 @@ export interface CreateRuleFromEntryDialogProps {
   /** ルールを作成する。失敗したらエラーを投げる(ダイアログに表示する) */
   onCreate: (input: CreateRecurringTransactionRuleInput) => Promise<unknown>
   onCancel: () => void
-  /** 行の精算バッチ・取引先・プロジェクトをその場で新しく作る(渡すと選択肢に「+ 新規追加」を出す) */
+  /** 行の精算バッチ・取引先・プロジェクトをその場で新しく作る(渡すと選択肢に「+ 〜を追加」を出す) */
   onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
   onRequestCreateProject?: (apply: (id: number) => void) => void

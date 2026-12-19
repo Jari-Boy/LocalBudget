@@ -427,13 +427,13 @@ describe('JournalLineBulkBar: マスタのその場追加(計画Issue #280)', ()
     expect(screen.queryByRole('button', { name: /^\+ .*追加$/ })).not.toBeInTheDocument()
   })
 
-  it('追加の依頼先が渡されていない項目には、「+ 新規追加」を出さない', () => {
+  it('追加の依頼先が渡されていない項目には、「+ 〜を追加」を出さない', () => {
     render(<Harness selected={[sel(e1, 11)]} />)
     open('一括編集の科目')
     expect(createButton('一括編集の科目')).not.toBeInTheDocument()
   })
 
-  it('科目の「+ 新規追加」を押すと依頼が出て、作成されたidが科目として選ばれる', () => {
+  it('科目の「+ 〜を追加」を押すと依頼が出て、作成されたidが科目として選ばれる', () => {
     const onPick = vi.fn()
     const onRequestCreateAccount = vi.fn()
     render(<Harness selected={[sel(e1, 11)]} onPick={onPick} onRequestCreateAccount={onRequestCreateAccount} />)
@@ -444,7 +444,7 @@ describe('JournalLineBulkBar: マスタのその場追加(計画Issue #280)', ()
     expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 1 }))
   })
 
-  it('プロジェクトの「+ 新規追加」で作成されたidが、プロジェクトとして選ばれる', () => {
+  it('プロジェクトの「+ 〜を追加」で作成されたidが、プロジェクトとして選ばれる', () => {
     const onPick = vi.fn()
     const onRequestCreateProject = vi.fn()
     render(<Harness selected={[sel(e1, 11)]} onPick={onPick} onRequestCreateProject={onRequestCreateProject} />)
@@ -454,7 +454,7 @@ describe('JournalLineBulkBar: マスタのその場追加(計画Issue #280)', ()
     expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ project: { kind: 'set', value: 30 } }))
   })
 
-  it('取引先の「+ 新規追加」で作成されたidが、取引先として選ばれる', () => {
+  it('取引先の「+ 〜を追加」で作成されたidが、取引先として選ばれる', () => {
     const onPick = vi.fn()
     const onRequestCreateCounterparty = vi.fn()
     render(<Harness selected={[sel(e1, 11)]} onPick={onPick} onRequestCreateCounterparty={onRequestCreateCounterparty} />)
@@ -464,7 +464,7 @@ describe('JournalLineBulkBar: マスタのその場追加(計画Issue #280)', ()
     expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ counterparty: { kind: 'set', value: 8 } }))
   })
 
-  it('取引先を選べない行(資産の行が混ざる)では、取引先の欄ごと押せないので、「+ 新規追加」にも届かない', () => {
+  it('取引先を選べない行(資産の行が混ざる)では、取引先の欄ごと押せないので、「+ 〜を追加」にも届かない', () => {
     render(<Harness selected={[sel(e1, 11), sel(e1, 12)]} onRequestCreateCounterparty={vi.fn()} />)
     expect(screen.getByRole('button', { name: '一括編集の取引先: 変更しない' })).toBeDisabled()
   })

@@ -143,7 +143,7 @@ export function JournalTemplateTab(props: JournalTemplateTabProps) {
     void load()
   }, [load])
 
-  /** 行の科目・取引先・プロジェクトをその場で追加する導線(選択欄の「+ 新規追加」)。作ったものは、読み込み済みのデータに足す */
+  /** 行の科目・取引先・プロジェクトをその場で追加する導線(選択欄の「+ 〜を追加」)。作ったものは、読み込み済みのデータに足す */
   const { requests: creationRequests, dialogs: creationDialogs } = useEntityCreation({
     repositories: props,
     data: {

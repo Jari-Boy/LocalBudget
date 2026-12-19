@@ -14,7 +14,7 @@ import '../master/master.css'
 export interface JournalTemplateExtraProps {
   template: JournalTemplate
   master: JournalEditorMaster
-  /** 選択欄の「+ 新規追加」(科目・取引先・プロジェクト・精算バッチ)。作るダイアログは呼び出し側が持つ */
+  /** 選択欄の「+ 〜を追加」(科目・取引先・プロジェクト・精算バッチ)。作るダイアログは呼び出し側が持つ */
   creation?: Pick<JournalEntryEditorProps, 'onRequestCreateAccount' | 'onRequestCreateCounterparty' | 'onRequestCreateProject' | 'onCreateBatch'>
   /** 右パネルの「保存」「未保存の警告」と連動するため、フォームの状態を親へ渡す */
   setFormState: (state: LeafFormState | null) => void

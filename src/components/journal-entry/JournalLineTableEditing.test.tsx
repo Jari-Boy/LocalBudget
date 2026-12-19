@@ -362,10 +362,10 @@ describe('JournalLineTable(インライン編集)', () => {
 })
 
 /**
- * インライン編集で、科目・プロジェクト・取引先をその場で新規追加して選んだとき、同じ行のほかの欄が外れない(計画Issue #325)。
+ * インライン編集で、科目・プロジェクト・取引先をその場で追加して選んだとき、同じ行のほかの欄が外れない(計画Issue #325)。
  * 追加ダイアログは作成が終わったとき、作成した科目そのものを apply に渡す(行が持つ科目の一覧にはまだ載っていない)。
  */
-describe('JournalLineTable(インライン編集): 新規追加で作った項目を選んだとき、ほかの欄を保つ(計画Issue #325)', () => {
+describe('JournalLineTable(インライン編集): 追加で作った項目を選んだとき、ほかの欄を保つ(計画Issue #325)', () => {
   const filled = (): JournalEditorValue => {
     const value = valueOf(target)
     value.lines = value.lines.map((l, i) =>
@@ -412,7 +412,7 @@ describe('JournalLineTable(インライン編集): 新規追加で作った項�
     fireEvent.click(within(screen.getByRole('dialog', { name: `借方の${name}` })).getByRole('button', { name: /^\+ .*追加$/ }))
   }
 
-  it('科目を新規追加したとき、取引先・プロジェクト・世帯メンバーが外れない(費用の科目)', () => {
+  it('科目を追加したとき、取引先・プロジェクト・世帯メンバーが外れない(費用の科目)', () => {
     const onRequestCreateAccount = vi.fn()
     const onValue = withRequests({ onRequestCreateAccount })
 
@@ -422,7 +422,7 @@ describe('JournalLineTable(インライン編集): 新規追加で作った項�
     expect(debit(onValue)).toMatchObject({ accountId: 10, counterpartyId: 9, projectId: 5, householdMemberId: 1 })
   })
 
-  it('プロジェクトを新規追加したとき、科目・取引先・世帯メンバーは変わらない', () => {
+  it('プロジェクトを追加したとき、科目・取引先・世帯メンバーは変わらない', () => {
     const onRequestCreateProject = vi.fn()
     const onValue = withRequests({ onRequestCreateProject })
 
@@ -432,7 +432,7 @@ describe('JournalLineTable(インライン編集): 新規追加で作った項�
     expect(debit(onValue)).toMatchObject({ accountId: 1, counterpartyId: 9, projectId: 30, householdMemberId: 1 })
   })
 
-  it('取引先を新規追加したとき、科目・プロジェクト・世帯メンバーは変わらない', () => {
+  it('取引先を追加したとき、科目・プロジェクト・世帯メンバーは変わらない', () => {
     const onRequestCreateCounterparty = vi.fn()
     const onValue = withRequests({ onRequestCreateCounterparty })
 

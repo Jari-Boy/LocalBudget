@@ -363,7 +363,7 @@ describe('JournalTemplateTab: 選択欄からその場で追加', () => {
     fireEvent.click(within(screen.getByRole('dialog', { name: popupName })).getByRole('button', { name: /^\+ .*追加$/ }))
   }
 
-  it('行の取引先の「+ 新規追加」で取引先を作ると、その行に選ばれる(テンプレートの編集は保たれる)', async () => {
+  it('行の取引先の「+ 〜を追加」で取引先を作ると、その行に選ばれる(テンプレートの編集は保たれる)', async () => {
     templates.create({ name: 'コンビニ', lines: blankLines() })
     renderTab()
     await open('コンビニ')
@@ -378,7 +378,7 @@ describe('JournalTemplateTab: 選択欄からその場で追加', () => {
     expect(await panel().findByRole('button', { name: /新しい店/ })).toBeInTheDocument()
   })
 
-  it('行のプロジェクトの「+ 新規追加」でプロジェクトを作ると、その行に選ばれる', async () => {
+  it('行のプロジェクトの「+ 〜を追加」でプロジェクトを作ると、その行に選ばれる', async () => {
     templates.create({ name: 'コンビニ', lines: blankLines() })
     renderTab()
     await open('コンビニ')
@@ -392,7 +392,7 @@ describe('JournalTemplateTab: 選択欄からその場で追加', () => {
     expect(await panel().findByRole('button', { name: /夏の旅行/ })).toBeInTheDocument()
   })
 
-  it('行の科目の「+ 新規追加」で「科目を登録」が開き、区分に資本は出ない(テンプレートの科目の選択欄に資本は出ないため)', async () => {
+  it('行の科目の「+ 〜を追加」で「科目を登録」が開き、区分に資本は出ない(テンプレートの科目の選択欄に資本は出ないため)', async () => {
     templates.create({ name: 'コンビニ', lines: blankLines() })
     renderTab()
     await open('コンビニ')

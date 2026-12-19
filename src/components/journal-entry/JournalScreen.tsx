@@ -351,7 +351,7 @@ export function JournalScreen(props: JournalScreenProps) {
   const [bulkMemberId, setBulkMemberId] = useState<number | ''>('')
   /** 「定期仕訳にする」のダイアログ(計画Issue #180)。元にする仕訳 */
   const [ruleDialogEntry, setRuleDialogEntry] = useState<JournalEntry | null>(null)
-  /** 行の科目・取引先・プロジェクトをその場で追加する導線(選択ツリーの「+ 新規追加」、計画Issue #180) */
+  /** 行の科目・取引先・プロジェクトをその場で追加する導線(選択ツリーの「+ 〜を追加」、計画Issue #180) */
   const { requests: creationRequests, dialogs: creationDialogs } = useEntityCreation({
     repositories: props,
     data: {
