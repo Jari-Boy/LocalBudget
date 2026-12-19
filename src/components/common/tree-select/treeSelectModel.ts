@@ -231,7 +231,7 @@ export function buildTreeSelectRows({
       section: 'tree',
       isFavorite: isFavorite(node.value),
       badge: node.badge,
-              isInactive: isInactive(node),
+      isInactive: isInactive(node),
       ...(q === '' ? { fold: !parentValues.has(node.value) ? ('leaf' as const) : isFoldOpen(node.value) ? ('open' as const) : ('closed' as const) } : {}),
       ...(q === '' && node.asGroup === true && parentValues.has(node.value) ? { asGroup: true } : {}),
     })
@@ -255,7 +255,7 @@ export function buildTreeSelectRows({
                 section: 'tree',
                 isFavorite: isFavorite(node.value),
                 badge: node.badge,
-              isInactive: isInactive(node),
+                isInactive: isInactive(node),
               },
             ]
           : []
