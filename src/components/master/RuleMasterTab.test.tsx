@@ -545,7 +545,7 @@ describe('パネルの見た目(計画Issue #164、仕訳エディタと同じ�
     fireEvent.click(within(screen.getByRole('dialog', { name: '取引先' })).getByRole('button', { name: /^\+ .*追加$/ }))
     const dialog = () => within(screen.getByRole('dialog', { name: '取引先を追加' }))
     fireEvent.click(dialog().getByRole('button', { name: /^取引先グループ/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先グループ' })).getByRole('button', { name: '+ グループを新規追加' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '取引先グループ' })).getByRole('button', { name: '+ グループを追加' }))
     fireEvent.change(within(screen.getByRole('dialog', { name: '取引先グループを追加' })).getByLabelText('グループ名'), { target: { value: '不動産系' } })
     fireEvent.click(within(screen.getByRole('dialog', { name: '取引先グループを追加' })).getByRole('button', { name: '追加' }))
 
