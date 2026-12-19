@@ -7,7 +7,7 @@
   overflow-anchor: none;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
   min-width: 0;
   text-align: left;
   color: var(--color-text);
@@ -16,7 +16,7 @@
 .budget__tab {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
   min-width: 0;
 }
 
@@ -27,7 +27,7 @@
 .budget__buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 .budget__note {
@@ -49,7 +49,7 @@
   font: inherit;
   font-size: var(--font-size-base);
   min-height: var(--control-height);
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -78,12 +78,12 @@
 
 .budget .analysis__table th:first-child,
 .budget .analysis__table td:first-child {
-  padding-left: 24px;
+  padding-left: var(--space-24);
 }
 
 .budget .analysis__table th:last-child,
 .budget .analysis__table td:last-child {
-  padding-right: 24px;
+  padding-right: var(--space-24);
 }
 
 /* 固定した見出しの影は、下にだけ出す(左右・上ににじませない) */
@@ -104,7 +104,7 @@
 
 .budget__amount {
   display: flex;
-  gap: 4px;
+  gap: var(--space-4);
   align-items: center;
 }
 
@@ -121,12 +121,12 @@
   width: 140px;
 }
 
-/* 保存は、仕訳一覧の主のボタン(journal-screen__button--primary)と同じ見た目: アクセント色の塗り・白い文字・文字の太さ500・横の余白14px */
+/* 保存は、仕訳一覧の主のボタン(journal-screen__button--primary)と同じ見た目: アクセント色の塗り・白い文字・文字の太さ500・横の余白16px */
 .budget__button--primary {
-  padding: 0 14px;
+  padding: 0 var(--space-16);
   border-color: var(--color-accent);
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
   font-weight: 500;
 }
 
@@ -163,13 +163,13 @@
 .budget__meter {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .budget__meter-track {
   flex: 1 1 auto;
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: #cde2fb;
 }
 
@@ -183,7 +183,7 @@
 
 .budget__meter-fill {
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: #2a78d6;
 }
 

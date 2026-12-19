@@ -2,7 +2,7 @@
 .history {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-12);
   min-width: 0;
   font-size: var(--font-size-base);
 }
@@ -22,9 +22,9 @@
 .history__notice {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: var(--space-4) var(--space-16);
   align-items: center;
-  padding: 8px 14px;
+  padding: var(--space-8) var(--space-16);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -33,7 +33,7 @@
 }
 
 .history__flash {
-  padding: 10px 14px;
+  padding: var(--space-10) var(--space-16);
   background: var(--color-accent-soft);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-lg);
@@ -42,7 +42,7 @@
 }
 
 .history__error {
-  padding: 10px 14px;
+  padding: var(--space-10) var(--space-16);
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-lg);
   color: var(--color-danger);
@@ -51,7 +51,7 @@
 .history__split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--space-20);
   align-items: start;
 }
 
@@ -64,9 +64,9 @@
 .history__card-title {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
   margin: 0;
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
   border-bottom: 1px solid var(--color-border-soft);
   font-size: var(--font-size-base);
   font-weight: 600;
@@ -95,10 +95,10 @@
 .history__row {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) auto;
-  gap: 10px;
+  gap: var(--space-10);
   align-items: start;
   width: 100%;
-  padding: 11px 16px;
+  padding: 11px var(--space-16);
   border: 0;
   background: transparent;
   color: inherit;
@@ -163,7 +163,7 @@
   align-self: flex-start;
   padding: 0 7px;
   border-radius: var(--radius-sm);
-  font-size: 11.5px;
+  font-size: var(--font-size-2xs);
   font-weight: 500;
   line-height: 20px;
 }
@@ -175,7 +175,7 @@
 
 .history__tag--accent {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .history__panel {
@@ -186,14 +186,14 @@
 .history__panel-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px;
+  gap: var(--space-12);
+  padding: var(--space-16);
 }
 
 .history__big {
   display: flex;
   flex-direction: column;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
@@ -206,11 +206,11 @@
 .history__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-6);
 }
 
 .history__chip {
-  padding: 4px 10px;
+  padding: var(--space-4) var(--space-10);
   background: var(--color-field-subtle);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
@@ -218,7 +218,7 @@
 }
 
 .history__steps-title {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-4);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
@@ -234,8 +234,8 @@
 .history__steps li {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-10);
   border-bottom: 1px solid var(--color-border-soft);
   font-size: var(--font-size-sm);
 }
@@ -258,7 +258,7 @@
 
 .history__kept {
   margin: 0;
-  padding-left: 10px;
+  padding-left: var(--space-10);
   border-left: 3px solid var(--color-border-strong);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
@@ -267,12 +267,12 @@
 .history__buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .history__btn {
   height: var(--control-height);
-  padding: 0 16px;
+  padding: 0 var(--space-16);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -295,7 +295,7 @@
 .history__btn--primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .history__btn--primary:hover:not(:disabled) {
@@ -305,7 +305,7 @@
 .history__btn--danger {
   background: var(--color-danger);
   border-color: var(--color-danger);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .history__btn--danger:hover:not(:disabled) {
@@ -315,8 +315,8 @@
 
 .history__confirm {
   display: grid;
-  gap: 10px;
-  padding: 12px;
+  gap: var(--space-10);
+  padding: var(--space-12);
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-md);
 }
@@ -327,7 +327,7 @@
 }
 
 .history__empty {
-  padding: 28px 16px;
+  padding: var(--space-24) var(--space-16);
   text-align: center;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
@@ -335,7 +335,7 @@
 }
 
 .history__empty-title {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-4);
   font-size: var(--font-size-base);
   font-weight: 600;
   color: var(--color-text);
@@ -363,7 +363,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
@@ -374,7 +374,7 @@
 }
 
 .history__diff {
-  margin-top: 6px;
+  margin-top: var(--space-6);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -382,7 +382,7 @@
 
 .history__diff-caption {
   margin: 0;
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   background: var(--color-field-subtle);
   border-bottom: 1px solid var(--color-border-soft);
   font-size: var(--font-size-xs);
@@ -398,8 +398,8 @@
 .history__diff-rows li {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
-  gap: 8px;
-  padding: 4px 8px;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8);
   border-bottom: 1px solid var(--color-border-soft);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -433,7 +433,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
+  gap: var(--space-4) var(--space-6);
 }
 
 .history__old,
@@ -460,7 +460,7 @@
 
 .history__diff-subhead {
   margin: 0;
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   border-top: 1px solid var(--color-border-soft);
   border-bottom: 1px solid var(--color-border-soft);
   font-size: var(--font-size-xs);
@@ -469,7 +469,7 @@
 
 .history__diff-more {
   margin: 0;
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   background: var(--color-field-subtle);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);

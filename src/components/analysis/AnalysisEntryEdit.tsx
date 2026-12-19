@@ -7,7 +7,7 @@ export interface AnalysisEntryEditProps {
   entryId: number
   data: AnalysisData
   repositories: EntryEditRepositories
-  /** 保存・「+ 新規追加」のあとに、画面のデータを読み直す(期間・タブなどの作業状態は変えない) */
+  /** 保存・「+ 追加」のあとに、画面のデータを読み直す(期間・タブなどの作業状態は変えない) */
   onChanged: () => Promise<unknown>
   onClose: () => void
 }

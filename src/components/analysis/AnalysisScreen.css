@@ -2,7 +2,7 @@
 .analysis {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
   min-width: 0;
   text-align: left;
   color: var(--color-text);
@@ -18,8 +18,8 @@
 .analysis__conditions {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: var(--space-12);
+  padding: var(--space-10) var(--space-12);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -29,7 +29,7 @@
 .analysis__conditions-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--space-8) var(--space-16);
   align-items: flex-end;
 }
 
@@ -43,7 +43,7 @@
 .analysis__presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-4);
   align-items: flex-end;
 }
 
@@ -51,7 +51,7 @@
   font: inherit;
   font-size: var(--font-size-sm);
   min-height: var(--control-height);
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -68,7 +68,7 @@
 .analysis__field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -86,7 +86,7 @@
   font-size: var(--font-size-base);
   min-height: var(--control-height);
   box-sizing: border-box;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -101,7 +101,7 @@
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-4);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
 }
@@ -110,7 +110,7 @@
   font: inherit;
   font-size: var(--font-size-base);
   min-height: 40px;
-  padding: 0 16px;
+  padding: 0 var(--space-16);
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
@@ -127,7 +127,7 @@
 .analysis__statements {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-16);
   align-items: flex-start;
 }
 
@@ -136,9 +136,9 @@
   flex: 1 1 440px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-10);
   min-width: 0;
-  padding: 16px;
+  padding: var(--space-16);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -147,7 +147,7 @@
 .analysis__card-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-4) var(--space-12);
   align-items: baseline;
   justify-content: space-between;
 }
@@ -171,7 +171,7 @@
 
 .analysis__table th,
 .analysis__table td {
-  padding: 6px 8px;
+  padding: var(--space-6) var(--space-8);
   border-bottom: 1px solid var(--color-border-soft);
   text-align: left;
 }
@@ -205,7 +205,7 @@
 .analysis__name {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 .analysis__toggle {
@@ -220,7 +220,7 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--color-text-muted);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   cursor: pointer;
 }
 
@@ -263,19 +263,19 @@
 .analysis__charts {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
 }
 
 .analysis__kpis {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .analysis__kpi {
   box-sizing: border-box;
   flex: 1 1 170px;
-  padding: 12px 14px;
+  padding: var(--space-12) var(--space-16);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -301,7 +301,7 @@
 .analysis__chart-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-16);
   align-items: stretch;
 }
 
@@ -347,18 +347,18 @@
 /* グループの行は薄い緑(入れ子はさらに薄く)。財務諸表と月次の推移の表で同じ */
 .analysis__table .analysis__row--group th,
 .analysis__table .analysis__row--group td {
-  background: #f1f7f5;
+  background: var(--color-accent-soft);
 }
 
 .analysis__table .analysis__row--nested th,
 .analysis__table .analysis__row--nested td {
-  background: #f7faf9;
+  background: var(--color-field-subtle);
 }
 
 /* 財務諸表の合計の行は、緑の背景に白い文字。ほかの行の淡い緑に合わせて彩度を抑え、白い文字が読める濃さにする */
 .analysis__table .analysis__row--total td {
   background: #4a7c70;
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 /* 月の列と、右端の合計・平均の列の境目 */
@@ -394,7 +394,7 @@
 /* 金額のセルは押すと仕訳一覧が出る。見た目は数字のままで、重ねたときだけ押せることを示す */
 .analysis__cell-button {
   width: 100%;
-  padding: 0 4px;
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -416,14 +416,14 @@
 .analysis-lines {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-6);
   font-size: var(--font-size-xs);
 }
 
 .analysis-lines__section {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
   border-top: 1px solid var(--color-border-soft);
   padding-top: 3px;
 }
@@ -436,7 +436,7 @@
 .analysis-lines__hover-row {
   display: grid;
   grid-template-columns: minmax(36px, max-content) minmax(0, 1fr) auto;
-  gap: 6px;
+  gap: var(--space-6);
   align-items: baseline;
 }
 
@@ -449,8 +449,8 @@
 
 /* ダイアログ: 区画ごとの表(共通の EntryRowsTable、計画Issue #364) */
 .analysis-lines__section:has(> .entry-rows-table) {
-  gap: 4px;
-  padding-top: 8px;
+  gap: var(--space-4);
+  padding-top: var(--space-8);
   font-size: var(--font-size-base);
 }
 
@@ -496,11 +496,11 @@
 .analysis__breakdown-row {
   display: grid;
   grid-template-columns: minmax(110px, 190px) minmax(0, 1fr) 86px 44px;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   width: 100%;
   min-height: 28px;
-  padding: 0 4px;
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
@@ -519,11 +519,11 @@
 /* グループの行は薄い緑の背景(入れ子はさらに薄く)、名前は太字。末端の行は背景なし */
 .analysis__breakdown-row--group {
   font-weight: 600;
-  background: #f1f7f5;
+  background: var(--color-accent-soft);
 }
 
 .analysis__breakdown-row--group.analysis__breakdown-row--nested {
-  background: #f7faf9;
+  background: var(--color-field-subtle);
 }
 
 .analysis__breakdown-row--group:hover {
@@ -541,7 +541,7 @@
   height: 14px;
   min-width: 2px;
   background: #2a78d6;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
 }
 
 /* カーソルの横に出す(位置は useCursorTooltip が決める。画面の端では反転する) */
@@ -550,7 +550,7 @@
   box-sizing: border-box;
   width: 290px;
   max-width: 80vw;
-  padding: 8px 10px;
+  padding: var(--space-8) var(--space-10);
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
