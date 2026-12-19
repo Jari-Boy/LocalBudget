@@ -355,3 +355,5 @@ interface StorageAdapter {
 **実装状況の更新(計画Issue #428、旧テーマの撤去と更新・インストール案内のトークン化)**: `src/index.css` から旧テーマ(紫系の変数・暗いテーマ・hero 用の h1・code の装飾)を撤去し、土台をトークン参照にした(アプリは明るい配色のみ、`color-scheme: light`)。更新バナーはサイドナビと同配色(`--color-nav-*`)と「小」ボタン、iOS の案内は標準のダイアログ仕様・`--color-overlay`・`--radius-lg` に載せ替え、本文は 14px にした。許容リストの 3 ファイル分を解消し、`appliedDirs` に加えた。後続の領域別Issue(#429〜#434)は自領域のディレクトリを `appliedDirs` に加える。判断は`docs/decisions/2026-12-19-01.md`を参照。
 
 **実装状況の更新(計画Issue #429、仕訳の領域のデザイン統一)**: 仕訳の領域(`src/components/journal-entry/`・`journal-template/`)の CSS をトークンに置き換えた(migrate 128件・review 32件を解消)。ボタンの左右14pxは標準16px・明細表の小ボタン12px、危険色の代替値は外し、`#fbeaea` は `--color-danger-soft`、暗幕は `--color-overlay` にした。位置合わせなど15件は理由つきで `INTENTIONAL_EXCEPTIONS` に加え、`appliedDirs` に加えた。判断は`docs/decisions/2026-12-19-02.md`を参照。
+
+**実装状況の更新(計画Issue #430、明細取込・証憑のデザイン統一)**: 明細取込(`src/components/statement-import/`)と証憑(`evidence/`)の CSS をトークンに置き換えた(migrate 128件・review 29件を解消)。ボタンの左右14pxは16px、大きいボタンの28pxは32px、空状態の上下28pxは24px、パネルの間隔14pxは12pxにし、警告・アクセントの淡色と暗幕はトークンにした。位置合わせなど11件は理由つきで `INTENTIONAL_EXCEPTIONS` に加え、`appliedDirs` に加えた。追加ボタンの文言5件は「新規追加」から「追加」にした。判断は`docs/decisions/2026-12-19-03.md`を参照。
