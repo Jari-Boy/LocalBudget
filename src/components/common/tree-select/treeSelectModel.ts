@@ -77,6 +77,8 @@ export interface TreeSelectItemRow {
   isFavorite: boolean
   /** 項目の名前の横に出す印(TreeSelectItemNode.badge) */
   badge?: string
+  /** 無効な項目を、showInactiveで出しているか(計画Issue #439)。trueのとき、無効の印と薄い表示を付ける。選択中だから残っているだけの無効な項目はfalse */
+  isInactive: boolean
   /**
    * 階層つきの項目の開閉(計画Issue #234)。子を持つ項目は開いている(open)か閉じている(closed)か、子を持たない項目はleaf。
    * 階層つきではない項目と、検索中の行には付かない。開閉の操作は、openOverridesの「h:値」で持つ
@@ -109,6 +111,11 @@ export interface BuildTreeSelectRowsInput {
    * (グループ無しで、ツリーの表示順に)出す。ツリーの側にも、本来の位置に従来どおり出す
    */
   favoriteValues?: ReadonlySet<string>
+  /**
+   * trueなら、無効な項目(isActive: false)も出す(計画Issue #439)。絞り込み(検索)の選択欄で、過去のデータを探せるようにするために使う。
+   * 出す無効な項目の行にはisInactiveが付く。省略時は従来どおり、無効な項目は選択中のものを除いて出さない(入力の選択欄)
+   */
+  showInactive?: boolean
 }
 
 /** お気に入りのセクションの見出し */
@@ -129,16 +136,19 @@ export function buildTreeSelectRows({
   query,
   openOverrides,
   favoriteValues,
+  showInactive = false,
 }: BuildTreeSelectRowsInput): TreeSelectRow[] {
   const q = query.trim()
   const selected = new Set(selectedValues ?? (selectedValue === '' ? [] : [selectedValue]))
   const isVisibleItem = (node: TreeSelectItemNode) =>
-    matchesSearch(node.name, q) && (node.isActive || selected.has(node.value))
+    matchesSearch(node.name, q) && (showInactive || node.isActive || selected.has(node.value))
 
   const visibleItemsOf = (nodes: readonly TreeSelectNode[]): TreeSelectItemNode[] =>
     nodes.flatMap((node) =>
       node.kind === 'group' ? visibleItemsOf(node.children) : isVisibleItem(node) ? [node] : [],
     )
+
+  const isInactive = (node: TreeSelectItemNode) => showInactive && !node.isActive
 
   const isFavorite = (value: string) => favoriteValues?.has(value) ?? false
 
@@ -161,6 +171,7 @@ export function buildTreeSelectRows({
               section: 'favorite',
               isFavorite: true,
               badge: node.badge,
+              isInactive: isInactive(node),
             },
           ]
         : []
@@ -220,6 +231,7 @@ export function buildTreeSelectRows({
       section: 'tree',
       isFavorite: isFavorite(node.value),
       badge: node.badge,
+      isInactive: isInactive(node),
       ...(q === '' ? { fold: !parentValues.has(node.value) ? ('leaf' as const) : isFoldOpen(node.value) ? ('open' as const) : ('closed' as const) } : {}),
       ...(q === '' && node.asGroup === true && parentValues.has(node.value) ? { asGroup: true } : {}),
     })
@@ -243,6 +255,7 @@ export function buildTreeSelectRows({
                 section: 'tree',
                 isFavorite: isFavorite(node.value),
                 badge: node.badge,
+                isInactive: isInactive(node),
               },
             ]
           : []

@@ -83,6 +83,7 @@ export function ImportRowFilterPanel({
         label={label}
         categories={categories[axis]}
         favoriteKind={favoriteKind}
+        showInactive
         multiple
         values={input.values[axis]}
         onValuesChange={(values) => onChange({ ...input, values: { ...input.values, [axis]: values } })}

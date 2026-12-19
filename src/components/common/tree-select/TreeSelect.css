@@ -314,3 +314,14 @@
 .tree-select__badge--first + .tree-select__trigger-text {
   margin-right: auto;
 }
+
+/* 絞り込みの選択欄で出す、無効な項目(計画Issue #439)。文字を薄くし、名前の後ろに「(無効)」を添える */
+.tree-select__item--inactive {
+  color: var(--color-text-muted);
+}
+
+.tree-select__inactive-mark {
+  margin-left: var(--space-6);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+}

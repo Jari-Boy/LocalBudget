@@ -29,7 +29,7 @@ const members = [
   { id: 2, name: '配偶者', isActive: true },
 ] as HouseholdMember[]
 
-const batches = [{ id: 7, name: '10月分の立替' }] as SettlementBatch[]
+const batches = [{ id: 7, name: '10月分の立替', isActive: true }] as SettlementBatch[]
 
 function renderPanel(overrides: Partial<Parameters<typeof ImportRowFilterPanel>[0]> = {}) {
   const onChange = vi.fn()

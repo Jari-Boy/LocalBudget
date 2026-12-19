@@ -357,3 +357,5 @@ interface StorageAdapter {
 **実装状況の更新(計画Issue #429、仕訳の領域のデザイン統一)**: 仕訳の領域(`src/components/journal-entry/`・`journal-template/`)の CSS をトークンに置き換えた(migrate 128件・review 32件を解消)。ボタンの左右14pxは標準16px・明細表の小ボタン12px、危険色の代替値は外し、`#fbeaea` は `--color-danger-soft`、暗幕は `--color-overlay` にした。位置合わせなど15件は理由つきで `INTENTIONAL_EXCEPTIONS` に加え、`appliedDirs` に加えた。判断は`docs/decisions/2026-12-19-02.md`を参照。
 
 **実装状況の更新(計画Issue #430、明細取込・証憑のデザイン統一)**: 明細取込(`src/components/statement-import/`)と証憑(`evidence/`)の CSS をトークンに置き換えた(migrate 128件・review 29件を解消)。ボタンの左右14pxは16px、大きいボタンの28pxは32px、空状態の上下28pxは24px、パネルの間隔14pxは12pxにし、警告・アクセントの淡色と暗幕はトークンにした。位置合わせなど11件は理由つきで `INTENTIONAL_EXCEPTIONS` に加え、`appliedDirs` に加えた。追加ボタンの文言5件は「新規追加」から「追加」にした。判断は`docs/decisions/2026-12-19-03.md`を参照。
+
+**実装状況の更新(計画Issue #439、絞り込みの選択欄で無効な項目も出す)**: 共通部品`TreeSelect`に`showInactive`を足し、絞り込み系の選択欄(仕訳・割勘・精算・関連仕訳の絞り込み、分析の条件バー、明細取込の絞り込み)だけが、無効な科目・取引先・プロジェクト・世帯メンバーも検索に出す。無効の行は薄い文字と「(無効)」で示し、クローズ済みの精算バッチは既存の「Close」の印に統一した。入力の選択欄は従来どおり、無効な項目を(選択中のものを除いて)出さない。判断は`docs/decisions/2026-12-19-04.md`を参照。

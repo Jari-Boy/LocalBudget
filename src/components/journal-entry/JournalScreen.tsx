@@ -449,9 +449,9 @@ export function JournalScreen(props: JournalScreenProps) {
       accountCategories,
       counterpartyCategories,
       projectCategories,
-      members: data.members.map((m) => ({ value: String(m.id), name: m.name })),
+      members: data.members.map((m) => ({ value: String(m.id), name: m.name, isActive: m.isActive })),
       batches: data.batches.map((b) => ({ value: String(b.id), name: b.name })),
-      batchCategories: buildBatchCategories({ batches: data.batches, groups: batchGroups }),
+      batchCategories: buildBatchCategories({ batches: data.batches, groups: batchGroups, closedBadge: true }),
       sourceTypes: buildSourceFilterChoices(data.entries),
       ...buildEntryRangeOptions(data.entries),
     }
