@@ -62,6 +62,13 @@ interface TreeSelectBaseProps {
    * FavoritesProviderが画面全体で持つ(プロバイダーが無いときは、渡しても何も出さない)
    */
   favoriteKind?: FavoriteKind
+  /**
+   * trueなら、無効な項目(科目・取引先・プロジェクトの非アクティブ、世帯メンバーの無効など)も一覧と検索に出し、
+   * 薄い表示と「(無効)」の印を付ける(計画Issue #439)。絞り込み(検索)の選択欄で、過去のデータを探せるようにするために使う。
+   * 入力の選択欄では渡さない(従来どおり、無効な項目は選択中のものを除いて出さない)。バッジを持つ項目(クローズ済みの精算バッチの
+   * 「Close」)には「(無効)」を重ねない
+   */
+  showInactive?: boolean
 }
 
 /** 単一選択(従来の動き)。項目を選ぶと閉じる */
@@ -133,7 +140,7 @@ function nameOfValue(categories: readonly TreeSelectCategory[], value: string): 
 /**
  * 科目・取引先・プロジェクトで共通の選択ツリー(計画Issue #150)。ボタンの直下に開き、
  * 検索欄・区分の見出し・入れ子のグループ・折りたたみを持つ。選択中の項目を含むグループだけ
- * 最初から開く。無効な項目は選択中のものを除いて出さない。外側のクリックとEscで閉じる。
+ * 最初から開く。無効な項目は、showInactiveでなければ選択中のものを除いて出さない。外側のクリックとEscで閉じる。
  * 表示行の組み立ては純粋関数(buildTreeSelectRows)に切り出している。
  */
 export function TreeSelect(props: TreeSelectProps) {
@@ -152,6 +159,7 @@ export function TreeSelect(props: TreeSelectProps) {
     createLabel = '追加',
     disabled = false,
     favoriteKind,
+    showInactive = false,
   } = props
   const isMulti = props.multiple === true
   const favorites = useFavorites()
@@ -185,8 +193,9 @@ export function TreeSelect(props: TreeSelectProps) {
         query,
         openOverrides,
         favoriteValues,
+        showInactive,
       }),
-    [categories, value, isMulti, selectedValues, query, openOverrides, favoriteValues],
+    [categories, value, isMulti, selectedValues, query, openOverrides, favoriteValues, showInactive],
   )
 
   // 先頭に固定する候補(計画Issue #236)。選択肢に無い値は出さず、検索中は語に合うものだけ残す
@@ -516,14 +525,17 @@ export function TreeSelect(props: TreeSelectProps) {
                   )}
                   <button
                     type="button"
-                    className={`tree-select__item${row.isSelected ? ' tree-select__item--selected' : ''}${isMulti ? ' tree-select__item--multi' : ''}`}
+                    className={`tree-select__item${row.isSelected ? ' tree-select__item--selected' : ''}${isMulti ? ' tree-select__item--multi' : ''}${row.isInactive ? ' tree-select__item--inactive' : ''}`}
                     style={{ paddingLeft: row.fold !== undefined ? 4 : row.indent }}
                     aria-current={!isMulti && row.isSelected ? 'true' : undefined}
                     aria-pressed={isMulti ? row.isSelected : undefined}
                     data-via-group={isMulti && row.isViaGroup ? 'true' : undefined}
                     onClick={() => choose(row.value)}
                   >
-                    <span>{row.name}</span>
+                    <span>
+                      {row.name}
+                      {row.isInactive && row.badge === undefined && <span className="tree-select__inactive-mark">(無効)</span>}
+                    </span>
                     {row.badge !== undefined && <span className="tree-select__badge">{row.badge}</span>}
                     {isMulti && (row.isSelected || row.isViaGroup) && (
                       <span aria-hidden="true" className="tree-select__check">
