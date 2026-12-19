@@ -31,6 +31,8 @@ import './JournalFilterPanel.css'
 export interface JournalFilterChoice {
   value: string
   name: string
+  /** falseなら無効な項目(無効にした世帯メンバーなど)。絞り込みでは出したうえで「(無効)」の印を付ける(計画Issue #439)。省略時は有効 */
+  isActive?: boolean
   /** 階層つきの選択肢(出どころの金融機関など、計画Issue #289)。深さ(最上位が0)と親の値。TreeSelectの階層つき項目としてインデントして並ぶ */
   depth?: number
   parentValue?: string | null
@@ -77,7 +79,7 @@ const flat = (choices: readonly JournalFilterChoice[]): TreeSelectCategory[] => 
       kind: 'item' as const,
       value: c.value,
       name: c.name,
-      isActive: true,
+      isActive: c.isActive ?? true,
       ...(c.depth === undefined ? {} : { depth: c.depth, parentValue: c.parentValue ?? null }),
       ...(c.asGroup === true ? { asGroup: true } : {}),
     })),
@@ -126,6 +128,7 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
               label={name('科目')}
               categories={options.accountCategories}
               favoriteKind="account"
+              showInactive
               multiple
               values={getTreeValues(filter, 'account', scope)}
               onValuesChange={(values) => onChange(setTreeValues(filter, 'account', values, scope))}
@@ -140,6 +143,7 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
               label={name('取引先')}
               categories={options.counterpartyCategories}
               favoriteKind="counterparty"
+              showInactive
               multiple
               values={getTreeValues(filter, 'counterparty', scope)}
               onValuesChange={(values) => onChange(setTreeValues(filter, 'counterparty', values, scope))}
@@ -154,6 +158,7 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
               label={name('プロジェクト')}
               categories={options.projectCategories}
               favoriteKind="project"
+              showInactive
               multiple
               values={getTreeValues(filter, 'project', scope)}
               onValuesChange={(values) => onChange(setTreeValues(filter, 'project', values, scope))}
@@ -167,6 +172,7 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
             <TreeSelect
               label={name('世帯メンバー')}
               categories={flat(options.members)}
+              showInactive
               multiple
               values={getMemberValues(filter, scope)}
               onValuesChange={(values) => onChange(setMemberValues(filter, values, scope))}
@@ -179,6 +185,7 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
             <TreeSelect
               label={name('精算バッチ')}
               categories={batchCategories}
+              showInactive
               multiple
               values={getBatchValues(filter, scope)}
               onValuesChange={(values) => onChange(setBatchValues(filter, values, scope))}
@@ -224,6 +231,7 @@ export function JournalFilterPanel({ filter, onChange, options, resultCount, hid
               <TreeSelect
                 label="起票者"
                 categories={flat(options.members)}
+                showInactive
                 multiple
                 values={getEntryMemberValues(filter)}
                 onValuesChange={(values) => onChange(setEntryMemberValues(filter, values))}
