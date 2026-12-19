@@ -143,6 +143,18 @@ export const INTENTIONAL_EXCEPTIONS: Readonly<Record<string, string>> = {
     ['SplitSettleScreen.css', '7px'],
     ['SplitSettleScreen.css', '9px'],
   ]),
+  ...exceptionsFor('components/master/', 'space', '隣の要素や枠線との位置合わせ(負の余白・1px)。スケールの余白とは別', [
+    ['master.css', '-10px'],
+    ['master.css', '-8px'],
+    ['master.css', '1px'],
+  ]),
+  ...exceptionsFor('components/master/', 'space', '表の行・グループ見出し・バッジの高さの微調整(7・9px)。スケールへ寄せるとマスタの一覧の行の高さが動くため、そろえない', [
+    ['master.css', '7px'],
+    ['master.css', '9px'],
+  ]),
+  ...exceptionsFor('components/settings/', 'font-size', '再接続カードの見出しの強調(20px)。本文の文字サイズの段階には載せない', [
+    ['SettingsScreen.css', '20px'],
+  ]),
   'components/layout/AppShell.css|space|40px': '本文の下端の余白。固定の帯や一括操作バーが末尾の行を隠さないよう、左右・上の余白より広く取る',
 }
 
