@@ -715,7 +715,7 @@ function SplitSettleScreenRoute(props: SplitSettleScreenRouteProps) {
 
 /**
  * 分析画面のルート(/reports/analysis)。仕訳の詳細の「この仕訳を編集」は、仕訳画面へ移らず、その場で編集ダイアログを開く
- * (期間・タブ・開いた内訳などの作業を失わないため、計画Issue #382)。そのため、読み取りに加えて仕訳の編集・「+ 新規追加」に使うRepositoryも渡す。
+ * (期間・タブ・開いた内訳などの作業を失わないため、計画Issue #382)。そのため、読み取りに加えて仕訳の編集・「+ 追加」に使うRepositoryも渡す。
  * 画面は渡されたRepositoryが変わるとデータを読み直すため、オブジェクトは作り直さない。
  */
 function AnalysisScreenRoute(props: AnalysisRepositories & EntryEditRepositories) {
