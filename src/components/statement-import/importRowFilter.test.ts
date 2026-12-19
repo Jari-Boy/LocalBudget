@@ -11,6 +11,7 @@ import type { TreeSelectCategory } from '../common/tree-select/treeSelectModel'
 import {
   activeConditionCount,
   batchFilterCategories,
+  memberFilterCategories,
   EMPTY_FILTER_INPUT,
   EMPTY_ROW_FILTER,
   expandTreeValues,
@@ -330,7 +331,8 @@ describe('batchFilterCategories(精算バッチグループ、計画Issue #275)'
         name: '2026年',
         children: [
           { kind: 'item', value: '10', name: '沖縄旅行', isActive: true },
-          { kind: 'item', value: '11', name: '京都旅行', isActive: true },
+          // クローズ済みは「Close」の印つきで出す(計画Issue #439)
+          { kind: 'item', value: '11', name: '京都旅行', isActive: true, badge: 'Close' },
         ],
       },
     ])
@@ -346,5 +348,19 @@ describe('batchFilterCategories(精算バッチグループ、計画Issue #275)'
     const categories = batchFilterCategories([batch(10, '沖縄旅行', 1), batch(12, '忘年会', null)], [group])
 
     expect(expandTreeValues(categories, ['g:1'])).toEqual([10])
+  })
+})
+
+describe('memberFilterCategories(無効なメンバー、計画Issue #439)', () => {
+  it('無効なメンバーも、無効の状態(isActive: false)を持たせて候補に含める', () => {
+    const [category] = memberFilterCategories([
+      { id: 1, name: '自分', isActive: true },
+      { id: 2, name: '旧メンバー', isActive: false },
+    ])
+
+    expect(category.nodes).toEqual([
+      { kind: 'item', value: '1', name: '自分', isActive: true },
+      { kind: 'item', value: '2', name: '旧メンバー', isActive: false },
+    ])
   })
 })

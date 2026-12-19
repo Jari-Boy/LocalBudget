@@ -158,7 +158,7 @@ export function expandTreeValues(
   return result
 }
 
-/** 世帯メンバーの選択欄の候補(階層は無いのでフラット)。無効なメンバーは出さない */
+/** 世帯メンバーの選択欄の候補(階層は無いのでフラット)。無効なメンバーも出す(絞り込みは過去の明細を探す用途。出す側が「(無効)」の印を付ける、計画Issue #439) */
 export function memberFilterCategories(
   members: readonly { id: number; name: string; isActive: boolean }[],
 ): TreeSelectCategory[] {
@@ -166,7 +166,7 @@ export function memberFilterCategories(
     {
       key: 'members',
       name: '',
-      nodes: members.filter((m) => m.isActive).map((m) => ({ kind: 'item' as const, value: String(m.id), name: m.name, isActive: true })),
+      nodes: members.map((m) => ({ kind: 'item' as const, value: String(m.id), name: m.name, isActive: m.isActive })),
     },
   ]
 }
@@ -179,7 +179,7 @@ export function batchFilterCategories(
   batches: readonly SettlementBatch[],
   groups: readonly SettlementBatchGroup[] = [],
 ): TreeSelectCategory[] {
-  return buildBatchCategories({ batches, groups })
+  return buildBatchCategories({ batches, groups, closedBadge: true })
 }
 
 /** 選択欄の候補の先頭に、「未設定」だけの区分を足す(複数選択の欄には、先頭に固定する特別な項目が無いため、仕訳一覧の「未割当」と同じく項目として並べる) */

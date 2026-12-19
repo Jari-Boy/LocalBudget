@@ -142,6 +142,7 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
           <TreeSelect
             label={t('filter.member')}
             categories={props.memberCategories}
+            showInactive
             value={values.member}
             onChange={(member) => onValuesChange({ ...values, member })}
             emptyLabel={t('filter.memberAll')}
@@ -153,6 +154,7 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
           <TreeSelect
             label={t('filter.project')}
             categories={props.projectCategories}
+            showInactive
             favoriteKind="project"
             value={values.project}
             onChange={(project) => onValuesChange({ ...values, project })}
@@ -166,6 +168,7 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
           <TreeSelect
             label={t('filter.counterparty')}
             categories={props.counterpartyCategories}
+            showInactive
             favoriteKind="counterparty"
             value={values.counterparty}
             onChange={(counterparty) => onValuesChange({ ...values, counterparty })}
@@ -179,6 +182,7 @@ export function AnalysisConditionBar(props: AnalysisConditionBarProps) {
           <TreeSelect
             label={t('filter.batch')}
             categories={props.batchCategories}
+            showInactive
             leadingOptions={[{ value: NO_BATCH_VALUE, label: t('filter.batchNone') }]}
             value={values.batch}
             onChange={(batch) => onValuesChange({ ...values, batch })}
