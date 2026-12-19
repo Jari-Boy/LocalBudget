@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
   min-height: 100vh;
-  padding: 32px 16px;
+  padding: var(--space-32) var(--space-16);
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -28,10 +28,10 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--space-24);
   width: 100%;
   max-width: 720px;
-  padding: 32px 36px;
+  padding: var(--space-32);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -61,7 +61,7 @@
 
 @media (max-width: 640px) {
   .onboarding__card {
-    padding: 24px 18px;
+    padding: var(--space-24) var(--space-16);
   }
 }
 
@@ -71,8 +71,8 @@
 }
 
 .onboarding__lead {
-  margin-top: 6px;
-  font-size: 15px;
+  margin-top: var(--space-6);
+  font-size: var(--font-size-nav);
   color: var(--color-text-muted);
 }
 
@@ -82,7 +82,7 @@
 }
 
 .onboarding__warn {
-  margin-top: 8px;
+  margin-top: var(--space-8);
   color: var(--color-warning-text);
   font-weight: 500;
 }
@@ -91,12 +91,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-10);
 }
 
 .onboarding__button {
   height: var(--control-height);
-  padding: 0 18px;
+  padding: 0 var(--space-16);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -113,7 +113,7 @@
 .onboarding__button--primary {
   border-color: var(--color-accent);
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   font-weight: 600;
 }
 
@@ -132,20 +132,20 @@
 
 /* 初期設定 */
 .onboarding h2 {
-  font-size: 17px;
+  font-size: var(--font-size-brand);
   font-weight: 700;
 }
 
 .onboarding__sub {
-  margin-top: 2px;
+  margin-top: var(--space-2);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 
 .onboarding__name-field {
   display: grid;
-  gap: 6px;
-  margin-top: 12px;
+  gap: var(--space-6);
+  margin-top: var(--space-12);
 }
 
 .onboarding__input {
@@ -153,7 +153,7 @@
   width: 100%;
   max-width: 320px;
   height: var(--control-height);
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -171,7 +171,7 @@
 }
 
 .onboarding__error-box {
-  padding: 10px 14px;
+  padding: var(--space-10) var(--space-16);
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-md);
   color: var(--color-danger);
@@ -180,8 +180,8 @@
 
 .onboarding__choices {
   display: grid;
-  gap: 10px;
-  margin-top: 12px;
+  gap: var(--space-10);
+  margin-top: var(--space-12);
 }
 
 .onboarding__choices--3 {
@@ -202,9 +202,9 @@
 .onboarding__choice {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
   min-width: 0;
-  padding: 12px 14px;
+  padding: var(--space-12) var(--space-16);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -237,13 +237,13 @@
 
 .onboarding__choice .onboarding__tag {
   align-self: flex-start;
-  margin-top: 2px;
+  margin-top: var(--space-2);
 }
 
 .onboarding__tag {
   display: inline-block;
-  padding: 0 8px;
-  border-radius: 999px;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-pill);
   font-size: var(--font-size-xs);
   font-weight: 500;
   line-height: 20px;
@@ -268,10 +268,10 @@
 /* 保存先に選んだフォルダと、すでにデータがあるフォルダの案内 */
 .onboarding__folder {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
   justify-items: start;
-  margin-top: 12px;
-  padding: 12px 14px;
+  margin-top: var(--space-12);
+  padding: var(--space-12) var(--space-16);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-field-subtle);
@@ -283,15 +283,15 @@
 }
 
 .onboarding__error-box {
-  margin-top: 12px;
+  margin-top: var(--space-12);
 }
 
 /* 科目のプレビュー(5区分) */
 .onboarding__preview {
   display: grid;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 14px 16px;
+  gap: var(--space-12);
+  margin-top: var(--space-12);
+  padding: var(--space-12) var(--space-16);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -300,7 +300,7 @@
 .onboarding__preview-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 24px;
+  gap: var(--space-16) var(--space-24);
 }
 
 @media (max-width: 640px) {
@@ -313,8 +313,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  margin-bottom: 6px;
+  gap: var(--space-4) var(--space-8);
+  margin-bottom: var(--space-6);
   font-size: var(--font-size-sm);
   font-weight: 600;
 }
@@ -322,11 +322,11 @@
 .onboarding__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-6);
 }
 
 .onboarding__chip {
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   line-height: 26px;
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-sm);
@@ -354,14 +354,14 @@
 .onboarding__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: var(--space-6) var(--space-12);
   align-items: center;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
 .onboarding__sys {
-  padding-top: 10px;
+  padding-top: var(--space-10);
   border-top: 1px dashed var(--color-border);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
