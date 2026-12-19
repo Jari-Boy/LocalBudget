@@ -17,7 +17,7 @@
   --floating-header-top: calc(var(--sticky-head-h, 0px) + var(--sticky-bulk-h, 0px));
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-6);
   min-width: 0;
 }
 
@@ -35,7 +35,7 @@
 .journal-line-table th,
 .floating-table-header--lines th {
   position: relative;
-  padding: 8px 6px;
+  padding: var(--space-8) var(--space-6);
   background: var(--color-hover);
   font-size: var(--font-size-xs);
   font-weight: 700;
@@ -98,7 +98,7 @@
  */
 .journal-line-table__cell {
   height: var(--control-height);
-  padding: 0 6px;
+  padding: 0 var(--space-6);
   overflow: hidden;
   /* 閲覧の行と編集中の入力欄(.journal-line-table__control)で文字の大きさを揃える */
   font-size: var(--font-size-xs);
@@ -133,7 +133,7 @@
 /* 一括編集の行の選択の列(計画Issue #182)。借方・貸方それぞれの先頭に置く固定幅の列 */
 .journal-line-table__cell--check {
   padding-right: 0;
-  padding-left: 8px;
+  padding-left: var(--space-8);
 }
 
 .journal-line-table__checkbox {
@@ -205,8 +205,8 @@
   line-height: 1.5;
   vertical-align: middle;
   padding: 1px 7px;
-  border-radius: 10px;
-  font-size: 11px;
+  border-radius: var(--radius-xl);
+  font-size: var(--font-size-2xs);
   font-weight: 600;
 }
 
@@ -291,7 +291,7 @@
 
 /* 左側の入力欄の文字は、閲覧のセル(左右6px)と同じ位置から始める。高さは、借方・貸方の1行目の入力欄と同じ(計画Issue #411) */
 .journal-line-table__cell--left .journal-line-table__control {
-  padding: 0 6px;
+  padding: 0 var(--space-6);
   /* 1行目の高さ(行の高さ + 下の罫線の1px)に固定する。取引日の入力欄は、固定しないと標準の高さで行からはみ出す */
   height: calc(var(--control-height) + 1px);
   min-height: 0;
@@ -303,7 +303,7 @@
   min-width: 0;
   min-height: var(--control-height);
   box-sizing: border-box;
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -334,7 +334,7 @@
 
 .journal-line-table .tree-select__trigger {
   min-height: var(--control-height);
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -354,7 +354,7 @@
 
 .journal-line-table__locked {
   display: block;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
@@ -363,7 +363,7 @@
 /* 操作バーの行の高さは、明細の行(入力欄 var(--control-height) + 罫線)と同じにそろえる。上下の余白は持たず、中のボタンの高さで決める */
 .journal-line-table__bar > td {
   border-top: 0;
-  padding: 0 6px;
+  padding: 0 var(--space-6);
   height: calc(var(--control-height) + 1px);
 }
 
@@ -380,19 +380,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-10);
 }
 
 .journal-line-table__small-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--space-4);
   line-height: 1;
   min-height: var(--control-height-sm);
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
@@ -415,7 +415,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 16px;
+  gap: var(--space-16);
 }
 
 .journal-line-table__balance {
@@ -427,7 +427,7 @@
 
 .journal-line-table__balance--off,
 .journal-line-table__error {
-  color: var(--color-danger, #b42318);
+  color: var(--color-danger);
 }
 
 .journal-line-table__error {
@@ -440,14 +440,14 @@
   right: 6px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .journal-line-table__button {
   min-height: var(--control-height-sm);
-  padding: 0 14px;
+  padding: 0 var(--space-12);
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
@@ -458,19 +458,19 @@
 .journal-line-table__button--primary {
   border-color: var(--color-accent);
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
   font-weight: 700;
 }
 
 .journal-line-table__button--danger {
-  border-color: var(--color-danger, #b42318);
-  color: var(--color-danger, #b42318);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 .journal-line-table__button--danger-solid {
-  border-color: var(--color-danger, #b42318);
-  background: var(--color-danger, #b42318);
-  color: #ffffff;
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-accent);
   font-weight: 700;
 }
 
@@ -482,20 +482,20 @@
 .journal-line-table__delete-box {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   font-size: var(--font-size-xs);
 }
 
 .journal-line-table__empty {
   margin: 0;
-  padding: 16px 12px;
+  padding: var(--space-16) var(--space-12);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
 /* 見出しの上段の左の空き(日付〜コメントの列の上)。「列幅を初期値に戻す」を置く(計画Issue #318) */
 .journal-line-table__head-leading {
-  padding: 4px 6px;
+  padding: var(--space-4) var(--space-6);
   vertical-align: middle;
 }
 
@@ -503,7 +503,7 @@
 .journal-line-table__account-edit {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -516,7 +516,7 @@
   align-self: stretch;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--color-border-strong);
   font: inherit;

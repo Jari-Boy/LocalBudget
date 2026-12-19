@@ -5,7 +5,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 4px;
+  padding: var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -17,8 +17,8 @@
   font: inherit;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 7px 10px;
+  gap: var(--space-2);
+  padding: 7px var(--space-10);
   border: 0;
   border-radius: var(--radius-xs);
   background: none;
@@ -40,7 +40,7 @@
 
 /* 起票の項目と、定期仕訳のルールを作る項目の間に区切りを入れる */
 .entry-start-menu__item--separated {
-  margin-top: 4px;
+  margin-top: var(--space-4);
   border-top: 1px solid var(--color-border-soft);
   border-radius: 0 0 var(--radius-xs) var(--radius-xs);
 }

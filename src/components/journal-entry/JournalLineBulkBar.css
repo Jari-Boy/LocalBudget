@@ -6,12 +6,12 @@
 /* 確認ダイアログの中の警告(固定バーの外に出る) */
 .journal-line-bulk__note {
   color: var(--color-warning-text);
-  font-size: 11px;
+  font-size: var(--font-size-2xs);
   line-height: 1.2;
 }
 
 .journal-line-bulk__note--block {
   display: block;
-  margin-top: 6px;
+  margin-top: var(--space-6);
   font-size: var(--font-size-xs);
 }
