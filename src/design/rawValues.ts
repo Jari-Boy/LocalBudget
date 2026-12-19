@@ -155,6 +155,34 @@ export const INTENTIONAL_EXCEPTIONS: Readonly<Record<string, string>> = {
   ...exceptionsFor('components/settings/', 'font-size', '再接続カードの見出しの強調(20px)。本文の文字サイズの段階には載せない', [
     ['SettingsScreen.css', '20px'],
   ]),
+  ...exceptionsFor('components/analysis/', 'color', 'グラフ・合計行の系列色(内訳の棒の青・合計行の彩度を抑えた緑)。面や文字の色の段階には載せない', [
+    ['AnalysisScreen.css', '#2a78d6'],
+    ['AnalysisScreen.css', '#4a7c70'],
+  ]),
+  ...exceptionsFor('components/analysis/', 'font-size', '指標カードの数値の強調(24px)。本文の文字サイズの段階には載せない', [
+    ['AnalysisScreen.css', '24px'],
+  ]),
+  ...exceptionsFor('components/analysis/', 'space', '行・見出し・切替ボタンの高さと位置の微調整(1・3・5px)。スケールへ寄せると表や切替の高さが動くため、そろえない', [
+    ['AnalysisScreen.css', '1px'],
+    ['AnalysisScreen.css', '3px'],
+    ['AnalysisScreen.css', '5px'],
+    ['PeriodLinesSwitch.css', '3px'],
+  ]),
+  ...exceptionsFor('components/budget/', 'color', '予算メーターの青(通常)と赤(超過)と、それぞれの淡い溝の色。グラフの系列色で、面や文字の色の段階には載せない', [
+    ['BudgetScreen.css', '#2a78d6'],
+    ['BudgetScreen.css', '#cde2fb'],
+    ['BudgetScreen.css', '#d03b3b'],
+    ['BudgetScreen.css', '#f5d6d6'],
+  ]),
+  ...exceptionsFor('components/budget/', 'space', '固定した行の左右の枠を打ち消す負の余白。スケールの余白とは別', [
+    ['BudgetScreen.css', '-16px'],
+  ]),
+  ...exceptionsFor('components/history/', 'space', '行・バッジ・差分の高さと位置の微調整(3・5・7・11px)。スケールへ寄せると履歴の行の高さが動くため、そろえない', [
+    ['HistoryScreen.css', '3px'],
+    ['HistoryScreen.css', '5px'],
+    ['HistoryScreen.css', '7px'],
+    ['HistoryScreen.css', '11px'],
+  ]),
   'components/layout/AppShell.css|space|40px': '本文の下端の余白。固定の帯や一括操作バーが末尾の行を隠さないよう、左右・上の余白より広く取る',
 }
 
