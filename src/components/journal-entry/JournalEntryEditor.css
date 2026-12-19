@@ -2,14 +2,14 @@
 .journal-editor {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   min-width: 0;
 }
 
 .journal-editor__head {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-10);
 }
 
 .journal-editor__field {
@@ -46,7 +46,7 @@
   font-size: var(--font-size-base);
   min-height: var(--control-height);
   box-sizing: border-box;
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -60,7 +60,7 @@
 }
 
 .journal-editor__textarea {
-  padding: 6px 10px;
+  padding: var(--space-6) var(--space-10);
   resize: vertical;
 }
 
@@ -89,7 +89,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   background: var(--color-field-subtle);
   border-bottom: 1px solid var(--color-border-strong);
   border-radius: 7px 7px 0 0;
@@ -113,7 +113,7 @@
   display: flex;
   align-items: center;
   min-height: var(--control-height);
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
   background: var(--color-field-subtle);
@@ -131,7 +131,7 @@
   box-sizing: border-box;
   height: 100%;
   min-height: 42px;
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   min-width: 0;
   overflow-wrap: anywhere;
   /* 入力欄・選択欄(.journal-editor__control・.tree-select__trigger)と同じ文字(サイズ・色)にする */
@@ -245,7 +245,7 @@
 .journal-editor__line .tree-select__trigger {
   height: 100%;
   min-height: 42px;
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -305,7 +305,7 @@
   font: inherit;
   font-size: var(--font-size-sm);
   min-height: var(--control-height-sm);
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -314,7 +314,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--space-4);
   line-height: 1;
 }
 
@@ -327,11 +327,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-8);
   width: calc(100% - 24px);
   min-height: var(--control-height);
-  margin: 8px 12px;
-  padding: 0 14px;
+  margin: var(--space-8) var(--space-12);
+  padding: 0 var(--space-16);
   border: 1px dashed var(--color-accent);
   border-radius: var(--radius-md);
   background: none;
@@ -369,7 +369,7 @@
 .journal-editor__lines {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   min-width: 0;
 }
 
@@ -377,7 +377,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   min-height: 34px;
 }
 
@@ -385,7 +385,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }

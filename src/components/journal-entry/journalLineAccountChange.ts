@@ -16,7 +16,7 @@ export function applyAccountChange(params: {
   /** 起票者。行の世帯メンバーの既定値になる(未決定なら null) */
   bookkeeperId: number | null
   /**
-   * その場で新規追加した直後の科目(計画Issue #325)。追加の画面が閉じたときは、呼び出し側が持つ科目の一覧(accountById)がまだ
+   * その場で追加した直後の科目(計画Issue #325)。追加の画面が閉じたときは、呼び出し側が持つ科目の一覧(accountById)がまだ
    * 古く、作った科目が載っていない。載っていないと科目が不明として取引先・精算バッチを外してしまうため、渡された科目で判定する
    */
   createdAccount?: Account

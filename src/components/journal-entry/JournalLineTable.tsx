@@ -59,11 +59,11 @@ export interface JournalLineTableEditing {
   deleteNotes?: readonly string[]
   /** 保存などで出たエラー(明細行単位には詳細パネルがないため、操作バーに出す) */
   error?: string
-  /** 渡すと、取引先の選択ツリーに「+ 新規追加」を出す。作成後に呼ぶ apply へ取引先のIDを渡す */
+  /** 渡すと、取引先の選択ツリーに「+ 〜を追加」を出す。作成後に呼ぶ apply へ取引先のIDを渡す */
   onRequestCreateCounterparty?: (apply: (id: number) => void) => void
-  /** 渡すと、プロジェクトの選択ツリーに「+ 新規追加」を出す */
+  /** 渡すと、プロジェクトの選択ツリーに「+ 〜を追加」を出す */
   onRequestCreateProject?: (apply: (id: number) => void) => void
-  /** 渡すと、科目の選択ツリーに「+ 新規追加」を出す */
+  /** 渡すと、科目の選択ツリーに「+ 〜を追加」を出す */
   onRequestCreateAccount?: (apply: (id: number, created?: Account) => void) => void
   /** 渡すと、精算バッチの選択欄に「+ 新しいバッチ」を出す(計画Issue #269) */
   onCreateBatch?: (input: NewSettlementBatchInput) => Promise<SettlementBatch>

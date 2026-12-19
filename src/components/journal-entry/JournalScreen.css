@@ -6,7 +6,7 @@
   overflow-anchor: none;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-16);
   min-width: 0;
   text-align: left;
   color: var(--color-text);
@@ -15,7 +15,7 @@
 .journal-screen__head {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-10);
   align-items: center;
   justify-content: space-between;
 }
@@ -37,8 +37,8 @@
   z-index: 20;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 8px;
+  gap: var(--space-8);
+  padding-bottom: var(--space-8);
   background: var(--color-bg);
 }
 
@@ -56,7 +56,7 @@
    * バーと表の見出しの複製との間(.journal-screen__list の gap、6px)にも背景を敷く。敷かないと、固定中は
    * その隙間から、スクロールで通り過ぎる表の行が透けて見える。余白を足した分は、負のマージンで相殺して、並びは変えない。
    */
-  padding-bottom: 6px;
+  padding-bottom: var(--space-6);
   margin-bottom: -6px;
 }
 
@@ -79,7 +79,7 @@
 .journal-screen__tabbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -88,14 +88,14 @@
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 .journal-screen__tab {
   font: inherit;
   font-size: var(--font-size-base);
   min-height: 40px;
-  padding: 0 16px;
+  padding: 0 var(--space-16);
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
@@ -128,7 +128,7 @@
   display: flex;
   align-items: center;
   align-self: stretch;
-  gap: 8px;
+  gap: var(--space-8);
   /*
    * 前後の隙間を、画面の行間(16px)ではなく、上(タブの行)は12px、下(一覧・表)は8pxにする(計画Issue #318)。
    * 固定したタブの領域は下に8pxの余白を自分で持つので、上はあと4px(12 - 8)、行間の16pxから引いて合わせる
@@ -170,7 +170,7 @@
   font: inherit;
   font-size: var(--font-size-sm);
   min-height: var(--control-height-sm);
-  padding: 0 16px;
+  padding: 0 var(--space-16);
   border: 0;
   background: var(--color-surface);
   color: var(--color-accent);
@@ -180,7 +180,7 @@
 
 .journal-screen__view-toggle-button[aria-pressed='true'] {
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 /* 明細行単位: 一覧が画面幅いっぱいになる(詳細パネルは出さない) */
@@ -191,7 +191,7 @@
 .journal-screen__body {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-16);
   align-items: flex-start;
 }
 
@@ -200,7 +200,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-6);
 }
 
 .journal-screen__detail {
@@ -211,16 +211,16 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: 16px;
+  padding: var(--space-16);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .journal-screen__detail-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   justify-content: space-between;
 }
@@ -228,28 +228,28 @@
 .journal-screen__detail-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   min-width: 0;
 }
 
 .journal-screen__detail-title h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 
 .journal-screen__tag {
   flex: 0 0 auto;
   padding: 1px 7px;
-  border-radius: 10px;
-  font-size: 11px;
+  border-radius: var(--radius-xl);
+  font-size: var(--font-size-2xs);
   font-weight: 600;
 }
 
 .journal-screen__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
 }
 
@@ -257,15 +257,15 @@
 .journal-screen__auto {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   min-width: 0;
 }
 
 .journal-screen__auto-note {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
+  gap: var(--space-4);
+  padding: var(--space-10) var(--space-12);
   background: var(--color-field-subtle);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-lg);
@@ -288,11 +288,11 @@
   font-size: var(--font-size-base);
   font-weight: 500;
   min-height: var(--control-height);
-  padding: 0 14px;
+  padding: 0 var(--space-16);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-8);
   line-height: 1.3;
   box-sizing: border-box;
   border: 1px solid var(--color-border-strong);
@@ -315,7 +315,7 @@
 .journal-screen__button--primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .journal-screen__button--primary:hover:not(:disabled) {
@@ -340,7 +340,7 @@
 .journal-screen__button--danger-solid {
   border-color: var(--color-danger);
   background: var(--color-danger);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .journal-screen__button--danger-solid:hover:not(:disabled) {
@@ -366,8 +366,8 @@
 }
 
 .journal-screen__delete-box {
-  padding: 8px 12px;
-  background: #fbeaea;
+  padding: var(--space-8) var(--space-12);
+  background: var(--color-danger-soft);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
   display: flex;
@@ -383,24 +383,24 @@
   display: flex;
   justify-content: flex-end;
   /* 「やめる」と「本当に削除する」を押し間違えにくいよう、間を空ける */
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .journal-screen__inline-field {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   font-size: var(--font-size-sm);
 }
 
 .journal-screen__history {
   border-top: 1px solid var(--color-border);
-  padding-top: 12px;
+  padding-top: var(--space-12);
   font-size: var(--font-size-sm);
 }
 
 .journal-screen__history-title {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-6);
   font-size: var(--font-size-base);
   font-weight: 600;
 }
@@ -409,8 +409,8 @@
 .journal-screen__bulk {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-12);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -419,14 +419,14 @@
 .journal-screen__bulk-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
 }
 
 .journal-screen__bulk-all {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-6);
   font-size: var(--font-size-base);
 }
 

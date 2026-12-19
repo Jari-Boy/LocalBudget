@@ -2055,7 +2055,7 @@ describe('JournalScreen(明細行単位)', () => {
       }
       const createDialog = () => within(screen.getByRole('dialog', { name: 'プロジェクトを追加' }))
 
-      it('プロジェクトの「+ 新規追加」で作ると、作ったプロジェクトがバーで選ばれ、選択した行はそのまま残る', async () => {
+      it('プロジェクトの「+ 〜を追加」で作ると、作ったプロジェクトがバーで選ばれ、選択した行はそのまま残る', async () => {
         const props = await setupLineView()
         fireEvent.click(debitBox('ランチ'))
         openProjectCreate()
@@ -2088,7 +2088,7 @@ describe('JournalScreen(明細行単位)', () => {
         expect(bulkBar()).toBeInTheDocument()
       })
 
-      it('取引先を選べない行(資産の行が混ざる)では、取引先の欄が無効で、「+ 新規追加」は開けない', async () => {
+      it('取引先を選べない行(資産の行が混ざる)では、取引先の欄が無効で、「+ 〜を追加」は開けない', async () => {
         await setupLineView()
         fireEvent.click(debitBox('ランチ'))
         fireEvent.click(creditBox('ランチ'))

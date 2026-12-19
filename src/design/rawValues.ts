@@ -84,6 +84,29 @@ export const INTENTIONAL_EXCEPTIONS: Readonly<Record<string, string>> = {
     ['tree-table/TreeTable.css', '7px'],
     ['tree-table/TreeTable.css', '9px'],
   ]),
+  ...exceptionsFor('components/journal-entry/', 'radius', '小さな図形(行の左端のしるし)の角丸と、外枠の角丸から枠線の幅を引いた内側の角丸。ボタンや枠の角丸の段階とは別', [
+    ['JournalEntryEditor.css', '7px'],
+    ['JournalLineTable.css', '2px'],
+    ['JournalScreen.css', '1px'],
+  ]),
+  ...exceptionsFor('components/journal-entry/', 'font-size', '行末の記号「⋯」の文字。本文の文字サイズの段階には載せない', [
+    ['RelatedEntriesSection.css', '18px'],
+  ]),
+  ...exceptionsFor('components/journal-entry/', 'space', '隣の要素や枠線との位置合わせ(負の余白・1px)。スケールの余白とは別', [
+    ['JournalLineTable.css', '1px'],
+    ['JournalScreen.css', '-12px'],
+    ['JournalScreen.css', '-16px'],
+    ['JournalScreen.css', '-6px'],
+    ['JournalScreen.css', '-8px'],
+    ['JournalScreen.css', '1px'],
+  ]),
+  ...exceptionsFor('components/journal-entry/', 'space', '行・バッジ・メニュー項目の高さの微調整(3・7px)。スケールへ寄せると仕訳の表・一覧の行の高さが動くため、そろえない', [
+    ['EntryStartMenu.css', '7px'],
+    ['JournalEntryEditor.css', '3px'],
+    ['JournalLineTable.css', '7px'],
+    ['JournalScreen.css', '3px'],
+    ['JournalScreen.css', '7px'],
+  ]),
   'components/layout/AppShell.css|space|40px': '本文の下端の余白。固定の帯や一括操作バーが末尾の行を隠さないよう、左右・上の余白より広く取る',
 }
 

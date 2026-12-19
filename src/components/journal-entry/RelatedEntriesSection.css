@@ -1,10 +1,10 @@
 /* 仕訳の詳細の最下部の関連仕訳(計画Issue #152)。値はdesign/tokens.cssのトークンを使う。 */
 .related-entries {
   border-top: 1px solid var(--color-border);
-  padding-top: 12px;
+  padding-top: var(--space-12);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-10);
 }
 
 .related-entries__title {
@@ -20,7 +20,7 @@
 }
 
 .related-entries__group-head {
-  padding: 6px 8px;
+  padding: var(--space-6) var(--space-8);
   background: var(--color-field-subtle);
 }
 
@@ -34,7 +34,7 @@
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   color: var(--color-text);
 }
 
@@ -53,7 +53,7 @@
   font: inherit;
   font-size: var(--font-size-xs);
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -64,18 +64,18 @@
 .related-entries__add-button {
   min-height: var(--control-height);
   font-size: var(--font-size-base);
-  padding: 0 14px;
+  padding: 0 var(--space-16);
 }
 
 .related-entries__add {
   position: relative;
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .related-entries__empty {
   margin: 0;
-  padding: 8px;
+  padding: var(--space-8);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
@@ -103,11 +103,11 @@
 
 .related-entries__submit {
   min-height: var(--control-height);
-  padding: 0 14px;
+  padding: 0 var(--space-16);
   font: inherit;
   font-size: var(--font-size-base);
   font-weight: 500;
-  color: #fff;
+  color: var(--color-on-accent);
   background: var(--color-accent);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-md);
@@ -152,7 +152,7 @@ tr:hover .group-action-menu__button,
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 4px;
+  padding: var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -166,21 +166,21 @@ tr:hover .group-action-menu__button,
 }
 
 .group-action-menu__target {
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   font-size: var(--font-size-xs);
   font-weight: 700;
   color: var(--color-accent);
 }
 
 .group-action-menu__heading {
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
 .group-action-menu__item {
   font: inherit;
-  padding: 6px 8px;
+  padding: var(--space-6) var(--space-8);
   border: 0;
   border-radius: var(--radius-xs);
   background: none;
@@ -199,11 +199,11 @@ tr:hover .group-action-menu__button,
   color: var(--color-danger);
   border-top: 1px solid var(--color-border-soft);
   border-radius: 0 0 var(--radius-xs) var(--radius-xs);
-  margin-top: 4px;
+  margin-top: var(--space-4);
 }
 
 .group-action-menu__item--new {
   border-top: 1px solid var(--color-border-soft);
   border-radius: 0 0 var(--radius-xs) var(--radius-xs);
-  margin-top: 4px;
+  margin-top: var(--space-4);
 }
