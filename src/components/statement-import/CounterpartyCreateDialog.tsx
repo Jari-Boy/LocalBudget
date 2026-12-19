@@ -28,7 +28,7 @@ export interface CounterpartyCreateDialogProps {
   onCreateGroup: (name: string, parentGroupId: number | null) => Promise<number>
   accountCategories: readonly TreeSelectCategory[]
   /**
-   * 渡すと、各キーワードの科目の選択肢の末尾に「+ 科目を新規追加」を出す(計画Issue #218)。
+   * 渡すと、各キーワードの科目の選択肢の末尾に「+ 科目を追加」を出す(計画Issue #218)。
    * 押すと呼び出し側が科目の登録を開き、登録できたらその科目のidでonCreatedを呼ぶ
    */
   onCreateAccount?: (onCreated: (accountId: number) => void) => void
@@ -114,7 +114,7 @@ export function CounterpartyCreateDialog(props: CounterpartyCreateDialogProps) {
           setKeywords((prev) => [...prev, { key: `k${nextKey}`, text: '', accountId: mostFrequentAccountId(prev.map((k) => k.accountId)) }])
           setNextKey((n) => n + 1)
         }}
-        // キーワードと科目のセットで入力する。科目の選択欄は行ごとに出し、末尾の「+ 科目を新規追加」で登録もできる
+        // キーワードと科目のセットで入力する。科目の選択欄は行ごとに出し、末尾の「+ 科目を追加」で登録もできる
         renderAccount={(item, index) => (
           <TreeSelect
             label={t('patternAccountLabel', { index: index + 1 })}

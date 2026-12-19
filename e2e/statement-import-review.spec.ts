@@ -540,11 +540,11 @@ test.describe('明細取込画面', () => {
     await startImport(page, '普通預金', '日付,摘要,金額\n2026/07/20,ニチケイ 3月,-1000\n')
 
     await rowOf(page, /ニチケイ 3月/).getByRole('button', { name: /^取引先/ }).click()
-    await page.getByRole('dialog', { name: '取引先' }).getByRole('button', { name: '+ 取引先を新規追加' }).click()
+    await page.getByRole('dialog', { name: '取引先' }).getByRole('button', { name: '+ 取引先を追加' }).click()
     const counterpartyDialog = page.getByRole('dialog', { name: '取引先を追加' })
     await counterpartyDialog.getByRole('button', { name: 'キーワードを追加' }).click()
     await counterpartyDialog.getByRole('button', { name: /^キーワード1の科目/ }).click()
-    await page.getByRole('dialog', { name: 'キーワード1の科目' }).getByRole('button', { name: '+ 科目を新規追加' }).click()
+    await page.getByRole('dialog', { name: 'キーワード1の科目' }).getByRole('button', { name: '+ 科目を追加' }).click()
 
     const accountDialog = page.getByRole('dialog', { name: '科目を登録' })
     await expect(accountDialog).toBeVisible()

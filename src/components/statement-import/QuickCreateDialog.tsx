@@ -10,7 +10,7 @@ export interface QuickCreateGroupField {
   /** 選べるグループ。候補の組み立てと階層のインデントは共通の選択欄が行う */
   groups: readonly EntityGroup[]
   /**
-   * 渡すと、選択欄の末尾に「+ グループを新規追加」を出す。名前と親グループ(未選択ならnull=最上位)でグループを作り、
+   * 渡すと、選択欄の末尾に「+ グループを追加」を出す。名前と親グループ(未選択ならnull=最上位)でグループを作り、
    * 作ったグループのidを返す(計画Issue #290)。作ったグループはそのまま選ばれる
    */
   onCreate?: (name: string, parentGroupId: number | null) => Promise<number>
