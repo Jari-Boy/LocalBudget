@@ -107,6 +107,23 @@ export const INTENTIONAL_EXCEPTIONS: Readonly<Record<string, string>> = {
     ['JournalScreen.css', '3px'],
     ['JournalScreen.css', '7px'],
   ]),
+  ...exceptionsFor('components/statement-import/', 'space', '隣の要素や枠線との位置合わせ(負の余白・1px・列の右の余白の計算値)。スケールの余白とは別', [
+    ['StatementImportScreen.css', '-1px'],
+    ['StatementImportScreen.css', '-10px'],
+    ['StatementImportScreen.css', '-16px'],
+    ['StatementImportScreen.css', '1px'],
+    ['StatementImportScreen.css', '19px'],
+    ['StatementImportScreen.css', '42px'],
+  ]),
+  ...exceptionsFor('components/statement-import/', 'space', '行・タブ・バッジの高さの微調整(5・7・9・11px)。スケールへ寄せると取込の表・タブの行の高さが動くため、そろえない', [
+    ['StatementImportScreen.css', '11px'],
+    ['StatementImportScreen.css', '5px'],
+    ['StatementImportScreen.css', '7px'],
+    ['StatementImportScreen.css', '9px'],
+  ]),
+  ...exceptionsFor('components/evidence/', 'space', 'バッジの高さの微調整(1px)。スケールの余白とは別', [
+    ['EvidenceScreen.css', '1px'],
+  ]),
   'components/layout/AppShell.css|space|40px': '本文の下端の余白。固定の帯や一括操作バーが末尾の行を隠さないよう、左右・上の余白より広く取る',
 }
 

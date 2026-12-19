@@ -2,7 +2,7 @@
 .evidence {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-12);
   min-width: 0;
   font-size: var(--font-size-base);
 }
@@ -19,24 +19,24 @@
 }
 .evidence__error {
   margin: 0;
-  color: var(--color-danger, #b00020);
+  color: var(--color-danger);
 }
 .evidence__filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--space-8) var(--space-16);
   align-items: flex-end;
 }
 .evidence__filters label,
 .evidence__meta dt {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 .evidence__btn {
-  padding: 4px 12px;
+  padding: var(--space-4) var(--space-12);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md, 6px);
   background: var(--color-surface);
@@ -53,7 +53,7 @@
 }
 .evidence__table th,
 .evidence__table td {
-  padding: 6px 10px;
+  padding: var(--space-6) var(--space-10);
   border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: middle;
@@ -64,9 +64,9 @@
 }
 .evidence__badge {
   display: inline-block;
-  padding: 1px 8px;
+  padding: 1px var(--space-8);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--font-size-sm);
 }
 .evidence__badge--ok {
@@ -75,13 +75,13 @@
   background: var(--color-accent-soft);
 }
 .evidence__badge--warn {
-  color: #8a5a00;
-  border-color: #d9a441;
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-line);
 }
 .evidence__meta {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px 24px;
+  gap: var(--space-8) var(--space-24);
   margin: 0;
 }
 .evidence__meta dd {
@@ -89,13 +89,13 @@
 }
 .evidence__tabs {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .evidence__csv {
   max-height: 60vh;
   overflow: auto;
   margin: 0;
-  padding: 10px;
+  padding: var(--space-10);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
