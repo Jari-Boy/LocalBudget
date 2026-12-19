@@ -1,19 +1,24 @@
+/*
+ * 更新確認のバナー(計画Issue #28・#428)。画面下部に固定する非モーダルのバナー。色・余白・角丸はトークンで決める。
+ * 濃い緑の面(サイドナビと同じ)に、アクセントの緑のボタン。ボタンは「小」の仕様(高さ30px・左右12px・13px)。
+ */
 .update-banner {
   position: fixed;
   left: 50%;
-  bottom: 16px;
+  bottom: var(--space-16);
   transform: translateX(-50%);
   /* IosInstallPromptのモーダルオーバーレイ(z-index: 1100)より低くし、
      両者が同時に表示されうる条件でもモーダルが確実に前面に来るようにする */
   z-index: 1000;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  background: var(--text-h);
-  color: var(--bg);
-  box-shadow: var(--shadow);
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-lg);
+  background: var(--color-nav-bg);
+  color: var(--color-nav-text);
+  box-shadow: var(--shadow-popup);
+  font-size: var(--font-size-base);
 
   p {
     margin: 0;
@@ -21,18 +26,22 @@
 
   button {
     flex-shrink: 0;
-    padding: 6px 12px;
-    border-radius: 5px;
-    border: 2px solid transparent;
-    color: var(--bg);
-    background: var(--accent-contrast);
+    min-height: var(--control-height-sm);
+    padding: 0 var(--space-12);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-accent);
+    color: var(--color-on-accent);
+    background: var(--color-accent);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
     cursor: pointer;
 
     &:hover {
-      border-color: var(--accent-border);
+      border-color: var(--color-nav-muted);
     }
     &:focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--color-nav-text);
       outline-offset: 2px;
     }
   }
